@@ -51,3 +51,36 @@ contract's Boolean scalar, `cabol check` passes on the file with no
 exemption, and the 17/17 suite still passes. This is a product-surface
 change — promote the subset, do not weaken the check. Then delete the
 explicit exemption (the corpus-dynamic path is unaffected).
+
+## 4. Language Server Protocol (LSP) across the five-language family
+
+`src/lsp` and `editors/` provide an initial CABOL-only LSP surface, but it is
+not yet promoted into the standalone static release artifacts or extended to
+the rest of the compiler family.
+
+Done means:
+- Promote and harden `src/lsp` (diagnostics, hover/type info, go-to-definition,
+  completions, copybook/import resolution, and Midnight target diagnostics)
+  with end-to-end LSP protocol tests.
+- Extend LSP coverage across all five languages (`cabol`, `pascard`, `karda`,
+  `cardalog`, `adabasic`) through the shared frontend/driver seams.
+- Ship the LSP server in the static macOS/Linux release tarballs (standalone
+  binary or `lsp` subcommand) alongside updated editor integrations under
+  `editors/`.
+
+## 5. Debug Adapter Protocol (DAP) for source-level contract debugging
+
+The compiler pipeline already emits `.uplc.map` source maps alongside generated
+UPLC, and `pluc`/CEK evaluation provides execution traces and cost budgets, but
+there is no Debug Adapter Protocol (DAP) server yet.
+
+Done means:
+- Implement a DAP server backed by `.uplc.map` source maps and CEK/`pluc`
+  evaluation traces supporting source-level breakpoints, step in/over/out,
+  scope/variable inspection (including Plutus `Data`/redeemer/datum/context),
+  and per-step CPU/memory budget inspection.
+- Support all five languages (`cabol`, `pascard`, `karda`, `cardalog`,
+  `adabasic`) through the shared `.uplc.map` contract, with automated DAP
+  session tests.
+- Ship the DAP server in the static release artifacts and wire launch/attach
+  configurations in `editors/`.
