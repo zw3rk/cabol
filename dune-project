@@ -13,7 +13,7 @@
 
 (maintainers "CABOL Team")
 
-(license MIT)
+(license Apache-2.0)
 
 (documentation https://github.com/zw3rk/cabol)
 

@@ -79,5 +79,5 @@ in stdenvNoCC.mkDerivation {
     runHook postInstallCheck
   '';
   passthru = { inherit dependencies; nodejs = nodejs_24; };
-  meta = { description = "CABOL installed Midnight runtime bridge"; license = lib.licenses.mit; mainProgram = "cabol-midnight-runtime"; };
+  meta = { description = "CABOL installed Midnight runtime bridge"; license = lib.licenses.asl20; mainProgram = "cabol-midnight-runtime"; };
 }

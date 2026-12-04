@@ -54,7 +54,7 @@ ocamlPackages.buildDunePackage {
   '';
   meta = {
     description = "CABOL compilers (cabol, pascard, karda, cardalog, adabasic) with the pinned Midnight product runtime";
-    license = lib.licenses.mit;
+    license = lib.licenses.asl20;
     mainProgram = "cabol";
     platforms = lib.platforms.unix;
   };

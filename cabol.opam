@@ -5,7 +5,7 @@ description:
   "A compiler for CABOL that generates UPLC (Untyped Plutus Core) for the Cardano blockchain"
 maintainer: ["CABOL Team"]
 authors: ["CABOL Team"]
-license: "MIT"
+license: "Apache-2.0"
 tags: ["blockchain" "cardano" "compiler" "dsl"]
 homepage: "https://github.com/zw3rk/cabol"
 doc: "https://github.com/zw3rk/cabol"
