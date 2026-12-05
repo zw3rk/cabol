@@ -59,6 +59,54 @@ The user approved this Build/Harden policy on 2026-10-12.
   evaluator/cost model. Compiler/tool latency is a separate metric. Follow the
   shared measure-before-optimization policy and report comparable results.
 
+## Language-family open-world & authentic-lineage invariants
+
+- **Compositional compilers, NOT closed-world policy recognizers**: PasCard,
+  AdaBasic, CardaLog, and Karda are general-purpose (statically bounded) smart
+  contract compilers over the shared `cabol.kernel` + `compile_from_cps`
+  (`Backend_input.No_fields`) substrate. Do NOT implement new contract support
+  by pattern-matching fixed policy shapes or adding bespoke single-contract
+  recognizers. User-defined Plutus Data schemas (arbitrary `Constr` tags/arities,
+  nested records/variants, `Option`/`Maybe`, `List`, `Map`, and bare primitive
+  datums/redeemers), local bindings, helper functions/rules, and compositional
+  expressions must lower generally.
+- **Open schemas and expressions; static termination bounds**: Lifting the
+  closed-world recognizer ceiling means arbitrary user types and compositional
+  control/data flow — NOT unbounded runtime divergence. Loops, folds, and
+  relational strata must remain statically terminating (structural folds over
+  ledger lists/maps, bounded `FOR` ranges, Tarjan-stratified Horn rules with no
+  cycles through negation).
+- **Strict historical lineage per frontend (zero SQL or cross-paradigm drift)**:
+  - **CABOL (`.cabol`) — COBOL-85**: Divisions, `PIC`/`USAGE`, `REDEFINES`,
+    `PERFORM`, `EVALUATE`.
+  - **PasCard (`.pascard`) — Wirthian Pascal**: `program`/`unit`, `const`,
+    `type` (records, enums, variant records), `var`, `function`/`procedure`,
+    `:=`, `begin ... end`, `if ... then ... else`, `case ... of`, bounded
+    `for ... in ... do`. Repeals `LD-P1` ("closed-world recognizer"). No C
+    syntax or hyphenated directive DSLs.
+  - **AdaBasic (`.abas`) — Structured BASIC (QuickBASIC / Classic VB)**:
+    Case-insensitive `CONTRACT`/`FUNCTION`/`SUB`, `TYPE ... END TYPE`, `ENUM`,
+    `CONST`, `DIM ... AS`, `LET`, `IF ... THEN ... ELSE ... END IF`,
+    `SELECT CASE ... END SELECT`, `FOR ... NEXT`, `FOR EACH ... NEXT` with
+    lowered loop bodies. Permanently ban VB.NET LINQ (`FROM ... WHERE ... SELECT`)
+    and SQL clauses.
+  - **CardaLog (`.clog`) — Prolog**: Authentic Edinburgh/ISO Prolog Horn clauses
+    (`head(...) :- body.`), facts, user-defined functors/compound terms for
+    datums and redeemers, unification (`=`), arithmetic (`is`, `>=`, `=<`,
+    `=:=`, `=\=`), disjunction (`;`), and stratified `\+` with static
+    mode/determinism checks. Preserve UTXO list multiplicity (index-tagged
+    `tx_output/2` or bag semantics) so identical outputs are never silently
+    deduplicated. No imperative blocks, no uppercase `FACT`/`THRESHOLD` DSL,
+    and no unbounded runtime backtracking/cuts (`!`).
+  - **Karda (`.karda`) — Pure APL/K (Arthur Whitney K3/K4, NEVER SQL or `q`)**:
+    Terse vector/dictionary algebra over Struct-of-Arrays (SoA) ledger columns
+    using K verbs (`+ - * % & | < > = ~ ! @ . ? # _ , ^ $`), adverbs
+    (`/` over/fold, `\` scan, `'` each), and `{[x;y] ...}` lambdas.
+    **Hard ban on SQL and `q`/kSQL English query words**: reject `SELECT`,
+    `FROM`, `WHERE` (including infix `LIST where MASK` — use K monadic `&`
+    indices `xs @ & mask` or mask multiplication `+/ xs * mask`), `BY`,
+    `GROUP`, `ORDER`, `JOIN`, `TABLE`, `ROW`, and `SCHEMA`.
+
 ## Relevant context and commands
 
 Read only what the active slice needs:
