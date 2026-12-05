@@ -1,0 +1,145 @@
+# /goal — Lift closed-world constraints and enforce authentic Pascal / BASIC / Prolog / APL-K identities
+
+Lift the closed-world recognizer restrictions across PasCard, AdaBasic,
+CardaLog, and Karda while enforcing strict fidelity to each language's
+historical original:
+- **CABOL**: COBOL-85 (anchor; keep green)
+- **PasCard**: Wirthian Pascal (repeal LD-P1 recognizer-only cap)
+- **AdaBasic**: Structured BASIC (QuickBASIC / Classic VB; permanently reject LINQ)
+- **CardaLog**: Prolog Horn clauses (lift CLOG-LOCKED-ROUTE compile lock and fixed-module-only schemas)
+- **Karda**: Pure APL / K3-K4 vector algebra (purge `q`/SQL drift; ban `where`/`select`/`from`/`by`/`join`)
+
+Default to `BUILD` policy per `CLAUDE.md`. Preserve single-path backend
+lowering (`Cabol_backend.Compile.compile_from_cps` with `Backend_input.No_fields`),
+`SUB-PARAM-1` sidecar parameterization, `FAM-2` typed hash widths, Plutus V3
+six-purpose semantics, `-O3` UPLC optimization + Source Map v3 emission, and
+zero agent attribution in git commits.
+
+---
+
+## 1. Architectural Law: Compositional Lowering, Not Policy Recognizers
+
+1. **End bespoke recognizer proliferation**: Do not add contract-specific
+   lowerers or hardcoded policy templates to `src/backend/residual_sc_fragment.ml`
+   or per-FE `fc01`/`fc03`/`fc05` plan modules.
+2. **Shared Compositional Cardano Core (`src/kernel/` + `src/backend/`)**:
+   Introduce a shared, language-neutral compositional lowering layer above
+   `Cps_builder` (`No_fields`) that all four sibling typed IRs (`PasCore`,
+   `BasicCore`, `RelCore`, `Array_ir`) target:
+   - **Arbitrary User `Data` Schemas**: Sum-of-products (`Constr` with user
+     tags and exact or open arities), nested product records, bare primitive
+     datums/redeemers (`Int`, `Bytes`, `PaymentKeyHash`, `TxId`), `Bool`,
+     `Option`/`Maybe`, `List`, and `Map` — defined directly in user source
+     without requiring pre-mined `cabol.family_datums` entries.
+   - **Compositional Expressions & Builtins**: Arbitrary-precision integer
+     arithmetic (`+`, `-`, `*`, `div`/`quot`, `mod`/`rem`), byte slicing/concat/
+     length/indexing, `sha2_256` / `sha3_256` / `blake2b_256` / `ed25519` /
+     `secp256k1` / `bls12_381`, local let-bindings, conditional branches, and
+     multi-arm constructor/integer `Case` dispatch.
+   - **Fused Single-Pass Ledger Folds**: Composable `filter -> map -> fold`
+     (sum, count, any, all, find, group-by-static-key) over `txInfo.inputs`,
+     `referenceInputs`, `outputs`, `mint`, `wdrl`, `txCerts`, `votes`,
+     `proposalProcedures`, and `signatories`.
+3. **Static Termination & Fail-Closed Safety**: Keep every program statically
+   terminating on UPLC. Structural folds over ledger collections and static
+   loop bounds are allowed; unbounded `while` loops, `GOTO`, and unstratified
+   or cyclic recursion are rejected with located diagnostics. Keep legacy
+   line-scanner DSLs retired (`SURFACE-RETIREMENT-POLICY.md`).
+
+---
+
+## 2. Per-Language Authentic Surface Requirements
+
+### 2.1 PasCard (`.pascard`) — Authentic Wirthian Pascal
+- **Repeal `LD-P1`** in `examples/pascard/README.md` and unlock compositional
+  lowering in `src/pascard/`.
+- **Surface**: Standard Pascal structure (`program` / `unit`, `uses`, `const`,
+  `type`, `var`, pure `function` and `procedure` declarations, `begin ... end.`).
+- **Types & Data**: User-declared `record ... end`, enumerations, and tagged
+  variant records (`case tag: ... of`) mapped to Plutus `Data`, plus bounded
+  `array` / `set of` types. Direct field projection (`d.beneficiary`,
+  `out.value`) and `case redeemer of` pattern/tag arms.
+- **Control & State**: SSA-lowered `:=` local variable assignment across `if` /
+  `case` branches and bounded `for item in tx.outputs do begin ... end` folds.
+- **Refuse**: C-style symbols (`==`, `!=`, `&&`, `||`, `{}` blocks), hyphenated
+  line directives (`require-tx-*`).
+
+### 2.2 AdaBasic (`.abas`) — Authentic Structured BASIC
+- **Reject `ADABASIC-LINQ-W8.md` permanently** (mark `REJECTED`, never implement
+  `FROM ... IN ... WHERE ... SELECT`). Remove `ABAS-E2401` refusals on valid
+  checked `BasicCore` programs in `src/adabasic/`.
+- **Surface**: Case-insensitive QuickBASIC / Classic Visual Basic (`CONTRACT ...
+  END CONTRACT`, `TYPE ... END TYPE`, `ENUM ... END ENUM`, `CONST`, `DIM x AS T`,
+  optional `LET`, `FUNCTION ... AS T ... END FUNCTION`, `SUB ... END SUB`).
+- **Control & Loops**: `IF ... THEN ... ELSEIF ... ELSE ... END IF`,
+  `SELECT CASE ... CASE ... CASE ELSE ... END SELECT` (over integers, enums, and
+  typed `Data` constructors), `FOR i = a TO b [STEP s] ... NEXT i`, and
+  `FOR EACH out IN Ctx.Outputs ... NEXT out` lowering the actual loop body into
+  state-threading CPS accumulators (`DIM total AS Lovelace = 0` + `total = total + ...`).
+- **Refuse**: `GOTO`/`GOSUB`, implicit `Variant` coercions, VB.NET LINQ, SQL verbs.
+
+### 2.3 CardaLog (`.clog`) — Authentic Prolog
+- **Lift `CLOG-LOCKED-ROUTE`** so `cardalog compile` lowers checked Prolog
+  modules end-to-end through `src/cardalog/`.
+- **Surface**: Pure Edinburgh/ISO Prolog syntax (`:- module(name, [entry/1]).`,
+  user `:- type` / functor declarations for arbitrary `Constr` and bare datums/
+  redeemers, Horn clauses `p(X, Y) :- q(X), r(X, Y).`, disjunction `;`,
+  unification `=`, arithmetic evaluation `Y is X * 2 + 1`, relational
+  comparisons `>=`, `=<`, `>`, `<`, `=:=`, `=\=`, and stratified negation `\+`).
+- **Aggregates & Multiplicity**: Bounded aggregates (`sum_all`, `count_all`)
+  lowered to single-pass UPLC folds. Expose `tx_output(Index, Out)` (0-based
+  list index) so two byte-identical transaction outputs remain distinct facts
+  and sum accurately under "every output counts" UTXO semantics.
+- **Safety**: Retain Mercury-style mode/determinism checks and Tarjan SCC
+  stratification; reject unbound variables in `\+`, cyclic negation, dynamic
+  `assert`/`retract`, and cut (`!`) with located `CLOG-E*` diagnostics.
+
+### 2.4 Karda (`.karda`) — Authentic APL/K (Zero SQL / Zero `q`)
+- **Repeal `LD-K1`'s `q`-subset framing** in `examples/karda/README.md` and
+  retire the "Relational Data Algebra" expansion in docs. Karda is an ASCII
+  **K3/K4 / APL** dialect for Cardano.
+- **Struct-of-Arrays (SoA) Ledger View**: Expose transaction collections as
+  aligned column vectors (`tx.out.addr`, `tx.out.lovelace`, `tx.out.datum`,
+  `tx.in.txid`, `tx.in.idx`, `tx.mint.policy`, `tx.mint.name`, `tx.mint.qty`,
+  `tx.sigs`) and `Value` as sparse K dictionaries (`!`) supporting vector
+  addition/subtraction and key lookup.
+- **Operators & Adverbs**: Monadic/dyadic K verbs (`+`, `-`, `*`, `%` integer
+  div, `&` min / monadic where-indices, `|` max / monadic reverse, `<`, `>`,
+  `=`, `~` not/match, `!` dict/mod, `@` index, `.` apply, `?` find, `#` count/
+  take, `_` drop, `,` join/concat, `$` cast/narrow) and adverbs (`/` fold,
+  `\` scan, `'` each), plus user `{[x;y] ...}` lambdas and user `Constr`
+  codecs.
+- **Hard SQL & `q` Ban**: Reject `SELECT`, `FROM`, `WHERE` (including infix
+  `xs where mask` — migrate existing `.karda` files to K idiomatic
+  `xs @ & mask` or `+/ xs * mask` with a clear migration diagnostic), `BY`,
+  `GROUP`, `JOIN`, `TABLE`, `ROW`, and `SCHEMA` (`KARD-E1008`).
+
+---
+
+## 3. Staged Delivery Waves & Verification Gates
+
+1. **Wave 0 — Charter & Docs Update**:
+   Update `CLAUDE.md`, `SURFACE-RETIREMENT-POLICY.md`, `ADABASIC-LINQ-W8.md`
+   (`REJECTED`), `BACKLOG-CARDASQL.md`, and `examples/{pascard,adabasic,cardalog,karda}/README.md`
+   to codify open-world compositional compilation and strict original-language
+   grammars.
+2. **Wave 1 — Shared Compositional Lowering Substrate**:
+   Build and unit-test user-defined `Data` codecs, scalar/byte/crypto primop
+   lowering, and fused list/map fold combinators in `src/kernel/` + `src/backend/`
+   (`dune build -j 1`, `make test-kernel test-backend`). Verify `-O3` factoring,
+   PV11 `DropList`, and `Flat_encode` stay green.
+3. **Wave 2 — Four Isolated Frontend Lanes (Isolated Worktrees)**:
+   - **PasCard lane**: General `PasCore` lowering (user records/variants, SSA
+     `:=`, `case`, `function`, bounded `for ... in`).
+   - **AdaBasic lane**: General `BasicCore` lowering (`TYPE`/`ENUM`, `LET`,
+     `IF`, `SELECT CASE`, `FUNCTION`, body-lowering `FOR EACH`).
+   - **CardaLog lane**: General `RelCore` / `Locked_lower` `compile` route
+     (user functors, `is`, `=`, `\+`, indexed `tx_output/2`, aggregates).
+   - **Karda lane**: Pure K parser/checker/lowerer (`@ &` replacing `where`,
+     adverbs `/ \ '`, SoA projections, user `Constr` codecs, `Value` dicts).
+4. **Wave 3 — Corpus Re-Expression & Value-Level `pluc` Proof**:
+   Re-express `RECORDED-GAP` and `PARTIAL` units in
+   `corpus-idiomatic/cardano-2026-08-29/` across all four languages. Measure
+   success strictly via `ADDENDUM 13(3)` value batteries on original-shaped
+   `ScriptContext` wire data through pinned `pluc` at default (`-O3`) and `-O1`
+   (accept AND reject rows; exit 0 compilation alone never counts as `FAITHFUL`).
