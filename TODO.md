@@ -1,6 +1,16 @@
-# TODO — approved next-release items (USER RULING D2 follow-ups)
+# TODO — approved next-release items (`v0.2.0`)
 
-Ruling: `compile-examples` exemptions for CU-063, CU-085, CU-229 and
+> **Primary Architectural Goal — Open-World Compositional Compilation & Authentic Language Lineage:**
+> See **[`lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal`](lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal)**
+> (standing invariants also codified in [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md)).
+> Lift the closed-world recognizer restrictions across PasCard (Wirthian Pascal, repealing `LD-P1`),
+> AdaBasic (Structured BASIC, permanently rejecting LINQ), CardaLog (Prolog Horn clauses, lifting
+> `CLOG-LOCKED-ROUTE`), and Karda (pure APL/K3–K4 vector algebra, banning `q`/SQL) over a shared
+> compositional lowering core (`src/kernel/` + `src/backend/`).
+
+---
+
+Ruling (USER RULING D2 follow-ups): `compile-examples` exemptions for CU-063, CU-085, CU-229 and
 `examples/midnight/r7_ledger_loop.cabol` are intentional and sealed
 (see `Makefile` `compile-examples` comment). The three items below are
 the approved engineering work that removes the need for them. Nothing
