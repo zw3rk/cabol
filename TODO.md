@@ -1,9 +1,11 @@
 # TODO — approved next-release items (`v0.2.0`)
 
 > **Primary Architectural Goal — Open-World Compositional Compilation & Authentic Language Lineage:**
-> See **[`lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal`](lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal)**
-> and the four-language golden target & paradigm guardrail matrix in
-> **[`lode/language-family/OPEN-WORLD-GOLDEN-SPEC.md`](lode/language-family/OPEN-WORLD-GOLDEN-SPEC.md)**
+> See **[`lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal`](lode/language-family/OPEN-WORLD-AUTHENTIC-LINEAGE.goal)**,
+> the four-language golden target & paradigm guardrail matrix in
+> **[`lode/language-family/OPEN-WORLD-GOLDEN-SPEC.md`](lode/language-family/OPEN-WORLD-GOLDEN-SPEC.md)**,
+> and the executable per-wave `/goal` prompts in
+> **[`lode/language-family/waves/README.md`](lode/language-family/waves/README.md)**
 > (standing invariants also codified in [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md)).
 > Lift the closed-world recognizer restrictions across PasCard (Wirthian Pascal, repealing `LD-P1`),
 > AdaBasic (Structured BASIC, permanently rejecting LINQ), CardaLog (Prolog Horn clauses, lifting
