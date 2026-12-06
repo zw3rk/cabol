@@ -1,4 +1,6 @@
-# purpose_voting.pascard — locked-surface voting gate (Plutus V3 Voting purpose).
+# purpose_voting.pascard - Plutus V3 Voting purpose.
+# The voter is decoded into the PlutusV3 Voter sum type and dispatched with
+# case: only a DRep key credential equal to the target may vote.
 program GovVote;
 uses PlutusV3;
 plutus v3;
@@ -7,10 +9,18 @@ const
   target: PaymentKeyHash = PaymentKeyHash('76767676767676767676767676767676767676767676767676767676');
 var
   Si: PlutusV3.VotingScript;
+  V: Voter;
 begin
-  Si :=
-    ctx.ScriptInfo as PlutusV3.VotingScript;
-  require(VoterKindIs(ctx.TxInfo, 0));
-  require(VoterCredIs(ctx.TxInfo, target));
+  Si := ctx.ScriptInfo as PlutusV3.VotingScript;
+  V := Si.Voter as Voter;
+  case V of
+    CommitteeVoter(C): reject;
+    DRepVoter(C):
+      case C of
+        PubKeyCredential(H): require(H = target);
+        ScriptCredential(S): reject
+      end;
+    StakePoolVoter(P): reject
+  end;
   accept
 end.

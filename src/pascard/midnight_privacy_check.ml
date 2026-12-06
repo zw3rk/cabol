@@ -12,11 +12,11 @@ let zeros width = String.make width '\000'
 (* Spans arrive zero-based from the syntax layer; copy them faithfully. *)
 let to_privacy_span (span : S.span) : P.span =
   {
-    P.filename = span.Ep_syntax.file;
-    line_start = span.Ep_syntax.start_p.line;
-    col_start = span.Ep_syntax.start_p.col;
-    line_end = span.Ep_syntax.end_p.line;
-    col_end = span.Ep_syntax.end_p.col;
+    P.filename = span.Pascard_ast.file;
+    line_start = span.Pascard_ast.start_p.line;
+    col_start = span.Pascard_ast.start_p.col;
+    line_end = span.Pascard_ast.end_p.line;
+    col_end = span.Pascard_ast.end_p.col;
   }
 
 let to_checked_span (span : P.span) : C.span =

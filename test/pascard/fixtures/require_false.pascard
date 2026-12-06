@@ -1,4 +1,0 @@
-# require-false → Require(Bool false) → TIf false / TError "require-false"
-program RequireFalse
-params ctx
-require-false

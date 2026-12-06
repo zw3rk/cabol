@@ -1,14 +1,15 @@
-# purpose_proposing.pascard — locked-surface proposing gate (Plutus V3 Proposing purpose).
+# purpose_proposing.pascard - Plutus V3 Proposing purpose.
 program GovPropose;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+const
+  target: PaymentKeyHash = PaymentKeyHash('70707070707070707070707070707070707070707070707070707070');
 var
   Si: PlutusV3.ProposingScript;
 begin
-  Si :=
-    ctx.ScriptInfo as PlutusV3.ProposingScript;
-  require(ProposalActionIs(ctx.TxInfo, 6));
-  require(ProposalDepositAtLeast(ctx.TxInfo, 1000));
+  Si := ctx.ScriptInfo as PlutusV3.ProposingScript;
+  require(Si.Index >= 0);
+  require(SignedBy(ctx.TxInfo, target));
   accept
 end.

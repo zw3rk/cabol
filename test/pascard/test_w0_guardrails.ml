@@ -200,7 +200,7 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 var
   SpendScript: PlutusV3.SpendingScript;
-function Timely(v: PosixTime; d: PosixTime): Boolean;
+function Timely(v: ValidityRange; d: PosixTime): Boolean;
 begin
   Timely := StartsAtOrAfter(v, d);
 end;

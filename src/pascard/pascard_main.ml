@@ -210,44 +210,27 @@ let cmd_version () =
   print_endline version_string;
   0
 
-(** Syntax-only parse with the locked owner (the same dispatch as
-    check/compile: locked sources parse, every other source refuses with
-    the single located retirement diagnostic). The seam stays private: this
-    executable resolves the [Product_compile] CMI through its local include
-    flag, which installed consumers do not get. *)
+(** Syntax-only parse: prints the declaration summary of the program. *)
 let cmd_parse path =
-  match In_channel.with_open_text path In_channel.input_all with
-  | src -> (
-      match Cabol_pascard.Product_compile.parse_source ~filename:path src with
-      | Error diags ->
-          print_diagnostics diags;
-          1
-      | Ok (Cabol_pascard.Product_compile.Parsed_locked prog) ->
-          let module S = Cabol_pascard.Ep_syntax in
-          Printf.printf "name: %s\n" prog.name.S.text;
-          Printf.printf "params: [%s]\n"
-            (String.concat ", "
-               ((match prog.params with
-                 | Some (n, _) -> [ n.S.text ]
-                 | None -> [])
-                @ List.map
-                    (fun (sp : S.script_param) -> sp.S.sp_name.S.text)
-                    prog.script_params));
-          let kind = function
-            | S.Assign _ | S.Assign_output _ | S.ResultAssign _ -> None
-            | S.Require _ -> Some "require-cardano"
-            | S.If _ -> Some "if"
-            | S.Case _ -> Some "case"
-            | S.Reject _ -> Some "reject"
-            | S.Accept _ -> Some "accept"
-            | S.CallStmt _ -> Some "call"
-          in
-          Printf.printf "body: [%s]\n"
-            (String.concat "; " (List.filter_map kind prog.body));
-          0)
-  | exception Sys_error msg ->
-      prerr_endline msg;
+  match Pascard.parse_file path with
+  | Error d ->
+      print_diagnostics [ d ];
       1
+  | Ok (Cabol_pascard.Pascard_ast.Unit u) ->
+      Printf.printf "unit: %s\n" u.Cabol_pascard.Pascard_ast.u_name.text;
+      Printf.printf "declarations: %d\n"
+        (List.length u.Cabol_pascard.Pascard_ast.u_decls);
+      0
+  | Ok (Cabol_pascard.Pascard_ast.Program p) ->
+      let open Cabol_pascard.Pascard_ast in
+      let count f = List.length (List.filter f p.decls) in
+      Printf.printf "name: %s\n" p.name.text;
+      Printf.printf "uses: [%s]\n"
+        (String.concat ", " (List.map (fun (i : ident) -> i.text) p.uses));
+      Printf.printf "types: %d\n" (count (function D_type _ -> true | _ -> false));
+      Printf.printf "routines: %d\n" (count (function D_routine _ -> true | _ -> false));
+      Printf.printf "statements: %d\n" (List.length p.body);
+      0
 
 (** Compile [path]; write UPLC (stdout or [-o]); optional [.map] sidecar.
     When [~cost_report], emit one [cost_report_json] line on stdout after
@@ -279,7 +262,7 @@ let cmd_compile ?requested_optimization
         | Ok (policy, Some msg) ->
             Cabol_common.Check_policy.report policy;
             let diag =
-              Cabol_pascard.Product_compile.refusal_diagnostic ~filename:path
+              Pascard.refusal_diagnostic ~filename:path
                 policy msg
             in
             (Some (fail_check_diag diag), policy)
@@ -607,7 +590,7 @@ let cmd_compile_public_profile ?requested_optimization
         | Ok (policy, Some msg) ->
             Cabol_common.Check_policy.report policy;
             emit_machine_diagnostic
-              [ Cabol_pascard.Product_compile.refusal_diagnostic
+              [ Pascard.refusal_diagnostic
                   ~filename:profile.source policy msg ];
             (Some 1, policy)
         | Ok (policy, None) ->

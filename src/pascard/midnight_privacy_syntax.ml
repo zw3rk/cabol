@@ -1,4 +1,4 @@
-type span = Ep_syntax.span
+type span = Pascard_ast.span
 
 type pascal_type_name = { type_name : string; type_span : span }
 
@@ -114,8 +114,8 @@ type program = {
 
 type diagnostic = { code : string; message : string; span : span }
 
-let pos0 (pos : Ep_syntax.pos) = { pos with col = max 0 (pos.col - 1) }
-let zero_span (span : Ep_syntax.span) =
+let pos0 (pos : Pascard_ast.pos) = { pos with col = max 0 (pos.col - 1) }
+let zero_span (span : Pascard_ast.span) =
   { span with start_p = pos0 span.start_p; end_p = pos0 span.end_p }
 
 let diagnostic code message span = { code; message; span = zero_span span }
@@ -133,7 +133,7 @@ let suffix_width prefix name =
   else None
 
 let parse ~filename source =
-  match Ep_lex.tokenize ~file:filename source with
+  match Pascard_lex.tokenize ~file:filename source with
   | Error error ->
       Error [ diagnostic "PASCARD-PRIVACY-LEX" error.message error.at ]
   | Ok tokens ->
@@ -146,19 +146,19 @@ let parse ~filename source =
       let fail token message =
         raise
           (Parse_failure
-             (diagnostic "PASCARD-PRIVACY-SYNTAX" message token.Ep_lex.span))
+             (diagnostic "PASCARD-PRIVACY-SYNTAX" message token.Pascard_lex.span))
       in
       let is_word token word =
-        match token.Ep_lex.kind with
-        | Ep_lex.K_ident actual -> String.equal (lower actual) (lower word)
+        match token.Pascard_lex.kind with
+        | Pascard_lex.K_ident actual -> String.equal (lower actual) (lower word)
         | _ -> false
       in
       let expect kind =
         let token = take () in
-        if token.Ep_lex.kind <> kind then
+        if token.Pascard_lex.kind <> kind then
           fail token
             (Printf.sprintf "Expected %s, found %s"
-               (Ep_lex.kind_name kind) (Ep_lex.kind_name token.Ep_lex.kind));
+               (Pascard_lex.kind_name kind) (Pascard_lex.kind_name token.Pascard_lex.kind));
         token
       in
       let expect_word word =
@@ -168,16 +168,16 @@ let parse ~filename source =
       in
       let identifier () =
         let token = take () in
-        match token.Ep_lex.kind with
-        | Ep_lex.K_ident name -> name, token
+        match token.Pascard_lex.kind with
+        | Pascard_lex.K_ident name -> name, token
         | _ -> fail token "Expected an identifier"
       in
       let join first last =
-        let first = zero_span first.Ep_lex.span in
-        let last = zero_span last.Ep_lex.span in
+        let first = zero_span first.Pascard_lex.span in
+        let last = zero_span last.Pascard_lex.span in
         { first with end_p = last.end_p }
       in
-      let join_spans (first : Ep_syntax.span) (last : Ep_syntax.span) =
+      let join_spans (first : Pascard_ast.span) (last : Pascard_ast.span) =
         { first with end_p = last.end_p }
       in
       let expression_span = function
@@ -191,8 +191,8 @@ let parse ~filename source =
       and parse_or () =
         let left = parse_and () in
         let rec loop left =
-          match (current ()).Ep_lex.kind with
-          | Ep_lex.K_or ->
+          match (current ()).Pascard_lex.kind with
+          | Pascard_lex.K_or ->
               ignore (take ());
               let right = parse_and () in
               loop (Or (left, right, join_expr left right))
@@ -202,8 +202,8 @@ let parse ~filename source =
       and parse_and () =
         let left = parse_comparison () in
         let rec loop left =
-          match (current ()).Ep_lex.kind with
-          | Ep_lex.K_and ->
+          match (current ()).Pascard_lex.kind with
+          | Pascard_lex.K_and ->
               ignore (take ());
               let right = parse_comparison () in
               loop (And (left, right, join_expr left right))
@@ -212,64 +212,64 @@ let parse ~filename source =
         loop left
       and parse_comparison () =
         let left = parse_unary () in
-        match (current ()).Ep_lex.kind with
-        | (Ep_lex.K_eq | Ep_lex.K_ne) as op ->
+        match (current ()).Pascard_lex.kind with
+        | (Pascard_lex.K_eq | Pascard_lex.K_ne) as op ->
             ignore (take ());
             let right = parse_unary () in
             let span = join_expr left right in
-            if op = Ep_lex.K_eq then Equal (left, right, span)
+            if op = Pascard_lex.K_eq then Equal (left, right, span)
             else Not_equal (left, right, span)
         | _ -> left
       and parse_unary () =
-        match (current ()).Ep_lex.kind with
-        | Ep_lex.K_not ->
+        match (current ()).Pascard_lex.kind with
+        | Pascard_lex.K_not ->
             let first = take () in
             let operand = parse_unary () in
             Not
               ( operand,
-                join_spans (zero_span first.Ep_lex.span)
+                join_spans (zero_span first.Pascard_lex.span)
                   (expression_span operand) )
         | _ -> parse_primary ()
       and parse_primary () =
         let token = take () in
-        match token.Ep_lex.kind with
-        | Ep_lex.K_ident name when lower name = "true" ->
-            Bool_lit (true, zero_span token.Ep_lex.span)
-        | Ep_lex.K_ident name when lower name = "false" ->
-            Bool_lit (false, zero_span token.Ep_lex.span)
-        | Ep_lex.K_ident name when lower name = "persistenthash" ->
-            let func_span = zero_span token.Ep_lex.span in
-            ignore (expect Ep_lex.K_lparen);
+        match token.Pascard_lex.kind with
+        | Pascard_lex.K_ident name when lower name = "true" ->
+            Bool_lit (true, zero_span token.Pascard_lex.span)
+        | Pascard_lex.K_ident name when lower name = "false" ->
+            Bool_lit (false, zero_span token.Pascard_lex.span)
+        | Pascard_lex.K_ident name when lower name = "persistenthash" ->
+            let func_span = zero_span token.Pascard_lex.span in
+            ignore (expect Pascard_lex.K_lparen);
             let args = parse_call_args () in
-            let closing = expect Ep_lex.K_rparen in
+            let closing = expect Pascard_lex.K_rparen in
             Hash { func_span; args; span = join token closing }
-        | Ep_lex.K_ident name -> (
+        | Pascard_lex.K_ident name -> (
             match suffix_width "zerobytes" name with
             | Some width ->
-                Zero_bytes (width, zero_span token.Ep_lex.span)
+                Zero_bytes (width, zero_span token.Pascard_lex.span)
             | None ->
                 if
                   count () > 0
-                  && (peek 0).Ep_lex.kind = Ep_lex.K_dot
+                  && (peek 0).Pascard_lex.kind = Pascard_lex.K_dot
                 then fail token "Unexpected '.' in expression"
-                else Ref (name, zero_span token.Ep_lex.span))
-        | Ep_lex.K_int value ->
-            Int_lit (value, zero_span token.Ep_lex.span)
-        | Ep_lex.K_string value ->
-            String_lit (value, zero_span token.Ep_lex.span)
-        | Ep_lex.K_lparen ->
+                else Ref (name, zero_span token.Pascard_lex.span))
+        | Pascard_lex.K_int value ->
+            Int_lit (value, zero_span token.Pascard_lex.span)
+        | Pascard_lex.K_string value ->
+            String_lit (value, zero_span token.Pascard_lex.span)
+        | Pascard_lex.K_lparen ->
             let expression = parse_expression () in
-            let closing = expect Ep_lex.K_rparen in
+            let closing = expect Pascard_lex.K_rparen in
             set_expr_span (join token closing) expression
         | _ -> fail token "Expected an expression"
       and parse_call_args () =
-        match (current ()).Ep_lex.kind with
-        | Ep_lex.K_rparen -> []
+        match (current ()).Pascard_lex.kind with
+        | Pascard_lex.K_rparen -> []
         | _ ->
             let first = parse_expression () in
             let rec loop acc =
-              match (current ()).Ep_lex.kind with
-              | Ep_lex.K_comma ->
+              match (current ()).Pascard_lex.kind with
+              | Pascard_lex.K_comma ->
                   ignore (take ());
                   loop (parse_expression () :: acc)
               | _ -> List.rev acc
@@ -293,32 +293,32 @@ let parse ~filename source =
       in
       let parse_type_name () =
         let name, token = identifier () in
-        { type_name = name; type_span = zero_span token.Ep_lex.span }
+        { type_name = name; type_span = zero_span token.Pascard_lex.span }
       in
       let parse_init () =
-        match (current ()).Ep_lex.kind with
-        | Ep_lex.K_assign ->
+        match (current ()).Pascard_lex.kind with
+        | Pascard_lex.K_assign ->
             ignore (take ());
-            if (current ()).Ep_lex.kind = Ep_lex.K_eof then
+            if (current ()).Pascard_lex.kind = Pascard_lex.K_eof then
               fail (current ()) "Expected an initializer after :=";
             let token = take () in
             let init =
-              match token.Ep_lex.kind with
-              | Ep_lex.K_ident name when lower name = "true" ->
-                  Init_bool (true, zero_span token.Ep_lex.span)
-              | Ep_lex.K_ident name when lower name = "false" ->
-                  Init_bool (false, zero_span token.Ep_lex.span)
-              | Ep_lex.K_ident name -> (
+              match token.Pascard_lex.kind with
+              | Pascard_lex.K_ident name when lower name = "true" ->
+                  Init_bool (true, zero_span token.Pascard_lex.span)
+              | Pascard_lex.K_ident name when lower name = "false" ->
+                  Init_bool (false, zero_span token.Pascard_lex.span)
+              | Pascard_lex.K_ident name -> (
                   match suffix_width "zerobytes" name with
                   | Some width ->
-                      Init_zero_bytes (width, zero_span token.Ep_lex.span)
+                      Init_zero_bytes (width, zero_span token.Pascard_lex.span)
                   | None ->
                       fail token
                         "Expected True, False, ZeroBytes<N> or a literal initializer")
-              | Ep_lex.K_string value ->
-                  Init_string (value, zero_span token.Ep_lex.span)
-              | Ep_lex.K_int value ->
-                  Init_int (value, zero_span token.Ep_lex.span)
+              | Pascard_lex.K_string value ->
+                  Init_string (value, zero_span token.Pascard_lex.span)
+              | Pascard_lex.K_int value ->
+                  Init_int (value, zero_span token.Pascard_lex.span)
               | _ ->
                   fail token
                     "Expected True, False, ZeroBytes<N> or a literal initializer"
@@ -327,49 +327,49 @@ let parse ~filename source =
         | _ -> None
       in
       let parse_const () =
-        let first = expect Ep_lex.K_const in
+        let first = expect Pascard_lex.K_const in
         let name, _ = identifier () in
-        ignore (expect Ep_lex.K_eq);
+        ignore (expect Pascard_lex.K_eq);
         let value_token = take () in
         let value =
-          match value_token.Ep_lex.kind with
-          | Ep_lex.K_string text -> text
+          match value_token.Pascard_lex.kind with
+          | Pascard_lex.K_string text -> text
           | _ -> fail value_token "Constant initializers are string literals"
         in
-        let last = expect Ep_lex.K_semi in
+        let last = expect Pascard_lex.K_semi in
         {
           const_name = name;
           const_value = value;
           span = join first last;
-          value_span = zero_span value_token.Ep_lex.span;
+          value_span = zero_span value_token.Pascard_lex.span;
         }
       in
       let parse_typed_decl keyword =
         let first = expect_word keyword in
         let name, _ = identifier () in
-        ignore (expect Ep_lex.K_colon);
+        ignore (expect Pascard_lex.K_colon);
         let value_type = parse_type_name () in
         let initial_value = parse_init () in
-        let last = expect Ep_lex.K_semi in
+        let last = expect Pascard_lex.K_semi in
         name, value_type, initial_value, join first last
       in
       let rec parse_statement () =
-        match (current ()).Ep_lex.kind with
-        | Ep_lex.K_require ->
+        match (current ()).Pascard_lex.kind with
+        | Pascard_lex.K_require ->
             let first = take () in
-            ignore (expect Ep_lex.K_lparen);
+            ignore (expect Pascard_lex.K_lparen);
             let condition = parse_expression () in
-            ignore (expect Ep_lex.K_rparen);
-            let last = expect Ep_lex.K_semi in
+            ignore (expect Pascard_lex.K_rparen);
+            let last = expect Pascard_lex.K_semi in
             Require (condition, join first last)
-        | Ep_lex.K_if ->
+        | Pascard_lex.K_if ->
             let first = take () in
             let condition = parse_expression () in
-            ignore (expect Ep_lex.K_then);
+            ignore (expect Pascard_lex.K_then);
             let then_body, then_block, then_last = parse_arm () in
             let else_body, else_block, else_last =
-              match (current ()).Ep_lex.kind with
-              | Ep_lex.K_else ->
+              match (current ()).Pascard_lex.kind with
+              | Pascard_lex.K_else ->
                   ignore (take ());
                   parse_arm ()
               | _ -> [], false, then_last
@@ -382,7 +382,7 @@ let parse ~filename source =
               else (then_block, then_last)
             in
             let last =
-              if needs_semi then expect Ep_lex.K_semi else last_token
+              if needs_semi then expect Pascard_lex.K_semi else last_token
             in
             If
               {
@@ -391,33 +391,33 @@ let parse ~filename source =
                 else_body;
                 span = join first last;
               }
-        | Ep_lex.K_ident word when lower word = "return" ->
+        | Pascard_lex.K_ident word when lower word = "return" ->
             let first = take () in
-            let unit_token = expect Ep_lex.K_unit in
+            let unit_token = expect Pascard_lex.K_unit in
             let last =
-              match (current ()).Ep_lex.kind with
-              | Ep_lex.K_semi -> take ()
+              match (current ()).Pascard_lex.kind with
+              | Pascard_lex.K_semi -> take ()
               | _ -> unit_token
             in
             Return_unit (join first last)
-        | Ep_lex.K_ident word when lower word = "midnightv1" ->
+        | Pascard_lex.K_ident word when lower word = "midnightv1" ->
             let first = take () in
-            ignore (expect Ep_lex.K_dot);
+            ignore (expect Pascard_lex.K_dot);
             let func_name, _ = identifier () in
-            ignore (expect Ep_lex.K_lparen);
+            ignore (expect Pascard_lex.K_lparen);
             let target, _ = identifier () in
-            ignore (expect Ep_lex.K_comma);
+            ignore (expect Pascard_lex.K_comma);
             let value = parse_expression () in
-            ignore (expect Ep_lex.K_rparen);
+            ignore (expect Pascard_lex.K_rparen);
             let disclosed =
-              match (current ()).Ep_lex.kind with
-              | Ep_lex.K_with ->
+              match (current ()).Pascard_lex.kind with
+              | Pascard_lex.K_with ->
                   ignore (take ());
                   ignore (expect_word "disclosure");
                   true
               | _ -> false
             in
-            let last = expect Ep_lex.K_semi in
+            let last = expect Pascard_lex.K_semi in
             Write
               {
                 func_name;
@@ -426,34 +426,34 @@ let parse ~filename source =
                 disclosed;
                 span = join first last;
               }
-        | Ep_lex.K_ident _ ->
+        | Pascard_lex.K_ident _ ->
             let target, first = identifier () in
-            let target_span = zero_span first.Ep_lex.span in
-            ignore (expect Ep_lex.K_assign);
+            let target_span = zero_span first.Pascard_lex.span in
+            ignore (expect Pascard_lex.K_assign);
             if
               count () > 1
               && is_word (current ()) "midnightv1"
-              && (peek 1).Ep_lex.kind = Ep_lex.K_dot
+              && (peek 1).Pascard_lex.kind = Pascard_lex.K_dot
             then (
               let _module_token = take () in
-              ignore (expect Ep_lex.K_dot);
+              ignore (expect Pascard_lex.K_dot);
               let func_name, func_token = identifier () in
-              ignore (expect Ep_lex.K_lparen);
+              ignore (expect Pascard_lex.K_lparen);
               let args = parse_call_args () in
-              ignore (expect Ep_lex.K_rparen);
-              let last = expect Ep_lex.K_semi in
+              ignore (expect Pascard_lex.K_rparen);
+              let last = expect Pascard_lex.K_semi in
               Fetch
                 {
                   fetch_target = target;
                   target_span;
                   func_name;
-                  func_span = zero_span func_token.Ep_lex.span;
+                  func_span = zero_span func_token.Pascard_lex.span;
                   arg_count = List.length args;
                   span = join first last;
                 })
             else (
               let value = parse_expression () in
-              let last = expect Ep_lex.K_semi in
+              let last = expect Pascard_lex.K_semi in
               Assign
                 {
                   assign_target = target;
@@ -463,18 +463,18 @@ let parse ~filename source =
                 })
         | _ -> fail (current ()) "Unsupported statement in privacy circuit"
       and parse_arm () =
-        match (current ()).Ep_lex.kind with
-        | Ep_lex.K_begin ->
+        match (current ()).Pascard_lex.kind with
+        | Pascard_lex.K_begin ->
             ignore (take ());
             let rec body acc =
-              match (current ()).Ep_lex.kind with
-              | Ep_lex.K_end -> List.rev acc
-              | Ep_lex.K_eof ->
+              match (current ()).Pascard_lex.kind with
+              | Pascard_lex.K_end -> List.rev acc
+              | Pascard_lex.K_eof ->
                   fail (current ()) "Expected 'end' before end of input"
               | _ -> body (parse_statement () :: acc)
             in
             let statements = body [] in
-            let ending = expect Ep_lex.K_end in
+            let ending = expect Pascard_lex.K_end in
             statements, true, ending
         | _ ->
             let statement = parse_statement () in
@@ -489,17 +489,17 @@ let parse ~filename source =
       let parse_circuit () =
         let first = expect_word "circuit" in
         let name, _ = identifier () in
-        ignore (expect Ep_lex.K_semi);
+        ignore (expect Pascard_lex.K_semi);
         let params = ref [] and vars = ref [] in
         let rec declarations () =
-          match (current ()).Ep_lex.kind with
-          | Ep_lex.K_params ->
+          match (current ()).Pascard_lex.kind with
+          | Pascard_lex.K_params ->
               let keyword = take () in
               let name, _ = identifier () in
-              ignore (expect Ep_lex.K_colon);
+              ignore (expect Pascard_lex.K_colon);
               let param_type = parse_type_name () in
               let param_init = parse_init () in
-              let last = expect Ep_lex.K_semi in
+              let last = expect Pascard_lex.K_semi in
               params :=
                 {
                   param_name = name;
@@ -509,13 +509,13 @@ let parse ~filename source =
                 }
                 :: !params;
               declarations ()
-          | Ep_lex.K_var ->
+          | Pascard_lex.K_var ->
               let keyword = take () in
               let name, _ = identifier () in
-              ignore (expect Ep_lex.K_colon);
+              ignore (expect Pascard_lex.K_colon);
               let var_type = parse_type_name () in
               let var_init = parse_init () in
-              let last = expect Ep_lex.K_semi in
+              let last = expect Pascard_lex.K_semi in
               vars :=
                 {
                   var_name = name;
@@ -525,20 +525,20 @@ let parse ~filename source =
                 }
                 :: !vars;
               declarations ()
-          | Ep_lex.K_begin -> ()
+          | Pascard_lex.K_begin -> ()
           | _ -> fail (current ()) "Expected 'params', 'var' or 'begin'"
         in
         declarations ();
-        ignore (expect Ep_lex.K_begin);
+        ignore (expect Pascard_lex.K_begin);
         let rec body acc =
-          match (current ()).Ep_lex.kind with
-          | Ep_lex.K_end -> List.rev acc
-          | Ep_lex.K_eof ->
+          match (current ()).Pascard_lex.kind with
+          | Pascard_lex.K_end -> List.rev acc
+          | Pascard_lex.K_eof ->
               fail (current ()) "Expected 'end' before end of input"
           | _ -> body (parse_statement () :: acc)
         in
         let statements = body [] in
-        let ending = expect Ep_lex.K_end in
+        let ending = expect Pascard_lex.K_end in
         {
           circuit_name = name;
           params = List.rev !params;
@@ -548,23 +548,23 @@ let parse ~filename source =
         }
       in
       try
-        let start = expect Ep_lex.K_program in
+        let start = expect Pascard_lex.K_program in
         let name, _ = identifier () in
-        ignore (expect Ep_lex.K_semi);
+        ignore (expect Pascard_lex.K_semi);
         ignore (expect_word "target");
         let target, target_token = identifier () in
-        let target_span = zero_span target_token.Ep_lex.span in
-        ignore (expect Ep_lex.K_semi);
+        let target_span = zero_span target_token.Pascard_lex.span in
+        ignore (expect Pascard_lex.K_semi);
         let rec many_const acc =
-          match (current ()).Ep_lex.kind with
-          | Ep_lex.K_const -> many_const (parse_const () :: acc)
+          match (current ()).Pascard_lex.kind with
+          | Pascard_lex.K_const -> many_const (parse_const () :: acc)
           | _ -> List.rev acc
         in
         let consts = many_const [] in
         let rec many_keyword acc keyword parse =
           if
-            match (current ()).Ep_lex.kind with
-            | Ep_lex.K_ident word ->
+            match (current ()).Pascard_lex.kind with
+            | Pascard_lex.K_ident word ->
                 String.equal (lower word) keyword
             | _ -> false
           then
@@ -586,18 +586,18 @@ let parse ~filename source =
             (many_keyword [] "witness" (fun () -> parse_typed_decl "witness"))
         in
         let rec many_circuits acc =
-          match (current ()).Ep_lex.kind with
-          | Ep_lex.K_ident word when lower word = "circuit" ->
+          match (current ()).Pascard_lex.kind with
+          | Pascard_lex.K_ident word when lower word = "circuit" ->
               let circuit = parse_circuit () in
               let separator = take () in
-              (match separator.Ep_lex.kind with
-              | Ep_lex.K_semi -> many_circuits (circuit :: acc)
-              | Ep_lex.K_dot ->
-                  ignore (expect Ep_lex.K_eof);
+              (match separator.Pascard_lex.kind with
+              | Pascard_lex.K_semi -> many_circuits (circuit :: acc)
+              | Pascard_lex.K_dot ->
+                  ignore (expect Pascard_lex.K_eof);
                   List.rev (circuit :: acc)
               | _ ->
                   fail separator "Expected ';' or '.' after circuit end")
-          | Ep_lex.K_eof ->
+          | Pascard_lex.K_eof ->
               if acc = [] then fail (current ()) "Expected at least one circuit"
               else fail (current ()) "Expected 'circuit'"
           | _ -> fail (current ()) "Expected 'circuit'"
@@ -645,12 +645,12 @@ type dispatch_token =
 let claims_source ~filename ~source =
   let is_ident kind word =
     match kind with
-    | Ep_lex.K_ident actual -> String.equal (lower actual) (lower word)
+    | Pascard_lex.K_ident actual -> String.equal (lower actual) (lower word)
     | _ -> false
   in
   let is_bytes_ident kind =
     match kind with
-    | Ep_lex.K_ident name -> (
+    | Pascard_lex.K_ident name -> (
         match suffix_width "bytes" name with
         | Some width when width > 0 -> true
         | _ -> false)
@@ -672,7 +672,7 @@ let claims_source ~filename ~source =
     let tokens = Array.of_list tokens in
     let count = Array.length tokens in
     let kind index =
-      if index >= 0 && index < count then Some tokens.(index).Ep_lex.kind
+      if index >= 0 && index < count then Some tokens.(index).Pascard_lex.kind
       else None
     in
     let at_ident index word =
@@ -682,7 +682,7 @@ let claims_source ~filename ~source =
     in
     let at_any_ident index =
       match kind index with
-      | Some (Ep_lex.K_ident _) -> true
+      | Some (Pascard_lex.K_ident _) -> true
       | _ -> false
     in
     (* [circuit <name> ;]: a real circuit header, not a bare mention. *)
@@ -691,7 +691,7 @@ let claims_source ~filename ~source =
       for index = 0 to count - 3 do
         if
           at_ident index "circuit" && at_any_ident (index + 1)
-          && kind (index + 2) = Some Ep_lex.K_semi
+          && kind (index + 2) = Some Pascard_lex.K_semi
         then found := true
       done;
       !found
@@ -707,8 +707,8 @@ let claims_source ~filename ~source =
         if
           at_ident index "witness"
           && at_any_ident (index + 1)
-          && kind (index + 2) = Some Ep_lex.K_colon
-          && (index = 0 || kind (index - 1) = Some Ep_lex.K_semi)
+          && kind (index + 2) = Some Pascard_lex.K_colon
+          && (index = 0 || kind (index - 1) = Some Pascard_lex.K_semi)
         then found := true
       done;
       !found
@@ -720,7 +720,7 @@ let claims_source ~filename ~source =
       for index = 0 to count - 4 do
         if
           at_ident index "ledger" && at_any_ident (index + 1)
-          && kind (index + 2) = Some Ep_lex.K_colon
+          && kind (index + 2) = Some Pascard_lex.K_colon
           && (match kind (index + 3) with
              | Some found -> is_bytes_ident found
              | None -> false)
@@ -737,9 +737,9 @@ let claims_source ~filename ~source =
       for index = 0 to count - 4 do
         if
           at_ident index "midnightv1"
-          && kind (index + 1) = Some Ep_lex.K_dot
+          && kind (index + 1) = Some Pascard_lex.K_dot
           && at_any_ident (index + 2)
-          && kind (index + 3) = Some Ep_lex.K_lparen
+          && kind (index + 3) = Some Pascard_lex.K_lparen
         then found := true
       done;
       !found
@@ -925,6 +925,6 @@ let claims_source ~filename ~source =
     has_circuit_header && has_midnight_call
     && (has_witness_decl || has_byte_ledger)
   in
-  match Ep_lex.tokenize ~file:filename source with
+  match Pascard_lex.tokenize ~file:filename source with
   | Ok tokens -> privacy_grammar tokens
   | Error _ -> fallback_grammar source

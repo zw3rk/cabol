@@ -1,5 +1,478 @@
-(** PasCard facade — locked Ep surface: parse/check/compile, smoke, residuals, cost. *)
+(* PasCard facade — parse, check and compile through the single lowering
+   path:
 
-module Residual_sc = Residual_sc
-module Route_capability = Route_capability
-include Product_compile
+     source → Pascard_parse → Pascard_lower (Pascard_check elaboration)
+            → Cabol_backend.Cardano_ir.program
+            → Cardano_ir_lower.compile → UPLC + Source Map v3.
+
+   There is no second route: no closed-world recognizers, no per-contract
+   fragment builders. Script parameters (SUB-PARAM-1) are typed
+   [Cardano_ir.program.script_params]; a deployment sidecar values them. *)
+
+open Cabol_backend
+
+let language_id = "pascard"
+let language_version = "0.2.0-open-world"
+
+(** Minimal always-accept CPS via [Cps_builder] (smoke path). *)
+let smoke_program () : Cabol_cps.Cps_ast.program =
+  Cps_builder.c00_accept ~name:"PasCard-smoke" ()
+
+let make_input ?(purpose = Some Cabol_kernel.Script_context.Spending)
+    (program : Cabol_cps.Cps_ast.program) : Backend_input.t =
+  {
+    program;
+    source_files = [];
+    field_strategy = No_fields;
+    language_id;
+    language_version;
+    purpose;
+    source_map_locs = None;
+  }
+
+let default_spending_view () : Cabol_kernel.Spending.spending_view =
+  match
+    Cabol_kernel.Spending.of_purpose Cabol_kernel.Script_context.Spending
+  with
+  | Ok view -> view
+  | Error _ -> failwith "Pascard.default_spending_view: of_purpose Spending failed"
+
+let default_config () : Backend_config.t =
+  {
+    (Backend_config.default ()) with
+    language_id;
+    language_version;
+    compiler_version = "pascard-dev";
+    deterministic_seed = "pascard-smoke";
+    emit_source_map = true;
+  }
+
+let compile_smoke_with ?requested_optimization ?config () :
+    Compile.compile_outcome =
+  let config = Option.value config ~default:(default_config ()) in
+  Compile.compile_from_cps ?requested_optimization config
+    (make_input (smoke_program ()))
+
+let compile_smoke ?config () = compile_smoke_with ?config ()
+
+(* -------------------------------------------------------------------- *)
+(* Check policy                                                         *)
+(* -------------------------------------------------------------------- *)
+
+let switch_diagnostic (err : Pascard_lex.error) =
+  Diagnostic.error ~code:err.Pascard_lex.code ~message:err.Pascard_lex.message
+    ~origin:Diagnostic.Parser ~language_id
+    ~primary:(Pascard_ast.to_loc err.Pascard_lex.at) ()
+
+(** Source/command-line check classes: the open-world route implements none
+    of the legacy opt-out classes, so any class that is off is a located
+    refusal (a silently ignored opt-out would be a lie). *)
+let refusal_diagnostic ~filename policy message =
+  let open Cabol_common.Check_policy in
+  let primary =
+    match
+      List.find_map
+        (fun (_, origin) ->
+          match origin with
+          | Source directive ->
+              Some
+                {
+                  Diagnostic.filename = directive.file;
+                  line_start = directive.line;
+                  line_end = directive.line;
+                  col_start = directive.column + 1;
+                  col_end = directive.column + 2;
+                }
+          | Command_line -> None)
+        policy.suppressed
+    with
+    | Some primary -> primary
+    | None ->
+        { Diagnostic.filename; line_start = 1; line_end = 1; col_start = 1; col_end = 2 }
+  in
+  Diagnostic.error ~code:"PASC-CHECK-ROUTE" ~message ~origin:Diagnostic.Lowering
+    ~language_id ~primary ()
+
+let resolve_check_policy ~filename src cli =
+  match Pascard_lex.compiler_switches ~file:filename src with
+  | Error lex -> Error (switch_diagnostic lex)
+  | Ok source ->
+      let policy = Cabol_common.Check_policy.merge ~cli ~source in
+      Ok (policy, Cabol_common.Check_policy.refusal ~route:"cardano-ir" policy)
+
+(* -------------------------------------------------------------------- *)
+(* Compile                                                              *)
+(* -------------------------------------------------------------------- *)
+
+let failed diags : Compile.compile_outcome =
+  { Compile.artifacts = None; diagnostics = diags }
+
+(** Parse and lower to the shared IR. *)
+let lower_source ~filename ?check_lengths src :
+    (Cardano_ir.program, Diagnostic.t) result =
+  match Pascard_parse.parse ~filename src with
+  | Error d -> Error d
+  | Ok comp ->
+      Pascard_lower.lower_program ~filename ?check_policy:check_lengths comp
+
+(** Expected sidecar shapes from the declared script parameter types. *)
+let param_expectations (params : (string * Cardano_ir.ty) list) :
+    Apply_params.param_expect list =
+  List.map
+    (fun (name, t) ->
+      let shape, label =
+        match t with
+        | Cardano_ir.THash28 ->
+            (Apply_params.Bytes_data (Some 28), "is declared PaymentKeyHash (28 bytes)")
+        | THash32 ->
+            (Apply_params.Bytes_data (Some 32), "is declared TxId (32 bytes)")
+        | TInt | TPosixTime -> (Apply_params.Integer_data, "is declared Integer")
+        | TBytes | TAssetName -> (Apply_params.Bytes_data None, "is declared Bytes")
+        | _ -> (Apply_params.Any_data, "")
+      in
+      { Apply_params.pe_name = name; pe_shape = shape; pe_label = label })
+    params
+
+(** Bind the deployment sidecar against the declared parameters. *)
+let bind_sidecar (prog : Cardano_ir.program)
+    (params_sidecar : (string * string) option) :
+    ((string * Cabol_uplc.Uplc_ast.data) list option, Diagnostic.t list) result =
+  match params_sidecar with
+  | None -> Ok None
+  | Some (path, text) -> (
+      let declared = List.map fst prog.Cardano_ir.script_params in
+      match Apply_params.parse_and_bind ~declared ~path ~text with
+      | Error ds -> Error ds
+      | Ok bound -> (
+          match
+            Apply_params.check_types ~sidecar:(path, text)
+              ~expect:(param_expectations prog.Cardano_ir.script_params)
+              bound
+          with
+          | [] ->
+              Ok
+                (Some
+                   (List.filter_map
+                      (fun (p : Backend_config.script_param) ->
+                        Option.map
+                          (fun d -> (p.Backend_config.sp_name, d))
+                          p.Backend_config.sp_data)
+                      bound))
+          | ds -> Error ds))
+
+let compile_source_with ?requested_optimization ?config ?purpose:_
+    ?params_sidecar ?check_policy ?(filename = "<input>") ?output_file:_
+    ?debug_labels ?check_lengths (src : string) : Compile.compile_outcome =
+  let policy_error =
+    match check_policy with
+    | Some policy -> (
+        match Cabol_common.Check_policy.refusal ~route:"cardano-ir" policy with
+        | None -> None
+        | Some message -> Some (refusal_diagnostic ~filename policy message))
+    | None -> (
+        match
+          resolve_check_policy ~filename src Cabol_common.Check_policy.empty_cli
+        with
+        | Error diag -> Some diag
+        | Ok (policy, Some message) ->
+            Cabol_common.Check_policy.report policy;
+            Some (refusal_diagnostic ~filename policy message)
+        | Ok (policy, None) ->
+            Cabol_common.Check_policy.report policy;
+            None)
+  in
+  match policy_error with
+  | Some d -> failed [ d ]
+  | None -> (
+      match lower_source ~filename ?check_lengths src with
+      | Error d -> failed [ d ]
+      | Ok prog -> (
+          match bind_sidecar prog params_sidecar with
+          | Error ds -> failed ds
+          | Ok params -> (
+              let cfg = Option.value config ~default:(default_config ()) in
+              match
+                Cardano_ir_lower.compile ?requested_optimization ?params ?debug_labels cfg prog
+              with
+              | Error ds -> failed ds
+              | Ok out -> out)))
+
+let compile_source ?config ?purpose ?params_sidecar ?check_policy ?filename src =
+  compile_source_with ?config ?purpose ?params_sidecar ?check_policy ?filename src
+
+(** Parse + lower + validate; no backend compile and no artifacts. *)
+let check_source ?(filename = "<input>") (src : string) : Diagnostic.t list =
+  match lower_source ~filename src with
+  | Error d -> [ d ]
+  | Ok prog -> (
+      match Cardano_ir.validate prog with
+      | Error ds -> ds
+      | Ok () -> Option.to_list (Cardano_ir.unconditional_accept_warning prog))
+
+let read_source path =
+  try Ok (In_channel.with_open_bin path In_channel.input_all)
+  with Sys_error msg -> Error msg
+
+let io_failure path msg =
+  Diagnostic.error ~code:"PASC-IO" ~message:msg
+    ~primary:{ Diagnostic.filename = path; line_start = 1; line_end = 1; col_start = 1; col_end = 2 }
+    ~origin:Diagnostic.Parser ~language_id ()
+
+let check_file (path : string) : Diagnostic.t list =
+  match read_source path with
+  | Error msg -> [ io_failure path msg ]
+  | Ok src -> check_source ~filename:path src
+
+let compile_file_with ?requested_optimization ?config ?purpose ?output_file
+    ?params_sidecar ?check_policy path : Compile.compile_outcome =
+  match read_source path with
+  | Error msg -> failed [ io_failure path msg ]
+  | Ok src ->
+      compile_source_with ?requested_optimization ?config ?purpose ?output_file
+        ?params_sidecar ?check_policy ~filename:path src
+
+let compile_file ?config ?purpose ?output_file ?params_sidecar ?check_policy path =
+  compile_file_with ?config ?purpose ?output_file ?params_sidecar ?check_policy path
+
+(** Syntax-only parse (the [pascard parse] command). *)
+let parse_file (path : string) :
+    (Pascard_ast.compilation, Diagnostic.t) result =
+  match read_source path with
+  | Error msg -> Error (io_failure path msg)
+  | Ok src -> Pascard_parse.parse ~filename:path src
+
+let json_escape (s : string) : string =
+  let buf = Buffer.create (String.length s + 8) in
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string buf "\\\""
+      | '\\' -> Buffer.add_string buf "\\\\"
+      | '\n' -> Buffer.add_string buf "\\n"
+      | '\r' -> Buffer.add_string buf "\\r"
+      | '\t' -> Buffer.add_string buf "\\t"
+      | c when Char.code c < 0x20 ->
+          Buffer.add_string buf (Printf.sprintf "\\u%04x" (Char.code c))
+      | c -> Buffer.add_char buf c)
+    s;
+  Buffer.contents buf
+
+(** W11 / PASC-5: ledger-era execution cost via [pluc --costs-stdout].
+
+    Writes the program's UPLC text to a temp file and runs
+    [pluc --costs-stdout] with an applied argument. Scalar residuals force
+    under [(con unit ())]; ScriptContext validators need a [con data …]
+    fixture (same spelling as [Flagship_envelope.pluc_data_argument]). When
+    pluc is absent or neither argument yields a cost line, returns [None] —
+    callers then fall back to the honest non-ledger text-size unit.
+
+    M25: the invocation runs through the bounded [Flagship_process] runner
+    (wall-clock timeout, live output policing, captured stderr, terminate +
+    reap) instead of an unbounded [Sys.command] shell redirect that
+    discarded stderr, and the cost line is parsed by the shared strict
+    backend grammar ([Pluc_process.cost_line_of_output]) instead of a
+    PasCard-private copy. The OX-I03 contract is preserved: measured units
+    are accepted only on a clean, non-timed-out exit 0; a nonzero pluc that
+    still prints a cost line must not become [pluc-exunits]. *)
+let pluc_costs (uplc_text : string) : (int * int) option =
+  (* Same bounded budget as [Measurement_tools] (raised from 5.0 on
+     2026-08-17 for parallel-load flakiness). *)
+  let timeout_seconds = 20.0 in
+  let run_cost_attempt arg =
+    let input_path = ref None in
+    let cleanup () =
+      Option.iter
+        (fun path -> try Sys.remove path with Sys_error _ -> ())
+        !input_path
+    in
+    Fun.protect ~finally:cleanup (fun () ->
+        try
+          input_path := Some (Filename.temp_file "pascard_cost_" ".uplc");
+          Option.iter
+            (fun path -> try Unix.chmod path 0o600 with Unix.Unix_error _ -> ())
+            !input_path;
+          match !input_path with
+          | None -> None
+          | Some input_path -> (
+              Out_channel.with_open_bin input_path (fun channel ->
+                  Out_channel.output_string channel uplc_text);
+              let result =
+                Flagship_process.run ~timeout_seconds ~command:"pluc"
+                  (Array.of_list
+                     ("pluc"
+                     :: Pluc_process.argv_costs_stdout ~arg ~input:input_path))
+              in
+              match result.status with
+              | Flagship_process.Process_exited 0
+                when not result.timed_out -> (
+                  match result.stdout with
+                  | Error _ -> None
+                  | Ok stdout -> (
+                      match
+                        Measurement_tools.parse_cost_line (Bytes.to_string stdout)
+                      with
+                      | Some cost -> Some cost
+                      | None -> None))
+              | _ -> None)
+        with Sys_error _ -> None)
+  in
+  match run_cost_attempt "(con unit ())" with
+  | Some _ as ok -> ok
+  | None ->
+      (* ScriptContext validators reject [unit]; apply a C01-shaped
+         ScriptContext Data constant so pluc still emits exunits.
+         FAM-2 (user decision 2026-11-03): v2 key-hash slots carry
+         28-byte keys, so the probe carries the family frozen ben
+         credential, not the retired "ben" teaching atom, to match
+         current v2 programs. *)
+      let probe_keyhash =
+        match
+          Residual_line_dsl.decode_hex
+            "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
+        with
+        | Some bytes -> Bytes.to_string bytes
+        | None -> "ben"
+      in
+      let data =
+        Cabol_kernel.Sc_fixture.to_script_context_data
+          ~signatories:[ probe_keyhash ] ~validity_lower:1000
+          ~output_addrs:[ (probe_keyhash, 40) ]
+          (Cabol_kernel.Sc_fixture.c01_accept_fixture ())
+      in
+      let printed =
+        Format.asprintf "(con data %a)" Cabol_uplc.Uplc_pp.pp_data data
+      in
+      let replace_all ~needle ~replacement text =
+        let n = String.length needle in
+        let buf = Buffer.create (String.length text) in
+        let rec loop i =
+          if i >= String.length text then Buffer.contents buf
+          else if
+            i + n <= String.length text
+            && String.sub text i n = needle
+          then (
+            Buffer.add_string buf replacement;
+            loop (i + n))
+          else (
+            Buffer.add_char buf text.[i];
+            loop (i + 1))
+        in
+        loop 0
+      in
+      let arg =
+        List.fold_left
+          (fun text (lower, upper) ->
+            replace_all ~needle:lower ~replacement:upper text)
+          printed
+          [
+            ("(constr ", "(Constr ");
+            ("(map ", "(Map ");
+            ("(list ", "(List ");
+            ("(i ", "(I ");
+            ("(b ", "(B ");
+          ]
+      in
+      run_cost_attempt arg
+
+(** PASC-5 cost report from a compile outcome.
+
+    Reports UPLC / source-map **character lengths** and build fingerprint, and
+    — when [pluc] is on PATH — appends ledger-era execution units
+    ([{"cpu":N,"mem":M,"unit":"pluc-exunits"}]) measured by
+    [pluc --costs-stdout]. When pluc is absent or the program fails to
+    evaluate, the report stays honest with
+    [{"unit":"text-chars-not-ledger"}] and the character counts (no fake
+    budget). Always returns a compact JSON object; [ok] is false when
+    [artifacts = None]. *)
+let cost_report_json (out : Compile.compile_outcome) : string =
+  let diag_n = List.length out.diagnostics in
+  let has_err = Diagnostic.has_error out.diagnostics in
+  match out.artifacts with
+  | None ->
+      Printf.sprintf
+        {|{"ok":false,"language_id":"%s","language_version":"%s","uplc_chars":0,"uplc_compact_chars":0,"source_map_chars":0,"has_source_map":false,"build_fingerprint":null,"diagnostic_count":%d,"has_error":%s,"unit":"text-chars-not-ledger"}|}
+        language_id language_version diag_n
+        (if has_err then "true" else "false")
+  | Some arts ->
+      let compact_n =
+        match arts.uplc_compact_text with
+        | None -> 0
+        | Some t -> String.length t
+      in
+      let map_n, has_map =
+        match arts.source_map_v3 with
+        | None -> (0, false)
+        | Some t -> (String.length t, true)
+      in
+      (match pluc_costs arts.uplc_text with
+       | Some (cpu, mem) ->
+           Printf.sprintf
+             {|{"ok":true,"language_id":"%s","language_version":"%s","uplc_chars":%d,"uplc_compact_chars":%d,"source_map_chars":%d,"has_source_map":%s,"build_fingerprint":"%s","diagnostic_count":%d,"has_error":%s,"cpu":%d,"mem":%d,"unit":"pluc-exunits"}|}
+             language_id language_version
+             (String.length arts.uplc_text)
+             compact_n map_n
+             (if has_map then "true" else "false")
+             (json_escape arts.build_fingerprint)
+             diag_n
+             (if has_err then "true" else "false")
+             cpu mem
+       | None ->
+           Printf.sprintf
+             {|{"ok":true,"language_id":"%s","language_version":"%s","uplc_chars":%d,"uplc_compact_chars":%d,"source_map_chars":%d,"has_source_map":%s,"build_fingerprint":"%s","diagnostic_count":%d,"has_error":%s,"unit":"text-chars-not-ledger"}|}
+             language_id language_version
+             (String.length arts.uplc_text)
+             compact_n map_n
+             (if has_map then "true" else "false")
+             (json_escape arts.build_fingerprint)
+             diag_n
+             (if has_err then "true" else "false"))
+
+(** Flat-encode UPLC text via [pluc] (same approach as [cabol.ml] blueprint).
+    Returns [Error] when pluc is missing or conversion fails.
+
+    M25: routed through the bounded [Measurement_tools] runner — the raw
+    [Sys.command] shell redirect (no timeout, discarded stderr, duplicated
+    temp-file plumbing) is gone; timeout, live output policing and stderr
+    capture come from the shared harness instead. Accept/refuse behavior is
+    unchanged: only a clean exit 0 with nonempty flat output is [Ok]. *)
+let pluc_flat_encode (uplc_text : string) : (bytes, string) result =
+  Measurement_tools.flat_encode uplc_text
+
+(** PASC-5 CIP-57-shaped blueprint with **real** double-CBOR [compiledCode]
+    when [pluc] is available; otherwise reports failure (no silent empty
+    compiledCode). [pascardStub] is [false] when hex is present. *)
+let blueprint_stub_json ~(title : string) (out : Compile.compile_outcome) :
+    string option =
+  match out.artifacts with
+  | None -> None
+  | Some arts ->
+      let uplc_chars = String.length arts.uplc_text in
+      let compiled_code, is_stub, note =
+        match pluc_flat_encode arts.uplc_text with
+        | Ok flat ->
+            let hex = Cabol_common.Cip57.double_cbor_wrap_hex flat in
+            (hex, false, "double-CBOR hex via pluc flat encode")
+        | Error msg ->
+            ("", true, "compiledCode unavailable: " ^ msg)
+      in
+      let body =
+        Printf.sprintf
+          {|{"preamble":{"title":"%s","description":"PasCard CIP-57 blueprint (%s)","version":"%s","plutusVersion":"v3","license":"Apache-2.0","language":"%s"},"validators":[{"title":"%s","compiledCode":"%s","compiledCodeNote":"%s","sourceMapPresent":%s,"uplcTextChars":%d}],"definitions":{},"pascardStub":%s,"buildFingerprint":"%s"}|}
+          (json_escape title) (json_escape note) language_version language_id
+          (json_escape title) (json_escape compiled_code) (json_escape note)
+          (match arts.source_map_v3 with
+          | Some _ -> "true"
+          | None -> "false")
+          uplc_chars
+          (if is_stub then "true" else "false")
+          (json_escape arts.build_fingerprint)
+      in
+      Some body
+
+(** W11: alias for [blueprint_stub_json]. Same implementation; the
+    [pascardStub] flag is [false] when [pluc] produces a real
+    [compiledCode]. Exposed so callers can use the non-stub spelling now that
+    pluc ledger costs and flat-encode are wired. *)
+let blueprint_json ~(title : string) (out : Compile.compile_outcome) :
+    string option =
+  blueprint_stub_json ~title out

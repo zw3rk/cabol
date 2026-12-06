@@ -1,4 +1,4 @@
-type span = Ep_syntax.span
+type span = Pascard_ast.span
 
 type expression =
   | Boolean of bool * span

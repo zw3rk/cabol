@@ -1,5 +1,0 @@
-# Always-accept spending validator (metadata stamp only)
-program AlwaysAccept
-purpose spending
-params ctx
-accept
