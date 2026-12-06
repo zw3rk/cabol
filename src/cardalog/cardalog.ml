@@ -1,31 +1,32 @@
-(** CardaLog facade — smoke vertical path + ground fact store + RelCore
-    + Surface (the W8…W11 line-oriented policy/explain surface that the W14
-    [cardalog] CLI drives). *)
+module D = Cabol_backend.Diagnostic
+module IR = Cabol_backend.Cardano_ir
 
-module Facts = Facts
-module RelCore = Relcore
-module Residual_sc = Residual_sc
-module Family_ports = Family_ports
-module Surface = Surface
-module Syntax = Syntax
-module Nongoal = Nongoal
-module Checked = Checked
-module Fact_catalog = Fact_catalog
-module Planner = Planner
-module Cardano_relations = Cardano_relations
-module Reference_executor = Reference_executor
-module Reference_types = Reference_types
-module Bounded_auth_plan = Bounded_auth_plan
-module Bounded_auth_cps = Bounded_auth_cps
-module Fc03_fixture_plan = Fc03_fixture_plan
-module Fc03_fixture_cps = Fc03_fixture_cps
-module Fc01_live_plan = Fc01_live_plan
-module Fc01_live_cps = Fc01_live_cps
-module Fc05_cancel_plan = Fc05_cancel_plan
-module Fc05_cancel_cps = Fc05_cancel_cps
-module Fc05_claim_plan = Fc05_claim_plan
-module Fc05_claim_cps = Fc05_claim_cps
-module Fc05_dispatch_plan = Fc05_dispatch_plan
-module Fc05_dispatch_cps = Fc05_dispatch_cps
-module Tooling = Cardalog_tooling
-include Smoke
+let language_id = "cardalog"
+let language_version = "0.2.0"
+
+let ir_of_source ?check_policy ~filename source =
+  match Cardalog_parse.parse ~filename source with
+  | Error d -> Error [ d ]
+  | Ok program -> (
+      match Cardalog_check.analyze program with
+      | Error ds -> Error ds
+      | Ok an -> (
+          match Cardalog_lower.to_program ?check_policy an with
+          | Error ds -> Error ds
+          | Ok prog -> Ok (an, prog)))
+
+let declared_params (an : Cardalog_check.analysis) =
+  List.map fst an.Cardalog_check.script_params
+
+let compile_source ?requested_optimization ?params ?check_policy ?debug_labels
+    ~filename source =
+  match ir_of_source ?check_policy ~filename source with
+  | Error ds -> Error ds
+  | Ok (_, prog) ->
+      let cfg =
+        { (Cabol_backend.Backend_config.default ()) with
+          language_id;
+          language_version }
+      in
+      Cabol_backend.Cardano_ir_lower.compile ?requested_optimization ?params
+        ?debug_labels cfg prog

@@ -1,0 +1,9 @@
+% FC07 — gift: accept iff the beneficiary named in the datum signed.
+:- module(fc07_gift_simple, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data gift/1 = [gift(pkh) -> constr(0)].
+
+spend(script_context(Tx, _, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, gift(Beneficiary)),
+    tx_signed_by(Tx, Beneficiary).

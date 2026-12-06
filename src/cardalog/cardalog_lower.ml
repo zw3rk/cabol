@@ -1,0 +1,864 @@
+module IR = Cabol_backend.Cardano_ir
+module D = Cabol_backend.Diagnostic
+module A = Cardalog_ast
+module C = Cardalog_check
+module SC = Cabol_kernel.Script_context
+
+type bnd = Val of string * IR.ty | Handle of C.handle
+type env = (string * bnd) list
+
+(* Result position of a conjunction: committed ([Req], the result type),
+   a boolean test ([Bool]) or a fold step ([Fold acc]). *)
+type mode = Req of IR.ty | Bool | Fold of string
+
+exception Lower_error of D.t
+
+let lerr ?(code = "CLOG-E3199") (loc : D.loc) msg =
+  raise
+    (Lower_error
+       (D.error ~code ~message:msg ~primary:loc ~origin:D.Lowering
+          ~language_id:"cardalog" ()))
+
+type st = {
+  an : C.analysis;
+  mutable fns : IR.fn_decl list;  (** Reverse generation order. *)
+  memo : (string, string) Hashtbl.t;
+  mutable n : int;
+}
+
+type cx = { st : st; cid : int }
+
+let fresh st prefix =
+  st.n <- st.n + 1;
+  Printf.sprintf "%s%d" prefix st.n
+
+let irname v = "u_" ^ v
+
+(* ------------------------------------------------------------------ *)
+(* Expression builders.                                                 *)
+(* ------------------------------------------------------------------ *)
+
+let eint n loc = IR.EInt (Z.of_int n, loc)
+let ebool b loc = IR.EBool (b, loc)
+let evar n loc = IR.EVar (n, loc)
+let binop op a b loc = IR.EBinop (op, a, b, loc)
+
+let ty_unit = IR.TUnit
+
+let fail_expr mode loc =
+  match mode with
+  | Req ty when ty = IR.TUnit -> IR.ERequire (ebool false loc, loc)
+  | Req ty -> IR.EReject (ty, "cardalog: no clause applies", loc)
+  | Bool -> ebool false loc
+  | Fold acc -> evar acc loc
+
+let test_then cx mode t loc rest =
+  match mode with
+  | Req _ -> IR.ELet (fresh cx.st "k", ty_unit, IR.ERequire (t, loc), rest (), loc)
+  | Bool -> IR.EIf (t, rest (), ebool false loc, loc)
+  | Fold acc -> IR.EIf (t, rest (), evar acc loc, loc)
+
+let with_var st value ty f =
+  match value with
+  | IR.EVar (n, _) -> f n
+  | _ ->
+      let n = fresh st "m" in
+      IR.ELet (n, ty, value, f n, IR.span_of_expr value)
+
+(* ------------------------------------------------------------------ *)
+(* Terms.                                                               *)
+(* ------------------------------------------------------------------ *)
+
+let find_ctor cx name = List.assoc_opt name cx.st.an.C.schema
+
+let var_rty cx v =
+  match Hashtbl.find_opt cx.st.an.C.clause_vars cx.cid with
+  | Some tbl -> Hashtbl.find_opt tbl v
+  | None -> None
+
+let all_bound env (t : A.term) =
+  List.for_all
+    (fun v -> v <> "_" && match List.assoc_opt v env with Some (Val _) -> true | _ -> false)
+    (A.term_vars [] t)
+
+let is_const_functor f = List.mem f [ "pkh"; "policy_id"; "script_hash"; "asset_name"; "tx_id"; "bytes" ]
+
+let const_bytes (t : A.term) f hex =
+  match C.bytes_constant f hex with
+  | Ok (ty, b) -> (ty, b)
+  | Error m -> lerr ~code:"CLOG-E3003" t.A.tloc m
+
+(* Exact IR types never auto-convert (a 28-byte literal is [TBytes], a key
+   field is [THash28]): cross a type boundary through [Data] — the decode
+   enforces the target's strict length at run time. *)
+let coerce e have want loc =
+  if IR.equal_ty have want then e
+  else IR.EUnop (IR.DecodeData want, IR.EUnop (IR.EncodeData have, e, loc), loc)
+
+let rec build cx env (t : A.term) : IR.expr =
+  let loc = t.A.tloc in
+  match t.A.t with
+  | A.Int z -> IR.EInt (z, loc)
+  | A.Str s -> IR.EBytes (Bytes.of_string s, loc)
+  | A.Var v -> (
+      match List.assoc_opt v env with
+      | Some (Val (n, _)) -> evar n loc
+      | _ -> lerr loc (Printf.sprintf "variable %s has no value at this point" v))
+  | A.Cmp (f, [ { A.t = A.Atom hex; _ } ]) when is_const_functor f ->
+      let _, b = const_bytes t f hex in
+      IR.EBytes (b, loc)
+  | A.Atom a | A.Cmp (a, _) -> (
+      let args = match t.A.t with A.Cmp (_, xs) -> xs | _ -> [] in
+      match find_ctor cx a with
+      | None -> lerr loc (Printf.sprintf "unknown functor %s" a)
+      | Some c -> (
+          let es =
+            List.map2
+              (fun a ft -> coerce (build cx env a) (term_ty cx env a) ft loc)
+              args c.C.c_fields
+          in
+          match c.C.c_ty with
+          | IR.TRecord _ -> IR.EMakeRecord (c.C.c_ty, es, loc)
+          | _ -> IR.EMakeVariant (c.C.c_ty, c.C.c_tag, es, loc)))
+  | A.List _ -> lerr loc "list terms cannot be built"
+
+and term_ty cx env (t : A.term) : IR.ty =
+  match t.A.t with
+  | A.Int _ -> IR.TInt
+  | A.Str _ -> IR.TBytes
+  | A.Var v -> (
+      match List.assoc_opt v env with
+      | Some (Val (_, ty)) -> ty
+      | _ -> (
+          match var_rty cx v with
+          | Some r -> ( try C.resolve r with Failure _ -> IR.TOpaqueData)
+          | None -> IR.TOpaqueData))
+  | A.Cmp (f, [ { A.t = A.Atom hex; _ } ]) when is_const_functor f ->
+      (* The literal's length/class was validated; its IR type is TBytes. *)
+      ignore (const_bytes t f hex);
+      IR.TBytes
+  | A.Atom a | A.Cmp (a, _) -> (
+      match find_ctor cx a with Some c -> c.C.c_ty | None -> IR.TOpaqueData)
+  | A.List _ -> IR.TOpaqueData
+
+
+let rec arith cx env (t : A.term) : IR.expr =
+  let loc = t.A.tloc in
+  match t.A.t with
+  | A.Int z -> IR.EInt (z, loc)
+  | A.Var _ -> build cx env t
+  | A.Cmp ("-", [ a ]) -> IR.EUnop (IR.Neg, arith cx env a, loc)
+  | A.Cmp (op, [ a; b ]) ->
+      let o =
+        match op with
+        | "+" -> IR.Add | "-" -> IR.Sub | "*" -> IR.Mul | "//" -> IR.Quot
+        | "div" -> IR.Div | "mod" -> IR.Mod | _ -> IR.Rem
+      in
+      binop o (arith cx env a) (arith cx env b) loc
+  | _ -> lerr loc "not an arithmetic expression"
+
+(* ------------------------------------------------------------------ *)
+(* Pattern matching.                                                    *)
+(* ------------------------------------------------------------------ *)
+
+(* Match [value] (of type [vty]) against [pat], extending [env] for the
+   success continuation [k]. A bound variable or a ground term is an
+   equality test; an unbound variable binds; a constructor destructures. *)
+let rec match_pat cx env ~fail value vty (pat : A.term) (k : env -> IR.expr) :
+    IR.expr =
+  let loc = pat.A.tloc in
+  let test () =
+    IR.EIf (binop IR.Eq value (build cx env pat) loc, k env, fail (), loc)
+  in
+  match pat.A.t with
+  | A.Var "_" -> k env
+  | A.Var v -> (
+      match List.assoc_opt v env with
+      | Some (Val _) -> test ()
+      | Some (Handle _) -> lerr loc (Printf.sprintf "%s is a context handle, not a value" v)
+      | None ->
+          IR.ELet (irname v, vty, value, k ((v, Val (irname v, vty)) :: env), loc))
+  | A.Int _ | A.Str _ -> test ()
+  | A.Cmp (f, [ { A.t = A.Atom _; _ } ]) when is_const_functor f -> test ()
+  | A.Atom a | A.Cmp (a, _) -> (
+      if all_bound env pat then test ()
+      else
+        let args = match pat.A.t with A.Cmp (_, xs) -> xs | _ -> [] in
+        match find_ctor cx a with
+        | None -> lerr loc (Printf.sprintf "unknown functor %s" a)
+        | Some c ->
+            with_var cx.st value vty (fun vn ->
+                match c.C.c_ty with
+                | IR.TRecord r ->
+                    let items =
+                      List.mapi
+                        (fun i (a, (_, ft)) -> (IR.EProject (evar vn loc, i, loc), ft, a))
+                        (List.combine args r.fields)
+                    in
+                    chain_pats cx env ~fail items k
+                | IR.TVariant v ->
+                    let arms =
+                      List.map
+                        (fun (arm : IR.variant_arm) ->
+                          let binders =
+                            List.map (fun (_, ft) -> (fresh cx.st "m", ft)) arm.IR.arm_fields
+                          in
+                          let body =
+                            if arm.IR.arm_tag = c.C.c_tag then
+                              chain_pats cx env ~fail
+                                (List.map2 (fun (bn, ft) a -> (evar bn loc, ft, a)) binders args)
+                                k
+                            else fail ()
+                          in
+                          { IR.arm_tag = arm.IR.arm_tag; binders; arm_body = body })
+                        v.arms
+                    in
+                    IR.EMatchVariant (evar vn loc, arms, loc)
+                | _ -> lerr loc "constructor over a non-data type"))
+  | A.List _ -> lerr loc "list patterns are not admitted"
+
+and chain_pats cx env ~fail items k =
+  match items with
+  | [] -> k env
+  | (value, ty, pat) :: rest ->
+      match_pat cx env ~fail value ty pat (fun env' -> chain_pats cx env' ~fail rest k)
+
+(* ------------------------------------------------------------------ *)
+(* Helper functions.                                                    *)
+(* ------------------------------------------------------------------ *)
+
+let handle_of cx (t : C.rty) =
+  ignore cx;
+  match C.repr t with C.H h -> Some h | _ -> None
+
+let slot_params cx (p : C.pred) =
+  (* In-mode, non-handle parameters, in order. *)
+  List.filter_map
+    (fun i ->
+      if p.C.p_modes.(i) <> C.In then None
+      else
+        match handle_of cx p.C.p_params.(i) with
+        | Some C.H_tx -> None
+        | Some _ ->
+            lerr (snd (List.hd p.C.p_clauses)).A.cloc
+              (Printf.sprintf
+                 "%s/%d: a raw datum / redeemer / output reference cannot be passed to a \
+                  predicate; decode it first"
+                 p.C.p_name p.C.p_arity)
+        | None -> Some i)
+    (List.init p.C.p_arity Fun.id)
+
+let head_args (c : A.clause) = match c.A.head.A.t with A.Cmp (_, a) -> a | _ -> []
+
+let pred_ty cx (p : C.pred) i =
+  ignore cx;
+  C.resolve p.C.p_params.(i)
+
+let out_index (p : C.pred) =
+  let r = ref None in
+  Array.iteri (fun i m -> if m = C.Out then r := Some i) p.C.p_modes;
+  !r
+
+let rec lower_goals cx env mode (goals : A.goal list) (final : env -> IR.expr) :
+    IR.expr =
+  match goals with
+  | [] -> final env
+  | g :: rest -> lower_goal cx env mode g rest final
+
+and bool_conj cx env goals =
+  lower_goals cx env Bool goals (fun _ -> ebool true (loc_of_goals goals))
+
+and loc_of_goals = function
+  | g :: _ -> g.A.gloc
+  | [] ->
+      { D.filename = "<cardalog>"; line_start = 1; line_end = 1; col_start = 0; col_end = 0 }
+
+and lower_goal cx env mode (goal : A.goal) rest final : IR.expr =
+  let loc = goal.A.gloc in
+  let k env' = lower_goals cx env' mode rest final in
+  let fail () = fail_expr mode loc in
+  match goal.A.g with
+  | A.True -> k env
+  | A.Unify (a, b) -> (
+      let ba = all_bound env a and bb = all_bound env b in
+      match (ba, bb) with
+      | true, true ->
+          test_then cx mode (binop IR.Eq (build cx env a) (build cx env b) loc) loc (fun () -> k env)
+      | true, false -> match_pat cx env ~fail (build cx env a) (term_ty cx env a) b k
+      | false, true -> match_pat cx env ~fail (build cx env b) (term_ty cx env b) a k
+      | false, false -> lerr ~code:"CLOG-E3103" loc "both sides of = are unbound")
+  | A.Is (x, e) ->
+      match_pat cx env ~fail (arith cx env e) IR.TInt x k
+  | A.Compare (op, a, b) ->
+      let o =
+        match op with
+        | A.Ge -> IR.Gte | A.Le -> IR.Lte | A.Gt -> IR.Gt | A.Lt -> IR.Lt
+        | A.Num_eq -> IR.Eq | A.Num_ne -> IR.Neq
+      in
+      test_then cx mode (binop o (arith cx env a) (arith cx env b) loc) loc (fun () -> k env)
+  | A.Not gs ->
+      test_then cx mode (IR.EUnop (IR.Not, bool_conj cx env gs, loc)) loc (fun () -> k env)
+  | A.Or (a, b) ->
+      test_then cx mode (binop IR.Or (bool_conj cx env a) (bool_conj cx env b) loc) loc
+        (fun () -> k env)
+  | A.Aggregate (kind, v, gs, r) -> (
+      match fuse_unique cx env mode goal rest with
+      | Some e -> e
+      | None ->
+          let agg = lower_aggregate cx env kind v gs loc in
+          match_pat cx env ~fail agg IR.TInt r k)
+  | A.Call (name, args) -> (
+      match C.find_pred cx.st.an name (List.length args) with
+      | Some p -> lower_user_call cx env mode goal p args k
+      | None -> lower_builtin cx env mode goal name args rest final k)
+
+(* ---- aggregates and generators ------------------------------------ *)
+
+and gen_items cx env (g : A.goal) =
+  (* (collection, element type, per-argument items). *)
+  match g.A.g with
+  | A.Call (name, args) -> (
+      let loc = g.A.gloc in
+      match (name, args) with
+      | "tx_output", [ _; i; o ] ->
+          Some (IR.TxOutputs, IR.TOpaqueData, fun idx el -> [ (idx, IR.TInt, i); (el, IR.TOpaqueData, o) ])
+      | "tx_signer", [ _; i; kk ] ->
+          Some (IR.TxSignatories, IR.TBytes, fun idx el -> [ (idx, IR.TInt, i); (el, IR.TBytes, kk) ])
+      | "tx_withdrawal", [ _; i; cred; lov ] ->
+          Some
+            ( IR.TxWithdrawals,
+              IR.TTuple [ IR.TOpaqueData; IR.TInt ],
+              fun idx el ->
+                [
+                  (idx, IR.TInt, i);
+                  (IR.EProject (el, 0, loc), IR.TOpaqueData, cred);
+                  (IR.EProject (el, 1, loc), IR.TInt, lov);
+                ] )
+      | "tx_input", [ _; i; id; ix ] ->
+          let ref_ty =
+            IR.TRecord { name = "TxOutRef"; constr_tag = 0; arity = IR.Exact_arity;
+                         fields = [ ("id", IR.THash32); ("ix", IR.TInt) ] }
+          in
+          let in_ty =
+            IR.TRecord { name = "TxInInfo"; constr_tag = 0; arity = IR.Exact_arity;
+                         fields = [ ("ref", ref_ty); ("out", IR.TOpaqueData) ] }
+          in
+          Some
+            ( IR.TxInputs, IR.TOpaqueData,
+              fun idx el ->
+                let r = IR.EProject (IR.EUnop (IR.DecodeData in_ty, el, loc), 0, loc) in
+                [ (idx, IR.TInt, i);
+                  (IR.EProject (r, 0, loc), IR.THash32, id);
+                  (IR.EProject (r, 1, loc), IR.TInt, ix) ] )
+      | "tx_mint", [ _; i; pol; tok; qty ] ->
+          let mint_ty =
+            IR.TRecord { name = "MintEntry"; constr_tag = 0; arity = IR.Exact_arity;
+                         fields = [ ("policy", IR.THash28); ("token", IR.TAssetName);
+                                    ("qty", IR.TInt) ] }
+          in
+          Some
+            ( IR.TxMintFlattened, IR.TOpaqueData,
+              fun idx el ->
+                let m = IR.EUnop (IR.DecodeData mint_ty, el, loc) in
+                [ (idx, IR.TInt, i);
+                  (IR.EProject (m, 0, loc), IR.THash28, pol);
+                  (IR.EProject (m, 1, loc), IR.TAssetName, tok);
+                  (IR.EProject (m, 2, loc), IR.TInt, qty) ] )
+      | _ -> ignore (cx, env); None)
+  | _ -> None
+
+and lower_aggregate cx env kind v gs loc =
+  match gs with
+  | gen :: rest_goals -> (
+      match gen_items cx env gen with
+      | None -> lerr ~code:"CLOG-E3120" loc "an aggregate goal must start with a ledger generator"
+      | Some (coll, elem_ty, items) ->
+          let acc = fresh cx.st "acc" and el = fresh cx.st "el" and ix = fresh cx.st "ix" in
+          let body =
+            chain_pats cx env
+              ~fail:(fun () -> evar acc loc)
+              (items (evar ix loc) (evar el loc))
+              (fun env' ->
+                lower_goals cx env' (Fold acc) rest_goals (fun env'' ->
+                    let delta =
+                      match kind with
+                      | A.Sum_all -> build cx env'' v
+                      | A.Count_all -> eint 1 loc
+                    in
+                    binop IR.Add (evar acc loc) delta loc))
+          in
+          ignore elem_ty;
+          IR.EFold
+            ( {
+                IR.fold_coll = coll;
+                fold_acc_ty = IR.TInt;
+                fold_acc_init = eint 0 loc;
+                fold_acc = acc;
+                fold_elem = el;
+                fold_index = ix;
+                fold_pred = None;
+                fold_body = body;
+              },
+              loc ))
+  | [] -> lerr ~code:"CLOG-E3120" loc "empty aggregate goal"
+
+(* [count_all(_, (Gen, F...), 1)] directly followed by the same selection
+   as an existential, committed: one [EFindUnique]. *)
+and fuse_unique cx env mode (goal : A.goal) rest =
+  match (mode, goal.A.g, rest) with
+  | ( Req rty,
+      A.Aggregate (A.Count_all, _, (g1 :: filters), { A.t = A.Int one; _ }),
+      g2 :: after )
+    when Z.equal one Z.one -> (
+      let n = List.length filters in
+      let map = ref [] in
+      let rec eq_term (a : A.term) (b : A.term) =
+        match (a.A.t, b.A.t) with
+        | A.Var "_", A.Var "_" -> true
+        | A.Var x, A.Var y -> (
+            if List.mem_assoc x env then x = y
+            else
+              match List.assoc_opt x !map with
+              | Some y' -> y' = y
+              | None ->
+                  if List.mem_assoc y env then false
+                  else (
+                    map := (x, y) :: !map;
+                    true))
+        | A.Int x, A.Int y -> Z.equal x y
+        | A.Str x, A.Str y -> x = y
+        | A.Atom x, A.Atom y -> x = y
+        | A.Cmp (f, xs), A.Cmp (g, ys) ->
+            f = g && List.length xs = List.length ys && List.for_all2 eq_term xs ys
+        | _ -> false
+      in
+      let eq_goal (a : A.goal) (b : A.goal) =
+        match (a.A.g, b.A.g) with
+        | A.Call (f, xs), A.Call (g, ys) ->
+            f = g && List.length xs = List.length ys && List.for_all2 eq_term xs ys
+        | _ -> false
+      in
+      let pure env_g (g : A.goal) =
+        match g.A.g with
+        | A.Call (nm, args) -> (
+            match (C.find_pred cx.st.an nm (List.length args), C.builtin nm (List.length args)) with
+            | None, Some _ ->
+                List.for_all
+                  (fun v -> v = "_" || List.mem_assoc v env_g)
+                  (List.fold_left A.term_vars [] args)
+            | _ -> false)
+        | _ -> false
+      in
+      match (gen_items cx env g1, gen_items cx env g2) with
+      | Some _, Some (coll, elem_ty, items)
+        when eq_goal g1 g2 && List.length after >= n
+             && (let pre = List.filteri (fun i _ -> i < n) after in
+                 List.for_all2 eq_goal filters pre) -> (
+          let pre = List.filteri (fun i _ -> i < n) after in
+          let body_goals = List.filteri (fun i _ -> i >= n) after in
+          let loc = goal.A.gloc in
+          let el = fresh cx.st "el" and ix = fresh cx.st "ix" in
+          (* The generator's own bindings (index, element) extend [env];
+             the filters must be pure tests over them. *)
+          let ok_env = ref None in
+          ignore
+            (chain_pats cx env ~fail:(fun () -> ebool false loc)
+               (items (evar ix loc) (evar el loc))
+               (fun env' ->
+                 ok_env := Some env';
+                 ebool true loc));
+          match !ok_env with
+          | Some env' when List.for_all (pure env') pre ->
+              let pred =
+                chain_pats cx env ~fail:(fun () -> ebool false loc)
+                  (items (evar ix loc) (evar el loc))
+                  (fun env'' -> bool_conj cx env'' pre)
+              in
+              let body =
+                chain_pats cx env ~fail:(fun () -> fail_expr mode loc)
+                  (items (evar ix loc) (evar el loc))
+                  (fun env'' ->
+                    lower_goals cx env'' mode body_goals (fun _ -> final_unit rty loc))
+              in
+              ignore elem_ty;
+              Some
+                (IR.EFindUnique
+                   ( {
+                       IR.find_coll = coll;
+                       find_elem = el;
+                       find_index = ix;
+                       find_pred = pred;
+                       find_ty = rty;
+                       find_body = body;
+                     },
+                     loc ))
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+and final_unit rty loc =
+  if rty = IR.TUnit then IR.EUnit loc else IR.EReject (rty, "cardalog: no result", loc)
+
+(* ---- user predicates ----------------------------------------------- *)
+
+and call_args cx env (p : C.pred) (args : A.term list) =
+  List.map
+    (fun i ->
+      let a = List.nth args i in
+      coerce (build cx env a) (term_ty cx env a) (pred_ty cx p i) a.A.tloc)
+    (slot_params cx p)
+
+and lower_user_call cx env mode (goal : A.goal) (p : C.pred) args k =
+  let loc = goal.A.gloc in
+  match out_index p with
+  | Some oi ->
+      let fn = func_fn cx.st p in
+      let call = IR.ECall (fn, call_args cx env p args, loc) in
+      match_pat cx env ~fail:(fun () -> fail_expr mode loc) call (pred_ty cx p oi)
+        (List.nth args oi) k
+  | None -> (
+      match (mode, p.C.p_exclusive) with
+      | Req _, Some _ ->
+          let e = inline_pred cx env p args loc in
+          IR.ELet (fresh cx.st "k", ty_unit, e, k env, loc)
+      | _ ->
+          let fn = bool_fn cx.st p in
+          test_then cx mode (IR.ECall (fn, call_args cx env p args, loc)) loc (fun () -> k env))
+
+(* Clause head: bind handles, match In patterns against [values]. *)
+and head_chain cx (p : C.pred) (c : A.clause) ~values ~skip ~fail k =
+  let args = head_args c in
+  let env0 =
+    List.concat
+      (List.mapi
+         (fun i (a : A.term) ->
+           match (handle_of cx p.C.p_params.(i), a.A.t) with
+           | Some h, A.Var v when v <> "_" -> [ (v, Handle h) ]
+           | _ -> [])
+         args)
+  in
+  let items =
+    List.filter_map
+      (fun i ->
+        if i = skip || p.C.p_modes.(i) <> C.In then None
+        else
+          match List.assoc_opt i values with
+          | Some (value, ty) -> Some (value, ty, List.nth args i)
+          | None -> None)
+      (List.init p.C.p_arity Fun.id)
+  in
+  chain_pats cx env0 ~fail items k
+
+and clauses_expr cx (p : C.pred) ~values mode ~(clause_final : cx -> A.clause -> env -> IR.expr) =
+  let loc = (snd (List.hd p.C.p_clauses)).A.cloc in
+  let fail () = fail_expr mode loc in
+  match p.C.p_clauses with
+  | [ (cid, c) ] ->
+      let cx' = { cx with cid } in
+      head_chain cx' p c ~values ~skip:(-1) ~fail (fun env ->
+          lower_goals cx' env mode c.A.body (clause_final cx' c))
+  | clauses -> (
+      match p.C.p_exclusive with
+      | Some j when j >= 0 ->
+          let value_j, ty_j = List.assoc j values in
+          with_var cx.st value_j ty_j (fun vn ->
+              let varms =
+                match ty_j with
+                | IR.TVariant { arms; _ } -> arms
+                | _ -> lerr loc "internal: exclusive parameter is not a variant"
+              in
+              let arm_for (arm : IR.variant_arm) =
+                let binders = List.map (fun (_, ft) -> (fresh cx.st "m", ft)) arm.IR.arm_fields in
+                let clause =
+                  List.find_opt
+                    (fun (_, (c : A.clause)) ->
+                      match (List.nth (head_args c) j).A.t with
+                      | A.Atom a | A.Cmp (a, _) -> (
+                          match find_ctor cx a with
+                          | Some ct -> ct.C.c_tag = arm.IR.arm_tag
+                          | None -> false)
+                      | _ -> false)
+                    clauses
+                in
+                let body =
+                  match clause with
+                  | None -> fail ()
+                  | Some (cid, c) ->
+                      let cx' = { cx with cid } in
+                      let sub =
+                        match (List.nth (head_args c) j).A.t with
+                        | A.Cmp (_, xs) -> xs
+                        | _ -> []
+                      in
+                      let values' = List.filter (fun (i, _) -> i <> j) values in
+                      head_chain cx' p c ~values:values' ~skip:j ~fail (fun env ->
+                          chain_pats cx' env ~fail
+                            (List.map2 (fun (bn, ft) a -> (evar bn loc, ft, a)) binders sub)
+                            (fun env' ->
+                              lower_goals cx' env' mode c.A.body (clause_final cx' c)))
+                in
+                { IR.arm_tag = arm.IR.arm_tag; binders; arm_body = body }
+              in
+              IR.EMatchVariant (evar vn loc, List.map arm_for varms, loc))
+      | _ -> lerr loc "internal: clauses are not exclusive")
+
+and inline_pred cx env (p : C.pred) args loc =
+  ignore loc;
+  let slots = slot_params cx p in
+  let loc0 = (snd (List.hd p.C.p_clauses)).A.cloc in
+  (* Bind each argument value once, then dispatch. *)
+  let rec bind_args acc = function
+    | [] ->
+        let values = List.rev acc in
+        clauses_expr cx p
+          ~values:(List.map (fun (i, n, ty) -> (i, (evar n loc0, ty))) values)
+          (Req ty_unit)
+          ~clause_final:(fun _ c _ -> IR.EUnit c.A.cloc)
+    | i :: rest ->
+        let a = List.nth args i in
+        let ty = term_ty cx env a in
+        let e = build cx env a in
+        with_var cx.st e ty (fun n -> bind_args ((i, n, ty) :: acc) rest)
+  in
+  bind_args [] slots
+
+and register_fn st name ~params ~ret ~body ~span =
+  st.fns <-
+    { IR.fn_name = name; fn_params = params; fn_return = ret; fn_body = body; fn_span = span }
+    :: st.fns
+
+and fn_params_values cx (p : C.pred) =
+  let slots = slot_params cx p in
+  let params = List.map (fun i -> (Printf.sprintf "a%d" i, pred_ty cx p i)) slots in
+  let values =
+    List.map (fun i -> (i, (evar (Printf.sprintf "a%d" i) (snd (List.hd p.C.p_clauses)).A.cloc, pred_ty cx p i))) slots
+  in
+  (params, values)
+
+and bool_fn st (p : C.pred) =
+  let key = Printf.sprintf "bool:%s/%d" p.C.p_name p.C.p_arity in
+  match Hashtbl.find_opt st.memo key with
+  | Some n -> n
+  | None ->
+      let name = Printf.sprintf "t_%s_%d" p.C.p_name p.C.p_arity in
+      Hashtbl.add st.memo key name;
+      let cx0 = { st; cid = fst (List.hd p.C.p_clauses) } in
+      let params, values = fn_params_values cx0 p in
+      let loc = (snd (List.hd p.C.p_clauses)).A.cloc in
+      let clause_expr (cid, (c : A.clause)) =
+        let cx' = { st; cid } in
+        head_chain cx' p c ~values ~skip:(-1)
+          ~fail:(fun () -> ebool false c.A.cloc)
+          (fun env -> bool_conj cx' env c.A.body |> fun e ->
+             if c.A.body = [] then ebool true c.A.cloc else e)
+      in
+      let body =
+        match List.map clause_expr p.C.p_clauses with
+        | [] -> ebool false loc
+        | e :: es -> List.fold_left (fun acc e -> binop IR.Or acc e loc) e es
+      in
+      register_fn st name ~params ~ret:IR.TBool ~body ~span:loc;
+      name
+
+and func_fn st (p : C.pred) =
+  let key = Printf.sprintf "func:%s/%d" p.C.p_name p.C.p_arity in
+  match Hashtbl.find_opt st.memo key with
+  | Some n -> n
+  | None ->
+      let name = Printf.sprintf "f_%s_%d" p.C.p_name p.C.p_arity in
+      Hashtbl.add st.memo key name;
+      let cx0 = { st; cid = fst (List.hd p.C.p_clauses) } in
+      let params, values = fn_params_values cx0 p in
+      let oi = Option.get (out_index p) in
+      let ret = pred_ty cx0 p oi in
+      let loc = (snd (List.hd p.C.p_clauses)).A.cloc in
+      let body =
+        clauses_expr cx0 p ~values (Req ret) ~clause_final:(fun cx' c env ->
+            build cx' env (List.nth (head_args c) oi))
+      in
+      register_fn st name ~params ~ret ~body ~span:loc;
+      name
+
+(* ---- ledger vocabulary --------------------------------------------- *)
+
+and signed_by_fn st ty =
+  let tag =
+    match ty with
+    | IR.THash28 -> "h28" | IR.THash32 -> "h32" | IR.TAssetName -> "asset"
+    | _ -> "bytes"
+  in
+  let key = "signed_by:" ^ tag in
+  match Hashtbl.find_opt st.memo key with
+  | Some n -> n
+  | None ->
+      let name = "signed_by_" ^ tag in
+      Hashtbl.add st.memo key name;
+      let loc = { D.filename = "<cardalog>"; line_start = 1; line_end = 1; col_start = 0; col_end = 0 } in
+      let body =
+        IR.EFold
+          ( { IR.fold_coll = IR.TxSignatories; fold_acc_ty = IR.TBool;
+              fold_acc_init = ebool false loc; fold_acc = "f"; fold_elem = "sg";
+              fold_index = "j"; fold_pred = None;
+              fold_body = binop IR.Or (evar "f" loc) (binop IR.Eq (evar "sg" loc) (evar "who" loc) loc) loc },
+            loc )
+      in
+      register_fn st name
+        ~params:[ ("who", (match ty with IR.THash28 | IR.THash32 | IR.TAssetName -> ty | _ -> IR.TBytes)) ]
+        ~ret:IR.TBool ~body ~span:loc;
+      name
+
+and handle_arg env (a : A.term) =
+  match a.A.t with
+  | A.Var v -> (
+      match List.assoc_opt v env with
+      | Some (Handle h) -> h
+      | _ -> lerr a.A.tloc (Printf.sprintf "%s is not a context handle" v))
+  | _ -> lerr a.A.tloc "expected a context handle variable"
+
+and lower_builtin cx env mode (goal : A.goal) name args rest final k =
+  let loc = goal.A.gloc in
+  let fail () = fail_expr mode loc in
+  let nth i = List.nth args i in
+  let test e = test_then cx mode e loc (fun () -> k env) in
+  let bind i value ty = match_pat cx env ~fail value ty (nth i) k in
+  let out_arg i = build cx env (nth i) in
+  match name with
+  | "tx_signed_by" ->
+      let who = out_arg 1 in
+      let ty = term_ty cx env (nth 1) in
+      test (IR.ECall (signed_by_fn cx.st ty, [ who ], loc))
+  | "validity_ends_before" -> test (IR.EFence (IR.EndsBefore, out_arg 1, loc))
+  | "validity_ends_at_or_before" -> test (IR.EFence (IR.EndsAtOrBefore, out_arg 1, loc))
+  | "validity_starts_at_or_after" -> test (IR.EFence (IR.StartsAtOrAfter, out_arg 1, loc))
+  | "validity_starts_after" -> test (IR.EFence (IR.StartsAfter, out_arg 1, loc))
+  | "out_has_inline_datum" -> test (IR.ETxOutProj (IR.OutHasInlineDatum, out_arg 0, loc))
+  | "out_lovelace" -> bind 1 (IR.ETxOutProj (IR.OutLovelace, out_arg 0, loc)) IR.TInt
+  | "out_asset" ->
+      bind 3
+        (IR.ETxOutProj (IR.OutAsset { policy = out_arg 1; token = out_arg 2 }, out_arg 0, loc))
+        IR.TInt
+  | "out_pkh" ->
+      if all_bound env (nth 1) then
+        test (IR.ETxOutProj (IR.OutPaysPkh (out_arg 1), out_arg 0, loc))
+      else bind 1 (IR.ETxOutProj (IR.OutPaymentPkh, out_arg 0, loc)) IR.TBytes
+  | "out_script_hash" ->
+      if all_bound env (nth 1) then
+        test (IR.ETxOutProj (IR.OutPaysScript (out_arg 1), out_arg 0, loc))
+      else bind 1 (IR.ETxOutProj (IR.OutScriptHash, out_arg 0, loc)) IR.THash28
+  | "out_inline_datum" ->
+      bind 1 (IR.ETxOutProj (IR.OutInlineDatum, out_arg 0, loc)) IR.TOpaqueData
+  | "out_address" ->
+      bind 1 (IR.ETxOutProj (IR.OutAddressData, out_arg 0, loc)) IR.TOpaqueData
+  | "own_script_hash" ->
+      ignore (handle_arg env (nth 1));
+      bind 2 (IR.EOwnScriptHash loc) IR.THash28
+  | "decode_data" ->
+      let pat = nth 1 in
+      let ty = term_ty cx env pat in
+      let raw = nth 0 in
+      let value =
+        match List.assoc_opt (match raw.A.t with A.Var v -> v | _ -> "") env with
+        | Some (Handle C.H_raw_datum) -> IR.EDatum (ty, loc)
+        | Some (Handle C.H_raw_redeemer) -> IR.ERedeemer (ty, loc)
+        | Some (Val _) -> IR.EUnop (IR.DecodeData ty, build cx env raw, loc)
+        | _ -> lerr raw.A.tloc "decode_data/2 needs a raw datum, redeemer or opaque data value"
+      in
+      match_pat cx env ~fail value ty pat k
+  | "sha2_256" -> bind 1 (IR.EUnop (IR.Sha2_256, out_arg 0, loc)) IR.TBytes
+  | "tx_output" | "tx_signer" | "tx_withdrawal" | "tx_input" | "tx_mint" ->
+      lower_existential cx env mode goal rest final
+  | _ -> (
+      (* Script parameter. *)
+      match List.assoc_opt name cx.st.an.C.script_params with
+      | Some ty -> match_pat cx env ~fail (evar name loc) ty (nth 0) k
+      | None -> lerr loc (Printf.sprintf "no lowering for %s/%d" name (List.length args)))
+
+and lower_existential cx env mode (goal : A.goal) rest final =
+  let loc = goal.A.gloc in
+  match gen_items cx env goal with
+  | None -> lerr loc "not a generator"
+  | Some (coll, _, items) -> (
+      let el = fresh cx.st "el" and ix = fresh cx.st "ix" and acc = fresh cx.st "ex" in
+      let inner =
+        chain_pats cx env
+          ~fail:(fun () -> ebool false loc)
+          (items (evar ix loc) (evar el loc))
+          (fun env' -> bool_conj cx env' rest)
+      in
+      let fold =
+        IR.EFold
+          ( { IR.fold_coll = coll; fold_acc_ty = IR.TBool; fold_acc_init = ebool false loc;
+              fold_acc = acc; fold_elem = el; fold_index = ix; fold_pred = None;
+              fold_body = binop IR.Or (evar acc loc) inner loc },
+            loc )
+      in
+      match mode with
+      | Bool -> fold
+      | Req rty ->
+          IR.ELet (fresh cx.st "k", ty_unit, IR.ERequire (fold, loc), final_unit rty loc, loc)
+      | Fold _ -> lerr loc "a generator cannot be nested inside an aggregate goal")
+  |> fun e ->
+  ignore final;
+  e
+
+(* ------------------------------------------------------------------ *)
+(* Program.                                                             *)
+(* ------------------------------------------------------------------ *)
+
+let to_program ?(check_policy = IR.Strict_lengths) (an : C.analysis) =
+  let st = { an; fns = []; memo = Hashtbl.create 16; n = 0 } in
+  try
+    let e = an.C.entry in
+    let p = e.C.e_pred in
+    let cid, clause = List.hd p.C.p_clauses in
+    let cx = { st; cid } in
+    let loc = clause.A.cloc in
+    let env0 =
+      List.concat
+        [
+          (match e.C.e_tx with Some v -> [ (v, Handle C.H_tx) ] | None -> []);
+          (match e.C.e_redeemer with Some v -> [ (v, Handle C.H_raw_redeemer) ] | None -> []);
+          (match e.C.e_own_ref with Some v -> [ (v, Handle C.H_own_ref) ] | None -> []);
+          (match e.C.e_raw_datum with Some v -> [ (v, Handle C.H_raw_datum) ] | None -> []);
+        ]
+    in
+    let wrap_subject body =
+      match e.C.e_subject with
+      | None -> body
+      | Some (v, ty) ->
+          let value =
+            match ty with
+            | IR.TOpaqueData -> IR.EScriptSubject loc
+            | _ -> IR.EUnop (IR.DecodeData ty, IR.EScriptSubject loc, loc)
+          in
+          let env = (v, Val (irname v, ty)) :: env0 in
+          ignore env;
+          IR.ELet (irname v, ty, value, body, loc)
+    in
+    let env1 =
+      match e.C.e_subject with
+      | Some (v, ty) -> (v, Val (irname v, ty)) :: env0
+      | None -> env0
+    in
+    let body =
+      wrap_subject
+        (lower_goals cx env1 (Req ty_unit) clause.A.body (fun _ -> IR.EUnit loc))
+    in
+    let prog =
+      {
+        IR.prog_name = an.C.module_name;
+        purpose = Some e.C.e_purpose;
+        script_params = an.C.script_params;
+        check_policy;
+        source_path = an.C.program.A.source_path;
+        fns = List.rev st.fns;
+        body;
+      }
+    in
+    Ok prog
+  with
+  | Lower_error d -> Error [ d ]
+  | Failure m ->
+      Error
+        [ D.error ~code:"CLOG-E3199" ~message:("internal lowering failure: " ^ m)
+            ~origin:D.Lowering ~language_id:"cardalog" () ]

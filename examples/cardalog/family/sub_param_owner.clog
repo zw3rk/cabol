@@ -1,0 +1,11 @@
+% SUB-PARAM-1 — the owner key is a deployment value. It arrives only from
+% the sidecar (`--params`), never from source: the compiled script takes it
+% as a leading binder and the applied instance is the deployable artifact.
+:- module(sub_param_owner, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- param(owner, pkh).
+
+spend(script_context(Tx, _, spending_script(_, _))) :-
+    owner(Owner),
+    tx_signed_by(Tx, Owner).

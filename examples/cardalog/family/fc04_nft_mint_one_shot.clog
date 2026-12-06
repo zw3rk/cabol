@@ -1,0 +1,12 @@
+% FC04 — one-shot NFT mint. The authority output reference (tx id 0x11..11,
+% index 0) is spent exactly once, and the current policy mints exactly one
+% token name with quantity one. Other policies' entries are ignored.
+:- module(fc04_nft_mint_one_shot, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+mint(script_context(Tx, _, minting_script(Policy))) :-
+    count_all(I, (tx_input(Tx, I, TxId, Index),
+                  TxId = tx_id('1111111111111111111111111111111111111111111111111111111111111111'),
+                  Index =:= 0), 1),
+    count_all(J, (tx_mint(Tx, J, Pol, _, _), Pol = Policy), 1),
+    sum_all(Q, (tx_mint(Tx, _, Pol, _, Q), Pol = Policy), 1).

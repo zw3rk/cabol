@@ -1,1 +1,0 @@
-:- constructor(tx_out_ref, 99, extra_ref(integer)).

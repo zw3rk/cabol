@@ -1,1 +1,0 @@
-:- constructor(htlc_datum, 0, htlc_datum(bytes, integer, payment_key_hash)).

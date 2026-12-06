@@ -1,3 +1,0 @@
-:- constructor(ping_pong_state, 0, ping_pong_state_pinged).
-:- constructor(ping_pong_state, 1, ping_pong_state_ponged).
-:- constructor(ping_pong_state, 2, ping_pong_state_stopped).

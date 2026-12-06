@@ -1,2 +1,0 @@
-:- scalar(payment_key_hash, bytes(28)).
-:- constructor(claim_datum, 0, claim_datum(payment_key_hash, integer)).

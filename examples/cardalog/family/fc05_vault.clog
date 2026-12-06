@@ -1,0 +1,25 @@
+% FC05 — vault claim / cancel. Claim: the beneficiary signed, the validity
+% starts at or after the deadline, and the outputs paying the beneficiary
+% total at least the minimum. Every output counts: two byte-identical
+% outputs both count. Cancel: the custodian signed.
+:- module(fc05_vault, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data vault/3 = [vault(pkh, posix_time, integer) -> constr(0)].
+:- data vault_action/0 = [claim -> constr(0), cancel -> constr(1)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    allowed(Tx, Datum, Action).
+
+allowed(Tx, vault(_, Deadline, Minimum), claim) :-
+    tx_signed_by(Tx, pkh('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b')),
+    validity_starts_at_or_after(Tx, Deadline),
+    paid_to(Tx, pkh('82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b'), Paid),
+    Paid >= Minimum.
+allowed(Tx, vault(Custodian, _, _), cancel) :-
+    tx_signed_by(Tx, Custodian).
+
+paid_to(Tx, Who, Total) :-
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Who), out_lovelace(Out, Ada)), Total).

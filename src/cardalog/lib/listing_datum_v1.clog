@@ -1,1 +1,0 @@
-:- constructor(listing_datum, 0, listing_datum(integer, address, payment_key_hash)).
