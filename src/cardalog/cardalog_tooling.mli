@@ -222,7 +222,7 @@ val map_locked : locked_prepared -> string
 val run_plan : string list -> int
 
 module For_test : sig
-  type decoded = Cabol_backend.Source_map_v3.decoded
+  type decoded = Cabol_backend.Source_map_v3_reader.decoded
 
   val decode_source_map : string -> (decoded, string) result
   (* Test seam for the validated public source-map provenance rewrite. *)

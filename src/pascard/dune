@@ -31,7 +31,6 @@
   ep_types
   product_compile
   residual_sc
-  output_datum
   value_predicates
   validity_upper
   reward_cred
@@ -67,7 +66,6 @@
   route_capability
   value_predicates
   validity_upper
-  output_datum
   reward_cred
   gov_boundary)
 )

@@ -1,7 +1,7 @@
 (** Exact source-map evidence projection shared by the residual routes. *)
 
 module Common_ast = Cabol_common.Ast
-module Source_map = Cabol_backend.Source_map_v3
+module Source_map = Cabol_backend.Source_map_v3_reader
 
 type location = string * Common_ast.loc
 

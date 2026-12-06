@@ -905,17 +905,17 @@ let test_source_map_references _ =
       assert_contains map "\"version\": 3";
       assert_contains map "\"sources\": [\"recovery_vault_fc05.abas\"]";
       let decoded =
-        match Cabol_backend.Source_map_v3.decode
-                ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty map with
+        match Cabol_backend.Source_map_v3_reader.decode
+                ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty map with
         | Ok value -> value
         | Error error ->
-            assert_failure (Cabol_backend.Source_map_v3.error_to_string error)
+            assert_failure (Cabol_backend.Source_map_v3_reader.error_to_string error)
       in
       let is_public_generated_name name =
         String.length name >= 4 && String.sub name 0 4 = "a4g_"
       in
       let classify_mapping
-          (mapping : Cabol_backend.Source_map_v3.named_mapping) =
+          (mapping : Cabol_backend.Source_map_v3_reader.named_mapping) =
         if is_raw_private_name mapping.name then "private"
         else if is_public_generated_name mapping.name then "public"
         else "other"
@@ -933,7 +933,7 @@ let test_source_map_references _ =
       (* Private low-level binders are a separate allowed evidence class. *)
       assert_bool "raw private binder classification is non-public"
         (List.for_all
-           (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) -> not (List.mem mapping.name evidence.F.generated_use_names))
+           (fun (mapping : Cabol_backend.Source_map_v3_reader.named_mapping) -> not (List.mem mapping.name evidence.F.generated_use_names))
            private_mappings);
       let expected_v3_names =
         List.map
@@ -945,7 +945,7 @@ let test_source_map_references _ =
       let actual_v3_names =
         List.sort_uniq String.compare
           (List.map
-             (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+             (fun (mapping : Cabol_backend.Source_map_v3_reader.named_mapping) ->
                mapping.name)
              public_mappings)
       in
@@ -953,7 +953,7 @@ let test_source_map_references _ =
       assert_equal ~msg:"exact public Source Map v3 names" ~printer:names_printer
         (List.sort String.compare expected_v3_names) actual_v3_names;
       List.iter
-        (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+        (fun (mapping : Cabol_backend.Source_map_v3_reader.named_mapping) ->
           let expected =
             match List.find_opt
                     (fun expected ->
@@ -980,7 +980,7 @@ let test_source_map_references _ =
           assert_bool ("retired public name in Source Map v3: " ^ name)
             (not (List.exists
                     (fun (mapping :
-                            Cabol_backend.Source_map_v3.named_mapping) ->
+                            Cabol_backend.Source_map_v3_reader.named_mapping) ->
                       String.equal mapping.name name)
                    decoded.named_mappings)))
         retired_names

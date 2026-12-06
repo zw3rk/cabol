@@ -1,4 +1,8 @@
-(** A4g-S1 — composable, source-attributed ScriptContext CPS fragments.
+(** DEPRECATED (Wave -1): retained only until Wave 2 removes it. Kept
+    frontends (PasCard/CardaLog/Karda/AdaBasic) still lower through this
+    module; Wave 2 deletes it once those callers are migrated.
+
+    A4g-S1 — composable, source-attributed ScriptContext CPS fragments.
 
     This module is deliberately compile-free: it only constructs CPS terms
     and the exact name/location tables that a frontend can put into

@@ -19,7 +19,7 @@ module Canonical = Cabol_adabasic.Adabasic.Adabasic_canonical_cli
 module Compile = Cabol_backend.Compile
 module Diagnostic = Cabol_backend.Diagnostic
 module Arts = Cabol_backend.Backend_artifacts
-module Source_map = Cabol_backend.Source_map_v3
+module Source_map = Cabol_backend.Source_map_v3_reader
 module Opt = Cabol_common.Optimization_level
 
 let resolve ?(extra = []) name fallback =

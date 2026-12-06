@@ -21,7 +21,7 @@ module Canonical = Cabol_adabasic.Adabasic_canonical_cli
 module Compile = Cabol_backend.Compile
 module Diagnostic = Cabol_backend.Diagnostic
 module Arts = Cabol_backend.Backend_artifacts
-module Source_map = Cabol_backend.Source_map_v3
+module Source_map = Cabol_backend.Source_map_v3_reader
 
 let source_lines =
   [ "CONTRACT CtxEvidence";

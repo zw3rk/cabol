@@ -31,7 +31,11 @@ The user approved this Build/Harden policy on 2026-10-12.
 - HARDEN starts on an explicit audit, release, proof-qualification, or readiness
   task. Freeze agreed behavior then, independently review consequential compiler,
   contract and security behavior, and run the full relevant integrated gates.
-  Existing sealed evidence remains historical and truthful.
+  **Living-tree hygiene**: Git history and release/archive tags
+  (`archive/v0.1.0-closed-world`, `v0.1.0`, …) are the archive of record.
+  Delete superseded `.goal`/`.plan` files, review dossiers, retired compiler
+  routes, and historical battery logs from `HEAD` once their decisions are
+  folded into code, tests, or `lode/ARCHITECTURE.md`.
 - Ask before changing a user-selected public language contract unless the task
   authorizes that change. Private refactors need no separate approval. Do not
   push, publish, or deploy without authorization.
@@ -120,8 +124,8 @@ Read only what the active slice needs:
   substrate reuse; lode/language-family/: the active language contract.
 - lode/BLASTER_STATUS.{json,md}, lode/BLASTER_NEXT.md, and
   lode/BLASTER_CORPUS_WRITEUP.md: proof/product claims and affected fixtures.
-- lode/critical-review/: original review evidence. Preserve external/Fable
-  architecture reviews verbatim here when they inform an actual decision.
+- Git history and archive tags are the record for superseded dossiers and
+  retired routes; do not re-add verbatim review archives to the living tree.
 
 Prefer nix develop -c make <target>. Use the relevant lane target for focused
 checks. Full gates belong to an integrated assurance milestone, not every edit.

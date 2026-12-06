@@ -8,7 +8,7 @@
 
 open OUnit2
 
-module Map = Cabol_backend.Source_map_v3
+module Map = Cabol_backend.Source_map_v3_reader
 
 let project_root =
   let rec loop directory =

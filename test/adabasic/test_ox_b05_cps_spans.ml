@@ -34,7 +34,7 @@ module Config = Cabol_backend.Backend_config
 module Compile = Cabol_backend.Compile
 module Diagnostic = Cabol_backend.Diagnostic
 module Arts = Cabol_backend.Backend_artifacts
-module Source_map = Cabol_backend.Source_map_v3
+module Source_map = Cabol_backend.Source_map_v3_reader
 module Opt = Cabol_common.Optimization_level
 
 let ben_hex = "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"

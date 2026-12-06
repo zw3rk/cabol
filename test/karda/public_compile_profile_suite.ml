@@ -284,8 +284,8 @@ let assert_coherent_map ~source ~pretty map_path =
   let pretty_text = read pretty in
   let source_map = read map_path in
   (match
-     Cabol_backend.Source_map_v3.validate_generated_text
-       ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
+     Cabol_backend.Source_map_v3_reader.validate_generated_text
+       ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty
        ~generated_text:pretty_text source_map
    with
   | Ok decoded ->
@@ -296,7 +296,7 @@ let assert_coherent_map ~source ~pretty map_path =
   | Error error ->
       assert_failure
         ("public profile source map must describe exact emitted UPLC: "
-        ^ Cabol_backend.Source_map_v3.error_to_string error));
+        ^ Cabol_backend.Source_map_v3_reader.error_to_string error));
   match Yojson.Safe.from_string source_map with
   | `Assoc fields ->
       assert_equal ~msg:"map file names the emitted pretty destination"

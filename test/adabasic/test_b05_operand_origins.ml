@@ -6,7 +6,7 @@ module C = Cabol_cps.Cps_ast
 module Input = Cabol_backend.Backend_input
 module Config = Cabol_backend.Backend_config
 module Compile = Cabol_backend.Compile
-module Map = Cabol_backend.Source_map_v3
+module Map = Cabol_backend.Source_map_v3_reader
 module Opt = Cabol_common.Optimization_level
 
 let filename = "operands.abas"

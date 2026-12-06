@@ -442,20 +442,20 @@ let test_parallel_public_compile_contract ~label ~expected_stderr make_args =
       let baseline_map = read (baseline ^ ".map") in
       let decoded_map =
         match
-          Cabol_backend.Source_map_v3.decode
-            ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty
+          Cabol_backend.Source_map_v3_reader.decode
+            ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty
             baseline_map
         with
         | Ok value -> value
         | Error error ->
             assert_failure
-              (Cabol_backend.Source_map_v3.error_to_string error)
+              (Cabol_backend.Source_map_v3_reader.error_to_string error)
       in
       assert_bool (label ^ " baseline map has named mappings")
         (decoded_map.named_mappings <> []);
       let expected_source = normalized_path source_path in
       List.iter
-        (fun (mapping : Cabol_backend.Source_map_v3.named_mapping) ->
+        (fun (mapping : Cabol_backend.Source_map_v3_reader.named_mapping) ->
           assert_equal expected_source (normalized_path mapping.source))
         decoded_map.named_mappings;
       let jobs =

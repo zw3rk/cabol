@@ -496,10 +496,10 @@ let test_source_map_and_structural_evidence _ =
   assert_equal (List.length evidence.generated_names)
     (List.length (List.sort_uniq String.compare evidence.generated_names));
   let decoded =
-    match Cabol_backend.Source_map_v3.decode
-            ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty map with
+    match Cabol_backend.Source_map_v3_reader.decode
+            ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty map with
     | Ok value -> value
-    | Error error -> assert_failure (Cabol_backend.Source_map_v3.error_to_string error)
+    | Error error -> assert_failure (Cabol_backend.Source_map_v3_reader.error_to_string error)
   in
   assert_bool "source map has named mappings" (decoded.named_mappings <> []);
   let loc_of_site (site : F.site) : Cabol_common.Ast.loc =

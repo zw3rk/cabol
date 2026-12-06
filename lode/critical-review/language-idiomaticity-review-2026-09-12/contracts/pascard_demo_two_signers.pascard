@@ -1,7 +1,0 @@
-program DemoTwoSigners;
-params Context
-begin
-  require Context.Tx.SignedBy(alice);
-  require Context.Tx.SignedBy(bob);
-  accept
-end.

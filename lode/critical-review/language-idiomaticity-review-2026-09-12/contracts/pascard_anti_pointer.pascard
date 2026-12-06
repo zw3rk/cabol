@@ -1,6 +1,0 @@
-program AntiPointer;
-params Context
-type Node = ^Integer;
-begin
-  accept
-end.

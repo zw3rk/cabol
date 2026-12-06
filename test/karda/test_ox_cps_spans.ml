@@ -193,13 +193,13 @@ let assert_surface_retired ~shape label (outcome : Compile.compile_outcome) =
 
 let decode_map label text =
   match
-    Source_map_v3.decode ~empty_policy:Source_map_v3.Require_nonempty text
+    Source_map_v3_reader.decode ~empty_policy:Source_map_v3_reader.Require_nonempty text
   with
   | Ok decoded -> decoded
   | Error error ->
       assert_failure
         (label ^ " source-map decode failed: "
-        ^ Source_map_v3.error_to_string error)
+        ^ Source_map_v3_reader.error_to_string error)
 
 let fusion_outcome ?config () =
   Array_core.compile_bulk_filter_map_sum_list_walk_residual ?config
@@ -212,7 +212,7 @@ let assert_no_fusion_filename label text =
 
 let assert_no_fabricated_fusion_lines label mappings =
   let fabricated mapping =
-    contains ~needle:"karda:fusion:" mapping.Source_map_v3.source
+    contains ~needle:"karda:fusion:" mapping.Source_map_v3_reader.source
     && (String.equal mapping.name "filter_keep"
        || String.equal mapping.name "map_apply"
        || String.equal mapping.name "acc_add")
@@ -245,7 +245,7 @@ let test_programmatic_fusion_rejects_karda_fusion _ =
          List.iter
            (fun mapping ->
              assert_no_fusion_filename
-               ("named mapping " ^ mapping.Source_map_v3.name)
+               ("named mapping " ^ mapping.Source_map_v3_reader.name)
                mapping.source)
            decoded.named_mappings)
   )
@@ -267,7 +267,7 @@ let test_programmatic_fusion_rejects_fixed_lines_1_3 _ =
           (not
              (List.exists
                 (fun mapping ->
-                  contains ~needle:"karda:fusion:" mapping.Source_map_v3.source
+                  contains ~needle:"karda:fusion:" mapping.Source_map_v3_reader.source
                   && mapping.original_line <= 2)
                 decoded.named_mappings))
   )

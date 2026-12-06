@@ -377,7 +377,7 @@ let mapped_site ~named_mappings (name, loc) =
     | Some source ->
         List.exists
           (fun mapping ->
-            String.equal mapping.Cabol_backend.Source_map_v3.name name
+            String.equal mapping.Cabol_backend.Source_map_v3_reader.name name
             && (match normalized_source mapping.source with
                 | Some mapped_source -> String.equal mapped_source source
                 | None -> false)
@@ -388,10 +388,10 @@ let mapped_site ~named_mappings (name, loc) =
 let decode_source_map = function
   | None -> Error "source map was not emitted"
   | Some text ->
-      (match Cabol_backend.Source_map_v3.decode
-               ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty text with
+      (match Cabol_backend.Source_map_v3_reader.decode
+               ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty text with
        | Ok decoded -> Ok decoded
-       | Error error -> Error (Cabol_backend.Source_map_v3.error_to_string error))
+       | Error error -> Error (Cabol_backend.Source_map_v3_reader.error_to_string error))
 
 let join_source_map_sites ~loc_map ~source_map =
   match decode_source_map source_map with
@@ -417,7 +417,7 @@ let source_map_info rows input artifact =
     match decode_source_map map_text with
     | Error reason -> E.Unavailable reason
     | Ok decoded ->
-        let metrics = decoded.Cabol_backend.Source_map_v3.stats in
+        let metrics = decoded.Cabol_backend.Source_map_v3_reader.stats in
         E.Present
           { E.byte_size = metrics.byte_count;
             source_count = metrics.source_count;

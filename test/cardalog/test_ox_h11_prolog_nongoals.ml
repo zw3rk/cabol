@@ -17,7 +17,7 @@
 open OUnit2
 open Cabol_cardalog
 
-module Source_map = Cabol_backend.Source_map_v3
+module Source_map = Cabol_backend.Source_map_v3_reader
 
 let cut_code = "CLOG-E2811"
 let dynamic_code = "CLOG-E2812"

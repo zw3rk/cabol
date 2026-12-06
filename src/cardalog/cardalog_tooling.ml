@@ -503,7 +503,7 @@ let normalize_source_filename filename =
   in
   drop_leading_dot_slash 0
 
-let source_mapping_matches (mapping : Cabol_backend.Source_map_v3.named_mapping)
+let source_mapping_matches (mapping : Cabol_backend.Source_map_v3_reader.named_mapping)
     name (loc : Cabol_common.Ast.loc) =
   let mapping_source = normalize_source_filename mapping.source in
   let location_source = normalize_source_filename loc.filename in
@@ -516,7 +516,7 @@ let source_mapping_matches (mapping : Cabol_backend.Source_map_v3.named_mapping)
   && mapping.original_line = loc.line_start - 1
   && mapping.original_column = loc.col_start
 
-let source_map_site_status (decoded : Cabol_backend.Source_map_v3.decoded) name loc =
+let source_map_site_status (decoded : Cabol_backend.Source_map_v3_reader.decoded) name loc =
   if List.exists (fun mapping ->
       source_mapping_matches mapping name loc) decoded.named_mappings
   then "mapped" else "retained-but-unemitted"
@@ -718,10 +718,10 @@ type report_artifacts = {
 }
 
 let decode_source_map source_map =
-  match Cabol_backend.Source_map_v3.decode
-          ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty source_map with
+  match Cabol_backend.Source_map_v3_reader.decode
+          ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty source_map with
   | Ok decoded -> Ok decoded
-  | Error error -> Error (Cabol_backend.Source_map_v3.error_to_string error)
+  | Error error -> Error (Cabol_backend.Source_map_v3_reader.error_to_string error)
 
 (* The live flagship compilers deliberately retain canonical template
    filenames while compiling.  The public API is a different provenance
@@ -798,7 +798,7 @@ let finish_report ~flagship ~input_file ~compiled_source_file ~canonical_templat
     match decode_source_map artifacts.source_map with
     | Error message -> report_error message
     | Ok source_map ->
-        let stats = source_map.Cabol_backend.Source_map_v3.stats in
+        let stats = source_map.Cabol_backend.Source_map_v3_reader.stats in
         if stats.source_count = 0 || stats.segment_count = 0 then report_error "source-map has no nonempty mappings"
         else
           let mapped_site_count, retained_unemitted_site_count =
@@ -2124,7 +2124,7 @@ let run_plan args =
            | Ok (Compiled_fc05 (plan, compiled)) -> run_fc05 ~input_file plan compiled))
 
 module For_test = struct
-  type decoded = Cabol_backend.Source_map_v3.decoded
+  type decoded = Cabol_backend.Source_map_v3_reader.decoded
 
   let decode_source_map = decode_source_map
   let rewrite_source_map_provenance = rewrite_source_map_provenance

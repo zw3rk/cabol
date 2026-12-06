@@ -650,15 +650,15 @@ let cmd_compile_public_profile ?requested_optimization
                 2
             | Some compact, Some source_map -> (
                 match
-                  Source_map_v3.validate_generated_text
-                    ~empty_policy:Source_map_v3.Require_nonempty
+                  Source_map_v3_reader.validate_generated_text
+                    ~empty_policy:Source_map_v3_reader.Require_nonempty
                     ~generated_text:artifacts.uplc_text source_map
                 with
                 | Error error ->
                     prerr_endline
                       (Printf.sprintf
                          "karda: public compile source map is not owning: %s"
-                         (Source_map_v3.error_to_string error));
+                         (Source_map_v3_reader.error_to_string error));
                     2
                 | Ok decoded when decoded.stats.located_segment_count = 0 ->
                     prerr_endline

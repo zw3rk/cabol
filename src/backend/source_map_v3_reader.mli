@@ -2,8 +2,8 @@
 
     The generating half lives in [Cabol_uplc.Source_map_v3_writer]; the
     two deliberately no longer share the name [Source_map_v3] across
-    libraries. [Cabol_backend.Source_map_v3] remains as a compatibility
-    alias while the FE lanes migrate.
+    libraries. [Cabol_backend.Source_map_v3_reader] is the sole decoder; the former
+    [Source_map_v3] alias is removed.
 
     Only names referenced by decoded five-field mapping segments appear in
     [mapped_names]; names merely retained in the JSON [names] array do

@@ -329,10 +329,10 @@ let test_artifacts_and_evidence _ =
   assert_bool "source map is present" (Option.is_some one.source_map);
   let map = Option.get one.source_map in
   let decoded =
-    match Cabol_backend.Source_map_v3.decode
-            ~empty_policy:Cabol_backend.Source_map_v3.Require_nonempty map with
+    match Cabol_backend.Source_map_v3_reader.decode
+            ~empty_policy:Cabol_backend.Source_map_v3_reader.Require_nonempty map with
     | Ok value -> value
-    | Error error -> assert_failure (Cabol_backend.Source_map_v3.error_to_string error)
+    | Error error -> assert_failure (Cabol_backend.Source_map_v3_reader.error_to_string error)
   in
   assert_bool "source map has named mappings" (decoded.named_mappings <> []);
   assert_bool "generated names are nonempty" (one.generated_names <> []);

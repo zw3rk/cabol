@@ -151,8 +151,6 @@ printf '%s\n' \
   '  ignore (Cabol_uplc.Optimize.optimize_at_level Cabol_common.Optimization_level.O1 unit_term);' \
   '  ignore (Cabol_uplc.Structural_validator.validate_program_structure unit_program);' \
   '  ignore (Cabol_uplc.Validator.validate_program unit_program);' \
-  '  let (_ : Cabol_backend.Source_map_v3.decoded -> Cabol_backend.Source_map_v3_reader.decoded) = Fun.id in' \
-  '  ignore Cabol_backend.Source_map_v3.decode;' \
   '  ignore Cabol_backend.Source_map_v3_reader.decode;' \
   '  ignore (Cabol_backend.Family_diagnostic_emit.stderr_line []);' \
   '  let located : Cabol_backend.Diagnostic.loc =' \
