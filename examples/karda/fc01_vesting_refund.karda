@@ -1,0 +1,7 @@
+/ FC01 — vesting refund (SPENDING): the custodian key (a SUB-PARAM-1
+/ deployment parameter, supplied only by the sidecar) must have signed.
+imports:`PlutusV3;
+custodian: PlutusV3.param[`pkh];
+refund: {[tx;d;r;own] (tx.sigs ? custodian) < #tx.sigs};
+validator: PlutusV3.spending[`data; `data; refund];
+PlutusV3.export[`validator; validator];

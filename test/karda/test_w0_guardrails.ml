@@ -1,260 +1,184 @@
-(** Wave 0 — Karda paradigm-guardrail regression tests.
+(** Karda paradigm-guardrail regression tests (OPEN-WORLD-GOLDEN-SPEC.md §3).
 
-    Pins every row of the Karda column of the guardrail matrix
-    (OPEN-WORLD-GOLDEN-SPEC.md §3) on the locked product route
-    ([Surface.compile_auto] plus the real [karda check]/[compile] CLI):
+    Pins the Karda column of the guardrail matrix on the real route
+    ([Karda.compile_source] and the [karda check] CLI):
 
-    - hard-refused SQL/`q` English query words: [SELECT], [FROM],
-      [WHERE] (with the [xs @ & mask] / [+/ xs * mask] migration hint),
-      [BY], [GROUP], [ORDER], [JOIN], [TABLE], [ROW], [SCHEMA], [IN]
-      (with the lowercase-[in] hint) — exact-uppercase spellings refuse
-      with located [KARD-E1008]. Lowercase [in] (membership) and [where]
-      (extension-F masked selection) stay valid K and are pinned as
-      positives alongside a compiling masked-fold program;
-    - [TABLE]/[ROW]/[SCHEMA] also keep their statement-leading
-      [KARD-E1008] migration refusal (owned by [Migration]).
-
-    Scoping note (Wave 0): the golden [@]/[?] idioms do not lex on the
-    locked surface yet; their lowering is Wave 2d work. Lowercase [in]
-    and [where] are load-bearing shipped surface (examples + extension-F
-    tests) and are NOT refused — only the SQL-style uppercase spellings
-    are drift.
-
-    Sibling suites: test_karda_locked_route.ml (locked-route fences),
-    test_karda_migration.ml (tabular [KARD-E1008]), test_w0_guardrails
-    siblings in test/pascard, test/adabasic, test/cardalog. *)
+    - the SQL / q English words [select from where by group order join
+      table row schema in] are hard-refused with a located [KARD-E1008] in
+      EVERY spelling (lower, UPPER, Mixed). [where] carries the migration
+      hint to [xs @ & mask] / [+/ xs * mask]; [in] the hint to [?] against
+      [#]. The q verbs [first] / [count] are not defined (unbound, with the
+      hint to [*] / [#]);
+    - the sanctioned K spellings of the same ideas compile: masked sums
+      [+/ v * m], filtered vectors [xs @ & mask], membership
+      [(xs ? y) < #xs], and the field names [tx.in.*] / [tx.out.*] (an
+      attached path segment is a field, not a bare word);
+    - cross-paradigm drift tokens ([==], [&&], [||], [!=], [:=], [{ }] C
+      blocks, [IF ... THEN]) do not parse as Karda. *)
 
 open OUnit2
+open Karda_test_support
 
-module Surface = Cabol_karda.Surface
-module Diagnostic = Cabol_backend.Diagnostic
-module Compile = Cabol_backend.Compile
-
-let contains_sub ~sub text =
-  let n = String.length text and m = String.length sub in
-  let rec find idx =
-    idx + m <= n
-    && (String.sub text idx m = sub || find (idx + 1))
-  in
-  m = 0 || find 0
-
-let project_root =
-  let rec loop directory =
-    if Sys.file_exists (Filename.concat directory "dune-project") then directory
-    else
-      let parent = Filename.dirname directory in
-      if parent = directory then Sys.getcwd () else loop parent
-  in
-  loop (Filename.dirname Sys.executable_name)
-
-let karda_exe =
-  Filename.concat project_root "_build/default/src/karda/karda_main.exe"
-
-let compile_auto ~path src =
-  try Ok (Surface.compile_auto ~path src) with
-  | Invalid_argument message -> Error message
-
-(** Locked module with the probe statement alone on line 3. *)
 let wrap_expr expr =
   String.concat "\n"
-    [
-      "imports:`PlutusV3;";
-      "p:{[ctx]";
-      "  s: " ^ expr ^ ";";
-      "  1b";
-      "};";
-      "compiledValidator:PlutusV3.anyValidator[p];";
-      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];";
-    ]
+    [ "imports:`PlutusV3;";
+      "p:{[tx;d;r;own]";
+      "  " ^ expr ^ " };";
+      "validator: PlutusV3.spending[`data; `data; p];";
+      "PlutusV3.export[`validator; validator];" ]
 
-let assert_sql_refusal ~label ~word ~line ~column ?hint () =
-  let src = wrap_expr (word ^ " ctx`tx") in
-  match compile_auto ~path:(label ^ ".karda") src with
-  | Ok _ -> assert_failure (label ^ ": expected refusal, compiled cleanly")
-  | Error message ->
-      assert_bool (label ^ ": expected KARD-E1008 in: " ^ message)
-        (contains_sub ~sub:"KARD-E1008" message);
-      assert_bool
-        (label ^ ": expected located span in: " ^ message)
-        (contains_sub
-           ~sub:(Printf.sprintf "line %d, column %d" line column)
-           message);
-      assert_bool
-        (label ^ ": names `" ^ word ^ "` in: " ^ message)
-        (contains_sub ~sub:("`" ^ word ^ "`") message);
-      (match hint with
-      | None -> ()
-      | Some needle ->
-          assert_bool (label ^ ": migration hint in: " ^ message)
-            (contains_sub ~sub:needle message))
+let words =
+  [ "select"; "from"; "where"; "by"; "group"; "order"; "join"; "table"; "row";
+    "schema"; "in" ]
 
-let assert_compiles ~label src =
-  match compile_auto ~path:(label ^ ".karda") src with
-  | Error message ->
-      assert_failure (label ^ ": expected compile, got refusal: " ^ message)
-  | Ok (outcome : Compile.compile_outcome) ->
-      assert_bool (label ^ ": artifacts") (outcome.artifacts <> None);
-      assert_bool (label ^ ": no Error diagnostics")
-        (not (Diagnostic.has_error outcome.diagnostics))
+let spellings w =
+  [ w; String.uppercase_ascii w; String.capitalize_ascii w;
+    String.mapi (fun i c -> if i mod 2 = 0 then Char.uppercase_ascii c else c) w ]
 
-let run_cli args src =
-  let path = Filename.temp_file "w0_karda_" ".karda" in
-  let oc = open_out_bin path in
-  output_string oc src;
-  close_out oc;
-  let err_path = Filename.temp_file "w0_karda_err_" ".txt" in
-  let out_path = Filename.temp_file "w0_karda_out_" ".txt" in
-  let out_fd =
-    Unix.openfile out_path [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC ] 0o600
-  in
-  let err_fd =
-    Unix.openfile err_path [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC ] 0o600
-  in
-  let argv = Array.of_list ([ karda_exe ] @ args @ [ path ]) in
-  let pid = Unix.create_process karda_exe argv Unix.stdin out_fd err_fd in
-  (try Unix.close out_fd with Unix.Unix_error _ -> ());
-  (try Unix.close err_fd with Unix.Unix_error _ -> ());
-  let _, status = Unix.waitpid [] pid in
-  let read p =
-    let ic = open_in_bin p in
-    Fun.protect
-      ~finally:(fun () -> close_in_noerr ic)
-      (fun () -> really_input_string ic (in_channel_length ic))
-  in
-  let stdout, stderr = (read out_path, read err_path) in
-  List.iter (fun p -> try Sys.remove p with _ -> ()) [ path; out_path; err_path ];
-  let code =
-    match status with
-    | Unix.WEXITED c -> c
-    | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + s
-  in
-  (code, stdout, stderr)
+let assert_refused ~label ?hint src =
+  let d = compile_error ~path:(label ^ ".karda") src in
+  assert_equal ~msg:(label ^ ": code") ~printer:Fun.id "KARD-E1008" d.D.code;
+  (match d.D.primary with
+  | Some loc ->
+      assert_equal ~msg:(label ^ ": line") ~printer:string_of_int 3 loc.D.line_start
+  | None -> assert_failure (label ^ ": not located"));
+  match hint with
+  | None -> ()
+  | Some h ->
+      let all = d.D.message ^ " " ^ Option.value ~default:"" d.D.help in
+      assert_bool (label ^ ": hint " ^ h ^ " in: " ^ all) (includes all h)
 
-(* ------------------------------------------------------------------ *)
-(* Negatives: SQL drift refuses located with KARD-E1008                *)
-(* ------------------------------------------------------------------ *)
-
-let test_select _ =
-  assert_sql_refusal ~label:"select" ~word:"SELECT" ~line:3 ~column:6 ()
-
-let test_from _ =
-  assert_sql_refusal ~label:"from" ~word:"FROM" ~line:3 ~column:6 ()
-
-let test_where _ =
-  assert_sql_refusal ~label:"where" ~word:"WHERE" ~line:3 ~column:6
-    ~hint:"xs @ & mask" ()
-
-let test_by _ = assert_sql_refusal ~label:"by" ~word:"BY" ~line:3 ~column:6 ()
-let test_group _ =
-  assert_sql_refusal ~label:"group" ~word:"GROUP" ~line:3 ~column:6 ()
-
-let test_order _ =
-  assert_sql_refusal ~label:"order" ~word:"ORDER" ~line:3 ~column:6 ()
-
-let test_join _ =
-  assert_sql_refusal ~label:"join" ~word:"JOIN" ~line:3 ~column:6 ()
-
-let test_table _ =
-  assert_sql_refusal ~label:"table" ~word:"TABLE" ~line:3 ~column:6 ()
-
-let test_row _ = assert_sql_refusal ~label:"row" ~word:"ROW" ~line:3 ~column:6 ()
-
-let test_schema _ =
-  assert_sql_refusal ~label:"schema" ~word:"SCHEMA" ~line:3 ~column:6 ()
-
-let test_in _ =
-  assert_sql_refusal ~label:"in" ~word:"IN" ~line:3 ~column:6
-    ~hint:"lowercase `x in list`" ()
+let test_sql_words _ =
+  List.iter
+    (fun w ->
+      List.iter
+        (fun sp ->
+          let hint =
+            match w with
+            | "where" -> Some "xs @ & mask"
+            | "in" -> Some "(xs ? x) < #xs"
+            | _ -> None
+          in
+          assert_refused ~label:("word-" ^ sp) ?hint
+            (wrap_expr (sp ^ " tx.sigs")))
+        (spellings w))
+    words
 
 let test_where_hint_sum _ =
-  let src = wrap_expr "ctx`tx WHERE foo" in
-  match compile_auto ~path:"where-hint.karda" src with
-  | Ok _ -> assert_failure "where-hint: expected refusal, compiled cleanly"
-  | Error message ->
-      assert_bool "where-hint: KARD-E1008" (contains_sub ~sub:"KARD-E1008" message);
-      assert_bool "where-hint: sum hint"
-        (contains_sub ~sub:"+/ xs * mask" message)
+  assert_refused ~label:"where-sum" ~hint:"+/ xs * mask"
+    (wrap_expr "tx.out.lovelace where tx.out.pkh = own")
 
-let test_cli_select _ =
-  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
-  let code, _, stderr = run_cli [ "check" ] (wrap_expr "SELECT ctx`tx") in
-  assert_bool "cli select: nonzero exit" (code <> 0);
-  assert_bool "cli select: KARD-E1008" (contains_sub ~sub:"KARD-E1008" stderr);
-  assert_bool "cli select: located"
-    (contains_sub ~sub:"line 3, column 6" stderr)
+let test_infix_in _ =
+  assert_refused ~label:"infix-in" ~hint:"?"
+    (wrap_expr "0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3 in tx.sigs")
 
-let test_cli_where _ =
-  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
-  let code, _, stderr = run_cli [ "check" ] (wrap_expr "ctx`tx WHERE foo") in
-  assert_bool "cli where: nonzero exit" (code <> 0);
-  assert_bool "cli where: KARD-E1008" (contains_sub ~sub:"KARD-E1008" stderr);
-  assert_bool "cli where: migration hint"
-    (contains_sub ~sub:"xs @ & mask" stderr)
+let test_q_verbs_are_unbound _ =
+  List.iter
+    (fun w ->
+      let d = compile_error (wrap_expr (w ^ " tx.sigs")) in
+      assert_equal ~msg:(w ^ ": unbound") ~printer:Fun.id "KARD-E1011" d.D.code;
+      assert_bool (w ^ ": names the K verb")
+        (includes (Option.value ~default:"" d.D.help) "pure K"))
+    [ "first"; "count" ]
 
-(* ------------------------------------------------------------------ *)
-(* Positives: K vector algebra stays green                             *)
-(* ------------------------------------------------------------------ *)
+let compiles ~label src =
+  match Cabol_karda.Karda.compile_source ~path:(label ^ ".karda") src with
+  | Error ds -> assert_failure (label ^ ": " ^ diag_text ds)
+  | Ok out ->
+      assert_bool (label ^ ": artifacts") (out.Cabol_backend.Compile.artifacts <> None)
 
-(** Extension-F masked selection over SoA ledger columns. *)
-let where_src =
-  String.concat "\n"
-    [
-      "imports:`PlutusV3;";
-      "p:{[ctx]";
-      "  m: Minting $ ctx`scriptInfo;";
-      "  under_current: ctx`tx[`mint;`policy] = m`currencySymbol;";
-      "  selected_qty: ctx`tx[`mint;`quantity] where under_current;";
-      "  current_quantity: +/ selected_qty;";
-      "  current_ok: current_quantity = 1;";
-      "  require[\"w0 where\"; current_ok];";
-      "  1b";
-      " };";
-      "compiledValidator:PlutusV3.anyValidator[p];";
-      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];";
-    ]
+let test_k_spellings_compile _ =
+  List.iter
+    (fun (label, expr) -> compiles ~label (wrap_expr expr))
+    [ ("masked-sum", "(+/ tx.out.lovelace * tx.out.pkh = own) >= 1");
+      ("filtered-vector", "(+/ tx.out.lovelace @ & tx.out.pkh = own) >= 1");
+      ("membership", "(tx.sigs ? own) < #tx.sigs");
+      ("input-columns", "(+/ tx.in.lovelace * tx.in.pkh = own) >= 0");
+      ("count-of-ones", "1 = (#& tx.out.pkh = own)");
+      ("all-any", "(&/ tx.out.lovelace > 0) | |/ tx.out.lovelace = 0") ]
 
-(** Lowercase [in] membership (shipped surface; golden [?] is Wave 2d). *)
-let in_src =
-  String.concat "\n"
-    [
-      "imports:`PlutusV3;";
-      "signedLogic:{[ctx]";
-      "  s: Spending $ ctx`scriptInfo;";
-      "  require[\"w0 in\"; 0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3 in ctx[`tx;`signatories]];";
-      "  1b";
-      "};";
-      "compiledValidator:PlutusV3.anyValidator[signedLogic];";
-      "PlutusV3.exportValidator[`compiledValidator;compiledValidator];";
-    ]
+let test_path_segments_are_fields _ =
+  (* `tx.in` / `tx.out` / `tx.ref` carry bare-word spellings only as
+     attached field segments; the guard is on bare words. *)
+  compiles ~label:"tx-in-field" (wrap_expr "(+/ tx.in.lovelace) >= 0");
+  (* A dictionary key symbol is data, not a query word. *)
+  compiles ~label:"symbol-key"
+    (String.concat "\n"
+       [ "imports:`PlutusV3;";
+         "Rec: PlutusV3.constr[0; `from`to ! (`int;`int)];";
+         "p:{[tx;d;r;own] d.from < d.to};";
+         "validator: PlutusV3.spending[Rec; `data; p];";
+         "PlutusV3.export[`validator; validator];" ])
 
-let test_positive_where _ = assert_compiles ~label:"where" where_src
-let test_positive_in _ = assert_compiles ~label:"in" in_src
+let test_drift_tokens_do_not_parse _ =
+  List.iter
+    (fun (label, expr) ->
+      let d = compile_error ~path:(label ^ ".karda") (wrap_expr expr) in
+      assert_bool
+        (label ^ ": refused, got " ^ d.D.code)
+        (List.mem d.D.code
+           [ "KARD-E1001"; "KARD-E1002"; "KARD-E1009"; "KARD-E1010"; "KARD-E1011" ]))
+    [ ("double-eq", "1 == 1"); ("c-and", "1b && 1b"); ("c-or", "1b || 0b");
+      ("c-neq", "1 != 2"); ("pascal-assign", "x := 1");
+      ("basic-if", "IF 1b THEN 1b") ]
 
-let test_cli_positive_in _ =
-  skip_if (not (Sys.file_exists karda_exe)) "karda_main.exe not built";
-  let code, _, _ = run_cli [ "check" ] in_src in
-  assert_equal ~msg:"cli in exit 0" ~printer:string_of_int 0 code
+(* ---- the real CLI -------------------------------------------------- *)
+
+let karda_exe =
+  List.find_opt Sys.file_exists
+    [ "../../src/karda/karda_main.exe";
+      Filename.concat project_root "_build/default/src/karda/karda_main.exe" ]
+
+let run_cli args src =
+  match karda_exe with
+  | None -> skip_if true "karda_main.exe not built"; (0, "", "")
+  | Some exe ->
+      let path = Filename.temp_file "w0_karda_" ".karda" in
+      let oc = open_out_bin path in
+      output_string oc src;
+      close_out oc;
+      let out_path = Filename.temp_file "w0_out_" ".txt" in
+      let err_path = Filename.temp_file "w0_err_" ".txt" in
+      let fd p = Unix.openfile p [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC ] 0o600 in
+      let ofd = fd out_path and efd = fd err_path in
+      let pid =
+        Unix.create_process exe (Array.of_list ((exe :: args) @ [ path ])) Unix.stdin ofd efd
+      in
+      Unix.close ofd;
+      Unix.close efd;
+      let _, status = Unix.waitpid [] pid in
+      let code = match status with Unix.WEXITED c -> c | _ -> 255 in
+      let o = read_file out_path and e = read_file err_path in
+      List.iter (fun p -> try Sys.remove p with _ -> ()) [ path; out_path; err_path ];
+      (code, o, e)
+
+let test_cli_refusals _ =
+  List.iter
+    (fun w ->
+      let code, _, stderr = run_cli [ "check" ] (wrap_expr (w ^ " tx.sigs")) in
+      assert_bool (w ^ ": nonzero exit") (code <> 0);
+      assert_bool (w ^ ": KARD-E1008 on stderr: " ^ stderr) (includes stderr "KARD-E1008"))
+    [ "SELECT"; "where"; "In" ];
+  let code, _, stderr = run_cli [ "check" ] (wrap_expr "tx.out.lovelace where tx.sigs") in
+  assert_bool "where: exit" (code <> 0);
+  assert_bool "where: hint" (includes stderr "xs @ & mask")
+
+let test_cli_positive _ =
+  let code, _, stderr =
+    run_cli [ "check" ] (wrap_expr "(tx.sigs ? own) < #tx.sigs")
+  in
+  assert_equal ~msg:("membership check: " ^ stderr) ~printer:string_of_int 0 code
 
 let suite =
   "w0_karda_guardrails"
-  >::: [
-         "select" >:: test_select;
-         "from" >:: test_from;
-         "where" >:: test_where;
-         "by" >:: test_by;
-         "group" >:: test_group;
-         "order" >:: test_order;
-         "join" >:: test_join;
-         "table" >:: test_table;
-         "row" >:: test_row;
-         "schema" >:: test_schema;
-         "in" >:: test_in;
-         "where_hint_sum" >:: test_where_hint_sum;
-         "cli_select" >:: test_cli_select;
-         "cli_where" >:: test_cli_where;
-         "positive_where" >:: test_positive_where;
-         "positive_in" >:: test_positive_in;
-         "cli_positive_in" >:: test_cli_positive_in;
-       ]
+  >::: [ "sql-words-every-case" >:: test_sql_words;
+         "where-hint-sum" >:: test_where_hint_sum;
+         "infix-in" >:: test_infix_in;
+         "q-verbs-unbound" >:: test_q_verbs_are_unbound;
+         "k-spellings-compile" >:: test_k_spellings_compile;
+         "path-segments-are-fields" >:: test_path_segments_are_fields;
+         "drift-tokens" >:: test_drift_tokens_do_not_parse;
+         "cli-refusals" >:: test_cli_refusals;
+         "cli-positive" >:: test_cli_positive ]
 
 let () = run_test_tt_main suite

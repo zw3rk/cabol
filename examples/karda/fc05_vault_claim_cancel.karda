@@ -1,0 +1,24 @@
+/ FC05 — vault claim / cancel (SPENDING). The beneficiary, custodian,
+/ minimum and deadline are SUB-PARAM-1 deployment parameters (values only
+/ ever come from the sidecar).
+/   Claim:  beneficiary signed & validity starts at or after the deadline
+/           & lovelace paid to the beneficiary >= minimum;
+/   Cancel: custodian signed.
+/ The paid sum folds over every transaction output: two outputs paying the
+/ same amount (even byte-identical ones) both count.
+imports:`PlutusV3;
+ben: PlutusV3.param[`pkh];
+custodian: PlutusV3.param[`pkh];
+minimum: PlutusV3.param[`int];
+deadline: PlutusV3.param[`int];
+Action: PlutusV3.variant[`Claim`Cancel ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidAda: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+vault: {[tx;d;act;own]
+  $[act.tag ~ `Claim;
+    hasSig[tx;ben] & (tx.valid.from >= deadline) & paidAda[tx;ben] >= minimum;
+    hasSig[tx;custodian]]};
+validator: PlutusV3.spending[`data; Action; vault];
+PlutusV3.export[`validator; validator];

@@ -1,0 +1,5 @@
+/ FC00 — always accept (SPENDING). No datum or redeemer constraint.
+imports:`PlutusV3;
+accept: {[tx;d;r;own] 1b};
+validator: PlutusV3.spending[`data; `data; accept];
+PlutusV3.export[`validator; validator];

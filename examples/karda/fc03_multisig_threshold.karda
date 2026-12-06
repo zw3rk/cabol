@@ -1,0 +1,11 @@
+/ FC03 — 2-of-3 multisig (SPENDING): at least two of the three authorized
+/ keys signed, each counted once, and at most eight signatories.
+imports:`PlutusV3;
+a1: 0x070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3;
+a2: 0x36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15;
+a3: 0x92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb;
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+multisig: {[tx;d;r;own]
+  (2 <= hasSig[tx;a1] + hasSig[tx;a2] + hasSig[tx;a3]) & (#tx.sigs) <= 8};
+validator: PlutusV3.spending[`data; `data; multisig];
+PlutusV3.export[`validator; validator];

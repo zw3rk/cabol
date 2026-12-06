@@ -1,0 +1,56 @@
+/ English Auction (CU-005) — Pure K3/K4 vector algebra (no SQL, no q verbs)
+/ Golden specification: lode/language-family/OPEN-WORLD-GOLDEN-SPEC.md §2.4.
+/ The token name is `asset (0..32 bytes, FAM-2 strict), the declared
+/ AssetName codec; §2.4 spells it `bytes.
+imports:`PlutusV3;
+
+/ User Data codecs: ! builds field->type K dicts; constr/variant map Constr tags
+Bid:    PlutusV3.constr[0; `bidder`amt ! (`pkh;`int)];
+OptBid: PlutusV3.variant[`SomeBid`NoBid ! (
+          PlutusV3.constr[0; `bid ! ,Bid];
+          PlutusV3.constr[1; ()!()])];
+Datum:  PlutusV3.constr[0;
+          `seller`pol`tok`minBid`deadline`top ! (`pkh;`bytes28;`asset;`int;`int;OptBid)];
+Action: PlutusV3.variant[`PlaceBid`Close ! (
+          PlutusV3.constr[0; `bidder`amt ! (`pkh;`int)];
+          PlutusV3.constr[1; ()!()])];
+
+/ Pure K vector helpers:
+/   x ? y   -> index of y in x (#x when absent)
+/   +/ v*m  -> single-pass masked sum reduction
+hasSig:  {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidAda: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+paidTok: {[tx;who;pol;tok] +/ (tx.out.asset . (pol;tok)) * tx.out.pkh = who};
+
+auctionLogic: {[tx;d;act;own]
+  $[act.tag ~ `PlaceBid;
+    [ nb: act.bidder;
+      na: act.amt;
+      prevOk: $[d.top.tag ~ `NoBid;
+                na >= d.minBid;
+                (na > d.top.bid.amt) & (paidAda[tx; d.top.bid.bidder] >= d.top.bid.amt)];
+
+      / & returns indices where script hash matches own; # is count; * is first
+      cidx: & tx.out.script = own;
+      contOk: $[1 = #cidx;
+        [ ci: *cidx;
+          nextDat: d , (`top ! ,(`SomeBid; `bid ! ,(`bidder`amt ! (nb;na))));
+          (tx.out.lovelace @ ci) >= na
+            & ((tx.out.asset . (d.pol;d.tok)) @ ci) >= 1
+            & nextDat ~ Datum $ tx.out.datum @ ci ];
+        0b];
+
+      hasSig[tx;nb] & (tx.valid.before < d.deadline) & prevOk & contOk ];
+
+    / Close arm (act.tag ~ `Close)
+    (tx.valid.from >= d.deadline) &
+      $[d.top.tag ~ `SomeBid;
+        [ w: d.top.bid;
+          (hasSig[tx;d.seller] | hasSig[tx;w.bidder])
+            & (paidAda[tx;d.seller] >= w.amt)
+            & (paidTok[tx;w.bidder;d.pol;d.tok] >= 1) ];
+        hasSig[tx;d.seller] & (paidTok[tx;d.seller;d.pol;d.tok] >= 1)]]
+ };
+
+validator: PlutusV3.spending[Datum; Action; auctionLogic];
+PlutusV3.export[`validator; validator];
