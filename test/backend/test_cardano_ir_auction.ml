@@ -1,72 +1,37 @@
-(** Wave 1 Phase 1A — CU-005 English Auction end-to-end battery.
+(** Wave 1 Phase 1B — CU-005 English Auction end-to-end battery.
 
     Constructs the complete [CU-005 English Auction]
     ([OPEN-WORLD-GOLDEN-SPEC.md] §1) directly as a [Cardano_ir.program],
     compiles it via [Cardano_ir_lower.compile] (the single lowering path
     [Cardano_ir] → [Cps_ast] → [Compile.compile_from_cps] under
     [Backend_input.No_fields]) at both [-O3] and [-O1], and executes the
-    resulting validators through pinned [pluc] on all 4 accept cases and
-    all 9 reject cases ([wave-1-cardano-ir.md] §2).
+    resulting validators through pinned [pluc].
 
-    Also records [-O3]/[-O1] Flat-encoded script sizes, pretty UPLC
-    sizes, Source Map v3 validity, decode-once preamble evidence, and
-    unit tests for [validate] (helper-cycle rejection, purpose legality,
-    time-fence closure/infinities, [Exact_arity] vs [Open_arity]). *)
+    Every reject is discriminating: the program is also compiled with
+    [~debug_labels:true] (each error term first traces
+    ["<check> @<file>:<line>"]) and each reject asserts the label of the
+    check that must fire, so a reject that passes for the wrong reason
+    fails. The battery covers the senior-review §4 edge cases: open/finite
+    fences, refund and continuing-output mutations, tampered datums,
+    FAM-2 27/29/33-byte lengths under [Strict_lengths] vs [Lenient_lengths],
+    shape errors, and the A4 negatives.
+
+    Also records [-O3]/[-O1] Flat sizes (gate: below the 16,384 B
+    [maxTxSize]), codegen node counts ([-O0] term nodes: the copy blow-up
+    cannot return unnoticed), that [-O1] never climbs the depth rescue
+    ladder, pretty UPLC sizes, Source Map v3 validity and the decode-once
+    preamble. *)
 
 open OUnit2
+open Cir_test_support
 
-module IR = Cabol_backend.Cardano_ir
-module Lower = Cabol_backend.Cardano_ir_lower
-module D = Cabol_backend.Diagnostic
-module U = Cabol_uplc.Uplc_ast
 module Flat = Cabol_uplc.Flat_encode
 module SMR = Cabol_backend.Source_map_v3_reader
-module Pluc = Cabol_backend.Pluc_process
-module BC = Cabol_backend.Backend_config
-module CC = Cabol_backend.Compile
-module O = Cabol_common.Optimization_level
-module SC = Cabol_kernel.Script_context
+module Opt = Cabol_uplc.Optimize
 
 (* ------------------------------------------------------------------ *)
-(* Source spans (distinct lines feed Source Map v3).                   *)
+(* Auction schema, helpers and validator body.                         *)
 (* ------------------------------------------------------------------ *)
-
-let ln = ref 0
-
-let fresh_sp () =
-  incr ln;
-  {
-    D.filename = "cu005.cabol";
-    line_start = !ln;
-    line_end = !ln;
-    col_start = 0;
-    col_end = 10;
-  }
-
-(* ------------------------------------------------------------------ *)
-(* IR expression builders.                                             *)
-(* ------------------------------------------------------------------ *)
-
-let eint n = IR.EInt (Z.of_int n, fresh_sp ())
-let ebool b = IR.EBool (b, fresh_sp ())
-let ebytes s = IR.EBytes (s, fresh_sp ())
-let evar x = IR.EVar (x, fresh_sp ())
-let eunit = IR.EUnit (fresh_sp ())
-let elet x ty b body = IR.ELet (x, ty, b, body, fresh_sp ())
-let ecall f args = IR.ECall (f, args, fresh_sp ())
-let ebinop op a b = IR.EBinop (op, a, b, fresh_sp ())
-let eunop op a = IR.EUnop (op, a, fresh_sp ())
-let eif c t f = IR.EIf (c, t, f, fresh_sp ())
-let emake_record ty fs = IR.EMakeRecord (ty, fs, fresh_sp ())
-let eproject e i = IR.EProject (e, i, fresh_sp ())
-let emake_variant ty tag fs = IR.EMakeVariant (ty, tag, fs, fresh_sp ())
-let ematch s arms = IR.EMatchVariant (s, arms, fresh_sp ())
-let efence fence d = IR.EFence (fence, d, fresh_sp ())
-let etxout p e = IR.ETxOutProj (p, e, fresh_sp ())
-let erequire c = IR.ERequire (c, fresh_sp ())
-let ereject ty msg = IR.EReject (ty, msg, fresh_sp ())
-
-let req c rest = elet "_c" IR.TUnit (erequire c) rest
 
 (* ------------------------------------------------------------------ *)
 (* Auction schema types.                                               *)
@@ -234,7 +199,7 @@ let expected_some =
        [ emake_record t_bid [ evar "nb"; evar "na" ] ])
 
 (** The single continuing output: script-locked, funded, datum-preserved. *)
-let check_cont expected =
+let check_cont arm expected =
   IR.EFindUnique
     ( {
         find_coll = IR.TxOutputs;
@@ -244,11 +209,11 @@ let check_cont expected =
           etxout (IR.OutPaysScript (evar "ownHash")) (evar "co");
         find_ty = IR.TUnit;
         find_body =
-          req
+          reqn ("cont-lovelace@" ^ arm)
             (ebinop IR.Gte
                (etxout IR.OutLovelace (evar "co"))
                (evar "na"))
-            (req
+            (reqn ("cont-nft@" ^ arm)
                (ebinop IR.Gte
                   (etxout
                      (IR.OutAsset
@@ -258,7 +223,7 @@ let check_cont expected =
                         })
                      (evar "co"))
                   (eint 1))
-               (erequire
+               (named_require ("cont-datum@" ^ arm)
                   (ebinop IR.Eq
                      (etxout IR.OutInlineDatum (evar "co"))
                      expected)));
@@ -284,9 +249,9 @@ let refund_to who =
       fresh_sp () )
 
 let place_bid =
-  req
+  reqn "bidder-signed"
     (ecall "signedBy" [ evar "nb" ])
-    (req
+    (reqn "before-deadline"
        (efence IR.EndsBefore (evar "deadline"))
        (ematch (evar "top")
           [
@@ -294,9 +259,9 @@ let place_bid =
               arm_tag = 1;
               binders = [];
               arm_body =
-                req
+                reqn "min-bid"
                   (ebinop IR.Gte (evar "na") (evar "minBid"))
-                  (check_cont expected_some);
+                  (check_cont "first" expected_some);
             };
             {
               arm_tag = 0;
@@ -304,18 +269,18 @@ let place_bid =
               arm_body =
                 elet "pb" t_pkh (eproject (evar "prev") 0)
                   (elet "pa" IR.TInt (eproject (evar "prev") 1)
-                     (req
+                     (reqn "outbid"
                         (ebinop IR.Gt (evar "na") (evar "pa"))
-                        (req
+                        (reqn "refund"
                            (ebinop IR.Gte
                               (refund_to (evar "pb"))
                               (evar "pa"))
-                           (check_cont expected_some))));
+                           (check_cont "outbid" expected_some))));
             };
           ]))
 
 let close_auction =
-  req
+  reqn "after-deadline"
     (efence IR.StartsAtOrAfter (evar "deadline"))
     (ematch (evar "top")
        [
@@ -323,9 +288,9 @@ let close_auction =
            arm_tag = 1;
            binders = [];
            arm_body =
-             req
+             reqn "seller-signed"
                (ecall "signedBy" [ evar "seller" ])
-               (req
+               (reqn "nft-returned"
                   (ebinop IR.Gte
                      (ecall "paidTok"
                         [ evar "seller"; evar "pol"; evar "tok" ])
@@ -338,15 +303,15 @@ let close_auction =
            arm_body =
              elet "wb" t_pkh (eproject (evar "win") 0)
                (elet "wa" IR.TInt (eproject (evar "win") 1)
-                  (req
+                  (reqn "authorized"
                      (ebinop IR.Or
                         (ecall "signedBy" [ evar "seller" ])
                         (ecall "signedBy" [ evar "wb" ]))
-                     (req
+                     (reqn "seller-paid"
                         (ebinop IR.Gte
                            (ecall "paidAda" [ evar "seller" ])
                            (evar "wa"))
-                        (req
+                        (reqn "nft-to-winner"
                            (ebinop IR.Gte
                               (ecall "paidTok"
                                  [ evar "wb"; evar "pol"; evar "tok" ])
@@ -396,18 +361,9 @@ let auction_program =
                                      };
                                    ])))))))));
   }
-
 (* ------------------------------------------------------------------ *)
-(* Plutus Data fixtures (open-world schemas, golden-spec shapes).      *)
+(* Auction Data fixtures.                                              *)
 (* ------------------------------------------------------------------ *)
-
-let uB s = U.B s
-let uI n = U.I (Z.of_int n)
-let uC tag fs = U.Constr (Z.of_int tag, fs)
-let uL xs = U.DataList xs
-let uM kvs = U.Map kvs
-let just d = uC 0 [ d ]
-let nothing = uC 1 []
 
 let seller_b = Bytes.make 28 'S'
 let policy_b = Bytes.make 28 'P'
@@ -415,8 +371,8 @@ let token_b = Bytes.of_string "TKN"
 let bidder_a = Bytes.make 28 'A'
 let bidder_b = Bytes.make 28 'B'
 let script_h = Bytes.make 28 'H'
+let other_script_h = Bytes.make 28 'O'
 let random_b = Bytes.make 28 'R'
-let txid_b = Bytes.make 32 'T'
 let deadline = 1000
 let min_bid = 100
 
@@ -424,525 +380,309 @@ let bid_d who amt = uC 0 [ uB who; uI amt ]
 let top_none = uC 1 []
 let top_some who amt = uC 0 [ bid_d who amt ]
 
-let datum_d top =
-  uC 0 [ uB seller_b; uB policy_b; uB token_b; uI min_bid; uI deadline; top ]
+let datum_with ?(seller = seller_b) ?(token = token_b) ?(dl = deadline) top =
+  uC 0 [ uB seller; uB policy_b; uB token; uI min_bid; uI dl; top ]
 
+let datum_d top = datum_with top
 let redeemer_place who amt = uC 0 [ uB who; uI amt ]
 let redeemer_close = uC 1 []
+let nft = (policy_b, token_b, 1)
 
-let addr_pkh pkh = uC 0 [ uC 0 [ uB pkh ]; uC 1 [] ]
-let addr_script h = uC 0 [ uC 1 [ uB h ]; uC 1 [] ]
+let cont_out ?(addr = addr_script script_h) ?(assets = [ nft ]) lovelace
+    datum =
+  txout addr lovelace assets (Some datum)
 
-let value lovelace assets =
-  let ada = (uB Bytes.empty, U.Map [ (uB Bytes.empty, uI lovelace) ]) in
-  let assets_m =
-    List.map
-      (fun (pol, tok, q) -> (uB pol, U.Map [ (uB tok, uI q) ]))
-      assets
-  in
-  U.Map (ada :: assets_m)
-
-let txout addr lovelace assets datum =
-  let datum_f =
-    match datum with
-    | None -> uC 0 []
-    | Some d -> uC 2 [ d ]
-  in
-  uC 0 [ addr; value lovelace assets; datum_f; uC 1 [] ]
-
-let txin ref_idx out = uC 0 [ uC 0 [ uB txid_b; uI ref_idx ]; out ]
-
-let bound ext closed = uC 0 [ ext; uC (if closed then 1 else 0) [] ]
-let neginf = uC 0 []
-let posinf = uC 2 []
-let finite t = uC 1 [ uI t ]
-let interval lb ub = uC 0 [ lb; ub ]
-
-let txinfo ~inputs ~outputs ~range ~sigs =
-  uC 0
-    [
-      uL inputs;
-      uL [];
-      uL outputs;
-      uI 1;
-      uM [];
-      uL [];
-      uM [];
-      range;
-      uL (List.map (fun s -> uB s) sigs);
-      uM [];
-      uM [];
-      uB txid_b;
-      uM [];
-      uL [];
-      nothing;
-      nothing;
-    ]
-
-let scriptinfo_spending spent_ref datum =
-  uC 1 [ spent_ref; just datum ]
-
-let ctx_of ~inputs ~outputs ~range ~sigs ~redeemer ~scriptinfo =
-  uC 0 [ txinfo ~inputs ~outputs ~range ~sigs; redeemer; scriptinfo ]
-
-let spent_ref = uC 0 [ uB txid_b; uI 0 ]
-
-let spent_input =
-  txin 0
-    (txout (addr_script script_h) 0 [ (policy_b, token_b, 1) ] None)
-
-let cont_out lovelace datum =
-  txout (addr_script script_h) lovelace [ (policy_b, token_b, 1) ] (Some datum)
+let spend ?(inputs = [ spent_input ]) ~datum ~outputs ~range ~sigs ~redeemer
+    () =
+  ctx_of ~inputs ~outputs ~range ~sigs ~redeemer
+    ~scriptinfo:(scriptinfo_spending spent_ref datum) ()
 
 (* ------------------------------------------------------------------ *)
-(* Compile + pluc execution.                                           *)
-(* ------------------------------------------------------------------ *)
-
-let compile_prog level =
-  let cfg = BC.default () in
-  match Lower.compile ~requested_optimization:level cfg auction_program with
-  | Error ds ->
-      assert_failure
-        ("compile failed: "
-        ^ String.concat "; " (List.map D.to_string ds))
-  | Ok out -> (
-      match out.CC.artifacts with
-      | None -> assert_failure "compile produced no artifacts"
-      | Some a -> (out, a))
-
-let pluc_run ~label program data =
-  assert_bool (label ^ ": pluc is required")
-    (Sys.command "command -v pluc >/dev/null 2>&1" = 0);
-  match
-    Pluc.with_temp_files ~prefix:"cir_auction_" (fun input _output ->
-        match Pluc.try_write_text input program with
-        | Error message -> Error message
-        | Ok () -> (
-            match
-              Pluc.run_contained ~program:"pluc"
-                ~argv:[| "pluc"; "--arg"; Pluc.data_constant data; input |]
-                ~environment:(Unix.environment ()) ~cwd:(Sys.getcwd ())
-                ~stdin:Pluc.Dev_null_stdin ~wall_seconds:30.0
-                ~term_grace_seconds:0.25 ~kill_grace_seconds:0.5
-                ~output_bytes:Pluc.max_output_bytes
-            with
-            | Error failure ->
-                Error (Pluc.contained_failure_message failure)
-            | Ok result -> Ok result))
-  with
-  | Error message -> assert_failure (label ^ ": " ^ message)
-  | Ok result -> result
-
-let pluc_blob result =
-  Bytes.to_string result.Pluc.stdout ^ Bytes.to_string result.Pluc.stderr
-
-let includes hay needle =
-  let n = String.length needle in
-  let h = String.length hay in
-  let rec go i =
-    if i + n > h then false
-    else if String.sub hay i n = needle then true
-    else go (i + 1)
-  in
-  go 0
-
-let assert_pluc_accept ~label program data =
-  let result = pluc_run ~label program data in
-  let output = pluc_blob result in
-  assert_bool
-    (Printf.sprintf "%s: expected unit accept, output %s" label
-       (String.escaped output))
-    (result.Pluc.status = Pluc.Exited 0 && includes output "(con unit ())")
-
-let assert_pluc_reject ~label program data =
-  let result = pluc_run ~label program data in
-  let output = pluc_blob result in
-  assert_bool
-    (Printf.sprintf "%s: expected the script error term, output %s" label
-       (String.escaped output))
-    (result.Pluc.status <> Pluc.Exited 0
-    && includes output "Encountered error term"
-    && not (includes output "Type mismatch:"))
-
-(* ------------------------------------------------------------------ *)
-(* Battery contexts.                                                   *)
+(* Battery cases.                                                      *)
 (* ------------------------------------------------------------------ *)
 
 type case = {
   label : string;
   accept : bool;
+  expect : string option;  (** debug label a reject must fire at *)
   ctx : U.data;
 }
+
+let acc label ctx = { label; accept = true; expect = None; ctx }
+let rej label expect ctx = { label; accept = false; expect = Some expect; ctx }
 
 let range_before = interval (bound neginf true) (bound (finite 999) true)
 let range_after = interval (bound (finite 1000) true) (bound posinf true)
 let range_at = interval (bound neginf true) (bound (finite 1000) true)
-let range_early = interval (bound neginf true) (bound (finite 999) true)
+let range_posinf = interval (bound neginf true) (bound posinf true)
+let range_open_u1000 = interval (bound neginf true) (bound (finite 1000) false)
+let range_open_u1001 = interval (bound neginf true) (bound (finite 1001) false)
+let range_l999_closed = interval (bound (finite 999) true) (bound posinf true)
+let range_l999_open = interval (bound (finite 999) false) (bound posinf true)
+let range_l1000_open = interval (bound (finite 1000) false) (bound posinf true)
+let range_l998_open = interval (bound (finite 998) false) (bound posinf true)
 
-(** A1: first bid, no previous top. *)
-let case_a1 =
-  let datum = datum_d top_none in
-  {
-    label = "A1-first-bid";
-    accept = true;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:[ cont_out 150 (datum_d (top_some bidder_a 150)) ]
-        ~range:range_before ~sigs:[ bidder_a ]
-        ~redeemer:(redeemer_place bidder_a 150)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
+let first_bid_outputs = [ cont_out 150 (datum_d (top_some bidder_a 150)) ]
+let place_a1 = redeemer_place bidder_a 150
 
-(** A2: higher bid; refund split across two identical UTXOs (multiplicity:
-    100 + 100 = 200 >= 150; a set-based sum would see only 100). *)
-let case_a2 =
-  let datum = datum_d (top_some bidder_a 150) in
-  let refund1 = txout (addr_pkh bidder_a) 100 [] None in
-  {
-    label = "A2-higher-bid";
-    accept = true;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:
-          [
-            refund1;
-            refund1;
-            cont_out 200 (datum_d (top_some bidder_b 200));
-          ]
-        ~range:range_before ~sigs:[ bidder_b ]
-        ~redeemer:(redeemer_place bidder_b 200)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
+let a1_with ?(range = range_before) ?(sigs = [ bidder_a ])
+    ?(outputs = first_bid_outputs) ?(datum = datum_d top_none)
+    ?(redeemer = place_a1) () =
+  spend ~datum ~outputs ~range ~sigs ~redeemer ()
 
-(** A3: close with a winner; seller paid, winner keeps the NFT. *)
-let case_a3 =
-  let datum = datum_d (top_some bidder_b 200) in
-  {
-    label = "A3-close-winner";
-    accept = true;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:
-          [
-            txout (addr_pkh seller_b) 200 [] None;
-            txout (addr_pkh bidder_b) 0 [ (policy_b, token_b, 1) ] None;
-          ]
-        ~range:range_after ~sigs:[ seller_b ]
-        ~redeemer:redeemer_close
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
+(** Outbid previous top (A,150) with (B,200); refund 100+100 to A. *)
+let refund_a = txout (addr_pkh bidder_a) 100 [] None
 
-(** A4: close with no bids; seller reclaims the NFT. *)
-let case_a4 =
-  let datum = datum_d top_none in
-  {
-    label = "A4-close-no-bids";
-    accept = true;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:
-          [ txout (addr_pkh seller_b) 0 [ (policy_b, token_b, 1) ] None ]
-        ~range:range_after ~sigs:[ seller_b ]
-        ~redeemer:redeemer_close
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
+let outbid ?outputs ?(sigs = [ bidder_b ]) () =
+  let outputs =
+    match outputs with
+    | Some o -> o
+    | None ->
+        [ refund_a; refund_a; cont_out 200 (datum_d (top_some bidder_b 200)) ]
+  in
+  spend ~datum:(datum_d (top_some bidder_a 150)) ~outputs
+    ~range:range_before ~sigs ~redeemer:(redeemer_place bidder_b 200) ()
 
-(** R1: wrong purpose (Minting instead of Spending) fails closed. *)
-let case_r1 =
-  {
-    label = "R1-wrong-purpose";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:[ cont_out 150 (datum_d (top_some bidder_a 150)) ]
-        ~range:range_before ~sigs:[ bidder_a ]
-        ~redeemer:(redeemer_place bidder_a 150)
-        ~scriptinfo:(uC 0 [ uB policy_b ]);
-  }
+(** Close with winner (B,200). *)
+let close_win ?(range = range_after) ?(sigs = [ seller_b ])
+    ?(outputs =
+      [
+        txout (addr_pkh seller_b) 200 [] None;
+        txout (addr_pkh bidder_b) 0 [ nft ] None;
+      ]) () =
+  spend ~datum:(datum_d (top_some bidder_b 200)) ~outputs ~range ~sigs
+    ~redeemer:redeemer_close ()
 
-(** R2: bidder signature missing. *)
-let case_r2 =
-  let datum = datum_d top_none in
-  {
-    label = "R2-missing-sig";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:[ cont_out 150 (datum_d (top_some bidder_a 150)) ]
-        ~range:range_before ~sigs:[]
-        ~redeemer:(redeemer_place bidder_a 150)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
+let close_nobid ?(range = range_after) ?(sigs = [ seller_b ])
+    ?(outputs = [ txout (addr_pkh seller_b) 0 [ nft ] None ]) () =
+  spend ~datum:(datum_d top_none) ~outputs ~range ~sigs
+    ~redeemer:redeemer_close ()
 
-(** R3: bid exactly at the deadline (closed bound) is late. *)
-let case_r3 =
-  let datum = datum_d top_none in
-  {
-    label = "R3-at-deadline";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:[ cont_out 150 (datum_d (top_some bidder_a 150)) ]
-        ~range:range_at ~sigs:[ bidder_a ]
-        ~redeemer:(redeemer_place bidder_a 150)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
-
-(** R4: bid equal to the previous amount is not strictly greater. *)
-let case_r4 =
-  let datum = datum_d (top_some bidder_a 150) in
-  {
-    label = "R4-not-greater";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:
-          [
-            txout (addr_pkh bidder_a) 100 [] None;
-            txout (addr_pkh bidder_a) 100 [] None;
-            cont_out 150 (datum_d (top_some bidder_b 150));
-          ]
-        ~range:range_before ~sigs:[ bidder_b ]
-        ~redeemer:(redeemer_place bidder_b 150)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
-
-(** R4b: bid below MinBid from NoBid (50 < 100). *)
-let case_r4b =
-  let datum = datum_d top_none in
-  {
-    label = "R4b-below-minbid";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:[ cont_out 50 (datum_d (top_some bidder_a 50)) ]
-        ~range:range_before ~sigs:[ bidder_a ]
-        ~redeemer:(redeemer_place bidder_a 50)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
-
-(** R5: short refund (100 < 150 owed). *)
-let case_r5 =
-  let datum = datum_d (top_some bidder_a 150) in
-  {
-    label = "R5-short-refund";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:
-          [
-            txout (addr_pkh bidder_a) 100 [] None;
-            cont_out 200 (datum_d (top_some bidder_b 200));
-          ]
-        ~range:range_before ~sigs:[ bidder_b ]
-        ~redeemer:(redeemer_place bidder_b 200)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
-
-(** R6: two continuing outputs (not unique). *)
-let case_r6 =
-  let datum = datum_d top_none in
-  {
-    label = "R6-two-continuing";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:
-          [
-            cont_out 150 (datum_d (top_some bidder_a 150));
-            cont_out 150 (datum_d (top_some bidder_a 150));
-          ]
-        ~range:range_before ~sigs:[ bidder_a ]
-        ~redeemer:(redeemer_place bidder_a 150)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
-
-(** R6b: zero continuing outputs on PlaceBid. *)
-let case_r6b =
-  let datum = datum_d top_none in
-  {
-    label = "R6b-no-continuing";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ] ~outputs:[]
-        ~range:range_before ~sigs:[ bidder_a ]
-        ~redeemer:(redeemer_place bidder_a 150)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
-
-(** R7: continuing output lost the NFT. *)
-let case_r7 =
-  let datum = datum_d top_none in
-  {
-    label = "R7-missing-nft";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:
-          [
-            txout (addr_script script_h) 150 []
-              (Some (datum_d (top_some bidder_a 150)));
-          ]
-        ~range:range_before ~sigs:[ bidder_a ]
-        ~redeemer:(redeemer_place bidder_a 150)
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
-
-(** R8: close attempted before the deadline. *)
-let case_r8 =
-  let datum = datum_d (top_some bidder_b 200) in
-  {
-    label = "R8-close-early";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:
-          [
-            txout (addr_pkh seller_b) 200 [] None;
-            txout (addr_pkh bidder_b) 0 [ (policy_b, token_b, 1) ] None;
-          ]
-        ~range:range_early ~sigs:[ seller_b ]
-        ~redeemer:redeemer_close
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
-
-(** R9: closer is neither seller nor winner, payments short. *)
-let case_r9 =
-  let datum = datum_d (top_some bidder_b 200) in
-  {
-    label = "R9-unauthorized-close";
-    accept = false;
-    ctx =
-      ctx_of ~inputs:[ spent_input ]
-        ~outputs:
-          [
-            txout (addr_pkh seller_b) 200 [] None;
-            txout (addr_pkh bidder_b) 0 [ (policy_b, token_b, 1) ] None;
-          ]
-        ~range:range_after ~sigs:[ random_b ]
-        ~redeemer:redeemer_close
-        ~scriptinfo:(scriptinfo_spending spent_ref datum);
-  }
+let tampered_datum top ?seller ?dl () =
+  a1_with
+    ~outputs:[ cont_out 150 (datum_with ?seller ?dl top) ]
+    ()
 
 let battery =
   [
-    case_a1;
-    case_a2;
-    case_a3;
-    case_a4;
-    case_r1;
-    case_r2;
-    case_r3;
-    case_r4;
-    case_r4b;
-    case_r5;
-    case_r6;
-    case_r6b;
-    case_r7;
-    case_r8;
-    case_r9;
+    (* Accepts. *)
+    acc "A1-first-bid" (a1_with ());
+    acc "A2-higher-bid" (outbid ());
+    acc "A3-close-winner" (close_win ());
+    acc "A4-close-no-bids" (close_nobid ());
+    acc "A1-open-U1000" (a1_with ~range:range_open_u1000 ());
+    acc "A3-open-L999" (close_win ~range:range_l999_open ());
+    acc "A3-open-L1000" (close_win ~range:range_l1000_open ());
+    (* Purpose / signature / time. *)
+    rej "R1-wrong-purpose" "cir: wrong purpose"
+      (ctx_of ~inputs:[ spent_input ] ~outputs:first_bid_outputs
+         ~range:range_before ~sigs:[ bidder_a ] ~redeemer:place_a1
+         ~scriptinfo:(uC 0 [ uB policy_b ]) ());
+    rej "R2-missing-sig" (site "bidder-signed") (a1_with ~sigs:[] ());
+    rej "R3-at-deadline" (site "before-deadline")
+      (a1_with ~range:range_at ());
+    rej "R3b-posinf-upper" (site "before-deadline")
+      (a1_with ~range:range_posinf ());
+    rej "R3d-open-U1001" (site "before-deadline")
+      (a1_with ~range:range_open_u1001 ());
+    (* Bid amount rules. *)
+    rej "R4-not-greater" (site "outbid")
+      (spend ~datum:(datum_d (top_some bidder_a 150))
+         ~outputs:
+           [
+             txout (addr_pkh bidder_a) 100 [] None;
+             txout (addr_pkh bidder_a) 100 [] None;
+             cont_out 150 (datum_d (top_some bidder_b 150));
+           ]
+         ~range:range_before ~sigs:[ bidder_b ]
+         ~redeemer:(redeemer_place bidder_b 150) ());
+    rej "R4b-below-minbid" (site "min-bid")
+      (a1_with
+         ~outputs:[ cont_out 50 (datum_d (top_some bidder_a 50)) ]
+         ~redeemer:(redeemer_place bidder_a 50) ());
+    (* Refund. *)
+    rej "R5-short-refund" (site "refund")
+      (outbid
+         ~outputs:
+           [
+             txout (addr_pkh bidder_a) 100 [] None;
+             cont_out 200 (datum_d (top_some bidder_b 200));
+           ]
+         ());
+    rej "R5b-no-refund" (site "refund")
+      (outbid
+         ~outputs:[ cont_out 200 (datum_d (top_some bidder_b 200)) ]
+         ());
+    rej "R5c-refund-wrong-pkh" (site "refund")
+      (outbid
+         ~outputs:
+           [
+             txout (addr_pkh random_b) 150 [] None;
+             cont_out 200 (datum_d (top_some bidder_b 200));
+           ]
+         ());
+    (* Continuing output cardinality. *)
+    rej "R6-two-continuing" "cir: findUnique: not unique"
+      (a1_with
+         ~outputs:
+           [
+             cont_out 150 (datum_d (top_some bidder_a 150));
+             cont_out 150 (datum_d (top_some bidder_a 150));
+           ]
+         ());
+    rej "R6b-no-continuing" "cir: findUnique: no match"
+      (a1_with ~outputs:[] ());
+    (* Continuing output content. *)
+    rej "R7-missing-nft" (site "cont-nft@first")
+      (a1_with
+         ~outputs:[ cont_out ~assets:[] 150 (datum_d (top_some bidder_a 150)) ]
+         ());
+    rej "R7b-underpaid-ada" (site "cont-lovelace@first")
+      (a1_with
+         ~outputs:[ cont_out 100 (datum_d (top_some bidder_a 150)) ]
+         ());
+    rej "R7b2-underpaid-ada-outbid" (site "cont-lovelace@outbid")
+      (outbid
+         ~outputs:
+           [ refund_a; refund_a; cont_out 150 (datum_d (top_some bidder_b 200)) ]
+         ());
+    rej "R7c-datum-wrong-bidder" (site "cont-datum@first")
+      (tampered_datum (top_some bidder_b 150) ());
+    rej "R7c-datum-wrong-amount" (site "cont-datum@first")
+      (tampered_datum (top_some bidder_a 151) ());
+    rej "R7c-datum-wrong-deadline" (site "cont-datum@first")
+      (tampered_datum (top_some bidder_a 150) ~dl:2000 ());
+    rej "R7c-datum-wrong-seller" (site "cont-datum@first")
+      (tampered_datum (top_some bidder_a 150) ~seller:random_b ());
+    rej "R7d-datum-hash" "cir: no inline datum"
+      (a1_with
+         ~outputs:
+           [
+             uC 0
+               [
+                 addr_script script_h;
+                 value 150 [ nft ];
+                 uC 1 [ uB txid_b ];
+                 uC 1 [];
+               ];
+           ]
+         ());
+    rej "R7e-other-script" "cir: findUnique: no match"
+      (a1_with
+         ~outputs:
+           [
+             cont_out ~addr:(addr_script other_script_h) 150
+               (datum_d (top_some bidder_a 150));
+           ]
+         ());
+    (* Close timing. *)
+    rej "R8-close-early" (site "after-deadline")
+      (close_win ~range:(interval (bound neginf true) (bound (finite 999) true))
+         ());
+    rej "R8b-close-closed-L999" (site "after-deadline")
+      (close_win ~range:range_l999_closed ());
+    rej "R8c-close-open-L998" (site "after-deadline")
+      (close_win ~range:range_l998_open ());
+    (* Close authorization and payments. *)
+    rej "R9-unauthorized-close" (site "authorized")
+      (close_win ~sigs:[ random_b ] ());
+    rej "R9b-underpaid-seller" (site "seller-paid")
+      (close_win
+         ~outputs:
+           [
+             txout (addr_pkh seller_b) 199 [] None;
+             txout (addr_pkh bidder_b) 0 [ nft ] None;
+           ]
+         ());
+    rej "R9c-nft-not-to-winner" (site "nft-to-winner")
+      (close_win
+         ~outputs:
+           [
+             txout (addr_pkh seller_b) 200 [] None;
+             txout (addr_pkh bidder_b) 0 [] None;
+           ]
+         ());
+    rej "A4n1-nobid-close-unsigned" (site "seller-signed")
+      (close_nobid ~sigs:[ random_b ] ());
+    rej "A4n2-nft-not-returned" (site "nft-returned")
+      (close_nobid
+         ~outputs:[ txout (addr_pkh random_b) 0 [ nft ] None ]
+         ());
+    (* Shape. *)
+    rej "S1-bad-redeemer-tag" "cir: bad variant shape"
+      (a1_with ~redeemer:(uC 2 []) ());
+    rej "S2-datum-extra-field" "cir: bad record arity"
+      (a1_with
+         ~datum:
+           (uC 0
+              [
+                uB seller_b; uB policy_b; uB token_b; uI min_bid;
+                uI deadline; top_none; uI 0;
+              ])
+         ());
+    rej "S3-datum-less-spend" "cir: missing datum"
+      (ctx_of ~inputs:[ spent_input ] ~outputs:first_bid_outputs
+         ~range:range_before ~sigs:[ bidder_a ] ~redeemer:place_a1
+         ~scriptinfo:(uC 1 [ spent_ref; nothing ]) ());
+    rej "S4-nobid-extra-field" "cir: bad variant shape"
+      (a1_with ~datum:(datum_d (uC 1 [ uI 1 ])) ());
+    rej "S5-close-extra-field" "cir: bad variant shape"
+      (spend ~datum:(datum_d top_none)
+         ~outputs:[ txout (addr_pkh seller_b) 0 [ nft ] None ]
+         ~range:range_after ~sigs:[ seller_b ] ~redeemer:(uC 1 [ uI 1 ]) ());
+    rej "S6-optbid-bad-tag" "cir: bad variant shape"
+      (a1_with ~datum:(datum_d (uC 2 [])) ());
+  ]
+
+(** FAM-2 byte lengths: reject under [Strict_lengths] (at the expected
+    check), accept under [Lenient_lengths]. 28-byte controls accept in
+    both. *)
+let bidder27 = Bytes.make 27 'a'
+let bidder29 = Bytes.make 29 'b'
+let token33 = Bytes.make 33 'T'
+
+let bid_ctx who =
+  a1_with ~sigs:[ who ]
+    ~outputs:[ cont_out 150 (datum_d (top_some who 150)) ]
+    ~redeemer:(redeemer_place who 150) ()
+
+let tok33_ctx =
+  let nft33 = (policy_b, token33, 1) in
+  spend
+    ~datum:(datum_with ~token:token33 top_none)
+    ~outputs:
+      [
+        cont_out ~assets:[ nft33 ] 150
+          (datum_with ~token:token33 (top_some bidder_a 150));
+      ]
+    ~range:range_before ~sigs:[ bidder_a ] ~redeemer:place_a1
+    ~inputs:
+      [
+        txin 0
+          (txout (addr_script script_h) 0 [ nft33 ] None);
+      ]
+    ()
+
+let fam2 =
+  [
+    ("F0-bidder28-control", bid_ctx bidder_a, None);
+    ("F1-bidder27", bid_ctx bidder27, Some "cir: byte length check failed");
+    ("F2-bidder29", bid_ctx bidder29, Some "cir: byte length check failed");
+    ("F3-token33", tok33_ctx, Some "cir: asset name too long");
   ]
 
 (* ------------------------------------------------------------------ *)
-(* Test cases.                                                         *)
+(* Tests.                                                              *)
 (* ------------------------------------------------------------------ *)
+
+let compile_prog level =
+  let _, a = compile_outcome level auction_program in
+  a
 
 let test_validate_auction_ok _ =
   match IR.validate auction_program with
   | Ok () -> ()
-  | Error ds ->
-      assert_failure
-        ("auction should validate: "
-        ^ String.concat "; " (List.map D.to_string ds))
-
-let has_code code ds = List.exists (fun d -> d.D.code = code) ds
-
-let test_validate_shape_errors _ =
-  let if_bad =
-    eif (ebool true) (ebytes (Bytes.of_string "x")) (eint 1)
-  in
-  (match
-     IR.typeof_expr auction_program [] if_bad
-   with
-  | Ok _ -> assert_failure "expected CIR-E-TYPE for if mismatch"
-  | Error d ->
-      assert_bool "expected CIR-E-TYPE" (d.D.code = "CIR-E-TYPE"));
-  (match IR.typeof_expr auction_program [] (eunop IR.Neg (ebool true)) with
-  | Ok _ -> assert_failure "expected CIR-E-TYPE for Neg Bool"
-  | Error d ->
-      assert_bool "expected CIR-E-TYPE" (d.D.code = "CIR-E-TYPE"));
-  match
-    IR.typeof_expr auction_program [] (ereject IR.TInt "nope")
-  with
-  | Ok t ->
-      assert_bool "EReject carries its type" (t = IR.TInt)
-  | Error d -> assert_failure ("EReject failed: " ^ D.to_string d)
-
-let test_validate_cycles _ =
-  let mk fn target =
-    {
-      IR.fn_name = fn;
-      fn_params = [];
-      fn_return = IR.TUnit;
-      fn_body = ecall target [];
-      fn_span = fresh_sp ();
-    }
-  in
-  let prog =
-    {
-      auction_program with
-      prog_name = "cyc";
-      purpose = None;
-      fns = [ mk "f" "g"; mk "g" "f" ];
-      body = eunit;
-    }
-  in
-  match IR.validate prog with
-  | Ok () -> assert_failure "expected CIR-E-CYCLE"
-  | Error ds ->
-      assert_bool "expected CIR-E-CYCLE"
-        (has_code "CIR-E-CYCLE" ds)
-
-let test_validate_purpose _ =
-  let own_none =
-    {
-      auction_program with
-      prog_name = "own-none";
-      purpose = None;
-      fns = [];
-      body = IR.EOwnTxOutRef (fresh_sp ());
-    }
-  in
-  (match IR.validate own_none with
-  | Ok () -> assert_failure "expected CIR-E-PURPOSE for EOwnTxOutRef"
-  | Error ds ->
-      assert_bool "expected CIR-E-PURPOSE"
-        (has_code "CIR-E-PURPOSE" ds));
-  let datum_minting =
-    {
-      auction_program with
-      prog_name = "datum-minting";
-      purpose = Some SC.Minting;
-      fns = [];
-      body = elet "d" t_datum (IR.EDatum (t_datum, fresh_sp ())) eunit;
-    }
-  in
-  (match IR.validate datum_minting with
-  | Ok () -> assert_failure "expected CIR-E-PURPOSE for EDatum/Minting"
-  | Error ds ->
-      assert_bool "expected CIR-E-PURPOSE"
-        (has_code "CIR-E-PURPOSE" ds));
-  let trivial =
-    {
-      auction_program with
-      prog_name = "trivial";
-      purpose = None;
-      fns = [];
-      body = ebool true;
-    }
-  in
-  assert_bool "R1/R2 warning expected"
-    (IR.unconditional_accept_warning trivial <> None)
+  | Error ds -> assert_failure ("auction should validate: " ^ diag_text ds)
 
 let needed_fields_test _ =
   assert_equal
@@ -983,10 +723,7 @@ let count_tlets name prog =
 let test_preamble_decode_once _ =
   let cps =
     match Lower.lower_program auction_program with
-    | Error ds ->
-        assert_failure
-          ("lower failed: " ^ String.concat "; "
-             (List.map D.to_string ds))
+    | Error ds -> assert_failure ("lower failed: " ^ diag_text ds)
     | Ok cps -> cps
   in
   List.iter
@@ -994,74 +731,101 @@ let test_preamble_decode_once _ =
       assert_equal ~msg:("preamble binds " ^ name ^ " once")
         ~printer:string_of_int 1 (count_tlets name cps))
     [
-      "cir_txinfo_fields";
-      "cir_txinfo";
-      "cir_tx_0";
-      "cir_tx_2";
-      "cir_tx_7";
-      "cir_tx_8";
-      "cir_inputs";
-      "cir_outputs";
-      "cir_signatories";
-      "cir_redeemer_raw";
-      "cir_scriptinfo";
-      "cir_si_fields";
-      "cir_ownref";
-      "cir_datum_raw";
-      "cir_subject";
+      "cir_txinfo_fields"; "cir_txinfo"; "cir_tx_0"; "cir_tx_2";
+      "cir_tx_7"; "cir_tx_8"; "cir_inputs"; "cir_outputs";
+      "cir_signatories"; "cir_redeemer_raw"; "cir_scriptinfo";
+      "cir_si_fields"; "cir_ownref"; "cir_datum_raw"; "cir_subject";
+      "cir_lo"; "cir_lo_fin"; "cir_hi"; "cir_hi_fin";
     ]
 
-let run_battery level =
-  let _, artifacts = compile_prog level in
+let run_battery ?(debug = false) ?(prog = auction_program) level =
+  let _, artifacts =
+    compile_outcome ~debug_labels:debug level prog
+  in
   let program = artifacts.Cabol_backend.Backend_artifacts.uplc_text in
   List.iter
     (fun case ->
       let label =
-        Printf.sprintf "%s[%s]" case.label
-          (O.to_string level)
+        Printf.sprintf "%s[%s%s]" case.label (O.to_string level)
+          (if debug then ",labels" else "")
       in
       if case.accept then assert_pluc_accept ~label program case.ctx
-      else assert_pluc_reject ~label program case.ctx)
+      else
+        assert_pluc_reject
+          ?expect:(if debug then case.expect else None)
+          ~label program case.ctx)
     battery
 
 let test_battery_o3 _ = run_battery O.O3
 let test_battery_o1 _ = run_battery O.O1
 
-let sizes_ref = ref None
+(** Discriminating rejects: every reject fires at its expected check, and
+    only there. Built at -O1: the -O3 optimizer hoists the total [trace]
+    calls out of their branches, so only -O1 labels are exact. *)
+let test_battery_labels_o1 _ = run_battery ~debug:true O.O1
 
+let lenient_program =
+  { auction_program with IR.prog_name = "cu005-lenient"; check_policy = IR.Lenient_lengths }
+
+let test_fam2_lengths _ =
+  let strict = progs auction_program in
+  let lenient = progs lenient_program in
+  List.iter
+    (fun (label, ctx, expect) ->
+      check_accept ~label:(label ^ "[lenient]") lenient ctx;
+      match expect with
+      | None -> check_accept ~label:(label ^ "[strict]") strict ctx
+      | Some want ->
+          check_reject ~expect:want ~label:(label ^ "[strict]") strict ctx)
+    fam2
+
+let flat_size artifacts =
+  let prog = artifacts.Cabol_backend.Backend_artifacts.uplc_program in
+  let a, b, c = prog.U.version in
+  match Flat.encode_program (a, b, c) prog.U.term with
+  | None -> assert_failure "flat encoding failed"
+  | Some bytes -> Bytes.length bytes
+
+(** Deployability + codegen-blow-up gate. The Flat gate is the 16,384 B
+    mainnet [maxTxSize] (the review measured 37,693 B before the join
+    fix). [-O0] performs no UPLC optimisation, so its term is the
+    codegen output: its node count catches continuation copying that the
+    O3 fixpoint would hide at 100x compile cost (4.3 M nodes before). *)
 let record_sizes _ =
-  let _, a3 = compile_prog O.O3 in
-  let _, a1 = compile_prog O.O1 in
-  let flat_size artifacts =
-    let prog = artifacts.Cabol_backend.Backend_artifacts.uplc_program in
-    let a, b, c = prog.U.version in
-    match Flat.encode_program (a, b, c) prog.U.term with
-    | None -> assert_failure "flat encoding failed"
-    | Some bytes -> Bytes.length bytes
-  in
+  let a0 = compile_prog O.O0 in
+  let a3 = compile_prog O.O3 in
+  let rescues_before = !Opt.depth_rescues in
+  let a1 = compile_prog O.O1 in
+  let rescued_o1 = !Opt.depth_rescues - rescues_before in
   let s3 = flat_size a3 in
   let s1 = flat_size a1 in
-  let u3 =
-    String.length
-      a3.Cabol_backend.Backend_artifacts.uplc_text
-  in
-  let u1 =
-    String.length
-      a1.Cabol_backend.Backend_artifacts.uplc_text
-  in
-  sizes_ref := Some (s3, s1, u3, u1);
+  let nodes a = U.node_count a.Cabol_backend.Backend_artifacts.uplc_program.U.term in
+  let text a = String.length a.Cabol_backend.Backend_artifacts.uplc_text in
   Printf.printf
-    "CU005 sizes: O3 flat=%d O1 flat=%d O3 uplc=%d O1 uplc=%d\n%!" s3 s1
-    u3 u1;
+    "CU005 sizes: O3 flat=%d O1 flat=%d O0 nodes=%d O3 nodes=%d O1 nodes=%d \
+     O3 uplc=%d O1 uplc=%d O1 depth=%d O1 rescues=%d\n%!"
+    s3 s1 (nodes a0) (nodes a3) (nodes a1) (text a3) (text a1)
+    (Opt.program_nesting_depth
+       a1.Cabol_backend.Backend_artifacts.uplc_program.U.term)
+    rescued_o1;
+  let t3 = a3.Cabol_backend.Backend_artifacts.uplc_text in
+  Printf.printf "CU005 O3 dropList=%b tailList=%b lengthOfByteString=%b\n%!"
+    (includes t3 "dropList") (includes t3 "tailList")
+    (includes t3 "lengthOfByteString");
+  assert_bool "O3 tail chains fold into dropList (PV11)" (includes t3 "dropList");
+  assert_bool (Printf.sprintf "O3 flat %d must fit maxTxSize 16384" s3)
+    (s3 < 16384);
+  assert_bool (Printf.sprintf "O1 flat %d must fit maxTxSize 16384" s1)
+    (s1 < 16384);
+  assert_equal ~msg:"O1 must not climb the depth rescue ladder (real O1)"
+    ~printer:string_of_int 0 rescued_o1;
+  assert_bool "O1 lowering is genuinely different from O3" (s1 <> s3);
   assert_bool
-    (Printf.sprintf "O3 flat %d should stay well under legacy bloat" s3)
-    (s3 < 110592);
-  assert_bool
-    (Printf.sprintf "O1 flat %d should stay well under legacy bloat" s1)
-    (s1 < 110592)
+    (Printf.sprintf "O0 codegen nodes %d: continuation copy blow-up" (nodes a0))
+    (nodes a0 < 40_000)
 
 let test_sourcemap _ =
-  let _, artifacts = compile_prog O.O3 in
+  let artifacts = compile_prog O.O3 in
   match artifacts.Cabol_backend.Backend_artifacts.source_map_v3 with
   | None -> assert_failure "expected Source Map v3"
   | Some json -> (
@@ -1072,120 +836,20 @@ let test_sourcemap _ =
           assert_bool "expected mapped segments"
             (dec.SMR.stats.SMR.segment_count > 0);
           Printf.printf "CU005 sourcemap: segments=%d names=%d\n%!"
-            dec.SMR.stats.SMR.segment_count
-            dec.SMR.stats.SMR.name_count)
-
-(** Fence probes: infinities fail closed, bad closure errors. *)
-let fence_prog fence_name fence deadline =
-  {
-    IR.prog_name = fence_name;
-    purpose = None;
-    script_params = [];
-    check_policy = IR.Strict_lengths;
-    source_path = "cu005.cabol";
-    fns = [];
-    body = erequire (efence fence (eint deadline));
-  }
-
-let fence_ctx ~lower ~upper =
-  let range = interval (bound lower true) (bound upper true) in
-  ctx_of ~inputs:[] ~outputs:[] ~range ~sigs:[] ~redeemer:(uC 1 [])
-    ~scriptinfo:(uC 1 [])
-
-let compile_mini prog level =
-  let cfg = BC.default () in
-  match Lower.compile ~requested_optimization:level cfg prog with
-  | Error ds ->
-      assert_failure
-        ("mini compile failed: "
-        ^ String.concat "; " (List.map D.to_string ds))
-  | Ok out -> (
-      match out.CC.artifacts with
-      | None -> assert_failure "mini compile produced no artifacts"
-      | Some a -> a.Cabol_backend.Backend_artifacts.uplc_text)
-
-let test_fence_probes _ =
-  let accept_prog =
-    compile_mini
-      (fence_prog "fence-ok" IR.EndsBefore 100)
-      O.O3
-  in
-  assert_pluc_accept ~label:"fence-finite-accept" accept_prog
-    (fence_ctx ~lower:neginf ~upper:(finite 50));
-  let inf_prog =
-    compile_mini
-      (fence_prog "fence-inf" IR.EndsBefore 100)
-      O.O3
-  in
-  assert_pluc_reject ~label:"fence-posinf-reject" inf_prog
-    (fence_ctx ~lower:neginf ~upper:posinf);
-  let bad_prog =
-    compile_mini
-      (fence_prog "fence-badclosure" IR.EndsBefore 100)
-      O.O3
-  in
-  let bad_range =
-    interval
-      (bound neginf true)
-      (uC 0 [ finite 50; uC 2 [] ])
-  in
-  assert_pluc_reject ~label:"fence-badclosure-reject" bad_prog
-    (ctx_of ~inputs:[] ~outputs:[] ~range:bad_range ~sigs:[]
-       ~redeemer:(uC 1 []) ~scriptinfo:(uC 1 []))
-
-(** Arity probes: Exact fails on extra fields, Open tolerates them. *)
-let arity_prog name arity =
-  let r =
-    IR.TRecord
-      {
-        name = "R1";
-        constr_tag = 0;
-        arity;
-        fields = [ ("a", IR.TInt) ];
-      }
-  in
-  {
-    IR.prog_name = name;
-    purpose = Some SC.Spending;
-    script_params = [];
-    check_policy = IR.Strict_lengths;
-    source_path = "cu005.cabol";
-    fns = [];
-    body = elet "d" r (IR.EDatum (r, fresh_sp ())) eunit;
-  }
-
-let arity_ctx datum =
-  ctx_of ~inputs:[] ~outputs:[]
-    ~range:(interval (bound neginf true) (bound posinf true))
-    ~sigs:[] ~redeemer:(uC 1 [])
-    ~scriptinfo:(scriptinfo_spending spent_ref datum)
-
-let test_arity_probes _ =
-  let two = uC 0 [ uI 1; uI 2 ] in
-  let exact_prog =
-    compile_mini (arity_prog "arity-exact" IR.Exact_arity) O.O3
-  in
-  assert_pluc_reject ~label:"arity-exact-reject" exact_prog (arity_ctx two);
-  let open_prog =
-    compile_mini (arity_prog "arity-open" IR.Open_arity) O.O3
-  in
-  assert_pluc_accept ~label:"arity-open-accept" open_prog (arity_ctx two)
+            dec.SMR.stats.SMR.segment_count dec.SMR.stats.SMR.name_count)
 
 let suite =
   "cardano_ir_auction"
   >::: [
         "validate-auction-ok" >:: test_validate_auction_ok;
-        "validate-shape-errors" >:: test_validate_shape_errors;
-        "validate-cycles" >:: test_validate_cycles;
-        "validate-purpose" >:: test_validate_purpose;
         "needed-fields" >:: needed_fields_test;
         "preamble-decode-once" >:: test_preamble_decode_once;
         "battery-o3" >:: test_battery_o3;
         "battery-o1" >:: test_battery_o1;
+        "battery-labels-o1" >:: test_battery_labels_o1;
+        "fam2-lengths" >:: test_fam2_lengths;
         "sizes" >:: record_sizes;
         "sourcemap" >:: test_sourcemap;
-        "fence-probes" >:: test_fence_probes;
-        "arity-probes" >:: test_arity_probes;
       ]
 
 let () = run_test_tt_main suite

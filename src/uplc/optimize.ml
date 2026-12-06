@@ -6560,9 +6560,12 @@ let depth_fits term =
    CU-229), there is no artifact: [None] tells the backend to refuse
    with a located compile diagnostic instead of returning an unloadable
    term silently. *)
+let depth_rescues = ref 0
+
 let ensure_encodable_depth term =
   if depth_fits term then Some term
   else
+    let () = incr depth_rescues in
     let rung1 =
       term
       |> beta_reduce

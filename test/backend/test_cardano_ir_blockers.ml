@@ -1,0 +1,688 @@
+(** Wave 1 Phase 1B — regressions for the senior-review blockers.
+
+    BLOCKING-3/6 helper-call capture and binder hygiene (swap-order call,
+    [cir_] shadowing), BLOCKING-4 exact integral fences (open/closed bound
+    matrix over all four fences), BLOCKING-5 typed script params
+    (applied hash-after-apply and curried audit forms), BLOCKING-7
+    open-world collections ([UserList] of primitives, [TMap] fold and
+    lookup, withdrawals/votes pairs, Bool equality), BLOCKING-8 arity
+    checks, the six Plutus V3 purposes, and the [validate] unit tests.
+    Everything executes through pinned [pluc]. *)
+
+open OUnit2
+open Cir_test_support
+
+let mini ?purpose ?(params = []) ?(fns = []) name body =
+  {
+    IR.prog_name = name;
+    purpose;
+    script_params = params;
+    check_policy = IR.Strict_lengths;
+    source_path = "cu005.cabol";
+    fns;
+    body;
+  }
+
+let has_code code ds = List.exists (fun d -> d.D.code = code) ds
+
+let o3 = progs
+
+let bare ?(redeemer = uC 1 []) ?(sigs = []) ?wdrl ?votes
+    ?(range = interval (bound neginf true) (bound posinf true)) () =
+  ctx_of ?wdrl ?votes ~inputs:[] ~outputs:[] ~range ~sigs ~redeemer
+    ~scriptinfo:(uC 1 []) ()
+
+(* ------------------------------------------------------------------ *)
+(* BLOCKING-4: exact integral fences.                                  *)
+(* ------------------------------------------------------------------ *)
+
+(** [(fence, side, table)]: deadline [d = 100]; each row is
+    [(closed, bound, expected)]. Open finite bounds are integral:
+    [lo = L + 1], [hi = U - 1]. *)
+let fence_tables =
+  [
+    ( IR.EndsBefore, `Upper,
+      [ (true, 99, true); (true, 100, false); (true, 101, false);
+        (false, 99, true); (false, 100, true); (false, 101, false) ] );
+    ( IR.EndsAtOrBefore, `Upper,
+      [ (true, 99, true); (true, 100, true); (true, 101, false);
+        (false, 99, true); (false, 100, true); (false, 101, true) ] );
+    ( IR.StartsAtOrAfter, `Lower,
+      [ (true, 99, false); (true, 100, true); (true, 101, true);
+        (false, 99, true); (false, 100, true); (false, 101, true) ] );
+    ( IR.StartsAfter, `Lower,
+      [ (true, 99, false); (true, 100, false); (true, 101, true);
+        (false, 99, false); (false, 100, true); (false, 101, true) ] );
+  ]
+
+let fence_name = function
+  | IR.EndsBefore -> "EndsBefore"
+  | IR.EndsAtOrBefore -> "EndsAtOrBefore"
+  | IR.StartsAtOrAfter -> "StartsAtOrAfter"
+  | IR.StartsAfter -> "StartsAfter"
+
+let fence_prog fence =
+  mini ("fence-" ^ fence_name fence)
+    (named_require "fence" (efence fence (eint 100))
+    |> fun r -> elet "_c" IR.TUnit r eunit)
+
+let range_of side ~closed ~b =
+  match side with
+  | `Upper -> interval (bound neginf true) (bound (finite b) closed)
+  | `Lower -> interval (bound (finite b) closed) (bound posinf true)
+
+let test_fence_matrix _ =
+  List.iter
+    (fun (fence, side, table) ->
+      let program = o3 (fence_prog fence) in
+      List.iter
+        (fun (closed, b, expected) ->
+          let label =
+            Printf.sprintf "%s %s %d" (fence_name fence)
+              (if closed then "closed" else "open")
+              b
+          in
+          let ctx = bare ~range:(range_of side ~closed ~b) () in
+          if expected then check_accept ~label program ctx
+          else
+            check_reject ~expect:(site "fence") ~label program ctx)
+        table)
+    fence_tables
+
+(** Infinite constrained side: false (reject); a non-0/1 closure is a hard
+    error; both fences in one program share the normalised bounds. *)
+let test_fence_infinities_and_closure _ =
+  List.iter
+    (fun (fence, ctx) ->
+      let program = o3 (fence_prog fence) in
+      check_reject ~expect:(site "fence")
+        ~label:(fence_name fence ^ " infinite") program ctx)
+    [
+      (IR.EndsBefore, bare ~range:(interval (bound neginf true) (bound posinf true)) ());
+      (IR.EndsAtOrBefore, bare ~range:(interval (bound neginf true) (bound posinf true)) ());
+      (IR.StartsAtOrAfter, bare ~range:(interval (bound neginf true) (bound posinf true)) ());
+      (IR.StartsAfter, bare ~range:(interval (bound neginf true) (bound posinf true)) ());
+    ];
+  let bad_upper =
+    interval (bound neginf true) (uC 0 [ finite 50; uC 2 [] ])
+  in
+  check_reject ~expect:"cir: bad closure flag" ~label:"bad closure"
+    (o3 (fence_prog IR.EndsBefore))
+    (bare ~range:bad_upper ());
+  let both =
+    mini "fence-both"
+      (elet "_c" IR.TUnit
+         (erequire
+            (ebinop IR.And
+               (efence IR.StartsAtOrAfter (eint 100))
+               (efence IR.EndsBefore (eint 200))))
+         eunit)
+  in
+  let program = o3 both in
+  check_accept ~label:"both ok" program
+    (bare
+       ~range:(interval (bound (finite 100) true) (bound (finite 199) true))
+       ());
+  check_reject ~label:"both late" program
+    (bare
+       ~range:(interval (bound (finite 100) true) (bound (finite 200) true))
+       ());
+  check_reject ~label:"both early" program
+    (bare
+       ~range:(interval (bound (finite 99) true) (bound (finite 150) true))
+       ())
+
+(* ------------------------------------------------------------------ *)
+(* Six Plutus V3 purposes.                                             *)
+(* ------------------------------------------------------------------ *)
+
+let purposes =
+  [
+    ("Minting", SC.Minting, 1);
+    ("Spending", SC.Spending, 2);
+    ("Rewarding", SC.Rewarding, 1);
+    ("Certifying", SC.Certifying, 2);
+    ("Voting", SC.Voting, 1);
+    ("Proposing", SC.Proposing, 2);
+  ]
+
+let si_of p arity =
+  uC (SC.script_info_tag p)
+    (List.init arity (fun i ->
+         if p = SC.Spending && i = 1 then just (uI 0) else uI i))
+
+let test_six_purposes _ =
+  let n = List.length purposes in
+  List.iteri
+    (fun i (name, p, arity) ->
+      let program = o3 (mini ~purpose:p ("purpose-" ^ name) eunit) in
+      let ctx si =
+        ctx_of ~inputs:[] ~outputs:[]
+          ~range:(interval (bound neginf true) (bound posinf true))
+          ~sigs:[] ~redeemer:(uC 1 []) ~scriptinfo:si ()
+      in
+      check_accept ~label:(name ^ " positive") program
+        (ctx (si_of p arity));
+      let _, other, other_arity = List.nth purposes ((i + 1) mod n) in
+      check_reject ~expect:"cir: wrong purpose"
+        ~label:(name ^ " wrong purpose") program
+        (ctx (si_of other other_arity));
+      check_reject ~expect:"cir: bad purpose payload"
+        ~label:(name ^ " extra payload field") program
+        (ctx (si_of p (arity + 1))))
+    purposes
+
+(* ------------------------------------------------------------------ *)
+(* BLOCKING-3/6: helper-call capture and hygiene.                      *)
+(* ------------------------------------------------------------------ *)
+
+let h_sub2 =
+  {
+    IR.fn_name = "sub2";
+    fn_params = [ ("a", IR.TInt); ("b", IR.TInt) ];
+    fn_return = IR.TInt;
+    fn_body = ebinop IR.Sub (evar "a") (evar "b");
+    fn_span = fresh_sp ();
+  }
+
+(** [sub2(b, a)] with [a = 10], [b = 3] is [-7]. The reviewed bug bound the
+    first parameter [a] before lowering the second argument, so the
+    second argument [a] resolved to the helper's binding and the call
+    computed [sub2(3, 3) = 0] (a wrong accept). *)
+let swap_prog expected =
+  mini ~fns:[ h_sub2 ] "swap-call"
+    (elet "a" IR.TInt (eint 10)
+       (elet "b" IR.TInt (eint 3)
+          (reqn "swap"
+             (ebinop IR.Eq
+                (ecall "sub2" [ evar "b"; evar "a" ])
+                (eint expected))
+             eunit)))
+
+let test_swap_order_call _ =
+  check_accept ~label:"sub2(b,a) = -7" (o3 (swap_prog (-7))) (bare ());
+  check_reject ~expect:(site "swap") ~label:"sub2(b,a) <> 0"
+    (o3 (swap_prog 0))
+    (bare ())
+
+let test_shadowing _ =
+  (* Inner [x] never leaks out; helper params never see caller locals. *)
+  let prog =
+    mini "shadow"
+      (elet "x" IR.TInt (eint 1)
+         (elet "y" IR.TInt
+            (elet "x" IR.TInt (eint 2) (evar "x"))
+            (reqn "outer-x"
+               (ebinop IR.And
+                  (ebinop IR.Eq (evar "x") (eint 1))
+                  (ebinop IR.Eq (evar "y") (eint 2)))
+               eunit)))
+  in
+  check_accept ~label:"let shadowing" (o3 prog)
+    (bare ())
+
+let test_reserved_names _ =
+  let rejected what prog =
+    match IR.validate prog with
+    | Ok () -> assert_failure (what ^ ": expected CIR-E-RESERVED")
+    | Error ds ->
+        assert_bool (what ^ ": expected CIR-E-RESERVED")
+          (has_code "CIR-E-RESERVED" ds)
+  in
+  rejected "let cir_outputs"
+    (mini "r1" (elet "cir_outputs" IR.TInt (eint 1) eunit));
+  rejected "script param cir_ctx"
+    (mini ~params:[ ("cir_ctx", IR.TInt) ] "r2" eunit);
+  rejected "helper param cirjoin_k_1"
+    (mini
+       ~fns:
+         [
+           {
+             IR.fn_name = "f";
+             fn_params = [ ("cirjoin_k_1", IR.TInt) ];
+             fn_return = IR.TInt;
+             fn_body = evar "cirjoin_k_1";
+             fn_span = fresh_sp ();
+           };
+         ]
+       "r3" eunit);
+  rejected "helper name cir_f"
+    (mini
+       ~fns:
+         [
+           {
+             IR.fn_name = "cir_f";
+             fn_params = [];
+             fn_return = IR.TUnit;
+             fn_body = eunit;
+             fn_span = fresh_sp ();
+           };
+         ]
+       "r4" eunit);
+  rejected "fold acc cir_inputs"
+    (mini "r5"
+       (elet "_c" IR.TInt
+          (IR.EFold
+             ( {
+                 fold_coll = IR.TxInputs;
+                 fold_acc_ty = IR.TInt;
+                 fold_acc_init = eint 0;
+                 fold_acc = "cir_inputs";
+                 fold_elem = "e";
+                 fold_index = "i";
+                 fold_pred = None;
+                 fold_body = evar "cir_inputs";
+               },
+               fresh_sp () ))
+          eunit));
+  rejected "match binder cir_x"
+    (mini "r6"
+       (ematch
+          (emake_variant
+             (IR.TVariant
+                {
+                  name = "V";
+                  arms =
+                    [
+                      { arm_tag = 0; arm_name = "A";
+                        arm_fields = [ ("f", IR.TInt) ] };
+                    ];
+                })
+             0 [ eint 1 ])
+          [ { arm_tag = 0; binders = [ ("cir_x", IR.TInt) ]; arm_body = eunit } ]))
+
+(* ------------------------------------------------------------------ *)
+(* BLOCKING-5: typed script params (applied and curried).              *)
+(* ------------------------------------------------------------------ *)
+
+let h_signed_by =
+  {
+    IR.fn_name = "signedBy";
+    fn_params = [ ("who", IR.THash28) ];
+    fn_return = IR.TBool;
+    fn_body =
+      IR.EFold
+        ( {
+            fold_coll = IR.TxSignatories;
+            fold_acc_ty = IR.TBool;
+            fold_acc_init = ebool false;
+            fold_acc = "f";
+            fold_elem = "sg";
+            fold_index = "j";
+            fold_pred = None;
+            fold_body =
+              ebinop IR.Or (evar "f") (ebinop IR.Eq (evar "sg") (evar "who"));
+          },
+          fresh_sp () );
+    fn_span = fresh_sp ();
+  }
+
+let owner_b = Bytes.make 28 'W'
+let intruder_b = Bytes.make 28 'X'
+
+let param_prog =
+  mini ~params:[ ("owner", IR.THash28) ] ~fns:[ h_signed_by ] "param-owner"
+    (reqn "owner-signed" (ecall "signedBy" [ evar "owner" ]) eunit)
+
+let test_script_params _ =
+  let module BA = Cabol_backend.Backend_artifacts in
+  let params = [ ("owner", uB owner_b) ] in
+  (* Applied (hash-after-apply): the artifact takes only the context. *)
+  let _, applied_art = compile_outcome ~params O.O3 param_prog in
+  (match applied_art.BA.script_params_info with
+  | Some { BA.params_mode = BA.Params_applied; params_digest; params_names } ->
+      assert_bool "non-empty params digest" (params_digest <> "");
+      assert_equal ~printer:(String.concat ",") [ "owner" ] params_names
+  | _ -> assert_failure "expected Params_applied stamp");
+  let applied = progs ~params param_prog in
+  check_accept ~label:"applied: owner signed" applied
+    (bare ~sigs:[ owner_b ] ());
+  check_reject ~expect:(site "owner-signed") ~label:"applied: intruder"
+    applied
+    (bare ~sigs:[ intruder_b ] ());
+  (* Curried audit form: leading lambda over the raw param Data. *)
+  let audit_out, audit_art = compile_outcome O.O3 param_prog in
+  assert_bool "audit warning BE-PARAM-AUDIT"
+    (List.exists
+       (fun d -> d.D.code = "BE-PARAM-AUDIT")
+       audit_out.CC.diagnostics);
+  (match audit_art.BA.script_params_info with
+  | Some { BA.params_mode = BA.Params_audit; _ } -> ()
+  | _ -> assert_failure "expected Params_audit stamp");
+  assert_bool "applied and curried artifacts differ"
+    (applied_art.BA.uplc_text <> audit_art.BA.uplc_text);
+  let audit = progs param_prog in
+  check_accept_args ~label:"curried: owner signed" audit
+    [ uB owner_b; bare ~sigs:[ owner_b ] () ];
+  check_reject_args ~expect:(site "owner-signed") ~label:"curried: intruder"
+    audit
+    [ uB owner_b; bare ~sigs:[ intruder_b ] () ];
+  (* Typed: a 27-byte param fails the THash28 decode under Strict. *)
+  check_reject_args ~expect:"cir: byte length check failed"
+    ~label:"curried: 27-byte param" audit
+    [ uB (Bytes.make 27 'W'); bare ~sigs:[ owner_b ] () ];
+  (* Unknown / duplicate params are hard errors. *)
+  (match
+     Lower.compile (BC.default ())
+       ~params:[ ("nope", uB owner_b) ] param_prog
+   with
+  | Error ds -> assert_bool "CIR-E-PARAM" (has_code "CIR-E-PARAM" ds)
+  | Ok _ -> assert_failure "expected CIR-E-PARAM");
+  match
+    IR.validate
+      (mini ~params:[ ("p", IR.TInt); ("p", IR.TInt) ] "dup" eunit)
+  with
+  | Error ds -> assert_bool "CIR-E-DUP" (has_code "CIR-E-DUP" ds)
+  | Ok () -> assert_failure "expected CIR-E-DUP"
+
+(* ------------------------------------------------------------------ *)
+(* BLOCKING-7: open-world collections and Bool equality.               *)
+(* ------------------------------------------------------------------ *)
+
+let fold_int coll acc_init body =
+  IR.EFold
+    ( {
+        fold_coll = coll;
+        fold_acc_ty = IR.TInt;
+        fold_acc_init = acc_init;
+        fold_acc = "s";
+        fold_elem = "x";
+        fold_index = "i";
+        fold_pred = None;
+        fold_body = body;
+      },
+      fresh_sp () )
+
+let test_userlist_primitives _ =
+  let t = IR.TList IR.TInt in
+  let prog =
+    mini "userlist-int"
+      (elet "xs" t
+         (IR.ERedeemer (t, fresh_sp ()))
+         (elet "sum" IR.TInt
+            (fold_int (IR.UserList (evar "xs")) (eint 0)
+               (ebinop IR.Add (ebinop IR.Add (evar "s") (evar "x")) (evar "i")))
+            (reqn "sum" (ebinop IR.Eq (evar "sum") (eint 9)) eunit)))
+  in
+  let program = o3 prog in
+  check_accept ~label:"UserList TInt fold" program
+    (bare ~redeemer:(uL [ uI 1; uI 2; uI 3 ]) ());
+  check_reject ~expect:(site "sum") ~label:"UserList TInt wrong sum"
+    program
+    (bare ~redeemer:(uL [ uI 1; uI 2 ]) ());
+  check_reject ~expect:"cir: expected integer Data"
+    ~label:"UserList TInt element is bytes" program
+    (bare ~redeemer:(uL [ uI 1; uB Bytes.empty; uI 3 ]) ())
+
+let t_imap = IR.TMap { key = IR.TInt; value = IR.TInt }
+
+let map_redeemer = uM [ (uI 1, uI 10); (uI 2, uI 20) ]
+
+let test_map_fold _ =
+  let elem e i = eproject (evar e) i in
+  let prog =
+    mini "map-fold"
+      (elet "m" t_imap
+         (IR.ERedeemer (t_imap, fresh_sp ()))
+         (elet "sum" IR.TInt
+            (fold_int (IR.UserList (evar "m")) (eint 0)
+               (ebinop IR.Add (evar "s")
+                  (ebinop IR.Add (elem "x" 1) (elem "x" 0))))
+            (reqn "sum" (ebinop IR.Eq (evar "sum") (eint 33)) eunit)))
+  in
+  let program = o3 prog in
+  check_accept ~label:"TMap fold pairs" program
+    (bare ~redeemer:map_redeemer ());
+  check_reject ~expect:(site "sum") ~label:"TMap fold other map" program
+    (bare ~redeemer:(uM [ (uI 1, uI 10) ]) ());
+  check_reject ~expect:"cir: expected map Data" ~label:"TMap not a map"
+    program
+    (bare ~redeemer:(uL [ uI 1 ]) ())
+
+let lookup_prog name key ~hit_ok =
+  mini name
+    (elet "m" t_imap
+       (IR.ERedeemer (t_imap, fresh_sp ()))
+       (ematch
+          (IR.EMapLookup (evar "m", eint key, fresh_sp ()))
+          [
+            {
+              arm_tag = 0;
+              binders = [ ("v", IR.TInt) ];
+              arm_body =
+                (if hit_ok then
+                   reqn "hit" (ebinop IR.Eq (evar "v") (eint 20)) eunit
+                 else ereject IR.TUnit "unexpected hit");
+            };
+            {
+              arm_tag = 1;
+              binders = [];
+              arm_body =
+                (if hit_ok then ereject IR.TUnit "miss" else eunit);
+            };
+          ]))
+
+let test_map_lookup _ =
+  let hit = o3 (lookup_prog "lookup-hit" 2 ~hit_ok:true) in
+  let miss_key = o3 (lookup_prog "lookup-miss-hit" 3 ~hit_ok:true) in
+  let miss_ok = o3 (lookup_prog "lookup-miss" 3 ~hit_ok:false) in
+  let hit_bad = o3 (lookup_prog "lookup-hit-bad" 2 ~hit_ok:false) in
+  let r = bare ~redeemer:map_redeemer () in
+  check_accept ~label:"lookup hit" hit r;
+  check_reject ~label:"lookup absent key" miss_key r;
+  check_accept ~label:"lookup miss is None" miss_ok r;
+  check_reject ~label:"lookup present key" hit_bad r;
+  (* First match wins over a later duplicate key. *)
+  check_accept ~label:"lookup first match" hit
+    (bare ~redeemer:(uM [ (uI 2, uI 20); (uI 2, uI 99) ]) ())
+
+let test_bool_equality _ =
+  let lt a b = ebinop IR.Lt (eint a) (eint b) in
+  let chain =
+    reqn "t=t" (ebinop IR.Eq (lt 1 2) (ebool true))
+      (reqn "f=f" (ebinop IR.Eq (lt 2 1) (ebool false))
+         (reqn "lit f=f" (ebinop IR.Eq (ebool false) (ebool false))
+            (reqn "t<>f" (ebinop IR.Neq (lt 1 2) (lt 2 1))
+               (reqn "f<>t" (ebinop IR.Neq (lt 2 1) (lt 1 2))
+                  (reqn "not"
+                     (eunop IR.Not (ebinop IR.Eq (lt 1 2) (lt 2 1)))
+                     eunit)))))
+  in
+  check_accept ~label:"Bool ==/!=/not" (o3 (mini "bool-eq" chain))
+    (bare ());
+  check_reject ~expect:(site "t=f")
+    ~label:"Bool true == false"
+    (o3
+       (mini "bool-eq-bad"
+          (reqn "t=f" (ebinop IR.Eq (lt 1 2) (ebool false)) eunit)))
+    (bare ());
+  check_reject ~expect:(site "f<>f")
+    ~label:"Bool false != false"
+    (o3
+       (mini "bool-neq-bad"
+          (reqn "f<>f" (ebinop IR.Neq (lt 2 1) (ebool false)) eunit)))
+    (bare ())
+
+let test_withdrawals_votes _ =
+  let h1 = uC 0 [ uB (Bytes.make 28 'a') ] in
+  let h2 = uC 0 [ uB (Bytes.make 28 'b') ] in
+  let wprog =
+    mini "withdrawals"
+      (elet "sum" IR.TInt
+         (fold_int IR.TxWithdrawals (eint 0)
+            (ebinop IR.Add (evar "s") (eproject (evar "x") 1)))
+         (reqn "wdrl" (ebinop IR.Eq (evar "sum") (eint 12)) eunit))
+  in
+  let program = o3 wprog in
+  check_accept ~label:"withdrawals (cred, lovelace) pairs" program
+    (bare ~wdrl:[ (h1, uI 5); (h2, uI 7) ] ());
+  check_reject ~expect:(site "wdrl") ~label:"withdrawals wrong sum"
+    program
+    (bare ~wdrl:[ (h1, uI 5) ] ());
+  let vprog =
+    mini "votes"
+      (elet "n" IR.TInt
+         (fold_int IR.TxVotes (eint 0) (ebinop IR.Add (evar "s") (eint 1)))
+         (reqn "votes" (ebinop IR.Eq (evar "n") (eint 2)) eunit))
+  in
+  let vprogram = o3 vprog in
+  let voter k = uC 0 [ uB (Bytes.make 28 k) ] in
+  check_accept ~label:"votes (voter, map) pairs" vprogram
+    (bare ~votes:[ (voter 'v', uM []); (voter 'w', uM []) ] ());
+  check_reject ~expect:(site "votes") ~label:"votes wrong count" vprogram
+    (bare ~votes:[ (voter 'v', uM []) ] ())
+
+(* ------------------------------------------------------------------ *)
+(* BLOCKING-8: arity checks without a length loop.                     *)
+(* ------------------------------------------------------------------ *)
+
+let arity_prog name arity =
+  let r =
+    IR.TRecord
+      { name = "R1"; constr_tag = 0; arity; fields = [ ("a", IR.TInt) ] }
+  in
+  mini ~purpose:SC.Spending name
+    (elet "d" r (IR.EDatum (r, fresh_sp ())) eunit)
+
+let arity_ctx datum =
+  ctx_of ~inputs:[] ~outputs:[]
+    ~range:(interval (bound neginf true) (bound posinf true))
+    ~sigs:[] ~redeemer:(uC 1 [])
+    ~scriptinfo:(scriptinfo_spending spent_ref datum) ()
+
+let test_arity_probes _ =
+  let one = uC 0 [ uI 1 ] and two = uC 0 [ uI 1; uI 2 ] in
+  let zero = uC 0 [] in
+  let exact = o3 (arity_prog "arity-exact" IR.Exact_arity) in
+  check_accept ~label:"exact: 1 field" exact (arity_ctx one);
+  check_reject ~expect:"cir: bad record arity"
+    ~label:"exact: extra field" exact (arity_ctx two);
+  check_reject ~label:"exact: short" exact (arity_ctx zero);
+  let open_ = o3 (arity_prog "arity-open" IR.Open_arity) in
+  check_accept ~label:"open: 1 field" open_ (arity_ctx one);
+  check_accept ~label:"open: extra field" open_ (arity_ctx two);
+  check_reject ~label:"open: short" open_ (arity_ctx zero)
+
+(** No [PListLength] loop anywhere in the lowering (arity is [nullList]
+    on the n-th tail). *)
+let test_no_list_length_loop _ =
+  let open Cabol_cps.Cps_ast in
+  let n = ref 0 in
+  let rec go = function
+    | TLocated (_, t) | THalt t | TSelect (t, _) -> go t
+    | TValue _ | TVar _ | TError _ -> ()
+    | TLet (_, e, b) -> go e; go b
+    | TLetCont (_, _, b, r) -> go b; go r
+    | TApp (f, args) -> go f; List.iter go args
+    | TContApp (_, args) -> List.iter go args
+    | TPrimApp (op, args, _) ->
+        if op = PListLength then incr n;
+        List.iter go args
+    | TIf (c, a, b) -> go c; go a; go b
+  in
+  List.iter
+    (fun prog ->
+      match Lower.lower_program prog with
+      | Error ds -> assert_failure ("lower failed: " ^ diag_text ds)
+      | Ok cps -> go cps.Cabol_cps.Cps_ast.body)
+    [ arity_prog "a" IR.Exact_arity; arity_prog "b" IR.Open_arity; param_prog ];
+  assert_equal ~msg:"PListLength prims" ~printer:string_of_int 0 !n
+
+(* ------------------------------------------------------------------ *)
+(* validate / R1R2 unit tests (moved from the 1A battery).             *)
+(* ------------------------------------------------------------------ *)
+
+let test_validate_shape_errors _ =
+  let p = mini "shape" eunit in
+  let if_bad = eif (ebool true) (ebytes (Bytes.of_string "x")) (eint 1) in
+  (match IR.typeof_expr p [] if_bad with
+  | Ok _ -> assert_failure "expected CIR-E-TYPE for if mismatch"
+  | Error d -> assert_bool "expected CIR-E-TYPE" (d.D.code = "CIR-E-TYPE"));
+  (match IR.typeof_expr p [] (eunop IR.Neg (ebool true)) with
+  | Ok _ -> assert_failure "expected CIR-E-TYPE for Neg Bool"
+  | Error d -> assert_bool "expected CIR-E-TYPE" (d.D.code = "CIR-E-TYPE"));
+  match IR.typeof_expr p [] (ereject IR.TInt "nope") with
+  | Ok t -> assert_bool "EReject carries its type" (t = IR.TInt)
+  | Error d -> assert_failure ("EReject failed: " ^ D.to_string d)
+
+let test_validate_cycles _ =
+  let mk fn target =
+    {
+      IR.fn_name = fn;
+      fn_params = [];
+      fn_return = IR.TUnit;
+      fn_body = ecall target [];
+      fn_span = fresh_sp ();
+    }
+  in
+  match IR.validate (mini ~fns:[ mk "f" "g"; mk "g" "f" ] "cyc" eunit) with
+  | Ok () -> assert_failure "expected CIR-E-CYCLE"
+  | Error ds -> assert_bool "expected CIR-E-CYCLE" (has_code "CIR-E-CYCLE" ds)
+
+let t_datum_r =
+  IR.TRecord
+    {
+      name = "D";
+      constr_tag = 0;
+      arity = IR.Exact_arity;
+      fields = [ ("a", IR.TInt) ];
+    }
+
+let test_validate_purpose _ =
+  (match IR.validate (mini "own-none" (IR.EOwnTxOutRef (fresh_sp ()))) with
+  | Ok () -> assert_failure "expected CIR-E-PURPOSE for EOwnTxOutRef"
+  | Error ds -> assert_bool "expected CIR-E-PURPOSE" (has_code "CIR-E-PURPOSE" ds));
+  match
+    IR.validate
+      (mini ~purpose:SC.Minting "datum-minting"
+         (elet "d" t_datum_r (IR.EDatum (t_datum_r, fresh_sp ())) eunit))
+  with
+  | Ok () -> assert_failure "expected CIR-E-PURPOSE for EDatum/Minting"
+  | Error ds -> assert_bool "expected CIR-E-PURPOSE" (has_code "CIR-E-PURPOSE" ds)
+
+(** R1/R2: the canonical well-typed unconditional accept ([EUnit], through
+    pure lets) warns; any real check does not. *)
+let test_unconditional_accept_warning _ =
+  let warns body =
+    IR.unconditional_accept_warning (mini "w" body) <> None
+  in
+  assert_bool "EUnit warns" (warns eunit);
+  assert_bool "pure let + EUnit warns"
+    (warns (elet "x" IR.TInt (eint 1) eunit));
+  assert_bool "require(true) warns" (warns (req (ebool true) eunit));
+  assert_bool "EBool true warns" (warns (ebool true));
+  assert_bool "require(false) does not warn"
+    (not (warns (req (ebool false) eunit)));
+  assert_bool "a real check does not warn"
+    (not (warns (req (ebinop IR.Lt (eint 1) (eint 2)) eunit)));
+  assert_bool "a purpose silences the warning"
+    (IR.unconditional_accept_warning (mini ~purpose:SC.Minting "w" eunit)
+    = None);
+  let out, _ = compile_outcome O.O3 (mini "warn-eunit" eunit) in
+  assert_bool "compile surfaces CIR-W-R1R2"
+    (List.exists (fun d -> d.D.code = "CIR-W-R1R2") out.CC.diagnostics)
+
+let suite =
+  "cardano_ir_blockers"
+  >::: [
+        "fence-matrix" >:: test_fence_matrix;
+        "fence-infinities-closure" >:: test_fence_infinities_and_closure;
+        "six-purposes" >:: test_six_purposes;
+        "swap-order-call" >:: test_swap_order_call;
+        "shadowing" >:: test_shadowing;
+        "reserved-names" >:: test_reserved_names;
+        "script-params" >:: test_script_params;
+        "userlist-primitives" >:: test_userlist_primitives;
+        "map-fold" >:: test_map_fold;
+        "map-lookup" >:: test_map_lookup;
+        "bool-equality" >:: test_bool_equality;
+        "withdrawals-votes" >:: test_withdrawals_votes;
+        "arity-probes" >:: test_arity_probes;
+        "no-list-length-loop" >:: test_no_list_length_loop;
+        "validate-shape-errors" >:: test_validate_shape_errors;
+        "validate-cycles" >:: test_validate_cycles;
+        "validate-purpose" >:: test_validate_purpose;
+        "unconditional-accept-warning" >:: test_unconditional_accept_warning;
+      ]
+
+let () = run_test_tt_main suite

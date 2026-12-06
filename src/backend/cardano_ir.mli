@@ -24,7 +24,9 @@ type ty =
   | TInt
   | TBytes
   | THash28  (** FAM-2 payment/key hash: exactly 28 bytes when strict. *)
-  | THash32  (** FAM-2 script/policy hash: exactly 32 bytes when strict. *)
+  | THash32
+      (** FAM-2 32-byte digest ([TxId], datum hash): exactly 32 bytes when
+          strict. Script hashes and policy ids are 28 bytes ([THash28]). *)
   | TAssetName  (** At most 32 bytes when strict. *)
   | TPosixTime
   | TOption of { some_tag : int; none_tag : int; elem : ty }
@@ -78,14 +80,17 @@ type ternop =
   | VerifyEcdsaSecp256k1  (** [(key, msg, sig)]. *)
   | VerifySchnorrSecp256k1  (** [(key, msg, sig)]. *)
 
-(** Validity-range fences with exact Plutus V3 [IntervalBound]
-    closure-boolean semantics. A fence over an infinite bound on the
+(** Validity-range fences with exact Plutus V3 integral [IntervalBound]
+    semantics. Plutus V3 time is integral, so each finite bound is first
+    normalised to its closed form: [lo = L] (closed) or [L + 1] (open),
+    [hi = U] (closed) or [U - 1] (open). The fence then compares the
+    deadline [d] against [lo]/[hi]. A fence over an infinite bound on the
     constrained side is [false]; a non-0/1 closure flag is a hard error. *)
 type time_fence =
-  | StartsAtOrAfter  (** Finite lower [L]: [L > t] or ([L = t] and closed). *)
-  | StartsAfter  (** Finite lower [L]: [L > t] or ([L = t] and open). *)
-  | EndsBefore  (** Finite upper [U]: [U < t] or ([U = t] and open). *)
-  | EndsAtOrBefore  (** Finite upper [U]: [U < t] or ([U = t] and closed). *)
+  | StartsAtOrAfter  (** The range starts at or after [d]: [d <= lo]. *)
+  | StartsAfter  (** The range starts strictly after [d]: [d < lo]. *)
+  | EndsBefore  (** The range ends strictly before [d]: [hi < d]. *)
+  | EndsAtOrBefore  (** The range ends at or before [d]: [hi <= d]. *)
 
 (** Ledger collections for statically terminating folds. *)
 type collection =
@@ -93,12 +98,20 @@ type collection =
   | TxRefInputs
   | TxOutputs
   | TxSignatories
-  | TxMintFlattened  (** Flattened [(policy, token, qty)] triples. *)
+  | TxMintFlattened
+      (** Flattened [(policy, token, qty)] triples, built per policy in
+          reverse ledger order ([fold_index] counts that order). *)
   | TxWithdrawals
+      (** Elements are [TTuple [TOpaqueData; TInt]]: [(credential,
+          lovelace)]. *)
   | TxCerts
   | TxVotes
+      (** Elements are [TTuple [TOpaqueData; TMap _]]: [(voter, votes)]. *)
   | TxProposals
-  | UserList of expr  (** Must have type [TList _] or [TOpaqueData]. *)
+  | UserList of expr
+      (** Must have type [TList t] (each head cell is decoded fail-closed as
+          [t]), [TMap {key; value}] (elements are [TTuple [key; value]]
+          pairs) or [TOpaqueData] (raw list of [Data] cells). *)
 
 (** TxOut projections (argument must be a [TxOut] [Data] value). *)
 and txout_proj =
@@ -150,6 +163,11 @@ and expr =
   | ETxOutProj of txout_proj * expr * span
   | EFold of fold_spec * span
   | EFindUnique of find_spec * span
+  | EMapLookup of expr * expr * span
+      (** [EMapLookup (map, key, _)]: first-match lookup in a [TMap {key;
+          value}]. The result is
+          [TOption {some_tag = 0; none_tag = 1; elem = value}], so a miss is
+          [None] (a total, fail-closed-on-malformed-map lookup). *)
   | ERequire of expr * span  (** [TBool] → [TUnit]; error when false. *)
   | EReject of ty * string * span
 
@@ -197,19 +215,27 @@ type check_policy =
 type program = {
   prog_name : string;
   purpose : Cabol_kernel.Script_context.purpose option;
-  script_params : string list;
-  (** Leading binder names reserved for [SUB-PARAM-1] sidecar application
-      ([Apply_params]-compatible leading lambdas). *)
+  script_params : (string * ty) list;
+  (** Typed [SUB-PARAM-1] script parameters. Each name is a leading CPS
+      binder ([Apply_params]-compatible leading lambda) carrying raw
+      [Data]; the lowering decodes it once in the preamble as its type
+      under [check_policy] and binds the name (typed) in the helper and
+      body environments. *)
   check_policy : check_policy;
   source_path : string;
   fns : fn_decl list;
   body : expr;  (** Must have type [TUnit]. *)
 }
 
-(** Validate a program: acyclic helper call graph, type agreement, purpose
-    legality ([EOwnTxOutRef]/[EOwnScriptHash]/[EDatum] only under [Spending]),
-    and the R1/R2 unconditional-accept warning when [purpose = None] and
-    the body is trivially true. *)
+(** Validate a program: acyclic helper call graph, type agreement (script
+    params are in scope in helpers and the body), purpose legality
+    ([EOwnTxOutRef]/[EOwnScriptHash]/[EDatum] only under [Spending]), and
+    hygiene: every user binder (let/match/fold/find binders, script params,
+    helper names and parameters) is rejected with [CIR-E-RESERVED] when it
+    starts with [cir_] or [cirjoin_], the prefixes of lowering-internal
+    names. [DecodeData]/[ERedeemer]/[EDatum] decoding is shallow: nested
+    fields are checked when projected or matched, so unread malformed
+    fields are accepted. *)
 val validate : program -> (unit, Diagnostic.t list) result
 
 (** R1/R2 unconditional-accept warning ([None] when inapplicable). Surfaced
@@ -229,8 +255,11 @@ val is_int_like : ty -> bool
     ([TOption]/[TList]/[TMap]/[TTuple]/[TRecord]/[TVariant]/[TOpaqueData]). *)
 val is_data_ty : ty -> bool
 
-(** Element type of a folded collection ([UserList] of [TList t] is [t],
-    otherwise [TOpaqueData]). *)
+(** Element type of a folded collection. Ledger collections are
+    [TOpaqueData] ([TxSignatories]: [TBytes]; [TxWithdrawals]/[TxVotes]:
+    key/value [TTuple]). A [UserList] element type depends on the list
+    expression and is resolved by [typeof_expr] ([TList t] is [t], [TMap]
+    is [TTuple [key; value]]); here it is [TOpaqueData]. *)
 val collection_elem_ty : collection -> ty
 
 (** Look up a helper by name. *)
@@ -247,7 +276,10 @@ val typeof_expr :
 (** Span carried by an expression node. *)
 val span_of_expr : expr -> span
 
-(** True when the body is trivially [true] (through [ELet]/[ERequire]). *)
+(** True when the body unconditionally accepts: [EUnit]/[EBool true],
+    [ERequire] of a trivially true condition, [EIf] with trivial branches,
+    and [ELet] whose bound is pure (atom) or trivially true and whose body
+    is trivially true. *)
 val is_trivially_true : expr -> bool
 
 (** Single lowering path: [Cardano_ir] → [Cps_ast] →

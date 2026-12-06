@@ -402,12 +402,20 @@ let rec generate_term_with_origin origin env = function
       let is_lane86_join =
         String.length k >= 13 && String.sub k 0 13 = "lane86join_k_"
       in
+      (* Wave 1B: the shared Cardano IR lowering ([Cardano_ir_lower.join])
+         binds [cirjoin_k_<n> [x] = k x] once per multi-use site so a
+         validator tail is never copied per branch. Same share path and
+         profit test; the gate is keyed by name, so every other language
+         keeps its historical bytes. *)
+      let is_cir_join =
+        String.length k >= 10 && String.sub k 0 10 = "cirjoin_k_"
+      in
       let uses =
         Cabol_cps.Optimize.count_contapp_uses k body
         + Cabol_cps.Optimize.count_primapp_uses k body
       in
       let share_profitable =
-        (is_sweep_shared || is_lane86_join)
+        (is_sweep_shared || is_lane86_join || is_cir_join)
         && uses > 1
         && (uses - 1) * node_count cont_lambda
              - uses * List.length param_bindings - 2

@@ -260,6 +260,11 @@ val program_nesting_depth : Uplc_ast.term -> int
     wrapper) plus [term_nesting_depth]. Encodable iff at most
     [max_encodable_program_depth]. *)
 
+val depth_rescues : int ref
+(** Instrumentation: how many times [ensure_encodable_depth] had to climb
+    the rescue ladder (a term over [max_encodable_program_depth]) in this
+    process. A real [-O1] lowering must leave it unchanged. *)
+
 val ensure_encodable_depth : Uplc_ast.term -> Uplc_ast.term option
 (** Depth guard (lane 91 r9b, R2-B2; ruling 1, lane 91 r10): a term at
     or under [max_encodable_program_depth] returns physically unchanged

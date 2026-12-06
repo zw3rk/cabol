@@ -7,8 +7,19 @@
 
 (** Lower a validated program to CPS. Returns validation diagnostics
     ([Error]) without invoking the backend. Post-validation internal
-    failures are returned as [CIR-E-LOWER] diagnostics, never raised. *)
+    failures are returned as [CIR-E-LOWER] diagnostics, never raised.
+
+    Hygiene: every user binder is alpha-renamed to a fresh [cir_<name>_<n>]
+    CPS variable. Multi-use sites jump to [cirjoin_k_<n>] joins (emitted
+    once by codegen) instead of copying the caller continuation.
+
+    [?debug_labels] (default [false]) makes every error term first
+    [trace "<message> @<file>:<line>"], so a reject can be attributed to
+    the check that fired. It is for the test battery only: it changes the
+    artifact and is never a deployable build. Labels are exact at [-O1];
+    [-O3] hoists the (total) [trace] calls out of their branches. *)
 val lower_program :
+  ?debug_labels:bool ->
   Cardano_ir.program ->
   (Cabol_cps.Cps_ast.program, Diagnostic.t list) result
 
@@ -23,10 +34,12 @@ val needed_txinfo_fields : Cardano_ir.program -> int list
     hash-after-apply deployable). Unvalued parameters keep the curried
     audit form with a [BE-PARAM-AUDIT] warning. Unknown [?params] names
     are a hard [CIR-E-PARAM] error. [?requested_optimization] selects the
-    CPS/UPLC level for this call. Source Map v3 emission is always on. *)
+    CPS/UPLC level for this call. Source Map v3 emission is always on.
+    [?debug_labels] is as for [lower_program]. *)
 val compile :
   ?requested_optimization:Cabol_common.Optimization_level.t ->
   ?params:(string * Cabol_uplc.Uplc_ast.data) list ->
+  ?debug_labels:bool ->
   Backend_config.t ->
   Cardano_ir.program ->
   (Compile.compile_outcome, Diagnostic.t list)

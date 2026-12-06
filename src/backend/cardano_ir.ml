@@ -93,6 +93,7 @@ and expr =
   | ETxOutProj of txout_proj * expr * span
   | EFold of fold_spec * span
   | EFindUnique of find_spec * span
+  | EMapLookup of expr * expr * span
   | ERequire of expr * span
   | EReject of ty * string * span
 
@@ -135,7 +136,7 @@ type check_policy = Strict_lengths | Lenient_lengths
 type program = {
   prog_name : string;
   purpose : Cabol_kernel.Script_context.purpose option;
-  script_params : string list;
+  script_params : (string * ty) list;
   check_policy : check_policy;
   source_path : string;
   fns : fn_decl list;
@@ -194,9 +195,10 @@ let is_data_ty = function
   | _ -> false
 
 let collection_elem_ty = function
-  | TxInputs | TxRefInputs | TxOutputs | TxWithdrawals | TxCerts | TxVotes
-  | TxProposals ->
-      TOpaqueData
+  | TxInputs | TxRefInputs | TxOutputs | TxCerts | TxProposals -> TOpaqueData
+  | TxWithdrawals -> TTuple [ TOpaqueData; TInt ]
+  | TxVotes ->
+      TTuple [ TOpaqueData; TMap { key = TOpaqueData; value = TOpaqueData } ]
   | TxSignatories -> TBytes
   | TxMintFlattened -> TOpaqueData
   | UserList _ -> TOpaqueData
@@ -210,15 +212,22 @@ let span_of_expr = function
   | EMakeRecord (_, _, s) | EProject (_, _, s) | EMakeVariant (_, _, _, s)
   | EOwnTxOutRef s | EOwnScriptHash s | EDatum (_, s) | ERedeemer (_, s)
   | EScriptSubject s | EValidTime s | EFence (_, _, s) | ETxOutProj (_, _, s)
-  | EFold (_, s) | EFindUnique (_, s) | ERequire (_, s) | EReject (_, _, s) ->
+  | EFold (_, s) | EFindUnique (_, s) | EMapLookup (_, _, s)
+  | ERequire (_, s) | EReject (_, _, s) ->
       s
   | EMatchVariant (_, _, s) -> s
 
 let rec is_trivially_true = function
-  | EBool (true, _) -> true
-  | ELet (_, _, _, b, _) -> is_trivially_true b
+  | EBool (true, _) | EUnit _ -> true
+  | ELet (_, _, b, body, _) ->
+      (is_pure_atom b || is_trivially_true b) && is_trivially_true body
   | ERequire (e, _) -> is_trivially_true e
   | EIf (_, t, f, _) -> is_trivially_true t && is_trivially_true f
+  | _ -> false
+
+(** Atoms that can neither fail nor depend on the transaction. *)
+and is_pure_atom = function
+  | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ -> true
   | _ -> false
 
 (* ------------------------------------------------------------------ *)
@@ -234,10 +243,18 @@ type cx = {
 let error cx code message sp =
   cx.errors := err code message sp :: !(cx.errors)
 
+(** Types that compare freely: equal, both [Data]-represented, both
+    bytes-like or both int-like. *)
+let eq_compatible ta tb =
+  equal_ty ta tb
+  || (is_data_ty ta && is_data_ty tb)
+  || (is_bytes_like ta && is_bytes_like tb)
+  || (is_int_like ta && is_int_like tb)
+
 let rec typeof_expr prog env e =
   let cx = { prog; env; errors = ref [] } in
   let t = infer cx e in
-  match !(cx.errors) with
+  match List.rev !(cx.errors) with
   | [] -> Ok t
   | d :: _ -> Error d
 
@@ -443,6 +460,17 @@ and infer cx e =
         error cx "CIR-E-TYPE" "findUnique body must match find_ty"
           (span_of_expr s.find_body);
       s.find_ty
+  | EMapLookup (m, key, sp) -> (
+      let tm = infer cx m in
+      let tk = infer cx key in
+      match tm with
+      | TMap { key = kt; value = vt } ->
+          if not (eq_compatible tk kt) then
+            error cx "CIR-E-TYPE" "EMapLookup key type mismatch" sp;
+          TOption { some_tag = 0; none_tag = 1; elem = vt }
+      | _ ->
+          error cx "CIR-E-TYPE" "EMapLookup needs a TMap" sp;
+          TOpaqueData)
   | ERequire (e, sp) ->
       let t = infer cx e in
       if not (equal_ty t TBool) then
@@ -502,13 +530,7 @@ and infer_binop cx op a b sp =
       if not (is_int_like ta && is_int_like tb) then
         error cx "CIR-E-TYPE" "arithmetic needs TInt/TPosixTime" sp
   | Eq | Neq ->
-      let compatible =
-        equal_ty ta tb
-        || (is_data_ty ta && is_data_ty tb)
-        || (is_bytes_like ta && is_bytes_like tb)
-        || (is_int_like ta && is_int_like tb)
-      in
-      if not compatible then
+      if not (eq_compatible ta tb) then
         error cx "CIR-E-TYPE"
           "equality needs matching types (Data, bytes-like and int-like \
            refinements compare freely)" sp
@@ -559,9 +581,10 @@ and fold_elem_ty cx = function
   | UserList e -> (
       match infer cx e with
       | TList t -> t
+      | TMap { key; value } -> TTuple [ key; value ]
       | TOpaqueData -> TOpaqueData
       | _ ->
-          error cx "CIR-E-TYPE" "UserList needs TList or Data"
+          error cx "CIR-E-TYPE" "UserList needs TList, TMap or Data"
             (span_of_expr e);
           TOpaqueData)
   | c -> collection_elem_ty c
@@ -736,15 +759,116 @@ let calls_in_expr e =
         | _ -> ());
         go s.find_pred;
         go s.find_body)
+    | EMapLookup (m, key, _) -> go m; go key
     | ERequire (e, _) -> go e
     | EReject _ -> ()
   in
   go e;
   !acc
 
+(** Every name a user expression binds, with the span that introduces it. *)
+let binders_in_expr e =
+  let acc = ref [] in
+  let add n sp = acc := (n, sp) :: !acc in
+  let rec go = function
+    | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
+    | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
+    | EValidTime _ | EReject _ ->
+        ()
+    | ELet (x, _, b, body, sp) -> add x sp; go b; go body
+    | ECall (_, args, _) -> List.iter go args
+    | EUnop (_, a, _) -> go a
+    | EBinop (_, a, b, _) -> go a; go b
+    | ETernop (_, a, b, c, _) -> go a; go b; go c
+    | EIf (c, t, f, _) -> go c; go t; go f
+    | EMakeRecord (_, fs, _) | EMakeVariant (_, _, fs, _) -> List.iter go fs
+    | EProject (e, _, _) -> go e
+    | EMatchVariant (e, arms, sp) ->
+        go e;
+        List.iter
+          (fun a ->
+            List.iter (fun (n, _) -> add n sp) a.binders;
+            go a.arm_body)
+          arms
+    | EFence (_, d, _) -> go d
+    | ETxOutProj (p, e, _) -> (
+        go e;
+        match p with
+        | OutAsset { policy; token } -> go policy; go token
+        | OutPaysPkh x | OutPaysScript x -> go x
+        | _ -> ())
+    | EFold (s, sp) ->
+        add s.fold_acc sp;
+        add s.fold_elem sp;
+        add s.fold_index sp;
+        (match s.fold_coll with UserList e -> go e | _ -> ());
+        go s.fold_acc_init;
+        (match s.fold_pred with Some p -> go p | None -> ());
+        go s.fold_body
+    | EFindUnique (s, sp) ->
+        add s.find_elem sp;
+        add s.find_index sp;
+        (match s.find_coll with UserList e -> go e | _ -> ());
+        go s.find_pred;
+        go s.find_body
+    | EMapLookup (m, key, _) -> go m; go key
+    | ERequire (e, _) -> go e
+  in
+  go e;
+  List.rev !acc
+
+(** Names the lowering mints itself ([cir_*] variables, [cirjoin_k_*]
+    continuations); user names may not use them. *)
+let is_reserved_name n =
+  let has p =
+    String.length n >= String.length p
+    && String.sub n 0 (String.length p) = p
+  in
+  has "cir_" || has "cirjoin_"
+
 let validate prog =
   let errors = ref [] in
   let push d = errors := d :: !errors in
+  let start_sp =
+    D.
+      {
+        filename = prog.source_path;
+        line_start = 1;
+        line_end = 1;
+        col_start = 0;
+        col_end = 0;
+      }
+  in
+  (* Hygiene: lowering-internal names are reserved (CIR-E-RESERVED). *)
+  let check_reserved what n sp =
+    if is_reserved_name n then
+      push
+        (err "CIR-E-RESERVED"
+           (what ^ " '" ^ n
+          ^ "' uses a name prefix reserved for lowering (cir_/cirjoin_)")
+           sp)
+  in
+  List.iter (fun (n, _) -> check_reserved "script param" n start_sp)
+    prog.script_params;
+  (let pnames = List.map fst prog.script_params in
+   match
+     List.find_opt
+       (fun n -> List.length (List.filter (( = ) n) pnames) > 1)
+       pnames
+   with
+   | Some n ->
+       push (err "CIR-E-DUP" ("duplicate script param '" ^ n ^ "'") start_sp)
+   | None -> ());
+  List.iter
+    (fun f ->
+      check_reserved "helper" f.fn_name f.fn_span;
+      List.iter (fun (p, _) -> check_reserved "helper param" p f.fn_span)
+        f.fn_params;
+      List.iter (fun (n, sp) -> check_reserved "binder" n sp)
+        (binders_in_expr f.fn_body))
+    prog.fns;
+  List.iter (fun (n, sp) -> check_reserved "binder" n sp)
+    (binders_in_expr prog.body);
   (* Duplicate helper names. *)
   let names = List.map (fun f -> f.fn_name) prog.fns in
   let dup =
@@ -814,11 +938,10 @@ let validate prog =
   List.iter (fun f -> visit [] f.fn_name) prog.fns;
   (* Type agreement. *)
   let cx_of env = { prog; env; errors } in
+  let penv = prog.script_params in
   List.iter
     (fun f ->
-      let cx =
-        cx_of (List.map (fun (p, t) -> (p, t)) f.fn_params)
-      in
+      let cx = cx_of (f.fn_params @ penv) in
       let t = infer cx f.fn_body in
       if not (equal_ty t f.fn_return) then
         push
@@ -826,7 +949,7 @@ let validate prog =
              ("helper '" ^ f.fn_name ^ "' body type mismatch")
              f.fn_span))
     prog.fns;
-  let cx = cx_of [] in
+  let cx = cx_of penv in
   let tb = infer cx prog.body in
   if not (equal_ty tb TUnit) then
     push

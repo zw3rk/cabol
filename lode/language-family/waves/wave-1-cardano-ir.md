@@ -30,25 +30,37 @@ Implement the complete typed IR interface:
   - `ternop`: `MulDiv | SliceBytes | VerifyEd25519 | VerifyEcdsaSecp256k1 | VerifySchnorrSecp256k1`
 - **First-Class Ledger Views & Statically Terminating Folds**:
   - `time_fence`: `StartsAtOrAfter | StartsAfter | EndsBefore | EndsAtOrBefore`
-    (exact Plutus V3 `IntervalBound` closure-boolean semantics; fail closed on
-    `PosInf`/`NegInf` when a finite fence is required).
+    (exact Plutus V3 integral `IntervalBound` semantics: each finite bound is
+    normalised once in the preamble, `lo = closed ? L : L+1`,
+    `hi = closed ? U : U-1`; then `StartsAtOrAfter: d <= lo`,
+    `StartsAfter: d < lo`, `EndsBefore: hi < d`, `EndsAtOrBefore: hi <= d`;
+    `PosInf`/`NegInf` on the constrained side is `false`; a closure flag other
+    than 0/1 is a hard error).
   - `collection`: `TxInputs | TxRefInputs | TxOutputs | TxSignatories | TxMintFlattened | TxWithdrawals | TxCerts | TxVotes | TxProposals | UserList of expr`.
+    `UserList` over `TList t` decodes each head cell fail-closed as `t`; over
+    `TMap {key; value}` it binds `TTuple [key; value]` pairs;
+    `TxWithdrawals`/`TxVotes` bind `(key, value)` pair tuples.
   - `txout_proj`: `OutPaymentPkh | OutScriptHash | OutPaysPkh expr | OutPaysScript expr | OutAddressData | OutLovelace | OutAsset { policy; token } | OutInlineDatum | OutHasInlineDatum`.
   - `expr`: literals, `EVar`, `ELet`, `ECall`, `EUnop`, `EBinop`, `ETernop`,
     `EIf`, `EMakeRecord`, `EProject`, `EMakeVariant`, `EMatchVariant`,
     `EOwnTxOutRef`, `EOwnScriptHash`, `EDatum`, `ERedeemer`, `EScriptSubject`,
     `EValidTime`, `ETxOutProj`, `EFold` (with 0-based `index_var` preserving
     UTXO multiplicity), `EFindUnique` (fails closed on 0 or ≥ 2 matches),
+    `EMapLookup (map, key)` (first-match lookup in a `TMap`; result
+    `TOption {some_tag = 0; none_tag = 1; elem = value}`),
     `ERequire`, `EReject`.
 - **Program & Validation**:
   - `fn_decl`, `program` (with `purpose : Script_context.purpose option`,
-    `script_params` for `SUB-PARAM-1` sidecar application, `check_policy`,
-    `source_path`).
+    typed `script_params : (string * ty) list` for `SUB-PARAM-1` sidecar
+    application, `check_policy`, `source_path`).
   - `val validate : program -> (unit, Diagnostic.t list) result`: enforces
     acyclic helper call graph, type agreement, purpose legality (e.g.
     `EOwnTxOutRef` / `EDatum` only under `Spending`), and emits R1/R2
     unconditional-accept warning when `purpose = None` and `body` is trivially
-    true.
+    true (`EUnit`, pure lets, `require true`), type-checks helpers and the body
+    with the typed script params in scope, and rejects the lowering-reserved
+    name prefixes `cir_` / `cirjoin_` on every user binder, param and helper
+    (`CIR-E-RESERVED`).
 
 ### 1.2 `src/backend/cardano_ir_lower.mli` & `src/backend/cardano_ir_lower.ml`
 Lower validated `Cardano_ir.program` to `Cabol_cps.Cps_ast.program` and invoke
@@ -60,9 +72,13 @@ Lower validated `Cardano_ir.program` to `Cabol_cps.Cps_ast.program` and invoke
    constr per predicate).
 2. **User `Data` Codecs & Fast `EqualsData`**:
    - `DecodeData ty`: fail-closed `unConstrData` / `unIData` / `unBData` /
-     `unListData` / `unMapData` with `Exact_arity` (assert `nullList` on tail)
-     vs `Open_arity` support, plus FAM-2 byte-length checks (`THash28` = 28B,
-     `THash32` = 32B, `TAssetName` ≤ 32B) controlled by `check_policy`.
+     `unListData` / `unMapData` with `Exact_arity` (walk `n` tails, assert
+     `nullList` once; no `PListLength` loop) vs `Open_arity` (a single
+     `headList` probe of the `(n-1)`-th tail), plus FAM-2 byte-length checks
+     (`THash28` = 28B, `THash32` = 32B, `TAssetName` ≤ 32B) controlled by
+     `check_policy`. Shape validators are single-exit (a Bool computed through
+     small branches, tested once). Decoding is shallow: nested fields are
+     checked when projected or matched.
    - `EncodeData ty`: constructs canonical Plutus `Data` (`constrData`,
      `iData`, `bData`, `listData`, `mapData`).
    - `EBinop (Eq, a, b)` on `TRecord`/`TVariant`/`TOpaqueData`: lowers to
@@ -77,8 +93,24 @@ Lower validated `Cardano_ir.program` to `Cabol_cps.Cps_ast.program` and invoke
    - Preserve exact Plutus V3 `ScriptInfo` tags (Minting=0, Spending=1,
      Rewarding=2, Certifying=3, Voting=4, Proposing=5) and fail-closed
      rejection on wrong purpose.
-   - Emit leading lambdas for `script_params` compatible with `Apply_params`.
+   - Emit leading lambdas for `script_params` compatible with `Apply_params`;
+     each raw param is decoded once in the preamble as its declared type.
    - Preserve Source Map v3 spans from every `expr` `span`.
+5. **Join points (Wave 1B, BLOCKING-1)**: every site that sends the caller
+   continuation to more than one branch jumps to a `cirjoin_k_<n>` join
+   (`join cx sp k f` binds `cirjoin_k_<n> [x] = k x` once). `Codegen_textual`
+   emits `cirjoin_k_*` continuations once (same profit test as `shared_k_` /
+   `lane86join_k_`; the gate is keyed by name, so other languages are
+   unchanged). Without it CU-005 copied continuations exponentially
+   (5,975 CPS nodes -> 4.3 M UPLC nodes, 37,693 B Flat).
+6. **Hygiene (BLOCKING-3/6)**: every user binder is alpha-renamed to a fresh
+   `cir_<name>_<n>` CPS variable (source name and span kept in the Source Map
+   `loc_map`); helper call arguments are all lowered to fresh temporaries
+   before any helper parameter is bound.
+7. **Debug labels**: `compile ~debug_labels:true` makes each error term first
+   `trace "<message> @<file>:<line>"` (guarded so the optimizer cannot drop
+   it). Test-only; labels are exact only at `-O1` (`-O3` hoists total
+   `trace` calls).
 
 ---
 
