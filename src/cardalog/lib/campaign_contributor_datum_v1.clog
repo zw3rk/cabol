@@ -1,1 +1,0 @@
-:- constructor(campaign_contributor_datum, 0, campaign_contributor_datum(payment_key_hash)).

@@ -1,0 +1,20 @@
+% FC03 — multisig 2-of-3 over the authorized keys a1, a2, a3, with at most
+% eight signatories in the transaction. Each authorized key counts once:
+% the clauses are the three pairs.
+:- module(fc03_multisig_threshold, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+spend(script_context(Tx, _, spending_script(_, _))) :-
+    count_all(I, tx_signer(Tx, I, _), Signatories),
+    Signatories =< 8,
+    two_of_three(Tx).
+
+two_of_three(Tx) :-
+    tx_signed_by(Tx, pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')),
+    tx_signed_by(Tx, pkh('36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15')).
+two_of_three(Tx) :-
+    tx_signed_by(Tx, pkh('070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3')),
+    tx_signed_by(Tx, pkh('92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb')).
+two_of_three(Tx) :-
+    tx_signed_by(Tx, pkh('36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15')),
+    tx_signed_by(Tx, pkh('92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb')).

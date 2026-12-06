@@ -1,0 +1,18 @@
+% FC01 — vesting: the beneficiary claims at or after the deadline; the
+% custodian may refund at any time. One validator, one redeemer sum.
+:- module(fc01_vesting, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data vesting/3 = [vesting(pkh, pkh, posix_time) -> constr(0)].
+:- data vesting_action/0 = [claim -> constr(0), refund -> constr(1)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    allowed(Tx, Datum, Action).
+
+allowed(Tx, vesting(Beneficiary, _, Deadline), claim) :-
+    tx_signed_by(Tx, Beneficiary),
+    validity_starts_at_or_after(Tx, Deadline).
+allowed(Tx, vesting(_, Custodian, _), refund) :-
+    tx_signed_by(Tx, Custodian).

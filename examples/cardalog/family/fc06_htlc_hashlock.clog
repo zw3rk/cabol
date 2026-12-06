@@ -1,0 +1,21 @@
+% FC06 — HTLC. Claim(preimage): sha2_256(preimage) equals the datum's
+% hashlock and the buyer signed. Refund: the validity range starts strictly
+% after the deadline and the seller signed.
+:- module(fc06_htlc_hashlock, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data htlc/4 = [htlc(pkh, pkh, tx_id, posix_time) -> constr(0)].
+:- data htlc_action/0 = [claim(bytes) -> constr(0), refund -> constr(1)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    allowed(Tx, Datum, Action).
+
+allowed(Tx, htlc(_, Buyer, Hashlock, _), claim(Preimage)) :-
+    sha2_256(Preimage, Digest),
+    Digest = Hashlock,
+    tx_signed_by(Tx, Buyer).
+allowed(Tx, htlc(Seller, _, _, Deadline), refund) :-
+    validity_starts_after(Tx, Deadline),
+    tx_signed_by(Tx, Seller).

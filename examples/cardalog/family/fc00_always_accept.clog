@@ -1,0 +1,6 @@
+% FC00 — always accept (spending). The unconditional-accept warning (R1)
+% is the compiler telling you this script locks nothing.
+:- module(fc00_always_accept, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+spend(script_context(_, _, spending_script(_, _))).

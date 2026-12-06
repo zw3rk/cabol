@@ -1,0 +1,14 @@
+% SUB-PARAM-1 — two deployment values (an integer and a key): the outputs
+% paying `payee` must total at least `minimum`. Sidecar order is declaration
+% order.
+:- module(sub_param_threshold, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- param(minimum, integer).
+:- param(payee, pkh).
+
+spend(script_context(Tx, _, spending_script(_, _))) :-
+    minimum(Min),
+    payee(Who),
+    sum_all(Ada, (tx_output(Tx, _, Out), out_pkh(Out, Who), out_lovelace(Out, Ada)), Paid),
+    Paid >= Min.

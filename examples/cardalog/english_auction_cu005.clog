@@ -1,0 +1,72 @@
+% English Auction (CU-005) — Edinburgh Prolog with static modes & stratification
+:- module(english_auction, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data bid/2           = [bid(pkh, integer) -> constr(0)].
+:- data opt_bid/0       = [some_bid(bid) -> constr(0), no_bid -> constr(1)].
+:- data auction_datum/6 = [
+     auction(pkh, policy_id, asset_name, integer, posix_time, opt_bid) -> constr(0)
+   ].
+:- data auction_action/0 = [
+     place_bid(pkh, integer) -> constr(0),
+     close_auction           -> constr(1)
+   ].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    own_script_hash(Tx, OwnRef, OwnHash),
+    valid_transition(Tx, OwnHash, Datum, Action).
+
+% Arm 1: Place a higher bid before deadline, refunding any previous bidder
+valid_transition(
+    Tx, OwnHash,
+    auction(Seller, Pol, Tok, MinBid, Deadline, PrevOpt),
+    place_bid(Bidder, NewAmt)
+) :-
+    tx_signed_by(Tx, Bidder),
+    validity_ends_before(Tx, Deadline),
+    clears_previous_bid(Tx, MinBid, PrevOpt, NewAmt),
+    count_all(Idx, (tx_output(Tx, Idx, Out), out_script_hash(Out, OwnHash)), 1),
+    tx_output(Tx, _ContIdx, ContOut),
+    out_script_hash(ContOut, OwnHash),
+    out_lovelace(ContOut, ContAda), ContAda >= NewAmt,
+    out_asset(ContOut, Pol, Tok, NftQty), NftQty >= 1,
+    out_inline_datum(ContOut, NextRaw),
+    decode_data(NextRaw, NextDatum),
+    NextDatum = auction(Seller, Pol, Tok, MinBid, Deadline, some_bid(bid(Bidder, NewAmt))).
+
+% Arm 2: Settle auction at or after deadline
+valid_transition(
+    Tx, _OwnHash,
+    auction(Seller, Pol, Tok, _MinBid, Deadline, TopBid),
+    close_auction
+) :-
+    validity_starts_at_or_after(Tx, Deadline),
+    valid_settlement(Tx, Seller, Pol, Tok, TopBid).
+
+clears_previous_bid(_Tx, MinBid, no_bid, NewAmt) :-
+    NewAmt >= MinBid.
+clears_previous_bid(Tx, _MinBid, some_bid(bid(PrevBidder, PrevAmt)), NewAmt) :-
+    NewAmt > PrevAmt,
+    lovelace_paid_to(Tx, PrevBidder, Refunded),
+    Refunded >= PrevAmt.
+
+valid_settlement(Tx, Seller, Pol, Tok, some_bid(bid(Winner, WinAmt))) :-
+    authorized_closer(Tx, Seller, Winner),
+    lovelace_paid_to(Tx, Seller, PaidSeller), PaidSeller >= WinAmt,
+    asset_paid_to(Tx, Winner, Pol, Tok, NftOut), NftOut >= 1.
+valid_settlement(Tx, Seller, Pol, Tok, no_bid) :-
+    tx_signed_by(Tx, Seller),
+    asset_paid_to(Tx, Seller, Pol, Tok, NftOut), NftOut >= 1.
+
+authorized_closer(Tx, Seller, _Winner) :- tx_signed_by(Tx, Seller).
+authorized_closer(Tx, _Seller, Winner) :- tx_signed_by(Tx, Winner).
+
+% Index Idx stays in the generator tuple so identical UTXOs both contribute
+lovelace_paid_to(Tx, Who, Total) :-
+    sum_all(Ada, (tx_output(Tx, _Idx, Out), out_pkh(Out, Who), out_lovelace(Out, Ada)), Total).
+
+asset_paid_to(Tx, Who, Pol, Tok, Total) :-
+    sum_all(Qty, (tx_output(Tx, _Idx, Out), out_pkh(Out, Who), out_asset(Out, Pol, Tok, Qty)), Total).

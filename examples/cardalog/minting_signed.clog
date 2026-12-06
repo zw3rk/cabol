@@ -1,0 +1,10 @@
+% MINTING — the policy mints only under its own policy id (the purpose
+% payload, bound as Policy) and only with the owner's signature. A script
+% parameter would carry the deployed policy id; the literal keeps the
+% example self-contained.
+:- module(minting_signed, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+mint(script_context(Tx, _, minting_script(Policy))) :-
+    Policy = policy_id('50505050505050505050505050505050505050505050505050505050'),
+    tx_signed_by(Tx, pkh('6f776e65725f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f5f')).

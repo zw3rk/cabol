@@ -1,1 +1,0 @@
-:- scalar(tx_out_ref, integer).

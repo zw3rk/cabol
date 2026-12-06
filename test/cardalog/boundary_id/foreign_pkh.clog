@@ -1,1 +1,0 @@
-:- scalar(payment_key_hash, integer).

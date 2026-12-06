@@ -1,0 +1,12 @@
+% FC02 — hello owner: the redeemer is the message "Hello, World!" and the
+% datum's owner signed.
+:- module(fc02_hello_owner, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data owner_datum/1 = [owner_datum(pkh) -> constr(0)].
+
+spend(script_context(Tx, Redeemer, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, owner_datum(Owner)),
+    decode_data(Redeemer, Message),
+    Message = "Hello, World!",
+    tx_signed_by(Tx, Owner).
