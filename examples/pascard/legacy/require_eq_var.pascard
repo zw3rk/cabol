@@ -1,6 +1,0 @@
-# Residual Eq(Var, Int) → CPS PEq (EqualsInteger), not host-fold
-program RequireEqVar
-params ctx
-let n = 42
-require-eq n 42
-accept

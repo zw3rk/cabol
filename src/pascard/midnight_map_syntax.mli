@@ -7,7 +7,7 @@
     read. This is plain located data; admission lives in
     {!Midnight_map_check}. *)
 
-type span = Ep_syntax.span
+type span = Pascard_ast.span
 
 type pascal_type =
   | Named of string * span

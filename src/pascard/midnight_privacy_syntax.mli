@@ -5,7 +5,7 @@
     persistent hashing and explicit ordered disclosures. This is plain
     located data; admission lives in {!Midnight_privacy_check}. *)
 
-type span = Ep_syntax.span
+type span = Pascard_ast.span
 
 type pascal_type_name = { type_name : string; type_span : span }
 (** Unresolved source type name ([Boolean], [Bytes64], ...). The checker

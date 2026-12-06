@@ -1,4 +1,0 @@
-# require-eq 1 1 host-folds true → Accept
-program RequireEqOk
-params ctx
-require-eq 1 1

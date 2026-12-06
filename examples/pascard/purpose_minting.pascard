@@ -1,4 +1,6 @@
-# purpose_minting.pascard — locked-surface minting gate (Plutus V3 Minting purpose).
+# purpose_minting.pascard - Plutus V3 Minting purpose: a one-shot policy.
+# The entry cast selects the purpose; the policy accepts only when the
+# authority UTXO (transaction id, index 0) is spent by the transaction.
 program MintGate;
 uses PlutusV3;
 plutus v3;
@@ -6,8 +8,8 @@ params ctx: PlutusV3.ScriptContext;
 var
   Mnt: PlutusV3.MintingScript;
 begin
-  Mnt :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  require(MintsExactlyOne(ctx.TxInfo));
+  Mnt := ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(AuthoritySpent(ctx.TxInfo,
+    '1111111111111111111111111111111111111111111111111111111111111111', 0));
   accept
 end.
