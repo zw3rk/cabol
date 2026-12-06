@@ -1,0 +1,17 @@
+/ FC06 — HTLC / hashlock (SPENDING). Datum HtlcDatum(seller, buyer,
+/ hashlock, deadline); redeemer Claim(preimage) | Refund.
+/   Claim(p): sha2_256(p) = hashlock and the buyer signed;
+/   Refund:   the validity range starts strictly after the deadline and the
+/             seller signed.
+imports:`PlutusV3;
+Htlc: PlutusV3.constr[0; `seller`buyer`hashlock`deadline ! (`pkh;`pkh;`bytes32;`int)];
+Action: PlutusV3.variant[`Claim`Refund ! (
+          PlutusV3.constr[0; `preimage ! `bytes];
+          PlutusV3.constr[1; ()!()])];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+htlc: {[tx;d;act;own]
+  $[act.tag ~ `Claim;
+    (PlutusV3.sha256[act.preimage] ~ d.hashlock) & hasSig[tx;d.buyer];
+    (tx.valid.from > d.deadline) & hasSig[tx;d.seller]]};
+validator: PlutusV3.spending[Htlc; Action; htlc];
+PlutusV3.export[`validator; validator];

@@ -1,0 +1,13 @@
+/ FC04 — one-shot NFT mint (MINTING). Accept iff
+/   1. the authority TxOutRef (txid 0x11 x32, index 0) is spent exactly once;
+/   2. the mint has exactly one entry under the own policy, of quantity 1.
+/ Entries under other policies are ignored; the own policy id is the
+/ ScriptInfo's, never a source constant.
+imports:`PlutusV3;
+authTx: 0x1111111111111111111111111111111111111111111111111111111111111111;
+oneShot: {[tx;r;own]
+  (1 = +/ (tx.in.txid = authTx) * tx.in.ix = 0)
+    & (1 = +/ tx.mint.pol = own)
+    & 1 = +/ tx.mint.qty * tx.mint.pol = own};
+validator: PlutusV3.minting[`data; oneShot];
+PlutusV3.export[`validator; validator];

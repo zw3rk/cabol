@@ -1,0 +1,7 @@
+/ FC02 — hello owner (SPENDING): the datum is the owner key, the redeemer
+/ is a byte-string message; accept iff the message is "Hello, World!" and
+/ the owner signed.
+imports:`PlutusV3;
+hello: {[tx;owner;msg;own] (msg ~ "Hello, World!") & (tx.sigs ? owner) < #tx.sigs};
+validator: PlutusV3.spending[`pkh; `bytes; hello];
+PlutusV3.export[`validator; validator];

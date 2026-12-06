@@ -1,12 +1,16 @@
-(** Public Karda facade — smoke entry points and documented modules.
+(** Karda frontend package: pure Arthur Whitney K3/K4 vector and dictionary
+    algebra over [Cardano_ir]. The OCaml library is internal and
+    unsupported; use the [karda] executable. *)
 
-    Internal builders ([Array_core], FC live/residual owners, …) remain in the
-    library for tests but are not re-exported here; see [karda.mli]. *)
+let language_id = Karda_lower.language_id
+let language_version = "wave2d-1"
 
-module Migration = Migration
-module Surface = Surface
-module Syntax = Syntax
-module Typed = Typed
-module Compatibility = Compatibility
-module Karda_tooling = Karda_tooling
-include Smoke
+module Ast = Karda_ast
+module Lex = Karda_lex
+module Parse = Karda_parse
+module Check = Karda_check
+module Lower = Karda_lower
+
+let program_of_source = Karda_lower.program_of_source
+let compile_source = Karda_lower.compile_source
+let check_source = Karda_lower.check_source

@@ -914,10 +914,10 @@ let check_source ~filename ~source =
 let claims_composition_source ~filename ~source =
   (* C3 composition is selected by its declared witness callback. Generic
      map disclosure and require guards remain in the map frontend. *)
-  let has_callback = match Locked_lex.lex source with
+  let has_callback = match Midnight_lex.lex source with
     | Error _ -> false
     | Ok tokens -> List.exists (function
-        | { Locked_lex.tok = Locked_lex.TIdent "witnessCallback32"; _ } -> true
+        | { Midnight_lex.tok = Midnight_lex.TIdent "witnessCallback32"; _ } -> true
         | _ -> false) tokens in
   has_callback
   && Midnight_map_syntax.claims_source ~filename ~source

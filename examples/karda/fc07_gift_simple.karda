@@ -1,0 +1,7 @@
+/ FC07 — gift (SPENDING): accept iff the datum's beneficiary signed. The
+/ GiftDatum shape (Constr 0 with one pkh field) is enforced on read.
+imports:`PlutusV3;
+Gift: PlutusV3.constr[0; `beneficiary ! `pkh];
+claim: {[tx;d;r;own] (tx.sigs ? d.beneficiary) < #tx.sigs};
+validator: PlutusV3.spending[Gift; `data; claim];
+PlutusV3.export[`validator; validator];

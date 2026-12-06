@@ -63,7 +63,7 @@ type program = {
 
 type diagnostic = { code : string; message : string; span : span }
 
-let span_of_token filename (token : Locked_lex.ltoken) =
+let span_of_token filename (token : Midnight_lex.ltoken) =
   {
     filename;
     line_start = token.line;
@@ -84,16 +84,16 @@ exception Parse_error of diagnostic
 let claims_source ~filename:_ ~source =
   let has_import tokens =
     let rec scan = function
-      | { Locked_lex.tok = Locked_lex.TIdent "imports"; _ }
-        :: { tok = Locked_lex.TColon; _ }
-        :: { tok = Locked_lex.TSym "MidnightV1"; _ }
-        :: { tok = Locked_lex.TSemi; _ } :: _ -> true
+      | { Midnight_lex.tok = Midnight_lex.TIdent "imports"; _ }
+        :: { tok = Midnight_lex.TColon; _ }
+        :: { tok = Midnight_lex.TSym "MidnightV1"; _ }
+        :: { tok = Midnight_lex.TSemi; _ } :: _ -> true
       | _ :: rest -> scan rest
       | [] -> false
     in
     scan tokens
   in
-  match Locked_lex.lex source with
+  match Midnight_lex.lex source with
   | Error _ -> false
   | Ok tokens -> has_import tokens
 
@@ -101,8 +101,8 @@ let parse ~filename source =
   let failure span message =
     raise (Parse_error { code = "KARDA-MIDNIGHT-PARSE"; message; span })
   in
-  match Locked_lex.lex source with
-  | Error ((lex_span : Locked_ast.S.span), message) ->
+  match Midnight_lex.lex source with
+  | Error ((lex_span : Midnight_lex.S.span), message) ->
       let span = {
         filename;
         line_start = lex_span.start_pos.line;
@@ -122,22 +122,22 @@ let parse ~filename source =
         | Some token -> token_span token
         | None -> point filename 1 1
       in
-      let peek () = Option.map (fun token -> token.Locked_lex.tok) (current ()) in
+      let peek () = Option.map (fun token -> token.Midnight_lex.tok) (current ()) in
       let expect expected description =
         match take () with
-        | Some token when token.Locked_lex.tok = expected -> token
+        | Some token when token.Midnight_lex.tok = expected -> token
         | Some token -> failure (token_span token) ("Expected " ^ description)
         | None -> failure (current_span ()) ("Expected " ^ description)
       in
       let ident () =
         match take () with
-        | Some ({ tok = Locked_lex.TIdent name; _ } as token) -> name, token
+        | Some ({ tok = Midnight_lex.TIdent name; _ } as token) -> name, token
         | Some token -> failure (token_span token) "Expected a q identifier"
         | None -> failure (current_span ()) "Expected a q identifier"
       in
       let symbol () =
         match take () with
-        | Some ({ tok = Locked_lex.TSym name; _ } as token) -> name, token
+        | Some ({ tok = Midnight_lex.TSym name; _ } as token) -> name, token
         | Some token -> failure (token_span token) "Expected a backtick symbol"
         | None -> failure (current_span ()) "Expected a backtick symbol"
       in
@@ -150,7 +150,7 @@ let parse ~filename source =
         let left = parse_and () in
         let rec loop left =
           match peek () with
-          | Some Locked_lex.TBar ->
+          | Some Midnight_lex.TBar ->
               let op = Option.get (take ()) in
               let right = parse_and () in
               let span = span_of_range (expression_span left) (expression_span right) in
@@ -163,7 +163,7 @@ let parse ~filename source =
         let left = parse_comparison () in
         let rec loop left =
           match peek () with
-          | Some Locked_lex.TAmp ->
+          | Some Midnight_lex.TAmp ->
               ignore (take ());
               let right = parse_comparison () in
               loop (And (left, right,
@@ -174,22 +174,22 @@ let parse ~filename source =
       and parse_comparison () =
         let left = parse_primary () in
         match peek () with
-        | Some ((Locked_lex.TEq | Locked_lex.TNe) as op) ->
+        | Some ((Midnight_lex.TEq | Midnight_lex.TNe) as op) ->
             ignore (take ());
             let right = parse_primary () in
             let span = span_of_range (expression_span left) (expression_span right) in
-            if op = Locked_lex.TEq then Equal (left, right, span)
+            if op = Midnight_lex.TEq then Equal (left, right, span)
             else Not_equal (left, right, span)
         | _ -> left
       and parse_primary () =
         match take () with
-        | Some ({ tok = Locked_lex.TBool value; _ } as token) ->
+        | Some ({ tok = Midnight_lex.TBool value; _ } as token) ->
             Boolean (value, token_span token)
-        | Some ({ tok = Locked_lex.TIdent name; _ } as token) ->
+        | Some ({ tok = Midnight_lex.TIdent name; _ } as token) ->
             Reference (name, token_span token)
-        | Some ({ tok = Locked_lex.TLParen; _ } as open_token) ->
+        | Some ({ tok = Midnight_lex.TLParen; _ } as open_token) ->
             let expression = parse_expression () in
-            let close_token = expect Locked_lex.TRParen "`)`" in
+            let close_token = expect Midnight_lex.TRParen "`)`" in
             let span = span_of_range (token_span open_token) (token_span close_token) in
             with_expr_span expression span
         | Some token -> failure (token_span token) "Expected Boolean q expression"
@@ -205,71 +205,71 @@ let parse ~filename source =
       in
       let parse_write () =
         let module_name, first = ident () in
-        ignore (expect Locked_lex.TDot "`.` after module name");
+        ignore (expect Midnight_lex.TDot "`.` after module name");
         let function_name, _ = ident () in
-        ignore (expect Locked_lex.TLbrack "`[` for write action");
+        ignore (expect Midnight_lex.TLbrack "`[` for write action");
         let ledger_symbol, _ = symbol () in
-        ignore (expect Locked_lex.TSemi "`;` after ledger symbol");
+        ignore (expect Midnight_lex.TSemi "`;` after ledger symbol");
         let value = parse_expression () in
-        let close = expect Locked_lex.TRbrack "`]` after write action" in
+        let close = expect Midnight_lex.TRbrack "`]` after write action" in
         let span = span_of_range (token_span first) (token_span close) in
         (module_name, function_name, ledger_symbol, value, span)
       in
       let parse_require () =
         let word, first = ident () in
         if word <> "require" then failure (token_span first) "Expected `require`";
-        ignore (expect Locked_lex.TLbrack "`[` after require");
+        ignore (expect Midnight_lex.TLbrack "`[` after require");
         let message = match take () with
-          | Some { tok = Locked_lex.TStr message; _ } -> message
+          | Some { tok = Midnight_lex.TStr message; _ } -> message
           | Some token -> failure (token_span token) "Require needs a string message"
           | None -> failure (current_span ()) "Require needs a string message"
         in
-        ignore (expect Locked_lex.TSemi "`;` between require message and condition");
+        ignore (expect Midnight_lex.TSemi "`;` between require message and condition");
         let condition = parse_expression () in
-        let close = expect Locked_lex.TRbrack "`]` after require condition" in
+        let close = expect Midnight_lex.TRbrack "`]` after require condition" in
         Require { message; condition;
           span = span_of_range (token_span first) (token_span close) }
       in
       let parse_lambda () =
         let name, first = ident () in
-        ignore (expect Locked_lex.TColon "`:` after lambda name");
-        ignore (expect Locked_lex.TLbrace "`{` before lambda");
-        ignore (expect Locked_lex.TLbrack "`[` before lambda parameters");
+        ignore (expect Midnight_lex.TColon "`:` after lambda name");
+        ignore (expect Midnight_lex.TLbrace "`{` before lambda");
+        ignore (expect Midnight_lex.TLbrack "`[` before lambda parameters");
         let parameters = ref [] in
         let rec parse_params () =
           let name, token = ident () in
           parameters := (name, token_span token) :: !parameters;
           match peek () with
-          | Some Locked_lex.TSemi -> ignore (take ()); parse_params ()
-          | Some Locked_lex.TRbrack -> ()
+          | Some Midnight_lex.TSemi -> ignore (take ()); parse_params ()
+          | Some Midnight_lex.TRbrack -> ()
           | _ -> failure (current_span ()) "Expected `;` or `]` after lambda parameter"
         in
         parse_params ();
-        ignore (expect Locked_lex.TRbrack "`]` after lambda parameters");
+        ignore (expect Midnight_lex.TRbrack "`]` after lambda parameters");
         let statements = ref [] in
         let final = ref None in
         let rec body () =
           match peek () with
-          | Some (Locked_lex.TIdent "require") ->
+          | Some (Midnight_lex.TIdent "require") ->
               statements := parse_require () :: !statements;
-              ignore (expect Locked_lex.TSemi "`;` after require statement");
+              ignore (expect Midnight_lex.TSemi "`;` after require statement");
               body ()
-          | Some (Locked_lex.TIdent "MidnightV1") ->
+          | Some (Midnight_lex.TIdent "MidnightV1") ->
               let module_name, function_name, ledger_symbol, value, span = parse_write () in
               let write = Write { module_name; function_name; ledger_symbol; value; span } in
               (match peek () with
-               | Some Locked_lex.TSemi ->
+               | Some Midnight_lex.TSemi ->
                    ignore (take ());
                    statements := write :: !statements;
                    body ()
-               | Some Locked_lex.TRbrace -> final := Some write
+               | Some Midnight_lex.TRbrace -> final := Some write
                | _ -> failure (current_span ()) "Expected `;` or `}` after write action");
-          | Some Locked_lex.TRbrace -> ()
+          | Some Midnight_lex.TRbrace -> ()
           | _ -> failure (current_span ()) "Unsupported q-lambda statement"
         in
         body ();
-        let close = expect Locked_lex.TRbrace "`}` after lambda body" in
-        (match peek () with Some Locked_lex.TSemi -> ignore (take ()) | _ -> ());
+        let close = expect Midnight_lex.TRbrace "`}` after lambda body" in
+        (match peek () with Some Midnight_lex.TSemi -> ignore (take ()) | _ -> ());
         { name; parameters = List.rev !parameters;
           statements = List.rev !statements; final = !final;
           span = span_of_range (token_span first) (token_span close) }
@@ -277,31 +277,31 @@ let parse ~filename source =
       let parse_imports () =
         let word, first = ident () in
         if word <> "imports" then failure (token_span first) "Expected imports declaration";
-        ignore (expect Locked_lex.TColon "`:` after imports");
+        ignore (expect Midnight_lex.TColon "`:` after imports");
         let symbol, _ = symbol () in
-        let close = expect Locked_lex.TSemi "`;` after imports declaration" in
+        let close = expect Midnight_lex.TSemi "`;` after imports declaration" in
         ([symbol], span_of_range (token_span first) (token_span close))
       in
       let parse_binding () =
         let name, first = ident () in
-        ignore (expect Locked_lex.TColon "`:` after binding name");
+        ignore (expect Midnight_lex.TColon "`:` after binding name");
         let combinator_module, _ = ident () in
-        ignore (expect Locked_lex.TDot "`.` after combinator module");
+        ignore (expect Midnight_lex.TDot "`.` after combinator module");
         let combinator_name, _ = ident () in
-        ignore (expect Locked_lex.TLbrack "`[` before booleanTransition arguments");
+        ignore (expect Midnight_lex.TLbrack "`[` before booleanTransition arguments");
         let ledger_symbol, _ = symbol () in
-        ignore (expect Locked_lex.TSemi "`;` after ledger symbol");
+        ignore (expect Midnight_lex.TSemi "`;` after ledger symbol");
         let initial_value = match take () with
-          | Some ({ tok = Locked_lex.TBool value; _ } as token) ->
+          | Some ({ tok = Midnight_lex.TBool value; _ } as token) ->
               Boolean_initial value, token_span token
           | Some token -> Invalid_initial (token_span token), token_span token
           | None -> failure (current_span ()) "Expected Boolean ledger initial value"
         in
-        ignore (expect Locked_lex.TSemi "`;` after ledger initial value");
+        ignore (expect Midnight_lex.TSemi "`;` after ledger initial value");
         let lambda_name, _ = ident () in
-        let close = expect Locked_lex.TRbrack "`]` after booleanTransition arguments" in
+        let close = expect Midnight_lex.TRbrack "`]` after booleanTransition arguments" in
         let ending = match peek () with
-          | Some Locked_lex.TSemi -> Option.get (take ())
+          | Some Midnight_lex.TSemi -> Option.get (take ())
           | _ -> close
         in
         {
@@ -312,15 +312,15 @@ let parse ~filename source =
       in
       let parse_export () =
         let module_name, first = ident () in
-        ignore (expect Locked_lex.TDot "`.` after export module");
+        ignore (expect Midnight_lex.TDot "`.` after export module");
         let export_name, _ = ident () in
-        ignore (expect Locked_lex.TLbrack "`[` before export arguments");
+        ignore (expect Midnight_lex.TLbrack "`[` before export arguments");
         let export_symbol, _ = symbol () in
-        ignore (expect Locked_lex.TSemi "`;` between export symbol and binding");
+        ignore (expect Midnight_lex.TSemi "`;` between export symbol and binding");
         let binding_name, _ = ident () in
-        let close = expect Locked_lex.TRbrack "`]` after export arguments" in
+        let close = expect Midnight_lex.TRbrack "`]` after export arguments" in
         let ending = match peek () with
-          | Some Locked_lex.TSemi -> Option.get (take ())
+          | Some Midnight_lex.TSemi -> Option.get (take ())
           | _ -> close
         in
         { export_module = module_name; export_name; export_symbol; binding_name;

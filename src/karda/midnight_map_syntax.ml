@@ -58,7 +58,7 @@ type program = {
 
 type diagnostic = { code : string; message : string; span : span }
 
-let span_of_token filename (token : Locked_lex.ltoken) =
+let span_of_token filename (token : Midnight_lex.ltoken) =
   {
     filename;
     line_start = token.line;
@@ -84,14 +84,14 @@ let map_combinator name =
   || name = "mapRead" || name = "mapEntry"
 
 let claims_source ~filename:_ ~source =
-  match Locked_lex.lex source with
+  match Midnight_lex.lex source with
   | Error _ -> false
   | Ok tokens ->
       let has_import = List.exists (function
-        | { Locked_lex.tok = Locked_lex.TIdent "imports"; _ } -> true
+        | { Midnight_lex.tok = Midnight_lex.TIdent "imports"; _ } -> true
         | _ -> false) tokens in
       let saw_midnight = List.exists (function
-        | { Locked_lex.tok = Locked_lex.TSym "MidnightV1"; _ } -> true
+        | { Midnight_lex.tok = Midnight_lex.TSym "MidnightV1"; _ } -> true
         | _ -> false) tokens in
       if not (has_import && saw_midnight) then false
       else
@@ -102,10 +102,10 @@ let claims_source ~filename:_ ~source =
            map grammar. The Boolean [booleanTransition]/[write] form and
            the privacy combinator forms have no such qualified
            application, so they stay unclaimed. *)
-        let toks = List.map (fun token -> token.Locked_lex.tok) tokens in
+        let toks = List.map (fun token -> token.Midnight_lex.tok) tokens in
         let rec scan = function
-          | Locked_lex.TIdent "MidnightV1" :: Locked_lex.TDot
-            :: Locked_lex.TIdent name :: Locked_lex.TLbrack :: _
+          | Midnight_lex.TIdent "MidnightV1" :: Midnight_lex.TDot
+            :: Midnight_lex.TIdent name :: Midnight_lex.TLbrack :: _
             when map_combinator name -> true
           | _ :: rest -> scan rest
           | [] -> false
@@ -116,8 +116,8 @@ let parse ~filename source =
   let failure span message =
     raise (Parse_error { code = "KARDA-MIDNIGHT-MAP-PARSE"; message; span })
   in
-  match Locked_lex.lex source with
-  | Error ((lex_span : Locked_ast.S.span), message) ->
+  match Midnight_lex.lex source with
+  | Error ((lex_span : Midnight_lex.S.span), message) ->
       let span = {
         filename;
         line_start = lex_span.start_pos.line;
@@ -139,22 +139,22 @@ let parse ~filename source =
             if Array.length tokens = 0 then point filename 1 1
             else
               let last = tokens.(Array.length tokens - 1) in
-              point filename last.Locked_lex.line last.Locked_lex.end_col
+              point filename last.Midnight_lex.line last.Midnight_lex.end_col
       in
-      let peek () = Option.map (fun token -> token.Locked_lex.tok) (current ()) in
+      let peek () = Option.map (fun token -> token.Midnight_lex.tok) (current ()) in
       let peek2 () =
-        if !index + 1 < Array.length tokens then Some tokens.(!index + 1).Locked_lex.tok
+        if !index + 1 < Array.length tokens then Some tokens.(!index + 1).Midnight_lex.tok
         else None
       in
       let expect expected description =
         match take () with
-        | Some token when token.Locked_lex.tok = expected -> token
+        | Some token when token.Midnight_lex.tok = expected -> token
         | Some token -> failure (token_span token) ("Expected " ^ description)
         | None -> failure (current_span ()) ("Expected " ^ description)
       in
       let ident () =
         match take () with
-        | Some ({ tok = Locked_lex.TIdent name; _ } as token) -> name, token
+        | Some ({ tok = Midnight_lex.TIdent name; _ } as token) -> name, token
         | Some token -> failure (token_span token) "Expected a q identifier"
         | None -> failure (current_span ()) "Expected a q identifier"
       in
@@ -166,42 +166,42 @@ let parse ~filename source =
         parse_application ()
       and parse_application () =
         match current () with
-        | Some ({ tok = Locked_lex.TIdent module_name; _ } as first)
-          when peek2 () = Some Locked_lex.TDot ->
+        | Some ({ tok = Midnight_lex.TIdent module_name; _ } as first)
+          when peek2 () = Some Midnight_lex.TDot ->
             ignore (take ());
-            ignore (expect Locked_lex.TDot "`:` after module name");
+            ignore (expect Midnight_lex.TDot "`:` after module name");
             let combinator, _ = ident () in
-            ignore (expect Locked_lex.TLbrack "`[` before combinator arguments");
+            ignore (expect Midnight_lex.TLbrack "`[` before combinator arguments");
             let args = parse_arg_list () in
-            let close = expect Locked_lex.TRbrack "`]` after combinator arguments" in
+            let close = expect Midnight_lex.TRbrack "`]` after combinator arguments" in
             Apply { module_name; combinator; args;
                     span = span_of_range (token_span first) (token_span close) }
         | _ -> parse_primary ()
       and parse_arg_list () =
         match peek () with
-        | Some Locked_lex.TRbrack -> []
+        | Some Midnight_lex.TRbrack -> []
         | _ ->
             let first = parse_expression () in
             let rec loop acc =
               match peek () with
-              | Some Locked_lex.TSemi -> ignore (take ()); loop (parse_expression () :: acc)
+              | Some Midnight_lex.TSemi -> ignore (take ()); loop (parse_expression () :: acc)
               | _ -> List.rev acc
             in
             loop [first]
       and parse_primary () =
         match take () with
-        | Some ({ tok = Locked_lex.TInt raw; _ } as token) ->
+        | Some ({ tok = Midnight_lex.TInt raw; _ } as token) ->
             (* Raw decimal text: the full unsigned64 range survives
                without an OCaml host-integer cast. The checker refuses
                constants in this slice. *)
             Int (Z.to_string raw, token_span token)
-        | Some ({ tok = Locked_lex.TSym name; _ } as token) ->
+        | Some ({ tok = Midnight_lex.TSym name; _ } as token) ->
             Backtick (name, token_span token)
-        | Some ({ tok = Locked_lex.TIdent name; _ } as token) ->
+        | Some ({ tok = Midnight_lex.TIdent name; _ } as token) ->
             Name (name, token_span token)
-        | Some ({ tok = Locked_lex.TLParen; _ } as open_token) ->
+        | Some ({ tok = Midnight_lex.TLParen; _ } as open_token) ->
             let expression = parse_expression () in
-            let close_token = expect Locked_lex.TRParen "`)` after parenthesized expression" in
+            let close_token = expect Midnight_lex.TRParen "`)` after parenthesized expression" in
             let span = span_of_range (token_span open_token) (token_span close_token) in
             with_expr_span expression span
         | Some token -> failure (token_span token) "Expected a q map expression"
@@ -215,9 +215,9 @@ let parse ~filename source =
       in
       let parse_lambda_binding () =
         match current (), peek2 () with
-        | Some ({ tok = Locked_lex.TIdent name; _ } as name_token), Some Locked_lex.TColon ->
+        | Some ({ tok = Midnight_lex.TIdent name; _ } as name_token), Some Midnight_lex.TColon ->
             ignore (take ());
-            ignore (expect Locked_lex.TColon "`:` after binding name");
+            ignore (expect Midnight_lex.TColon "`:` after binding name");
             let value = parse_expression () in
             (match value with
              | Apply _ -> ()
@@ -230,15 +230,15 @@ let parse ~filename source =
       in
       let parse_top_declaration () =
         let name, first = ident () in
-        ignore (expect Locked_lex.TColon "`:` after declaration name");
+        ignore (expect Midnight_lex.TColon "`:` after declaration name");
         let module_name, _ = ident () in
-        ignore (expect Locked_lex.TDot "`.` after module name");
+        ignore (expect Midnight_lex.TDot "`.` after module name");
         let combinator, _ = ident () in
-        ignore (expect Locked_lex.TLbrack "`[` before combinator arguments");
+        ignore (expect Midnight_lex.TLbrack "`[` before combinator arguments");
         let args = parse_arg_list () in
-        let close = expect Locked_lex.TRbrack "`]` after combinator arguments" in
+        let close = expect Midnight_lex.TRbrack "`]` after combinator arguments" in
         let ending = match peek () with
-          | Some Locked_lex.TSemi -> Option.get (take ())
+          | Some Midnight_lex.TSemi -> Option.get (take ())
           | _ -> close
         in
         { name; name_span = token_span first; module_name; combinator; args;
@@ -248,21 +248,21 @@ let parse ~filename source =
         let module_name, first = ident () in
         if module_name <> "MidnightV1" then
           failure (token_span first) "Exports must use MidnightV1.export";
-        ignore (expect Locked_lex.TDot "`.` after export module");
+        ignore (expect Midnight_lex.TDot "`.` after export module");
         let export_name, export_token = ident () in
         if export_name <> "export" then
           failure (token_span export_token) "Exports must use MidnightV1.export";
-        ignore (expect Locked_lex.TLbrack "`[` before export arguments");
+        ignore (expect Midnight_lex.TLbrack "`[` before export arguments");
         let symbol, symbol_span = match take () with
-          | Some ({ tok = Locked_lex.TSym symbol; _ } as token) -> symbol, token_span token
+          | Some ({ tok = Midnight_lex.TSym symbol; _ } as token) -> symbol, token_span token
           | Some token -> failure (token_span token) "Export needs a backtick entry symbol"
           | None -> failure (current_span ()) "Export needs a backtick entry symbol"
         in
-        ignore (expect Locked_lex.TSemi "`;` between export symbol and entry name");
+        ignore (expect Midnight_lex.TSemi "`;` between export symbol and entry name");
         let entry_name, entry_token = ident () in
-        let close = expect Locked_lex.TRbrack "`]` after export arguments" in
+        let close = expect Midnight_lex.TRbrack "`]` after export arguments" in
         let ending = match peek () with
-          | Some Locked_lex.TSemi -> Option.get (take ())
+          | Some Midnight_lex.TSemi -> Option.get (take ())
           | _ -> close
         in
         { symbol; symbol_span; entry_name; entry_span = token_span entry_token;
@@ -271,13 +271,13 @@ let parse ~filename source =
       let parse_imports () =
         let word, first = ident () in
         if word <> "imports" then failure (token_span first) "Expected imports declaration";
-        ignore (expect Locked_lex.TColon "`:` after imports");
+        ignore (expect Midnight_lex.TColon "`:` after imports");
         let symbol, symbol_span = match take () with
-          | Some ({ tok = Locked_lex.TSym symbol; _ } as token) -> symbol, token_span token
+          | Some ({ tok = Midnight_lex.TSym symbol; _ } as token) -> symbol, token_span token
           | Some token -> failure (token_span token) "Imports need a backtick module symbol"
           | None -> failure (current_span ()) "Imports need a backtick module symbol"
         in
-        let close = expect Locked_lex.TSemi "`;` after imports declaration" in
+        let close = expect Midnight_lex.TSemi "`;` after imports declaration" in
         (symbol, span_of_range (token_span first) (token_span close), symbol_span)
       in
       try
@@ -288,16 +288,16 @@ let parse ~filename source =
         let rec top () =
           match current (), peek2 () with
           | None, _ -> ()
-          | Some { tok = Locked_lex.TIdent "MidnightV1"; _ }, Some Locked_lex.TDot ->
+          | Some { tok = Midnight_lex.TIdent "MidnightV1"; _ }, Some Midnight_lex.TDot ->
               exports := parse_export () :: !exports;
               top ()
-          | Some { tok = Locked_lex.TIdent _; _ }, Some Locked_lex.TColon ->
+          | Some { tok = Midnight_lex.TIdent _; _ }, Some Midnight_lex.TColon ->
               (* Look ahead: [name:{] is a lambda; [name:Mod.comb[] is a declaration. *)
               let name_token = Option.get (current ()) in
               let saved = !index in
               ignore (take ()); ignore (take ());
               let is_lambda = match peek () with
-                | Some Locked_lex.TLbrace -> true
+                | Some Midnight_lex.TLbrace -> true
                 | _ -> false
               in
               index := saved;
@@ -319,23 +319,23 @@ let parse ~filename source =
         and parse_lambda_body () =
           let name, first = ident () in
           let name_span = token_span first in
-          ignore (expect Locked_lex.TColon "`:` after lambda name");
-          ignore (expect Locked_lex.TLbrace "`{` before lambda");
-          ignore (expect Locked_lex.TLbrack "`[` before lambda parameters");
+          ignore (expect Midnight_lex.TColon "`:` after lambda name");
+          ignore (expect Midnight_lex.TLbrace "`{` before lambda");
+          ignore (expect Midnight_lex.TLbrack "`[` before lambda parameters");
           let parameters = ref [] in
           let rec parse_params () =
             match peek () with
-            | Some Locked_lex.TRbrack -> ()
+            | Some Midnight_lex.TRbrack -> ()
             | _ ->
                 let name, token = ident () in
                 parameters := (name, token_span token) :: !parameters;
                 (match peek () with
-                 | Some Locked_lex.TSemi -> ignore (take ()); parse_params ()
-                 | Some Locked_lex.TRbrack -> ()
+                 | Some Midnight_lex.TSemi -> ignore (take ()); parse_params ()
+                 | Some Midnight_lex.TRbrack -> ()
                  | _ -> failure (current_span ()) "Expected `;` or `]` after lambda parameter")
           in
           parse_params ();
-          ignore (expect Locked_lex.TRbrack "`]` after lambda parameters");
+          ignore (expect Midnight_lex.TRbrack "`]` after lambda parameters");
           let statements = ref [] in
           (* True when the remaining tokens up to the matching `}` form
              exactly one application (the tail). *)
@@ -348,28 +348,28 @@ let parse ~filename source =
             let stop = ref false in
             (* A tail application starts [Module . name []; scan it. *)
             (match (!index < Array.length tokens
-                    && (match tokens.(!index).Locked_lex.tok with
-                        | Locked_lex.TIdent _ -> true | _ -> false),
+                    && (match tokens.(!index).Midnight_lex.tok with
+                        | Midnight_lex.TIdent _ -> true | _ -> false),
                     !index + 1 < Array.length tokens
-                    && tokens.(!index + 1).Locked_lex.tok = Locked_lex.TDot) with
+                    && tokens.(!index + 1).Midnight_lex.tok = Midnight_lex.TDot) with
              | true, true -> ()
              | _ -> stop := true);
             while not !stop && !j < Array.length tokens do
-              (match tokens.(!j).Locked_lex.tok with
-               | Locked_lex.TLbrack -> incr depth_brack
-               | Locked_lex.TRbrack ->
+              (match tokens.(!j).Midnight_lex.tok with
+               | Midnight_lex.TLbrack -> incr depth_brack
+               | Midnight_lex.TRbrack ->
                    if !depth_brack = 0 then stop := true
                    else decr depth_brack
-               | Locked_lex.TLbrace -> incr depth_brace
-               | Locked_lex.TRbrace ->
+               | Midnight_lex.TLbrace -> incr depth_brace
+               | Midnight_lex.TRbrace ->
                    if !depth_brack = 0 && !depth_brace = 0 then begin
                      result := true; stop := true
                    end else if !depth_brace > 0 then decr depth_brace
                    else stop := true
-               | Locked_lex.TLParen -> incr depth_paren
-               | Locked_lex.TRParen ->
+               | Midnight_lex.TLParen -> incr depth_paren
+               | Midnight_lex.TRParen ->
                    if !depth_paren > 0 then decr depth_paren else stop := true
-               | Locked_lex.TSemi ->
+               | Midnight_lex.TSemi ->
                    if !depth_brack = 0 && !depth_brace = 0 && !depth_paren = 0 then
                      stop := true
                | _ -> ());
@@ -381,13 +381,13 @@ let parse ~filename source =
             if at_tail_application () then ()
             else
               match peek () with
-              | Some Locked_lex.TRbrace ->
+              | Some Midnight_lex.TRbrace ->
                   failure (current_span ())
                     "The q map lambda must end with one tail expression reading the ledger map"
               | None -> failure (current_span ()) "Expected `}` after the lambda tail expression"
               | _ ->
                   let statement = parse_lambda_binding () in
-                  ignore (expect Locked_lex.TSemi "`;` after lambda binding");
+                  ignore (expect Midnight_lex.TSemi "`;` after lambda binding");
                   statements := statement :: !statements;
                   body ()
           in
@@ -397,8 +397,8 @@ let parse ~filename source =
            | Apply _ -> ()
            | _ -> failure (expression_span tail)
                     "The lambda tail must apply a MidnightV1 map-read combinator");
-          let close = expect Locked_lex.TRbrace "`}` after lambda body" in
-          (match peek () with Some Locked_lex.TSemi -> ignore (take ()) | _ -> ());
+          let close = expect Midnight_lex.TRbrace "`}` after lambda body" in
+          (match peek () with Some Midnight_lex.TSemi -> ignore (take ()) | _ -> ());
           { name; name_span; parameters = List.rev !parameters;
             statements = List.rev !statements; tail;
             span = span_of_range (token_span first) (token_span close) }

@@ -12,11 +12,11 @@ type diagnostic = P.diagnostic
 let parse = P.parse
 
 let claims_source ~filename:_ ~source =
-  match Locked_lex.lex source with
+  match Midnight_lex.lex source with
   | Error _ -> false
   | Ok tokens ->
-      let has_import = List.exists (fun (token : Locked_lex.ltoken) ->
-        token.tok = Locked_lex.TIdent "imports") tokens in
-      let has_vector_entry = List.exists (fun (token : Locked_lex.ltoken) ->
-        token.tok = Locked_lex.TIdent "vectorEntry") tokens in
+      let has_import = List.exists (fun (token : Midnight_lex.ltoken) ->
+        token.tok = Midnight_lex.TIdent "imports") tokens in
+      let has_vector_entry = List.exists (fun (token : Midnight_lex.ltoken) ->
+        token.tok = Midnight_lex.TIdent "vectorEntry") tokens in
       has_import && has_vector_entry

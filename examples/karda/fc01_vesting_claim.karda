@@ -1,0 +1,8 @@
+/ FC01 — vesting claim (SPENDING): the datum's beneficiary must have signed
+/ and the validity range must start at or after the datum's deadline.
+imports:`PlutusV3;
+Vesting: PlutusV3.constr[0; `beneficiary`deadline ! (`pkh;`int)];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+claim: {[tx;d;r;own] hasSig[tx;d.beneficiary] & tx.valid.from >= d.deadline};
+validator: PlutusV3.spending[Vesting; `data; claim];
+PlutusV3.export[`validator; validator];
