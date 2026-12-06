@@ -1,0 +1,34 @@
+' FC06 - HTLC / hashlock. One SPENDING validator owns both actions through
+' the redeemer constructor: Claim(preimage) needs sha2_256(preimage) equal
+' to the datum hashlock and the buyer's signature; Refund needs the validity
+' lower bound strictly after the deadline and the seller's signature.
+CONTRACT Fc06Htlc
+TARGET Cardano.PlutusV3
+
+TYPE HtlcDatum CONSTR 0
+  Seller   AS PaymentKeyHash
+  Buyer    AS PaymentKeyHash
+  Hashlock AS ByteString
+  Deadline AS PosixTime
+END TYPE
+
+CHOICE HtlcAction
+  CASE Claim(Preimage AS ByteString) CONSTR 0
+  CASE Refund                        CONSTR 1
+END CHOICE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum  AS HtlcDatum  = Ctx.Datum
+  DIM Action AS HtlcAction = Ctx.Redeemer
+  SELECT CASE Action
+    CASE Claim(Preimage)
+      REQUIRE SHA2_256(Preimage) = Datum.Hashlock
+      REQUIRE Datum.Buyer IN Ctx.Signers
+      ACCEPT
+    CASE Refund
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.Deadline)
+      REQUIRE Datum.Seller IN Ctx.Signers
+      ACCEPT
+  END SELECT
+END VALIDATOR
+END CONTRACT

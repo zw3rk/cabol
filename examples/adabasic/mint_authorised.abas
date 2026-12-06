@@ -1,0 +1,15 @@
+' MINTING: only the authority may mint, and only under this policy id
+' (Ctx.Subject is the policy the ledger is running).
+CONTRACT MintAuthorised
+TARGET Cardano.PlutusV3
+
+CONST Authority  AS PaymentKeyHash = PaymentKeyHash("82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b")
+CONST ThisPolicy AS PolicyId       = PolicyId("50505050505050505050505050505050505050505050505050505050")
+
+VALIDATOR Main MINTING CONTEXT Ctx
+  DIM Policy AS PolicyId = Ctx.Subject
+  REQUIRE Policy = ThisPolicy
+  REQUIRE Authority IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

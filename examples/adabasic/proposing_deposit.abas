@@ -1,14 +1,26 @@
+' PROPOSING: the proposal at the script's index carries a deposit of at
+' least MinDeposit (the deposit, not the index, is compared).
 CONTRACT ProposingDeposit
 TARGET Cardano.PlutusV3
-TYPE ProposalPayload AS RECORD
-  Bound AS Integer
-  Who AS Credential
+
+CONST MinDeposit AS Integer = 5
+
+TYPE Proposal CONSTR 0
+  Deposit AS Integer
+  Refund  AS Credential
+  Action  AS Data
 END TYPE
-VALIDATOR Gov
-PROPOSING CONTEXT Ctx
-WITH PAYLOAD AS ProposalPayload
-  REQUIRE PROPOSAL_DEPOSIT_AT_LEAST(Bound)
+
+VALIDATOR Gov PROPOSING CONTEXT Ctx
+  DIM Index AS Integer = Ctx.Subject
+  DIM Ok AS Boolean = FALSE
+  FOR EACH P AT Pos IN Ctx.Proposals
+    IF Pos = Index THEN
+      DIM Prop AS Proposal = P
+      Ok = Prop.Deposit >= MinDeposit
+    END IF
+  NEXT P
+  REQUIRE Ok
   ACCEPT
-END WITH
 END VALIDATOR
 END CONTRACT

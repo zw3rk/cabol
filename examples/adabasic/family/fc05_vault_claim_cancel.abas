@@ -1,0 +1,33 @@
+' FC05 - vault claim / cancel. Claim: beneficiary signed AND validity starts
+' at or after the deadline AND every output paid to the beneficiary sums to
+' at least MinimumPaid (one row per output: byte-identical outputs both
+' count). Cancel: custodian signed. Deployment values are PARAMETERs.
+CONTRACT Fc05Vault
+TARGET Cardano.PlutusV3
+
+FUNCTION ValuePaidTo(Outputs AS TxOutList, Who AS PaymentKeyHash) AS Lovelace
+  DIM Paid AS Lovelace = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Paid = Paid + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Paid
+END FUNCTION
+
+VALIDATOR Claim SPENDING CONTEXT Ctx
+  PARAMETER Beneficiary AS PaymentKeyHash
+  PARAMETER Deadline AS PosixTime
+  PARAMETER MinimumPaid AS Lovelace
+  REQUIRE Beneficiary IN Ctx.Signers
+  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Deadline)
+  REQUIRE ValuePaidTo(Ctx.Outputs, Beneficiary) >= MinimumPaid
+  ACCEPT
+END VALIDATOR
+
+VALIDATOR Cancel SPENDING CONTEXT Ctx
+  PARAMETER Custodian AS PaymentKeyHash
+  REQUIRE Custodian IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

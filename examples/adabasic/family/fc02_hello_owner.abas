@@ -1,0 +1,21 @@
+' FC02 - hello owner: the redeemer message is "Hello, World!" and the
+' datum's owner signed.
+CONTRACT Fc02HelloOwner
+TARGET Cardano.PlutusV3
+
+TYPE OwnerDatum CONSTR 0
+  Owner AS PaymentKeyHash
+END TYPE
+
+TYPE Greeting CONSTR 0
+  Msg AS ByteString
+END TYPE
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  DIM Datum AS OwnerDatum = Ctx.Datum
+  DIM Hello AS Greeting = Ctx.Redeemer
+  REQUIRE Hello.Msg = TextBytes("Hello, World!")
+  REQUIRE Datum.Owner IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

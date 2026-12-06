@@ -1,0 +1,10 @@
+' FC07 - gift (simple claim): accept iff the beneficiary signed.
+CONTRACT Fc07Gift
+TARGET Cardano.PlutusV3
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  PARAMETER Beneficiary AS PaymentKeyHash
+  REQUIRE Beneficiary IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

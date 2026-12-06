@@ -1,0 +1,8 @@
+' FC00 - always accept (T0). Explicitly SPENDING, no datum/redeemer reads.
+CONTRACT Fc00AlwaysAccept
+TARGET Cardano.PlutusV3
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  ACCEPT
+END VALIDATOR
+END CONTRACT

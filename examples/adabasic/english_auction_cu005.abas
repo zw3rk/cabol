@@ -1,0 +1,99 @@
+' English Auction (CU-005) — Structured BASIC (QuickBASIC / Classic VB)
+CONTRACT EnglishAuction
+TARGET Cardano.PlutusV3
+
+TYPE Bid CONSTR 0
+  Bidder AS PaymentKeyHash
+  Amount AS Lovelace
+END TYPE
+
+CHOICE OptBid
+  CASE SomeBid(Current AS Bid) CONSTR 0
+  CASE NoBid                   CONSTR 1
+END CHOICE
+
+TYPE AuctionDatum CONSTR 0
+  Seller   AS PaymentKeyHash
+  Policy   AS PolicyId
+  Token    AS AssetName
+  MinBid   AS Lovelace
+  Deadline AS PosixTime
+  TopBid   AS OptBid
+END TYPE
+
+CHOICE AuctionAction
+  CASE PlaceBid(Bidder AS PaymentKeyHash, BidAmt AS Lovelace) CONSTR 0
+  CASE CloseAuction                                           CONSTR 1
+END CHOICE
+
+FUNCTION LovelacePaidTo(Outputs AS TxOutList, Who AS PaymentKeyHash) AS Lovelace
+  DIM Total AS Lovelace = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Total = Total + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+FUNCTION AssetPaidTo(Outputs AS TxOutList, Who AS PaymentKeyHash, Pol AS PolicyId, Tok AS AssetName) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Total = Total + OUTPUT_ASSET(Out, Pol, Tok)
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+VALIDATOR SpendAuction SPENDING CONTEXT Ctx
+  DIM Datum   AS AuctionDatum  = Ctx.Datum
+  DIM Action  AS AuctionAction = Ctx.Redeemer
+  DIM OwnHash AS ScriptHash    = Ctx.OwnScriptHash
+
+  SELECT CASE Action
+    CASE PlaceBid(NewBidder, NewAmt)
+      REQUIRE NewBidder IN Ctx.Signers
+      REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Datum.Deadline)
+
+      SELECT CASE Datum.TopBid
+        CASE NoBid
+          REQUIRE NewAmt >= Datum.MinBid
+        CASE SomeBid(Prev)
+          REQUIRE NewAmt > Prev.Amount
+          REQUIRE LovelacePaidTo(Ctx.Outputs, Prev.Bidder) >= Prev.Amount
+      END SELECT
+
+      DIM ContCount AS Integer = 0
+      DIM ContOk    AS Boolean = FALSE
+      DIM Expected  AS AuctionDatum = AuctionDatum( _
+        Datum.Seller, Datum.Policy, Datum.Token, _
+        Datum.MinBid, Datum.Deadline, SomeBid(Bid(NewBidder, NewAmt)))
+
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(Out, OwnHash) THEN
+          ContCount = ContCount + 1
+          ContOk = (Out.Lovelace >= NewAmt) _
+               AND (OUTPUT_ASSET(Out, Datum.Policy, Datum.Token) >= 1) _
+               AND (OUTPUT_INLINE_DATUM(Out, AuctionDatum) = Expected)
+        END IF
+      NEXT Out
+
+      REQUIRE ContCount = 1 AND ContOk
+      ACCEPT
+
+    CASE CloseAuction
+      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Datum.Deadline)
+      SELECT CASE Datum.TopBid
+        CASE SomeBid(Win)
+          REQUIRE (Datum.Seller IN Ctx.Signers) OR (Win.Bidder IN Ctx.Signers)
+          REQUIRE LovelacePaidTo(Ctx.Outputs, Datum.Seller) >= Win.Amount
+          REQUIRE AssetPaidTo(Ctx.Outputs, Win.Bidder, Datum.Policy, Datum.Token) >= 1
+        CASE NoBid
+          REQUIRE Datum.Seller IN Ctx.Signers
+          REQUIRE AssetPaidTo(Ctx.Outputs, Datum.Seller, Datum.Policy, Datum.Token) >= 1
+      END SELECT
+      ACCEPT
+  END SELECT
+END VALIDATOR
+END CONTRACT
