@@ -33,7 +33,7 @@ Implement the complete typed IR interface:
     (exact Plutus V3 `IntervalBound` closure-boolean semantics; fail closed on
     `PosInf`/`NegInf` when a finite fence is required).
   - `collection`: `TxInputs | TxRefInputs | TxOutputs | TxSignatories | TxMintFlattened | TxWithdrawals | TxCerts | TxVotes | TxProposals | UserList of expr`.
-  - `txout_proj`: `OutPaymentPkh | OutScriptHash | OutAddressData | OutLovelace | OutAsset { policy; token } | OutInlineDatum | OutHasInlineDatum`.
+  - `txout_proj`: `OutPaymentPkh | OutScriptHash | OutPaysPkh expr | OutPaysScript expr | OutAddressData | OutLovelace | OutAsset { policy; token } | OutInlineDatum | OutHasInlineDatum`.
   - `expr`: literals, `EVar`, `ELet`, `ECall`, `EUnop`, `EBinop`, `ETernop`,
     `EIf`, `EMakeRecord`, `EProject`, `EMakeVariant`, `EMatchVariant`,
     `EOwnTxOutRef`, `EOwnScriptHash`, `EDatum`, `ERedeemer`, `EScriptSubject`,

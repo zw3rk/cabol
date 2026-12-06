@@ -14,6 +14,8 @@
   compile
   mock
   cps_builder
+  cardano_ir
+  cardano_ir_lower
   purpose_gate
   eval_reference
   eval_cost

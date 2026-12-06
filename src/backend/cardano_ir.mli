@@ -1,0 +1,261 @@
+(** Wave 1 Phase 1A — shared compositional Plutus V3 middle IR.
+
+    [Cardano_ir] is the language-neutral middle IR that all four sibling
+    frontends (PasCard, AdaBasic, CardaLog, Karda) target. It models
+    arbitrary user Plutus [Data] schemas (sums-of-products with user tags,
+    nested records/variants, [Option]/[List]/[Map], bare primitives),
+    compositional pure operators, first-class ledger views with statically
+    terminating folds, and six-purpose Plutus V3 dispatch.
+
+    Single lowering path: [Cardano_ir] → [Cps_ast] →
+    [Compile.compile_from_cps] under [Backend_input.No_fields]
+    (see [Cardano_ir_lower]). *)
+
+(** Source span for every [expr] node (same shape as [Diagnostic.loc] and
+    [Cabol_common.Ast.loc]; preserved into Source Map v3). *)
+type span = Diagnostic.loc
+
+type var = string
+
+(** Open-world user types. *)
+type ty =
+  | TUnit
+  | TBool
+  | TInt
+  | TBytes
+  | THash28  (** FAM-2 payment/key hash: exactly 28 bytes when strict. *)
+  | THash32  (** FAM-2 script/policy hash: exactly 32 bytes when strict. *)
+  | TAssetName  (** At most 32 bytes when strict. *)
+  | TPosixTime
+  | TOption of { some_tag : int; none_tag : int; elem : ty }
+  | TList of ty
+  | TMap of { key : ty; value : ty }
+  | TTuple of ty list
+  | TRecord of {
+      name : string;
+      constr_tag : int;
+      arity : arity;
+      fields : (string * ty) list;
+    }
+  | TVariant of { name : string; arms : variant_arm list }
+  | TOpaqueData  (** Arbitrary Plutus [Data] passthrough. *)
+
+and arity =
+  | Exact_arity  (** Fail closed unless the field list has exactly [n]. *)
+  | Open_arity  (** Fail closed unless the field list has at least [n]. *)
+
+and variant_arm = {
+  arm_tag : int;
+  arm_name : string;
+  arm_fields : (string * ty) list;
+}
+
+(** Pure binary operators. *)
+type binop =
+  | Add | Sub | Mul | Div | Quot | Rem | Mod
+  | Eq | Neq | Lt | Lte | Gt | Gte
+  | And | Or
+  | AppendBytes
+  | ConsByte  (** [ConsByte (n, bs)]: prepend byte [n] (0..255) to [bs]. *)
+  | IndexByte  (** [IndexByte (bs, i)]: [i]-th byte of [bs] as [TInt]. *)
+  | BitAnd | BitOr | BitXor
+
+(** Pure unary operators. *)
+type unop =
+  | Neg | Not
+  | ByteLength
+  | ComplementBytes
+  | Sha2_256 | Sha3_256 | Blake2b_256 | Blake2b_224 | Keccak_256
+  | EncodeData of ty
+  | DecodeData of ty
+  | SerialiseData  (** Argument must lower to Plutus [Data]. *)
+
+(** Pure ternary operators. *)
+type ternop =
+  | MulDiv  (** [(a * b) div c] with floor division. *)
+  | SliceBytes  (** [SliceBytes (start, len, bs)]. *)
+  | VerifyEd25519  (** [(key, msg, sig)]. *)
+  | VerifyEcdsaSecp256k1  (** [(key, msg, sig)]. *)
+  | VerifySchnorrSecp256k1  (** [(key, msg, sig)]. *)
+
+(** Validity-range fences with exact Plutus V3 [IntervalBound]
+    closure-boolean semantics. A fence over an infinite bound on the
+    constrained side is [false]; a non-0/1 closure flag is a hard error. *)
+type time_fence =
+  | StartsAtOrAfter  (** Finite lower [L]: [L > t] or ([L = t] and closed). *)
+  | StartsAfter  (** Finite lower [L]: [L > t] or ([L = t] and open). *)
+  | EndsBefore  (** Finite upper [U]: [U < t] or ([U = t] and open). *)
+  | EndsAtOrBefore  (** Finite upper [U]: [U < t] or ([U = t] and closed). *)
+
+(** Ledger collections for statically terminating folds. *)
+type collection =
+  | TxInputs
+  | TxRefInputs
+  | TxOutputs
+  | TxSignatories
+  | TxMintFlattened  (** Flattened [(policy, token, qty)] triples. *)
+  | TxWithdrawals
+  | TxCerts
+  | TxVotes
+  | TxProposals
+  | UserList of expr  (** Must have type [TList _] or [TOpaqueData]. *)
+
+(** TxOut projections (argument must be a [TxOut] [Data] value). *)
+and txout_proj =
+  | OutPaymentPkh  (** [TBytes]; fails closed on script credentials. *)
+  | OutScriptHash  (** [THash28]; fails closed on key credentials. *)
+  | OutPaysPkh of expr
+      (** [TBool]: payment credential is a key credential whose hash equals
+          the bytes-like argument. A script credential is [false] (never an
+          error), so it is safe in a fold/find predicate over mixed outputs;
+          a malformed address still fails closed. *)
+  | OutPaysScript of expr
+      (** [TBool]: as [OutPaysPkh] for script credentials. *)
+  | OutAddressData  (** [TOpaqueData]: the whole address. *)
+  | OutLovelace  (** [TInt]: ADA (empty policy/token), missing = 0. *)
+  | OutAsset of { policy : expr; token : expr }
+      (** [TInt]: nested Map lookup, missing = 0. Both must be
+          bytes-like ([TBytes]/[THash28]/[THash32]/[TAssetName]). *)
+  | OutInlineDatum  (** [TOpaqueData]: fails closed unless inline datum. *)
+  | OutHasInlineDatum  (** [TBool]. *)
+
+and expr =
+  | EInt of Z.t * span
+  | EBytes of bytes * span
+  | EBool of bool * span
+  | EUnit of span
+  | EVar of var * span
+  | ELet of var * ty * expr * expr * span
+  | ECall of var * expr list * span
+  | EUnop of unop * expr * span
+  | EBinop of binop * expr * expr * span
+  | ETernop of ternop * expr * expr * expr * span
+  | EIf of expr * expr * expr * span
+  | EMakeRecord of ty * expr list * span
+      (** [ty] must be [TRecord]; fields in declaration order. *)
+  | EProject of expr * int * span  (** 0-based field index. *)
+  | EMakeVariant of ty * int * expr list * span
+      (** [ty] must be [TVariant], [int] the arm tag. *)
+  | EMatchVariant of expr * match_arm list * span
+      (** Scrutinised arms; every arm of the [TVariant] appears exactly once. *)
+  | EOwnTxOutRef of span  (** Spending only. *)
+  | EOwnScriptHash of span  (** Spending only ([THash28]). *)
+  | EDatum of ty * span  (** Spending only: decoded Spending datum. *)
+  | ERedeemer of ty * span  (** Decoded redeemer. *)
+  | EScriptSubject of span
+      (** Purpose payload subject as [Data] (e.g. Minting policy,
+          Spending out-ref). *)
+  | EValidTime of span  (** Raw validity interval as [TOpaqueData]. *)
+  | EFence of time_fence * expr * span  (** Deadline: [TPosixTime]/[TInt]. *)
+  | ETxOutProj of txout_proj * expr * span
+  | EFold of fold_spec * span
+  | EFindUnique of find_spec * span
+  | ERequire of expr * span  (** [TBool] → [TUnit]; error when false. *)
+  | EReject of ty * string * span
+
+and match_arm = {
+  arm_tag : int;
+  binders : (var * ty) list;
+  arm_body : expr;
+}
+
+and fold_spec = {
+  fold_coll : collection;
+  fold_acc_ty : ty;
+  fold_acc_init : expr;
+  fold_acc : var;
+  fold_elem : var;
+  fold_index : var;  (** 0-based; preserves UTXO multiplicity. *)
+  fold_pred : expr option;  (** Optional [TBool] filter. *)
+  fold_body : expr;  (** Must have type [fold_acc_ty]. *)
+}
+
+and find_spec = {
+  find_coll : collection;
+  find_elem : var;
+  find_index : var;
+  find_pred : expr;  (** [TBool] over the bound element/index. *)
+  find_ty : ty;  (** Result type of [find_body]. *)
+  find_body : expr;
+}
+
+(** Pure helper function declaration. Recursive and mutually recursive
+    helpers are rejected ([CIR-E-CYCLE]). *)
+type fn_decl = {
+  fn_name : var;
+  fn_params : (var * ty) list;
+  fn_return : ty;
+  fn_body : expr;
+  fn_span : span;
+}
+
+(** FAM-2 byte-length policy for [THash28]/[THash32]/[TAssetName] decodes. *)
+type check_policy =
+  | Strict_lengths  (** Assert exact/upper byte lengths, fail closed. *)
+  | Lenient_lengths  (** Skip byte-length assertions. *)
+
+type program = {
+  prog_name : string;
+  purpose : Cabol_kernel.Script_context.purpose option;
+  script_params : string list;
+  (** Leading binder names reserved for [SUB-PARAM-1] sidecar application
+      ([Apply_params]-compatible leading lambdas). *)
+  check_policy : check_policy;
+  source_path : string;
+  fns : fn_decl list;
+  body : expr;  (** Must have type [TUnit]. *)
+}
+
+(** Validate a program: acyclic helper call graph, type agreement, purpose
+    legality ([EOwnTxOutRef]/[EOwnScriptHash]/[EDatum] only under [Spending]),
+    and the R1/R2 unconditional-accept warning when [purpose = None] and
+    the body is trivially true. *)
+val validate : program -> (unit, Diagnostic.t list) result
+
+(** R1/R2 unconditional-accept warning ([None] when inapplicable). Surfaced
+    by [compile] even though [validate] only reports errors. *)
+val unconditional_accept_warning : program -> Diagnostic.t option
+
+(** Structural type equality. *)
+val equal_ty : ty -> ty -> bool
+
+(** True for [TBytes]/[THash28]/[THash32]/[TAssetName]. *)
+val is_bytes_like : ty -> bool
+
+(** True for [TInt]/[TPosixTime]. *)
+val is_int_like : ty -> bool
+
+(** True for [Data]-represented types
+    ([TOption]/[TList]/[TMap]/[TTuple]/[TRecord]/[TVariant]/[TOpaqueData]). *)
+val is_data_ty : ty -> bool
+
+(** Element type of a folded collection ([UserList] of [TList t] is [t],
+    otherwise [TOpaqueData]). *)
+val collection_elem_ty : collection -> ty
+
+(** Look up a helper by name. *)
+val find_fn : program -> var -> fn_decl option
+
+(** Type of an expression under an environment ([Error] on first mismatch).
+    The lowering pass uses this so both paths share one type assignment. *)
+val typeof_expr :
+  program ->
+  (var * ty) list ->
+  expr ->
+  (ty, Diagnostic.t) result
+
+(** Span carried by an expression node. *)
+val span_of_expr : expr -> span
+
+(** True when the body is trivially [true] (through [ELet]/[ERequire]). *)
+val is_trivially_true : expr -> bool
+
+(** Single lowering path: [Cardano_ir] → [Cps_ast] →
+    [Compile.compile_from_cps] under [Backend_input.No_fields].
+
+    OCaml forbids cyclic compilation units, so the lowering and the
+    end-to-end entry point live in [Cardano_ir_lower] (which depends on
+    this module): callers use [Cardano_ir_lower.compile] and
+    [Cardano_ir_lower.lower_program]. This module owns the IR, the
+    validator ([validate]), and the shared type queries the lowering
+    uses ([typeof_expr], [equal_ty], [collection_elem_ty]). *)

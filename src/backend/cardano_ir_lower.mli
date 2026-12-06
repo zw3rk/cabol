@@ -1,0 +1,33 @@
+(** Wave 1 Phase 1A — lowering [Cardano_ir] to CPS.
+
+    Single lowering path: [Cardano_ir.program] → [Cps_ast.program] →
+    [Compile.compile_from_cps] under [Backend_input.No_fields].
+    [compile] below is the caller-facing entry (OCaml forbids cyclic
+    compilation units, so it lives here rather than in [Cardano_ir]). *)
+
+(** Lower a validated program to CPS. Returns validation diagnostics
+    ([Error]) without invoking the backend. Post-validation internal
+    failures are returned as [CIR-E-LOWER] diagnostics, never raised. *)
+val lower_program :
+  Cardano_ir.program ->
+  (Cabol_cps.Cps_ast.program, Diagnostic.t list) result
+
+(** TxInfo field indices (Plutus V3 positions) read anywhere in the program,
+    sorted. Evidence for the decode-once preamble: every index here is
+    projected exactly once at validator entry. *)
+val needed_txinfo_fields : Cardano_ir.program -> int list
+
+(** Compile a program end to end (validate → lower → backend).
+
+    [?params] supplies valued leading [script_params] (applied pre-opt;
+    hash-after-apply deployable). Unvalued parameters keep the curried
+    audit form with a [BE-PARAM-AUDIT] warning. Unknown [?params] names
+    are a hard [CIR-E-PARAM] error. [?requested_optimization] selects the
+    CPS/UPLC level for this call. Source Map v3 emission is always on. *)
+val compile :
+  ?requested_optimization:Cabol_common.Optimization_level.t ->
+  ?params:(string * Cabol_uplc.Uplc_ast.data) list ->
+  Backend_config.t ->
+  Cardano_ir.program ->
+  (Compile.compile_outcome, Diagnostic.t list)
+    result

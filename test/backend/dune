@@ -322,3 +322,12 @@
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))
+
+; Wave 1 Phase 1A: CU-005 English Auction battery over the Cardano_ir
+; lowering path (single path Cardano_ir -> Cps_ast -> compile_from_cps,
+; No_fields), compiled at -O3 and -O1 and executed through pinned pluc.
+(test
+ (name test_cardano_ir_auction)
+ (modules test_cardano_ir_auction)
+ (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
+            ounit2 unix zarith))
