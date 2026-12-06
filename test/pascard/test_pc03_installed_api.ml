@@ -247,7 +247,14 @@ let _lower_cmi_digest_retired = "f7f11c229d75527c27b64cb6cb2d361f"
    trial re-pin: the wrapper alias delta is identical. The resolution
    keeps the Batch-2 trimmed pascard.mli (ours-wins per runbook);
    Lower/Surface_bridge stay retired. *)
-let pascard_cmi_digest = "84281fdd4b91bed87f1b233d02c22bc7"
+(* Wave -1 open-world consolidation re-pin (commit 618c0ebb1): the
+   retired output_datum unit leaves the installed wrapper and the
+   backend .mli files gain the Wave -1 deprecation notes, so the
+   Pascard self CRC moves 84281fdd.. -> 6de316b4.. (self row for
+   Cabol_pascard__Pascard of a fresh @install build, confirmed by
+   direct ocamlobjinfo as well as this test). No pascard.mli shape
+   change; Lower/Surface_bridge stay retired. *)
+let pascard_cmi_digest = "6de316b4e11696ab546b7feba69106c8"
 let pascard_unit = "Cabol_pascard__Pascard"
 
 let run_capture cmd =

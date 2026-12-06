@@ -1,12 +1,23 @@
-# AdaBasic — VB-style 1D LINQ (deferred design note)
+# AdaBasic — VB-style 1D LINQ (permanently rejected)
 
-**Status:** **DEFERRED** — design recorded only; **do not implement in Wave 8, 9, or 10**  
+**Status:** **PERMANENTLY REJECTED** — design note retained for audit only; **never implement in any wave**  
 **Created:** 2026-08-08  
 **Deferred by:** user direction 2026-08-08 (same class as CardaSQL — later wave / research); reaffirmed for Wave 9–10 plans  
+**Rejected by:** Wave 0 open-world charter (`waves/wave-0-charter-and-guardrails.md`, 2026-12-06) under [`OPEN-WORLD-AUTHENTIC-LINEAGE.goal`](./OPEN-WORLD-AUTHENTIC-LINEAGE.goal) §2.2  
 **Authority:** User-forwarded Gemini recommendation; parent goal  
 [`GOAL-WAVE8-AUTHENTIC-S3.md`](./GOAL-WAVE8-AUTHENTIC-S3.md)  
-**Lane (when ever scheduled):** `adabasic` only  
+**Lane (when ever scheduled):** none — AdaBasic is Structured BASIC (QuickBASIC / Classic VB; ADA + BASIC), never VB.NET LINQ  
 **Related:** future vault/aggregation spirit; Karda stays K/APL (not SQL); CardaSQL = [`BACKLOG-CARDASQL.md`](./BACKLOG-CARDASQL.md)
+
+> **Wave 0 ruling:** AdaBasic is Structured BASIC (QuickBASIC / Classic VB).
+> `FROM ... IN ... WHERE ... SELECT` and all SQL query clauses are permanently
+> banned in AdaBasic. Aggregation over ledger lists is expressed with the
+> structured `FOR EACH ... NEXT` loop body lowering into state-threading CPS
+> accumulators (`DIM Total AS Lovelace = 0` + `Total = Total + Out.Lovelace`),
+> never with LINQ expression syntax. The parser refuses statement-leading
+> `FROM` / `WHERE` / `JOIN` with located `ABAS-E2308`, and bare `SELECT`
+> (outside `SELECT CASE`) with located `ABAS-E2101`. `test/adabasic/`
+> pins these refusals; see `examples/adabasic/README.md`.
 
 ---
 
@@ -125,24 +136,24 @@ No requirement to delete older sugar.
 
 ---
 
-## 5. Wave placement — **deferred (not W8 work)**
+## 5. Wave placement — **permanently rejected (Wave 0 ruling)**
 
 | Wave | LINQ |
 |------|------|
 | **Wave 8** | **Out of scope.** Do not parse, lower, demo, or gate on LINQ. W8 AdaBasic uses existing residual wrappers / FOR EACH dual-parse only. |
-| **Later** | Optional future goal may promote sub-IDs below when scheduled explicitly. |
+| **Wave 0+** | **Permanently rejected.** Never parse, lower, demo, or gate on LINQ in any wave. Aggregation stays `FOR EACH … NEXT` + accumulator. |
 
 W8 vault S3 claim-path paid sum uses **existing** residual paths (`VALUE_PAID_TO` / SC outputs sum / FOR EACH), **not** `FROM…WHERE…SELECT`.
 
-### Future sub-IDs (parking lot only — not open W8 tasks)
+### Retired sub-IDs (parking lot closed by Wave 0 — never schedule)
 
-| Sub-ID | Title | DoD sketch |
-|--------|-------|------------|
-| **ABAS-LINQ-001** | Parse `FROM…IN…WHERE…SELECT` | dual-parse → Ast / residual IR |
-| **ABAS-LINQ-002** | `.Sum` / `.Count` / `.Any` | residual lower + tests |
-| **ABAS-LINQ-003** | SC.Outputs + Address/Lovelace project | maps to residual paid-to / sum |
-| **ABAS-LINQ-004** | Refuse JOIN/GROUP BY/ORDER BY | located parse errors |
-| **ABAS-LINQ-005** | Vault demo uses LINQ | honesty labels + BE-009 |
+| Sub-ID | Title | Disposition |
+|--------|-------|-------------|
+| **ABAS-LINQ-001** | Parse `FROM…IN…WHERE…SELECT` | Rejected — statement-leading `FROM`/`WHERE`/`JOIN` refuse with `ABAS-E2308` |
+| **ABAS-LINQ-002** | `.Sum` / `.Count` / `.Any` | Rejected — use `FOR EACH … NEXT` + accumulator |
+| **ABAS-LINQ-003** | SC.Outputs + Address/Lovelace project | Rejected — use residual paid-to / sum views |
+| **ABAS-LINQ-004** | Refuse JOIN/GROUP BY/ORDER BY | Superseded — `JOIN` refuses with `ABAS-E2308`, bare `SELECT` with `ABAS-E2101` |
+| **ABAS-LINQ-005** | Vault demo uses LINQ | Rejected — demos stay `FOR EACH` residual |
 
 ---
 
@@ -159,3 +170,7 @@ W8 vault S3 claim-path paid sum uses **existing** residual paths (`VALUE_PAID_TO
 
 - 2026-08-08: Gemini/user LINQ recommendation recorded; dual-parse + refuse table.  
 - 2026-08-08: **Deferred** — not W8 implementation; design note only (with CardaSQL).
+- 2026-12-06: **Wave 0 — PERMANENTLY REJECTED.** The 2026-08-08 deferral is
+  superseded: LINQ is never implemented in any wave. Statement-leading
+  `FROM`/`WHERE`/`JOIN` refuse with `ABAS-E2308`, bare `SELECT` with
+  `ABAS-E2101`; aggregation stays `FOR EACH … NEXT` + accumulator.

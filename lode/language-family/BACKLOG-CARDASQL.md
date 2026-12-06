@@ -1,9 +1,10 @@
-# Backlog: CardaSQL / RelCarda (post–Wave 8 research)
+# Backlog: CardaSQL / RelCarda (permanently rejected for the language family)
 
-**Status:** **DEFERRED** — backlog / research only; do not implement in the active complete-contract coverage goal
+**Status:** **PERMANENTLY REJECTED** — SQL/kSQL syntax proposals for Karda/AdaBasic are rejected in every wave; this note is retained for audit only
 **Created:** 2026-08-08 (W8-005 doc deliverable only)  
+**Rejected by:** Wave 0 open-world charter (`waves/wave-0-charter-and-guardrails.md`, 2026-12-06) — SQL drift belongs nowhere in CABOL's 5-language family  
 **Authority:** Gemini W8 blueprint; Karda remains K/APL vector on-chain  
-**Sister deferred note:** AdaBasic LINQ — [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md) (also not W8–W10 impl)
+**Sister rejected note:** AdaBasic LINQ — [`ADABASIC-LINQ-W8.md`](./ADABASIC-LINQ-W8.md) (permanently rejected, Wave 0)
 
 ## Concept
 
@@ -22,7 +23,7 @@ UTXO validation sees **1D vectors** (inputs, outputs, signers, assets). True SQL
 | Track | Role |
 |-------|------|
 | **Karda (on-chain)** | Vector ops over SC lists → residual single-pass folds |
-| **CardaSQL (off-chain, future)** | Possible SQL surface for indexers / builders — separate language and package |
+| **CardaSQL (off-chain)** | Permanently rejected — no SQL surface for the family in any wave; indexers / builders use non-family tooling |
 
 ## Non-claims / freeze
 

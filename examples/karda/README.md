@@ -40,11 +40,27 @@ compiledValidator:PlutusV3.spendingValidator[
 PlutusV3.exportValidator[`compiledValidator;compiledValidator];
 ```
 
-## The supported q/K subset (LD-K1)
+## Pure Arthur Whitney K3/K4 vector algebra (LD-K1 repealed, Wave 0)
 
-The policy lambda is an APL/K-inspired expression fragment, not full q/K.
+The policy lambda is pure APL/K vector algebra over Struct-of-Arrays (SoA)
+ledger columns — not a q-subset and not a relational algebra. The `LD-K1`
+`q`-subset / "Relational Data Algebra" framing is repealed by the
+open-world charter
+(`lode/language-family/waves/wave-0-charter-and-guardrails.md`); full
+compositional `@` / `&` lowering is Wave 2d work.
 The locked grammar (`src/karda/locked_parse.ml`, `locked_lex.ml`) supports
 exactly:
+
+> **Hard ban (Wave 0):** SQL and `q`/kSQL English query words are
+> permanently banned in Karda — `SELECT`, `FROM`, `WHERE`, `BY`, `GROUP`,
+> `ORDER`, `JOIN`, `TABLE`, `ROW`, `SCHEMA`, `IN` (uppercase SQL spellings
+> refuse with located `KARD-E1008`). The golden K idioms are `xs @ & mask`
+> (filter via monadic `&` indices + `@` index), `+/ xs * mask` (masked
+> sum), and `(tx.sigs ? k) < #tx.sigs` (membership via dyadic `?` against
+> `#` count) — their full lowering is Wave 2d work (the locked lexer does
+> not spell `@` / `?` yet). Today lowercase `in` membership and
+> `LIST where MASK` selection compile on the locked surface and are pinned
+> as positives in `test/karda/` alongside every refusal row.
 
 | Form | Spelling | Bounds / defaults |
 |------|----------|-------------------|

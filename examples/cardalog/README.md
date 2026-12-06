@@ -1,7 +1,21 @@
 # CardaLog examples
 
-Typed Horn/Datalog fixtures for the **CardaLog** frontend
+Authentic Edinburgh / ISO Prolog fixtures for the **CardaLog** frontend
 (`cabol.cardalog` / `src/cardalog/`).
+
+> **Lineage (Wave 0):** CardaLog is Prolog — declarative Horn clauses
+> (`head(...) :- body.`), facts, user-defined functors / compound terms for
+> datums and redeemers, unification (`=`), arithmetic (`is`, `>=`, `=<`,
+> `=:=`, `=\=`), disjunction (`;`), and statically stratified negation
+> (`\+`). UTXO list multiplicity is preserved (index-tagged
+> `tx_output/3`, so identical outputs are never silently deduplicated).
+> Aggregates (`sum_all` / `count_all`) lower to single-pass UPLC folds.
+> The closed-world compile locks are lifted as direction (Wave 2c):
+> checked modules lower end-to-end over the shared substrate. Cut (`!`),
+> dynamic `assertz` / `retract`, uppercase legacy line-DSL keywords
+> (`FACT`, `RULE`, `THRESHOLD`), and unbounded `while` loops stay
+> permanently refused with located diagnostics. `test/cardalog/` pins
+> every refusal row.
 
 ## Product surface (lane 94 r25 retirement)
 

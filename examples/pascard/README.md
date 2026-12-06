@@ -1,12 +1,20 @@
 # PasCard examples (locked product surface)
 
-> **Scope — recognizer, not a Pascal (LD-P1).** PasCard is a *closed-world
-> recognizer* for a small Pascal-shaped Cardano contract surface, not a
-> Pascal implementation. Only the exact locked constructs shown in this
-> directory are recognized; anything else — including mainstream Pascal
-> features (bitwise integer operators, pointers, files, objects, general
-> recursion) — is deliberately refused with a located diagnostic. There is
-> no intent to grow toward general Pascal.
+> **Scope — authentic Wirthian Pascal (LD-P1 repealed, Wave 0).** PasCard is
+> a Wirthian Pascal compiler for Cardano contracts: `program`/`unit`,
+> `uses`, `const`, `type` (records, enumerations, tagged variant records),
+> `var`, pure `function`/`procedure`, `:=`, `begin ... end`, `if`, `case`,
+> and bounded `for ... in ... do` folds. The `LD-P1` closed-world
+> recognizer cap ("never grow toward general Pascal") is repealed by the
+> open-world charter
+> (`lode/language-family/waves/wave-0-charter-and-guardrails.md`):
+> compositional lowering of user types and control flow over the shared
+> `Cabol_kernel` + `compile_from_cps` substrate is the authorized forward
+> path (Wave 2a). C-style drift (`==`, `!=`, `&&`, `||`, `{` `}` blocks)
+> and hyphenated line directives (`require-tx-*`) are permanently refused
+> with located diagnostics. Pointers, files, objects, exceptions, and
+> unrestricted recursion stay refused (`PASC-E24xx`). The locked surface
+> below is the current product route; general lowering lands in Wave 2.
 
 Minimal **locked-surface** fixtures for the PasCard frontend
 (`src/pascard/`). These are the only files compiled by `make examples-pascard`.

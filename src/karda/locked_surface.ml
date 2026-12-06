@@ -155,6 +155,56 @@ open Locked_ast
 let owns = Locked_parse.owns
 
 (* ------------------------------------------------------------------ *)
+(* Wave 0 SQL-drift guard                                               *)
+(* ------------------------------------------------------------------ *)
+
+(** Exact-uppercase SQL/`q` English query words (Wave 0 hard ban,
+    [KARD-E1008]). Only the uppercase SQL spellings refuse here: lowercase
+    [in] (membership, KRD-10) and [where] (extension-F masked selection)
+    stay valid K, and ordinary lowercase identifiers are untouched — so no
+    valid locked program changes route. This runs on locked-lexer tokens
+    (comments and string literals already skipped), after [Migration]'s
+    case-insensitive tabular gate, and only on locked-owned sources (see
+    [owns]): retired sources keep [KARD-SURFACE-RETIRED]. *)
+let sql_drift_words =
+  [
+    "SELECT"; "FROM"; "WHERE"; "BY"; "GROUP"; "ORDER"; "JOIN"; "TABLE";
+    "ROW"; "SCHEMA"; "IN";
+  ]
+
+let sql_drift_message word =
+  let rewrite =
+    if String.equal word "WHERE" then
+      " Rewrite `xs WHERE mask` with K-idiomatic `xs @ & mask` (indices \
+       of matching rows) or `+/ xs * mask` (masked sum)."
+    else if String.equal word "IN" then
+      " Rewrite membership with lowercase `x in list` or the golden \
+       `(tx.sigs ? k) < #tx.sigs` idiom."
+    else
+      " Rewrite the query with K vector algebra over the SoA ledger \
+       columns (see examples/karda/README.md)."
+  in
+  Printf.sprintf
+    "SQL is not Karda: `%s` belongs to a SQL/table query language, which \
+     the locked Karda route does not accept. Karda is pure Arthur Whitney \
+     K3/K4 vector algebra.%s" word rewrite
+
+(** First exact-uppercase SQL word in the locked token stream, if any. *)
+let detect_sql_drift (toks : Locked_lex.ltoken list) : (S.span * string) option =
+  let rec go = function
+    | [] -> None
+    | (t : Locked_lex.ltoken) :: rest -> (
+        match t.Locked_lex.tok with
+        | Locked_lex.TIdent word when List.mem word sql_drift_words ->
+            Some
+              ( span_of ~line:t.Locked_lex.line ~start_col:t.Locked_lex.col
+                  ~end_col:t.Locked_lex.end_col,
+                sql_drift_message word )
+        | _ -> go rest)
+  in
+  go toks
+
+(* ------------------------------------------------------------------ *)
 (* Classification entry                                                *)
 (* ------------------------------------------------------------------ *)
 
@@ -213,48 +263,56 @@ let compile_with ?requested_optimization ?(output_file : string option)
   in
   match Locked_lex.lex src with
   | Error (span, message) -> refuse code_lex span message
-  | Ok toks ->
-      let parsed =
-        try Ok (Locked_parse.parse_program { toks = Array.of_list toks; idx = 0 })
-        with Locked_parse.Parse_fail (span, message) -> Error (span, message)
-      in
-      match parsed with
-      | Error (span, message) -> refuse code_parse span message
-      | Ok prog ->
-          let checked =
-            Locked_program.check_program ~dir:(Filename.dirname path) prog
+  | Ok toks -> (
+      match detect_sql_drift toks with
+      | Some (span, message) -> refuse Migration.code span message
+      | None ->
+          let parsed =
+            try
+              Ok
+                (Locked_parse.parse_program
+                   { toks = Array.of_list toks; idx = 0 })
+            with Locked_parse.Parse_fail (span, message) ->
+              Error (span, message)
           in
-          let outcome =
-            Locked_decode.build_policy_with ?requested_optimization ~path
-              ~source:src ?output_file ~check_policy:policy checked
-          in
-          match outcome.Compile.artifacts with
-          | None ->
-              let backend_message =
-                String.concat "; "
-                  (List.map Cabol_backend.Diagnostic.to_string
-                     outcome.diagnostics)
+          match parsed with
+          | Error (span, message) -> refuse code_parse span message
+          | Ok prog ->
+              let checked =
+                Locked_program.check_program ~dir:(Filename.dirname path)
+                  prog
               in
-              refuse ~origin:Cabol_backend.Diagnostic.Lowering code_parse
-                checked.cp_policy_span
-                (if backend_message = "" then
-                   "the locked-surface backend produced no artifact"
-                 else backend_message)
-          | Some _ ->
-              (* ADDENDUM 13(6): the R1 always-accept warning is additive:
-                 it rides the outcome's diagnostics (stderr, exit 0) and
-                 never touches the artifact. *)
-              if checked.cp_r1_warn then
-                {
-                  outcome with
-                  Compile.diagnostics =
-                    outcome.Compile.diagnostics
-                    @ [
-                        Locked_program.r1_warning_at ~path
-                          checked.cp_combinator_span;
-                      ];
-                }
-              else outcome
+              let outcome =
+                Locked_decode.build_policy_with ?requested_optimization ~path
+                  ~source:src ?output_file ~check_policy:policy checked
+              in
+              match outcome.Compile.artifacts with
+              | None ->
+                  let backend_message =
+                    String.concat "; "
+                      (List.map Cabol_backend.Diagnostic.to_string
+                         outcome.diagnostics)
+                  in
+                  refuse ~origin:Cabol_backend.Diagnostic.Lowering code_parse
+                    checked.cp_policy_span
+                    (if backend_message = "" then
+                       "the locked-surface backend produced no artifact"
+                     else backend_message)
+              | Some _ ->
+                  (* ADDENDUM 13(6): the R1 always-accept warning is
+                     additive: it rides the outcome's diagnostics (stderr,
+                     exit 0) and never touches the artifact. *)
+                  if checked.cp_r1_warn then
+                    {
+                      outcome with
+                      Compile.diagnostics =
+                        outcome.Compile.diagnostics
+                        @ [
+                            Locked_program.r1_warning_at ~path
+                              checked.cp_combinator_span;
+                          ];
+                    }
+                  else outcome)
 let compile ?output_file ~path __p1 =
   compile_with ?output_file ~path __p1
 

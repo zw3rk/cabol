@@ -166,7 +166,7 @@ gate excludes `legacy/` and other nested directories.
 ## BASIC lineage (ADA + BASIC)
 
 AdaBasic takes its name from **Cardano's ADA + structured BASIC** (e.g.
-QuickBASIC / Visual Basic style `DIM ... AS ...`, `TYPE ... AS ...`,
+QuickBASIC / Classic Visual Basic style `DIM ... AS ...`, `TYPE ... AS ...`,
 `FOR EACH ... NEXT`, `IF ... THEN ... END IF`, single-quote `'` comments) —
 not the Ada programming language.
 
@@ -177,6 +177,21 @@ bounded `FOR EACH ... UP TO 8` loops, and no implicit coercion. Unbounded
 BASIC features (`GOTO`, `GOSUB`, line-number spaghetti, dynamic strings/arrays,
 implicit `Variant` coercion) are intentionally omitted so every validator
 compiles to bounded, predictable UPLC.
+
+### Permanent ban: VB.NET LINQ and SQL (Wave 0)
+
+AdaBasic is Structured BASIC — never VB.NET LINQ. `FROM ... IN ... WHERE ...
+SELECT` query expressions and SQL clauses (`WHERE`, `JOIN`, `GROUP BY`,
+`ORDER BY`) are permanently banned in every wave
+([`ADABASIC-LINQ-W8.md`](../../lode/language-family/ADABASIC-LINQ-W8.md)).
+Aggregation over ledger lists is written as a structured `FOR EACH ... NEXT`
+loop lowering its body into state-threading CPS accumulators
+(`DIM Total AS Lovelace = 0` + `Total = Total + Out.Lovelace`). The parser
+refuses statement-leading `FROM` / `WHERE` / `JOIN` with located
+`ABAS-E2308`, and bare `SELECT` (outside `SELECT CASE`) with located
+`ABAS-E2101` (`SELECT` only ever introduces `SELECT CASE ... END SELECT`
+over integers, enums, and typed `Data` constructors). `GOTO`/`GOSUB` refuse
+with `ABAS-E2302`. `test/adabasic/` pins every refusal row.
 
 ## Surface cheat-sheet (canonical `CONTRACT … END CONTRACT`)
 

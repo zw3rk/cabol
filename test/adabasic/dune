@@ -376,6 +376,17 @@
    (setenv OUNIT_RUNNER sequential
     (run %{test})))))
 
+; Wave 0: paradigm-guardrail regression tests (OPEN-WORLD-GOLDEN-SPEC.md §3).
+(test
+ (name test_w0_guardrails)
+ (modules test_w0_guardrails)
+ (libraries cabol.adabasic cabol.backend cabol.kernel ounit2 unix)
+ (deps ../../src/adabasic/adabasic_main.exe)
+ (package cabol)
+ (action
+  (setenv OUNIT_RUNNER sequential
+   (run %{test}))))
+
 (rule
  (target ox_source_truth_paths.ml)
  (deps

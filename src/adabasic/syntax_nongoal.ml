@@ -15,6 +15,10 @@ let variant_typing = "ABAS-E2304"
 let runtime_io = "ABAS-E2305"
 let unbounded_loop = "ABAS-E2306"
 
+(** Wave 0: VB.NET LINQ and SQL query expressions are permanently banned in
+    AdaBasic (see lode/language-family/ADABASIC-LINQ-W8.md). *)
+let linq_sql_ban = "ABAS-E2308"
+
 let is_keyword keyword (token : token) =
   match token with
   | { kind = Keyword actual; _ } -> actual = keyword
@@ -100,6 +104,21 @@ let detect_statement (tokens : token list) : error option =
                   (error_at token unbounded_loop
                      "unbounded DO/WHILE/LOOP is not AdaBasic; use FOR EACH … UP \
                       TO N or a numeric FOR with an explicit MAX bound")
+            | Some ("FROM" | "WHERE" | "JOIN") :: None :: _ ->
+                (* Call-shaped head ([FROM(…)]): a helper name, not a query —
+                   keep the generic malformed-assignment path. *)
+                None
+            | Some (("FROM" | "WHERE" | "JOIN") as word) :: _ ->
+                let token = List.hd tokens in
+                Some
+                  (error_at token linq_sql_ban
+                     (Printf.sprintf
+                        "%s is not AdaBasic; VB.NET LINQ and SQL query \
+                         expressions (FROM … IN … WHERE … SELECT) are \
+                         permanently banned — aggregate with a structured \
+                         FOR EACH … NEXT loop and an accumulator (DIM Total \
+                         AS Lovelace = 0 + Total = Total + Out.Lovelace)"
+                        word))
             | _ -> None)
 
 (** Detect a non-goal on one physical source line via the shared lexer. *)

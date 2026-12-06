@@ -319,7 +319,13 @@ let baseline_interfaces =
        remaining baseline text of the installed
        _build/install/default/lib/cabol/cardalog/cardalog_tooling.mli,
        which equals the source src/cardalog/cardalog_tooling.mli. *)
-    ("cardalog_tooling.mli", "1d26aece106e7e7f56d885d7438cff6a");
+    (* Wave -1 (open-world consolidation, commit 618c0ebb1): re-pinned for
+       the one-line module-path rename in the test seam
+       ([Cabol_backend.Source_map_v3.decoded] becomes
+       [Cabol_backend.Source_map_v3_reader.decoded]). Behavior-preserving
+       consolidation; assertion strength unchanged (the same exact-digest
+       pin). Digest derived through this test's own pipeline. *)
+    ("cardalog_tooling.mli", "a46ae71caa780c5d1d11de915fd41fcb");
     (* Gap-closure 2026-10-03 lanes V-L + R-L merged: digests re-pinned
        for the merged interfaces (V-L's relations, R-L's constr_redeemer_head).
        I-L merged: cardano_relations.mli re-pinned for the own-script identity

@@ -52,6 +52,39 @@ product use of retired surfaces.
 > full refusal is pinned by `test/karda/array_showcase_malformed.karda`
 > and the retirement tests against `Surface.retirement_enabled`.
 
+## Open-world forward path (Wave 0)
+
+Wave 0 (`language-family/waves/wave-0-charter-and-guardrails.md`, under
+[`OPEN-WORLD-AUTHENTIC-LINEAGE.goal`](./OPEN-WORLD-AUTHENTIC-LINEAGE.goal) and
+[`OPEN-WORLD-GOLDEN-SPEC.md`](./OPEN-WORLD-GOLDEN-SPEC.md)) repeals the
+closed-world recognizer caps while keeping every legacy line-scanner DSL
+retired (`*-SURFACE-RETIRED` stays):
+
+- **PasCard:** `LD-P1` ("closed-world recognizer, never grow toward general
+  Pascal") is repealed. PasCard is authentic Wirthian Pascal; compositional
+  lowering of user records/variants, `:=`, `case`, `function`, and bounded
+  `for ... in ... do` over `Cabol_kernel` + `compile_from_cps`
+  (`Backend_input.No_fields`) is the authorized forward path (Wave 2a).
+- **Karda:** `LD-K1`'s `q`-subset / "Relational Data Algebra" framing is
+  repealed. Karda is pure Arthur Whitney K3/K4 vector algebra over SoA ledger
+  columns; SQL/`q` English query words (`SELECT`, `FROM`, `WHERE`, `BY`,
+  `GROUP`, `ORDER`, `JOIN`, `TABLE`, `ROW`, `SCHEMA`, `IN`) are permanently
+  banned (`KARD-E1008`; `WHERE` carries the `xs @ & mask` / `+/ xs * mask`
+  migration hint). Full `@`/`&` lowering is Wave 2d work.
+- **CardaLog:** the `CLOG-LOCKED-ROUTE` compile lock is lifted as the forward
+  direction: checked Prolog modules (user functors, `is`, `=`, `\+`,
+  indexed `tx_output/2`, aggregates) lower end-to-end (Wave 2c). Cut (`!`),
+  dynamic `assert`/`retract`, and unbounded search stay refused.
+- **AdaBasic:** the `ABAS-E2401` refusal on valid checked `BasicCore`
+  programs is repealed as direction: general `BasicCore` lowering
+  (`TYPE`/`ENUM`, `LET`, `IF`, `SELECT CASE`, `FUNCTION`, body-lowering
+  `FOR EACH`) is the authorized forward path (Wave 2b). VB.NET LINQ and SQL
+  verbs stay permanently banned (`ABAS-E2308`, `ABAS-E2101`).
+
+The single authorized forward path for all four is the shared compositional
+substrate (`src/kernel/` + `src/backend/`, `Cardano_ir`) — never new
+bespoke per-contract recognizers.
+
 ## Non-negotiable rules
 
 1. **No silent dual defaults.** After migration, `pascard compile`, `adabasic compile`,
