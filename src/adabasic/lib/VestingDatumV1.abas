@@ -1,6 +1,0 @@
-MODULE VestingDatumV1
-TYPE VestingDatum AS RECORD
-  beneficiary AS PaymentKeyHash
-  deadline AS PosixTime
-END TYPE
-END MODULE

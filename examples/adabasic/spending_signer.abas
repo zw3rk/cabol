@@ -1,7 +1,11 @@
+' SPENDING: the transaction must be signed by one fixed key.
 CONTRACT SpendingSigner
 TARGET Cardano.PlutusV3
-VALIDATOR Main SPENDING
-REQUIRE TRANSACTION_SIGNED_BY(PaymentKeyHash("82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"))
-ACCEPT
+
+CONST Owner AS PaymentKeyHash = PaymentKeyHash("82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b")
+
+VALIDATOR Main SPENDING CONTEXT Ctx
+  REQUIRE Owner IN Ctx.Signers
+  ACCEPT
 END VALIDATOR
 END CONTRACT

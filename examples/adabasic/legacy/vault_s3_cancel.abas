@@ -1,5 +1,0 @@
-' W9-003 vault Stage S3 residual SC cancel path.
-' Custodian HAS_SIGNER; stamp [RESIDUAL-SC]
-PROGRAM VaultS3Cancel
-REQUIRE HAS_SIGNER cust
-ACCEPT

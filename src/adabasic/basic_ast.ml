@@ -1,0 +1,100 @@
+(** AdaBasic surface AST (structured QuickBASIC / Classic VB).
+
+    Pure syntax: no name resolution and no types beyond the spelled
+    [tyref]. Keywords and identifiers are case-insensitive; the spelling
+    is kept for diagnostics and the lookup key is [norm]. *)
+
+type loc = Cabol_backend.Diagnostic.loc
+
+(** Case-insensitive lookup key of a spelled name. *)
+let norm = String.lowercase_ascii
+
+type tyref =
+  | TyName of string * loc
+  | TyList of tyref * loc  (** [LIST OF T] *)
+  | TyOption of tyref * loc  (** [OPTION OF T] *)
+  | TyMap of tyref * tyref * loc  (** [MAP OF K TO V] *)
+
+type expr = { e : expr_desc; loc : loc }
+
+and expr_desc =
+  | Int of Z.t
+  | Str of string
+  | Bool of bool
+  | Var of string
+  | Field of expr * string  (** [X.Name] *)
+  | Call of string * expr list
+      (** [Name(args)]: helper, constructor, conversion or intrinsic. *)
+  | Neg of expr
+  | Not of expr
+  | Binop of string * expr * expr
+      (** [+ - * \ MOD & = <> < <= > >= AND OR] *)
+  | In of expr * expr  (** [x IN collection] *)
+
+type pattern =
+  | PCtor of string * string list * loc  (** [CASE Ctor(a, b)] / [CASE Ctor] *)
+  | PInt of Z.t * loc  (** [CASE 3] *)
+
+type stmt = { s : stmt_desc; sloc : loc }
+
+and stmt_desc =
+  | Dim of string * tyref * expr  (** [DIM x AS T = e] *)
+  | Assign of string * expr  (** [x = e] / [LET x = e] *)
+  | If of (expr * stmt list) list * stmt list option
+      (** [IF .. ELSEIF .. ELSE .. END IF] flattened. *)
+  | Select of expr * case_arm list
+  | For of string * expr * expr * expr option * stmt list
+      (** [FOR i = a TO b [STEP s] .. NEXT i] *)
+  | ForEach of string * string option * expr * stmt list
+      (** [FOR EACH x [AT i] IN coll .. NEXT x] *)
+  | Require of expr
+  | Accept
+  | Reject of string option
+  | Return of expr option
+  | CallSub of string * expr list  (** [CALL Name(args)] *)
+
+and case_arm = {
+  pats : pattern list;  (** empty means [CASE ELSE] *)
+  body : stmt list;
+  arm_loc : loc;
+}
+
+type field_decl = { fname : string; fty : tyref; floc : loc }
+
+type choice_arm = {
+  cname : string;
+  cfields : field_decl list;
+  ctag : int;
+  cloc : loc;
+}
+
+type param = { pname : string; pty : tyref; ploc : loc }
+
+type decl =
+  | Const of string * tyref * expr * loc
+  | Type of string * int * field_decl list * loc
+  | Enum of string * (string * int * loc) list * loc
+  | Choice of string * choice_arm list * loc
+  | Function of {
+      name : string;
+      params : param list;
+      ret : tyref option;  (** [None] for [SUB]. *)
+      body : stmt list;
+      loc : loc;
+    }
+  | Validator of {
+      name : string;
+      purpose : string option;  (** spelled purpose keyword, upper-cased *)
+      ctx : string option;
+      script_params : param list;  (** [PARAMETER x AS T] (SUB-PARAM-1) *)
+      body : stmt list;
+      loc : loc;
+    }
+
+type contract = {
+  cname : string;
+  target : string;
+  lenient : bool;  (** [OPTION LENIENT] selects [Lenient_lengths]. *)
+  decls : decl list;
+  contract_loc : loc;
+}

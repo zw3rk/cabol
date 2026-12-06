@@ -1,0 +1,19 @@
+' FC01 - vesting (signature + time). Two validators, deployment values are
+' SUB-PARAM-1 PARAMETERs: Claim(Beneficiary, Deadline), Refund(Custodian).
+CONTRACT Fc01Vesting
+TARGET Cardano.PlutusV3
+
+VALIDATOR Claim SPENDING CONTEXT Ctx
+  PARAMETER Beneficiary AS PaymentKeyHash
+  PARAMETER Deadline AS PosixTime
+  REQUIRE Beneficiary IN Ctx.Signers
+  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Deadline)
+  ACCEPT
+END VALIDATOR
+
+VALIDATOR Refund SPENDING CONTEXT Ctx
+  PARAMETER Custodian AS PaymentKeyHash
+  REQUIRE Custodian IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

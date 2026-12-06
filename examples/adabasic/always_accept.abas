@@ -1,6 +1,8 @@
+' R1: a purpose-free validator that accepts every transaction (warns ABAS/R1).
 CONTRACT AlwaysAccept
 TARGET Cardano.PlutusV3
+
 VALIDATOR Main
-ACCEPT
+  ACCEPT
 END VALIDATOR
 END CONTRACT

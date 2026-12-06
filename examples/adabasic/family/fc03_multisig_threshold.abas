@@ -1,0 +1,26 @@
+' FC03 - 2-of-3 multisig, each authorised key counted at most once, and at
+' most eight signatories on the transaction.
+CONTRACT Fc03Multisig
+TARGET Cardano.PlutusV3
+
+CONST A1 AS PaymentKeyHash = PaymentKeyHash("070aaad364e0aa33e3fd51816ccb04f9162489064a9e378ea5afcbf3")
+CONST A2 AS PaymentKeyHash = PaymentKeyHash("36609c44a8228264507cbfd4d08edb1df8ce2c9609ddc83967fbbf15")
+CONST A3 AS PaymentKeyHash = PaymentKeyHash("92f78a99e5220ef81eb5ec2a3dd38e8107c03bba2ea7ea83b47e59eb")
+
+FUNCTION Signed(Signers AS SignerList, Who AS PaymentKeyHash) AS Integer
+  IF Who IN Signers THEN
+    RETURN 1
+  END IF
+  RETURN 0
+END FUNCTION
+
+VALIDATOR Authorize SPENDING CONTEXT Ctx
+  DIM Total AS Integer = 0
+  FOR EACH S IN Ctx.Signers
+    Total = Total + 1
+  NEXT S
+  REQUIRE Total <= 8
+  REQUIRE Signed(Ctx.Signers, A1) + Signed(Ctx.Signers, A2) + Signed(Ctx.Signers, A3) >= 2
+  ACCEPT
+END VALIDATOR
+END CONTRACT
