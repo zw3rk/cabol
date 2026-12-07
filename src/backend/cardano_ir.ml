@@ -52,6 +52,10 @@ type ternop =
   | MulDiv | SliceBytes | VerifyEd25519 | VerifyEcdsaSecp256k1
   | VerifySchnorrSecp256k1
 
+type scriptinfo_arg =
+  | SICert
+  | SIProposal
+
 type time_fence =
   | StartsAtOrAfter | StartsAfter | EndsBefore | EndsAtOrBefore
 
@@ -67,6 +71,18 @@ and txout_proj =
   | OutAsset of { policy : expr; token : expr }
   | OutInlineDatum | OutHasInlineDatum
 
+and txin_proj =
+  | InOutRef
+  | InOutRefTxId
+  | InOutRefIdx
+  | InOutput
+  | InTxOut of txout_proj
+
+and dispatch_arm = {
+  dispatch_purpose : Cabol_kernel.Script_context.purpose;
+  dispatch_body : expr;
+}
+
 and expr =
   | EInt of Z.t * span
   | EBytes of bytes * span
@@ -79,6 +95,7 @@ and expr =
   | EBinop of binop * expr * expr * span
   | ETernop of ternop * expr * expr * expr * span
   | EIf of expr * expr * expr * span
+  | EDispatch of dispatch_arm list * span
   | EMakeRecord of ty * expr list * span
   | EProject of expr * int * span
   | EMakeVariant of ty * int * expr list * span
@@ -88,6 +105,14 @@ and expr =
   | EDatum of ty * span
   | ERedeemer of ty * span
   | EScriptSubject of span
+  | EScriptInfoArg of scriptinfo_arg * span
+  | ETxInProj of txin_proj * expr * span
+  | ETxFee of span
+  | ETxId of span
+  | EWithdrawOf of expr * span
+  | EMintQty of expr * expr * span
+  | EListLen of expr * span
+  | EListMem of expr * expr * span
   | EValidTime of span
   | EFence of time_fence * expr * span
   | ETxOutProj of txout_proj * expr * span
@@ -211,11 +236,13 @@ let span_of_expr = function
   | EBinop (_, _, _, s) | ETernop (_, _, _, _, s) | EIf (_, _, _, s)
   | EMakeRecord (_, _, s) | EProject (_, _, s) | EMakeVariant (_, _, _, s)
   | EOwnTxOutRef s | EOwnScriptHash s | EDatum (_, s) | ERedeemer (_, s)
-  | EScriptSubject s | EValidTime s | EFence (_, _, s) | ETxOutProj (_, _, s)
-  | EFold (_, s) | EFindUnique (_, s) | EMapLookup (_, _, s)
-  | ERequire (_, s) | EReject (_, _, s) ->
+  | EScriptSubject s | EScriptInfoArg (_, s) | ETxFee s | ETxId s
+  | EValidTime s | EFence (_, _, s) | ETxOutProj (_, _, s)
+  | ETxInProj (_, _, s) | EWithdrawOf (_, s) | EMintQty (_, _, s)
+  | EListLen (_, s) | EListMem (_, _, s) | EFold (_, s) | EFindUnique (_, s)
+  | EMapLookup (_, _, s) | ERequire (_, s) | EReject (_, _, s) ->
       s
-  | EMatchVariant (_, _, s) -> s
+  | EMatchVariant (_, _, s) | EDispatch (_, s) -> s
 
 let rec is_trivially_true = function
   | EBool (true, _) | EUnit _ -> true
@@ -223,6 +250,8 @@ let rec is_trivially_true = function
       (is_pure_atom b || is_trivially_true b) && is_trivially_true body
   | ERequire (e, _) -> is_trivially_true e
   | EIf (_, t, f, _) -> is_trivially_true t && is_trivially_true f
+  | EDispatch (arms, _) ->
+      arms <> [] && List.for_all (fun a -> is_trivially_true a.dispatch_body) arms
   | _ -> false
 
 (** Atoms that can neither fail nor depend on the transaction. *)
@@ -375,17 +404,51 @@ and infer cx e =
   | EMatchVariant (e, arms, _) ->
       let ts = infer cx e in
       infer_match cx ts e arms
-  | EOwnTxOutRef sp ->
-      spending_only cx sp "EOwnTxOutRef";
-      TOpaqueData
-  | EOwnScriptHash sp ->
-      spending_only cx sp "EOwnScriptHash";
-      THash28
-  | EDatum (ty, sp) ->
-      spending_only cx sp "EDatum";
-      ty
+  | EOwnTxOutRef _ -> TOpaqueData
+  | EOwnScriptHash _ -> THash28
+  | EDatum (ty, _) -> ty
   | ERedeemer (ty, _) -> ty
   | EScriptSubject _ -> TOpaqueData
+  | EScriptInfoArg _ -> TOpaqueData
+  | ETxFee _ -> TInt
+  | ETxId _ -> THash32
+  | EWithdrawOf (cred, sp) ->
+      let tc = infer cx cred in
+      if not (equal_ty tc TOpaqueData) then
+        error cx "CIR-E-TYPE" "EWithdrawOf needs a credential Data value" sp;
+      TInt
+  | EMintQty (pol, tok, _) ->
+      let check_bytes what ex =
+        let tx = infer cx ex in
+        if not (is_bytes_like tx) then
+          error cx "CIR-E-TYPE"
+            ("EMintQty " ^ what ^ " must be bytes-like")
+            (span_of_expr ex)
+      in
+      check_bytes "policy" pol;
+      check_bytes "token" tok;
+      TInt
+  | EListLen (e, sp) -> (
+      match infer cx e with
+      | TList _ | TOpaqueData -> TInt
+      | _ ->
+          error cx "CIR-E-TYPE" "EListLen needs a TList or Data list" sp;
+          TInt)
+  | EListMem (elem, e, sp) -> (
+      let te = infer cx elem in
+      match infer cx e with
+      | TList t ->
+          if not (equal_ty te t) then
+            error cx "CIR-E-TYPE" "EListMem element type mismatch" sp;
+          TBool
+      | TOpaqueData ->
+          if not (equal_ty te TOpaqueData || is_data_ty te) then
+            error cx "CIR-E-TYPE"
+              "EListMem over Data needs a Data element" sp;
+          TBool
+      | _ ->
+          error cx "CIR-E-TYPE" "EListMem needs a TList or Data list" sp;
+          TBool)
   | EValidTime _ -> TOpaqueData
   | EFence (_, d, sp) ->
       let td = infer cx d in
@@ -396,32 +459,37 @@ and infer cx e =
       let te = infer cx e in
       if not (equal_ty te TOpaqueData) then
         error cx "CIR-E-TYPE" "ETxOutProj needs a TxOut Data value" sp;
+      check_txout_payloads cx p;
+      typeof_txout_proj p)
+  | ETxInProj (p, e, sp) -> (
+      let te = infer cx e in
+      if not (equal_ty te TOpaqueData) then
+        error cx "CIR-E-TYPE" "ETxInProj needs a TxInInfo Data value" sp;
       (match p with
-      | OutAsset { policy; token } ->
-          let check_bytes what ex =
-            let tx = infer cx ex in
-            if not (is_bytes_like tx) then
-              error cx "CIR-E-TYPE"
-                ("OutAsset " ^ what ^ " must be bytes-like")
-                (span_of_expr ex)
-          in
-          check_bytes "policy" policy;
-          check_bytes "token" token
-      | OutPaysPkh ex | OutPaysScript ex ->
-          let tx = infer cx ex in
-          if not (is_bytes_like tx) then
-            error cx "CIR-E-TYPE" "OutPays* hash must be bytes-like"
-              (span_of_expr ex)
-      | _ -> ());
+      | InTxOut q -> check_txout_payloads cx q
+      | InOutRef | InOutRefTxId | InOutRefIdx | InOutput -> ());
       match p with
-      | OutPaymentPkh -> TBytes
-      | OutScriptHash -> THash28
-      | OutAddressData -> TOpaqueData
-      | OutLovelace -> TInt
-      | OutAsset _ -> TInt
-      | OutPaysPkh _ | OutPaysScript _ -> TBool
-      | OutInlineDatum -> TOpaqueData
-      | OutHasInlineDatum -> TBool)
+      | InOutRef -> TOpaqueData
+      | InOutRefTxId -> THash32
+      | InOutRefIdx -> TInt
+      | InOutput -> TOpaqueData
+      | InTxOut q -> typeof_txout_proj q)
+  | EDispatch (arms, sp) -> (
+      match arms with
+      | [] ->
+          error cx "CIR-E-ARITY" "EDispatch needs at least one purpose arm"
+            sp;
+          TOpaqueData
+      | first :: rest ->
+          let t0 = infer cx first.dispatch_body in
+          List.iter
+            (fun (a : dispatch_arm) ->
+              let ta = infer cx a.dispatch_body in
+              if not (equal_ty ta t0) then
+                error cx "CIR-E-TYPE" "dispatch arms disagree"
+                  (span_of_expr a.dispatch_body))
+            rest;
+          t0)
   | EFold (s, _) ->
       let elem_ty = fold_elem_ty cx s.fold_coll in
       let ta = infer cx s.fold_acc_init in
@@ -553,10 +621,9 @@ and infer_binop cx op a b sp =
       if not (is_bytes_like ta && is_bytes_like tb) then
         error cx "CIR-E-TYPE" "bitwise ops need bytes" sp);
   match op with
-  | Add | Sub | Mul | Div | Quot | Rem | Mod | ConsByte | IndexByte ->
-      TInt
+  | Add | Sub | Mul | Div | Quot | Rem | Mod | IndexByte -> TInt
   | Eq | Neq | Lt | Lte | Gt | Gte | And | Or -> TBool
-  | AppendBytes | BitAnd | BitOr | BitXor -> TBytes
+  | AppendBytes | ConsByte | BitAnd | BitOr | BitXor -> TBytes
 
 and infer_ternop cx op a b c sp =
   let ta = infer cx a in
@@ -707,13 +774,44 @@ and infer_arms cx armspecs arms =
         rest;
       t)
 
-and spending_only cx sp what =
-  match cx.prog.purpose with
-  | Some Cabol_kernel.Script_context.Spending -> ()
-  | _ ->
-      error cx "CIR-E-PURPOSE"
-        (what ^ " is only legal under Spending purpose")
-        sp
+(** Payload expressions carried by a [txout_proj] (checked in the
+    ambient environment). *)
+and check_txout_payloads cx p =
+  (match p with
+  | OutAsset { policy; token } ->
+      let check_bytes what ex =
+        let tx = infer cx ex in
+        if not (is_bytes_like tx) then
+          error cx "CIR-E-TYPE"
+            ("OutAsset " ^ what ^ " must be bytes-like")
+            (span_of_expr ex)
+      in
+      check_bytes "policy" policy;
+      check_bytes "token" token
+  | OutPaysPkh ex | OutPaysScript ex ->
+      let tx = infer cx ex in
+      if not (is_bytes_like tx) then
+        error cx "CIR-E-TYPE" "OutPays* hash must be bytes-like"
+          (span_of_expr ex)
+  | _ -> ())
+
+(** Result type of a [txout_proj]. *)
+and typeof_txout_proj = function
+  | OutPaymentPkh -> TBytes
+  | OutScriptHash -> THash28
+  | OutAddressData -> TOpaqueData
+  | OutLovelace -> TInt
+  | OutAsset _ -> TInt
+  | OutPaysPkh _ | OutPaysScript _ -> TBool
+  | OutInlineDatum -> TOpaqueData
+  | OutHasInlineDatum -> TBool
+
+(** Sub-expressions carried by a [txout_proj] (payload hashes). *)
+let txout_payloads p =
+  match p with
+  | OutAsset { policy; token } -> [ policy; token ]
+  | OutPaysPkh x | OutPaysScript x -> [ x ]
+  | _ -> []
 
 (* Call-graph cycle detection. *)
 let calls_in_expr e =
@@ -721,7 +819,7 @@ let calls_in_expr e =
   let rec go = function
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
     | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
-    | EValidTime _ ->
+    | EScriptInfoArg _ | ETxFee _ | ETxId _ | EValidTime _ ->
         ()
     | ELet (_, _, b, body, _) -> go b; go body
     | ECall (f, args, _) ->
@@ -731,6 +829,7 @@ let calls_in_expr e =
     | EBinop (_, a, b, _) -> go a; go b
     | ETernop (_, a, b, c, _) -> go a; go b; go c
     | EIf (c, t, f, _) -> go c; go t; go f
+    | EDispatch (arms, _) -> List.iter (fun a -> go a.dispatch_body) arms
     | EMakeRecord (_, fs, _) -> List.iter go fs
     | EProject (e, _, _) -> go e
     | EMakeVariant (_, _, fs, _) -> List.iter go fs
@@ -738,12 +837,18 @@ let calls_in_expr e =
         go e;
         List.iter (fun a -> go a.arm_body) arms
     | EFence (_, d, _) -> go d
-    | ETxOutProj (p, e, _) -> (
+    | ETxOutProj (p, e, _) ->
+        go e;
+        List.iter go (txout_payloads p)
+    | ETxInProj (p, e, _) -> (
         go e;
         match p with
-        | OutAsset { policy; token } -> go policy; go token
-        | OutPaysPkh x | OutPaysScript x -> go x
+        | InTxOut q -> List.iter go (txout_payloads q)
         | _ -> ())
+    | EWithdrawOf (c, _) -> go c
+    | EMintQty (a, b, _) -> go a; go b
+    | EListLen (e, _) -> go e
+    | EListMem (a, b, _) -> go a; go b
     | EFold (s, _) -> (
         (match s.fold_coll with
         | UserList e -> go e
@@ -773,7 +878,7 @@ let binders_in_expr e =
   let rec go = function
     | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | EOwnTxOutRef _
     | EOwnScriptHash _ | EDatum _ | ERedeemer _ | EScriptSubject _
-    | EValidTime _ | EReject _ ->
+    | EScriptInfoArg _ | ETxFee _ | ETxId _ | EValidTime _ | EReject _ ->
         ()
     | ELet (x, _, b, body, sp) -> add x sp; go b; go body
     | ECall (_, args, _) -> List.iter go args
@@ -781,6 +886,7 @@ let binders_in_expr e =
     | EBinop (_, a, b, _) -> go a; go b
     | ETernop (_, a, b, c, _) -> go a; go b; go c
     | EIf (c, t, f, _) -> go c; go t; go f
+    | EDispatch (arms, _) -> List.iter (fun a -> go a.dispatch_body) arms
     | EMakeRecord (_, fs, _) | EMakeVariant (_, _, fs, _) -> List.iter go fs
     | EProject (e, _, _) -> go e
     | EMatchVariant (e, arms, sp) ->
@@ -791,12 +897,18 @@ let binders_in_expr e =
             go a.arm_body)
           arms
     | EFence (_, d, _) -> go d
-    | ETxOutProj (p, e, _) -> (
+    | ETxOutProj (p, e, _) ->
+        go e;
+        List.iter go (txout_payloads p)
+    | ETxInProj (p, e, _) -> (
         go e;
         match p with
-        | OutAsset { policy; token } -> go policy; go token
-        | OutPaysPkh x | OutPaysScript x -> go x
+        | InTxOut q -> List.iter go (txout_payloads q)
         | _ -> ())
+    | EWithdrawOf (c, _) -> go c
+    | EMintQty (a, b, _) -> go a; go b
+    | EListLen (e, _) -> go e
+    | EListMem (a, b, _) -> go a; go b
     | EFold (s, sp) ->
         add s.fold_acc sp;
         add s.fold_elem sp;
@@ -955,6 +1067,116 @@ let validate prog =
     push
       (err "CIR-E-TYPE" "validator body must have type TUnit"
          (span_of_expr prog.body));
+  (* Purpose legality: purpose-specific expressions are legal under the
+     fixed [program.purpose] or inside the matching [EDispatch] arm. *)
+  let module SC = Cabol_kernel.Script_context in
+  let rec legal allowed e =
+    let gate purposes what sp =
+      let fixed =
+        match prog.purpose with
+        | Some p -> List.mem p purposes
+        | None -> false
+      in
+      if not (fixed || List.exists (fun p -> List.mem p allowed) purposes)
+      then
+        push
+          (err "CIR-E-PURPOSE"
+             (what ^ " is only legal under "
+             ^ String.concat "/" (List.map SC.purpose_to_string purposes)
+             ^ " purpose")
+             sp)
+    in
+    let txout_legality p =
+      List.iter (legal allowed) (txout_payloads p)
+    in
+    match e with
+    | EInt _ | EBytes _ | EBool _ | EUnit _ | EVar _ | ETxFee _ | ETxId _
+    | EScriptSubject _ | EValidTime _ | EReject _ | ERedeemer _ ->
+        ()
+    | EOwnTxOutRef sp -> gate [ SC.Spending ] "EOwnTxOutRef" sp
+    | EOwnScriptHash sp -> gate [ SC.Spending ] "EOwnScriptHash" sp
+    | EDatum (_, sp) -> gate [ SC.Spending ] "EDatum" sp
+    | EScriptInfoArg (a, sp) -> (
+        match a with
+        | SICert -> gate [ SC.Certifying ] "EScriptInfoArg SICert" sp
+        | SIProposal -> gate [ SC.Proposing ] "EScriptInfoArg SIProposal" sp)
+    | ELet (_, _, b, body, _) -> legal allowed b; legal allowed body
+    | ECall (_, args, _) -> List.iter (legal allowed) args
+    | EUnop (_, a, _) -> legal allowed a
+    | EBinop (_, a, b, _) -> legal allowed a; legal allowed b
+    | ETernop (_, a, b, c, _) ->
+        legal allowed a;
+        legal allowed b;
+        legal allowed c
+    | EIf (c, t, f, _) -> legal allowed c; legal allowed t; legal allowed f
+    | EDispatch (arms, sp) -> (
+        (match arms with
+        | [] ->
+            push
+              (err "CIR-E-ARITY"
+                 "EDispatch needs at least one purpose arm" sp)
+        | _ -> ());
+        let seen = ref [] in
+        List.iter
+          (fun (a : dispatch_arm) ->
+            (if List.mem a.dispatch_purpose !seen then
+               push
+                 (err "CIR-E-DUP"
+                    ("duplicate EDispatch arm for purpose '"
+                   ^ SC.purpose_to_string a.dispatch_purpose
+                   ^ "'")
+                    (span_of_expr a.dispatch_body));
+             seen := a.dispatch_purpose :: !seen);
+            (match prog.purpose with
+            | Some p when not (SC.purpose_equal p a.dispatch_purpose) ->
+                push
+                  (err "CIR-E-PURPOSE"
+                     ("EDispatch arm for '"
+                     ^ SC.purpose_to_string a.dispatch_purpose
+                     ^ "' disagrees with program purpose '"
+                     ^ SC.purpose_to_string p
+                     ^ "'")
+                     (span_of_expr a.dispatch_body))
+            | _ -> ());
+            legal (a.dispatch_purpose :: allowed) a.dispatch_body)
+          arms)
+    | EMakeRecord (_, fs, _) -> List.iter (legal allowed) fs
+    | EProject (r, _, _) -> legal allowed r
+    | EMakeVariant (_, _, fs, _) -> List.iter (legal allowed) fs
+    | EMatchVariant (r, arms, _) ->
+        legal allowed r;
+        List.iter (fun a -> legal allowed a.arm_body) arms
+    | EFence (_, d, _) -> legal allowed d
+    | ETxOutProj (p, r, _) -> legal allowed r; txout_legality p
+    | ETxInProj (p, r, _) -> (
+        legal allowed r;
+        match p with
+        | InTxOut q -> txout_legality q
+        | _ -> ())
+    | EWithdrawOf (c, _) -> legal allowed c
+    | EMintQty (a, b, _) -> legal allowed a; legal allowed b
+    | EListLen (r, _) -> legal allowed r
+    | EListMem (a, b, _) -> legal allowed a; legal allowed b
+    | EFold (s, _) -> (
+        (match s.fold_coll with
+        | UserList r -> legal allowed r
+        | _ -> ());
+        legal allowed s.fold_acc_init;
+        (match s.fold_pred with
+        | Some p -> legal allowed p
+        | None -> ());
+        legal allowed s.fold_body)
+    | EFindUnique (s, _) -> (
+        (match s.find_coll with
+        | UserList r -> legal allowed r
+        | _ -> ());
+        legal allowed s.find_pred;
+        legal allowed s.find_body)
+    | EMapLookup (m, key, _) -> legal allowed m; legal allowed key
+    | ERequire (c, _) -> legal allowed c
+  in
+  List.iter (fun f -> legal [] f.fn_body) prog.fns;
+  legal [] prog.body;
   match List.rev !errors with
   | [] -> Ok ()
   | ds -> Error ds

@@ -61,6 +61,10 @@ type binop =
   | ConsByte  (** [ConsByte (n, bs)]: prepend byte [n] (0..255) to [bs]. *)
   | IndexByte  (** [IndexByte (bs, i)]: [i]-th byte of [bs] as [TInt]. *)
   | BitAnd | BitOr | BitXor
+      (** Bitwise ops ([TBytes] result). The result is the longer input's
+          length; the shorter is right-padded with the identity ([0xff] for
+          [BitAnd], [0x00] for [BitOr]/[BitXor]). Equal-length operands —
+          the normal case — are unaffected. *)
 
 (** Pure unary operators. *)
 type unop =
@@ -91,6 +95,16 @@ type time_fence =
   | StartsAfter  (** The range starts strictly after [d]: [d < lo]. *)
   | EndsBefore  (** The range ends strictly before [d]: [hi < d]. *)
   | EndsAtOrBefore  (** The range ends at or before [d]: [hi <= d]. *)
+
+(** A purpose-gated ScriptInfo field projection.
+
+    [SICert] is the [TxCert] at field 1 of a [CertifyingScript] payload;
+    [SIProposal] is the [ProposalProcedure] at field 1 of a
+    [ProposingScript] payload. Both are [TOpaqueData] and fail closed at
+    runtime unless the script purpose matches. *)
+type scriptinfo_arg =
+  | SICert
+  | SIProposal
 
 (** Ledger collections for statically terminating folds. *)
 type collection =
@@ -132,6 +146,27 @@ and txout_proj =
   | OutInlineDatum  (** [TOpaqueData]: fails closed unless inline datum. *)
   | OutHasInlineDatum  (** [TBool]. *)
 
+and dispatch_arm = {
+  dispatch_purpose : Cabol_kernel.Script_context.purpose;
+  dispatch_body : expr;
+}
+
+(** [TxInInfo] projections (argument must be a [TxInInfo] [Data] value,
+    e.g. a [TxInputs]/[TxRefInputs] fold element).
+
+    [InOutRef] is the [TxOutRef] as [Data]; [InOutRefTxId] its transaction
+    id ([THash32]); [InOutRefIdx] its output index ([TInt]); [InOutput]
+    the resolved [TxOut] as [Data]. [InTxOut p] applies the [txout_proj]
+    [p] to the resolved output, so every [TxOut] convenience (payment
+    key hash, script hash, lovelace, asset quantity, inline datum, …) is
+    available on inputs without rebinding. *)
+and txin_proj =
+  | InOutRef
+  | InOutRefTxId
+  | InOutRefIdx
+  | InOutput
+  | InTxOut of txout_proj
+
 and expr =
   | EInt of Z.t * span
   | EBytes of bytes * span
@@ -144,6 +179,15 @@ and expr =
   | EBinop of binop * expr * expr * span
   | ETernop of ternop * expr * expr * expr * span
   | EIf of expr * expr * expr * span
+  | EDispatch of dispatch_arm list * span
+      (** Multi-purpose [ScriptInfo] dispatch: at runtime the [ScriptInfo]
+          Constr tag selects the matching arm (binding that purpose's
+          fields: [TxOutRef]/datum/subject on [Spending], the policy,
+          credential, cert index, voter or proposal index subject on the
+          others); an unmatched tag fails closed. Purpose-specific
+          expressions are legal inside the matching arm. At least one arm
+          is required and purposes must not repeat. Under a fixed
+          [program.purpose] every arm must name that purpose. *)
   | EMakeRecord of ty * expr list * span
       (** [ty] must be [TRecord]; fields in declaration order. *)
   | EProject of expr * int * span  (** 0-based field index. *)
@@ -158,6 +202,23 @@ and expr =
   | EScriptSubject of span
       (** Purpose payload subject as [Data] (e.g. Minting policy,
           Spending out-ref). *)
+  | EScriptInfoArg of scriptinfo_arg * span
+      (** Purpose-gated [ScriptInfo] field-1 projection as [Data]
+          ([SICert]/[SIProposal]). *)
+  | ETxInProj of txin_proj * expr * span
+      (** [TxInInfo] projection over a [TxInInfo] [Data] value. *)
+  | ETxFee of span  (** [TInt]: the [TxInfo] fee (lovelace). *)
+  | ETxId of span  (** [THash32]: the [TxInfo] transaction id. *)
+  | EWithdrawOf of expr * span
+      (** [TInt]: lovelace withdrawn for a staking credential ([TOpaqueData]
+          credential [Data]); missing entry = 0. *)
+  | EMintQty of expr * expr * span
+      (** [TInt]: minted quantity for a [(policy, token)] pair (both
+          bytes-like); missing entry = 0. *)
+  | EListLen of expr * span
+      (** [TInt]: length of a [TList]/[Data] list value. *)
+  | EListMem of expr * expr * span
+      (** [TBool]: [(elem, list)] membership by [Data] equality. *)
   | EValidTime of span  (** Raw validity interval as [TOpaqueData]. *)
   | EFence of time_fence * expr * span  (** Deadline: [TPosixTime]/[TInt]. *)
   | ETxOutProj of txout_proj * expr * span
@@ -229,18 +290,25 @@ type program = {
 
 (** Validate a program: acyclic helper call graph, type agreement (script
     params are in scope in helpers and the body), purpose legality
-    ([EOwnTxOutRef]/[EOwnScriptHash]/[EDatum] only under [Spending]), and
-    hygiene: every user binder (let/match/fold/find binders, script params,
-    helper names and parameters) is rejected with [CIR-E-RESERVED] when it
-    starts with [cir_] or [cirjoin_], the prefixes of lowering-internal
-    names. [DecodeData]/[ERedeemer]/[EDatum] decoding is shallow: nested
-    fields are checked when projected or matched, so unread malformed
-    fields are accepted. *)
+    ([EOwnTxOutRef]/[EOwnScriptHash]/[EDatum] only under [Spending] or
+    inside the [Spending] arm of an [EDispatch];
+    [EScriptInfoArg SICert]/[SIProposal] only under [Certifying]/[Proposing]
+    or inside the matching dispatch arm; every [EDispatch] arm must name
+    the fixed [program.purpose] when one is set), and hygiene: every user
+    binder (let/match/fold/find binders, script params, helper names and
+    parameters) is rejected with [CIR-E-RESERVED] when it starts with
+    [cir_] or [cirjoin_], the prefixes of lowering-internal names.
+    [DecodeData]/[ERedeemer]/[EDatum] decoding is shallow: nested fields
+    are checked when projected or matched, so unread malformed fields are
+    accepted. *)
 val validate : program -> (unit, Diagnostic.t list) result
 
 (** R1/R2 unconditional-accept warning ([None] when inapplicable). Surfaced
     by [compile] even though [validate] only reports errors. *)
 val unconditional_accept_warning : program -> Diagnostic.t option
+
+(** Sub-expressions carried by a [txout_proj] (payload hashes). *)
+val txout_payloads : txout_proj -> expr list
 
 (** Structural type equality. *)
 val equal_ty : ty -> ty -> bool

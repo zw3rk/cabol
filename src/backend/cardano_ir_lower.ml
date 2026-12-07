@@ -135,10 +135,13 @@ type needs = {
   mutable n_lo : bool;  (** a lower-bound fence is used *)
   mutable n_hi : bool;  (** an upper-bound fence is used *)
   mutable n_mint : bool;
+  mutable n_mintflat : bool;
   mutable n_certs : bool;
   mutable n_wdrl : bool;
   mutable n_votes : bool;
   mutable n_props : bool;
+  mutable n_fee : bool;
+  mutable n_txid : bool;
   mutable n_redeemer : bool;
   mutable n_scriptinfo : bool;
   mutable n_ownref : bool;
@@ -155,10 +158,13 @@ let blank_needs () =
     n_lo = false;
     n_hi = false;
     n_mint = false;
+    n_mintflat = false;
     n_certs = false;
     n_wdrl = false;
     n_votes = false;
     n_props = false;
+    n_fee = false;
+    n_txid = false;
     n_redeemer = false;
     n_scriptinfo = false;
     n_ownref = false;
@@ -170,7 +176,9 @@ let need_coll nd = function
   | IR.TxRefInputs -> nd.n_refinputs <- true
   | IR.TxOutputs -> nd.n_outputs <- true
   | IR.TxSignatories -> nd.n_signatories <- true
-  | IR.TxMintFlattened -> nd.n_mint <- true
+  | IR.TxMintFlattened ->
+      nd.n_mint <- true;
+      nd.n_mintflat <- true
   | IR.TxWithdrawals -> nd.n_wdrl <- true
   | IR.TxCerts -> nd.n_certs <- true
   | IR.TxVotes -> nd.n_votes <- true
@@ -213,7 +221,23 @@ let rec mark_expr nd e =
       nd.n_scriptinfo <- true;
       nd.n_datum <- true
   | IR.ERedeemer _ -> nd.n_redeemer <- true
-  | IR.EScriptSubject _ -> nd.n_scriptinfo <- true
+  | IR.EScriptSubject _ | IR.EScriptInfoArg _ -> nd.n_scriptinfo <- true
+  | IR.ETxFee _ -> nd.n_fee <- true
+  | IR.ETxId _ -> nd.n_txid <- true
+  | IR.EWithdrawOf (c, _) ->
+      nd.n_wdrl <- true;
+      mark_expr nd c
+  | IR.EMintQty (a, b, _) ->
+      nd.n_mint <- true;
+      mark_expr nd a;
+      mark_expr nd b
+  | IR.EListLen (e, _) -> mark_expr nd e
+  | IR.EListMem (a, b, _) ->
+      mark_expr nd a;
+      mark_expr nd b
+  | IR.EDispatch (arms, _) ->
+      nd.n_scriptinfo <- true;
+      List.iter (fun (a : IR.dispatch_arm) -> mark_expr nd a.IR.dispatch_body) arms
   | IR.EValidTime _ -> nd.n_range <- true
   | IR.EFence (fence, d, _) ->
       nd.n_range <- true;
@@ -223,11 +247,11 @@ let rec mark_expr nd e =
       mark_expr nd d
   | IR.ETxOutProj (p, e, _) -> (
       mark_expr nd e;
+      List.iter (mark_expr nd) (IR.txout_payloads p))
+  | IR.ETxInProj (p, e, _) -> (
+      mark_expr nd e;
       match p with
-      | IR.OutAsset { policy; token } ->
-          mark_expr nd policy;
-          mark_expr nd token
-      | IR.OutPaysPkh x | IR.OutPaysScript x -> mark_expr nd x
+      | IR.InTxOut q -> List.iter (mark_expr nd) (IR.txout_payloads q)
       | _ -> ())
   | IR.EFold (s, _) ->
       need_coll nd s.IR.fold_coll;
@@ -268,11 +292,13 @@ let needed_txinfo_fields prog =
   add nd.n_inputs 0;
   add nd.n_refinputs 1;
   add nd.n_outputs 2;
+  add nd.n_fee 3;
   add nd.n_mint 4;
   add nd.n_certs 5;
   add nd.n_wdrl 6;
   add nd.n_range 7;
   add nd.n_signatories 8;
+  add nd.n_txid 11;
   add nd.n_votes 12;
   add nd.n_props 13;
   List.sort compare !acc
@@ -773,6 +799,11 @@ let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
                 [ B.var sp av; B.var sp bv ]
                 (fresh cx "n") (fun n -> B.cont_app sp k [ B.var sp n ])))
   | IR.BitAnd | IR.BitOr | IR.BitXor ->
+      (* Plutus V3 bitwise builtins take a leading fill-direction flag:
+         [true] extends the result to the longer input (the shorter is
+         right-padded with the identity: [0xff] for AND, [0x00] for
+         OR/XOR), so equal-length operands — the normal case — are
+         unaffected. ([pluc]-verified: [and True #ff00f0 #0f = #0f00f0].) *)
       let prim =
         match op with
         | IR.BitAnd -> C.PAndByteString
@@ -781,7 +812,8 @@ let lower_binop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b k =
       in
       ltv cx env a (fun av ->
           ltv cx env b (fun bv ->
-              bind_prim cx sp prim [ B.var sp av; B.var sp bv ]
+              bind_prim cx sp prim
+                [ B.bool sp true; B.var sp av; B.var sp bv ]
                 (fresh cx "bs") (fun bs -> B.cont_app sp k [ B.var sp bs ])))
 
 let lower_ternop (lower : lower_fn) (ltv : ltv_fn) cx env sp op a b c k =
@@ -1392,58 +1424,364 @@ let lower_pays cx sp addr want who k =
                             (B.cont_app sp jk [ B.bool sp false ])))
               | _ -> fail_l sp "CIR-E-LOWER" "address drift")))
 
+(** Core [TxOut] projection over an already-bound [TxOut] Data variable
+    [txv] (see [lower_txout_proj]); reused by [ETxInProj (InTxOut _)]. *)
+let lower_txout_proj_var (lower : lower_fn) (ltv : ltv_fn) cx env sp proj
+    txv k =
+  ignore lower;
+  split_constr cx sp (B.var sp txv) 0 "cir: bad TxOut" (fun fields ->
+      take_fields cx sp fields 4 true (fun taken ->
+          match taken with
+          | [ addr; value; datum; _refscript ] -> (
+              match proj with
+              | IR.OutPaymentPkh ->
+                  with_credential_hash cx sp addr 0 "cir: not a key address"
+                    (fun pkh -> decode_as cx sp IR.TBytes pkh k)
+              | IR.OutScriptHash ->
+                  with_credential_hash cx sp addr 1
+                    "cir: not a script address" (fun h ->
+                      decode_as cx sp IR.THash28 h k)
+              | IR.OutPaysPkh who ->
+                  ltv cx env who (fun wv -> lower_pays cx sp addr 0 wv k)
+              | IR.OutPaysScript who ->
+                  ltv cx env who (fun wv -> lower_pays cx sp addr 1 wv k)
+              | IR.OutAddressData -> B.cont_app sp k [ B.var sp addr ]
+              | IR.OutLovelace ->
+                  with_bdata_const cx sp Bytes.empty (fun ada ->
+                      join cx sp k (fun jk ->
+                          with_asset_qty cx sp value ada ada jk))
+              | IR.OutAsset { policy; token } ->
+                  ltv cx env policy (fun pv ->
+                      ltv cx env token (fun tv ->
+                          bind_prim cx sp C.PBData [ B.var sp pv ]
+                            (fresh cx "pkd") (fun pkd ->
+                              bind_prim cx sp C.PBData [ B.var sp tv ]
+                                (fresh cx "tkd") (fun tkd ->
+                                  join cx sp k (fun jk ->
+                                      with_asset_qty cx sp value
+                                        (B.var sp pkd) (B.var sp tkd)
+                                        jk)))))
+              | IR.OutInlineDatum ->
+                  split_constr cx sp (B.var sp datum) 2 "cir: no inline datum"
+                    (fun dfields ->
+                      take_fields cx sp dfields 1 true (fun taken2 ->
+                          match taken2 with
+                          | [ d ] -> B.cont_app sp k [ B.var sp d ]
+                          | _ -> fail_l sp "CIR-E-LOWER" "datum drift"))
+              | IR.OutHasInlineDatum ->
+                  with_constr_parts cx sp (B.var sp datum)
+                    (fun dtag _dfields ->
+                      bind_prim cx sp C.PEq
+                        [ B.var sp dtag; B.int sp 2 ]
+                        (fresh cx "isinline") (fun is_inline ->
+                          B.cont_app sp k [ B.var sp is_inline ])))
+          | _ -> fail_l sp "CIR-E-LOWER" "TxOut shape drift"))
+
 let lower_txout_proj (lower : lower_fn) (ltv : ltv_fn) cx env sp proj txout
     k =
-  ignore lower;
   ltv cx env txout (fun txv ->
-      split_constr cx sp (B.var sp txv) 0 "cir: bad TxOut" (fun fields ->
-          take_fields cx sp fields 4 true (fun taken ->
+      lower_txout_proj_var lower ltv cx env sp proj txv k)
+
+(** [ETxInProj]: split a [TxInInfo] ([Constr 0 [outRef; resolved]]) and
+    project the out-ref, its fields, the resolved output, or a [TxOut]
+    convenience over the resolved output. *)
+let lower_txin_proj (lower : lower_fn) (ltv : ltv_fn) cx env sp proj txin
+    k =
+  ltv cx env txin (fun tiv ->
+      split_constr cx sp (B.var sp tiv) 0 "cir: bad TxInInfo"
+        (fun ifields ->
+          take_fields cx sp ifields 2 true (fun taken ->
               match taken with
-              | [ addr; value; datum; _refscript ] -> (
+              | [ refv; outv ] -> (
                   match proj with
-                  | IR.OutPaymentPkh ->
-                      with_credential_hash cx sp addr 0
-                        "cir: not a key address" (fun pkh ->
-                          decode_as cx sp IR.TBytes pkh k)
-                  | IR.OutScriptHash ->
-                      with_credential_hash cx sp addr 1
-                        "cir: not a script address" (fun h ->
-                          decode_as cx sp IR.THash28 h k)
-                  | IR.OutPaysPkh who ->
-                      ltv cx env who (fun wv -> lower_pays cx sp addr 0 wv k)
-                  | IR.OutPaysScript who ->
-                      ltv cx env who (fun wv -> lower_pays cx sp addr 1 wv k)
-                  | IR.OutAddressData -> B.cont_app sp k [ B.var sp addr ]
-                  | IR.OutLovelace ->
-                      with_bdata_const cx sp Bytes.empty (fun ada ->
-                          join cx sp k (fun jk ->
-                              with_asset_qty cx sp value ada ada jk))
-                  | IR.OutAsset { policy; token } ->
-                      ltv cx env policy (fun pv ->
-                          ltv cx env token (fun tv ->
-                              bind_prim cx sp C.PBData [ B.var sp pv ]
-                                (fresh cx "pkd") (fun pkd ->
-                                  bind_prim cx sp C.PBData [ B.var sp tv ]
-                                    (fresh cx "tkd") (fun tkd ->
-                                      join cx sp k (fun jk ->
-                                          with_asset_qty cx sp value
-                                            (B.var sp pkd) (B.var sp tkd)
-                                            jk)))))
-                  | IR.OutInlineDatum ->
-                      split_constr cx sp (B.var sp datum) 2
-                        "cir: no inline datum" (fun dfields ->
-                          take_fields cx sp dfields 1 true (fun taken2 ->
-                              match taken2 with
-                              | [ d ] -> B.cont_app sp k [ B.var sp d ]
-                              | _ -> fail_l sp "CIR-E-LOWER" "datum drift"))
-                  | IR.OutHasInlineDatum ->
-                      with_constr_parts cx sp (B.var sp datum)
-                        (fun dtag _dfields ->
-                          bind_prim cx sp C.PEq
-                            [ B.var sp dtag; B.int sp 2 ]
-                            (fresh cx "isinline") (fun is_inline ->
-                              B.cont_app sp k [ B.var sp is_inline ])))
-              | _ -> fail_l sp "CIR-E-LOWER" "TxOut shape drift")))
+                  | IR.InOutRef -> B.cont_app sp k [ B.var sp refv ]
+                  | IR.InOutRefTxId ->
+                      split_constr cx sp (B.var sp refv) 0
+                        "cir: bad TxOutRef" (fun rfields ->
+                          take_fields cx sp rfields 2 true (fun rtaken ->
+                              match rtaken with
+                              | [ txid; _ ] ->
+                                  decode_as cx sp IR.THash32 txid k
+                              | _ ->
+                                  fail_l sp "CIR-E-LOWER" "TxOutRef drift"))
+                  | IR.InOutRefIdx ->
+                      split_constr cx sp (B.var sp refv) 0
+                        "cir: bad TxOutRef" (fun rfields ->
+                          take_fields cx sp rfields 2 true (fun rtaken ->
+                              match rtaken with
+                              | [ _; idx ] ->
+                                  expect_kind cx sp (B.var sp idx) 3
+                                    "cir: bad TxOutRef index" (fun () ->
+                                      bind_prim cx sp C.PUnIData
+                                        [ B.var sp idx ] (fresh cx "n")
+                                        (fun n ->
+                                          B.cont_app sp k [ B.var sp n ]))
+                              | _ ->
+                                  fail_l sp "CIR-E-LOWER" "TxOutRef drift"))
+                  | IR.InOutput -> B.cont_app sp k [ B.var sp outv ]
+                  | IR.InTxOut q ->
+                      lower_txout_proj_var lower ltv cx env sp q outv k)
+              | _ -> fail_l sp "CIR-E-LOWER" "TxInInfo shape drift")))
+
+(** [EScriptInfoArg]: fail-closed field-1 projection for [Certifying]
+    ([TxCert]) and [Proposing] ([ProposalProcedure]) payloads. *)
+let lower_scriptinfo_arg cx sp arg k =
+  let tag, what =
+    match arg with
+    | IR.SICert -> (SC.script_info_tag SC.Certifying, "cir: not certifying")
+    | IR.SIProposal ->
+        (SC.script_info_tag SC.Proposing, "cir: not proposing")
+  in
+  split_constr cx sp (B.var sp "cir_scriptinfo") tag what (fun sifields ->
+      check_arity cx sp sifields 2 true "cir: bad purpose payload"
+        (fun () ->
+          nth_field cx sp sifields 1 (fun fv ->
+              B.cont_app sp k [ B.var sp fv ])))
+
+(** [ETxFee]: the [TxInfo] fee (integer [Data] at field 3). *)
+let lower_tx_fee cx sp k =
+  expect_kind cx sp (B.var sp "cir_tx_3") 3 "cir: bad fee" (fun () ->
+      bind_prim cx sp C.PUnIData [ B.var sp "cir_tx_3" ] (fresh cx "fee")
+        (fun fee -> B.cont_app sp k [ B.var sp fee ]))
+
+(** [ETxId]: the [TxInfo] transaction id (32-byte [Data] at field 11). *)
+let lower_tx_id cx sp k = decode_as cx sp IR.THash32 "cir_tx_11" k
+
+(** [EWithdrawOf]: lovelace withdrawn for a staking credential ([Data]),
+    or 0 when the credential is absent from [TxInfo] field 6. *)
+let lower_withdraw_of (lower : lower_fn) (ltv : ltv_fn) cx env sp cred k =
+  ignore lower;
+  ltv cx env cred (fun cv ->
+      expect_kind cx sp (B.var sp "cir_tx_6") 1 "cir: bad withdrawals"
+        (fun () ->
+          bind_prim cx sp C.PUnMapData [ B.var sp "cir_tx_6" ]
+            (fresh cx "pairs") (fun pairs ->
+              join cx sp k (fun jk ->
+                  lookup_map cx sp pairs (B.var sp cv)
+                    (fun vl ->
+                      bind_prim cx sp C.PUnIData [ B.var sp vl ]
+                        (fresh cx "q") (fun q ->
+                          B.cont_app sp jk [ B.var sp q ]))
+                    (fun () -> B.cont_app sp jk [ B.int sp 0 ])))))
+
+(** [EMintQty]: quantity minted for a [(policy, token)] pair (both
+    bytes-like), or 0 when absent from [TxInfo] field 4. *)
+let lower_mint_qty (lower : lower_fn) (ltv : ltv_fn) cx env sp pol tok k =
+  ignore lower;
+  ltv cx env pol (fun pv ->
+      ltv cx env tok (fun tv ->
+          bind_prim cx sp C.PBData [ B.var sp pv ] (fresh cx "pkd")
+            (fun pkd ->
+              bind_prim cx sp C.PBData [ B.var sp tv ] (fresh cx "tkd")
+                (fun tkd ->
+                  join cx sp k (fun jk ->
+                      with_asset_qty cx sp "cir_tx_4" (B.var sp pkd)
+                        (B.var sp tkd) jk)))))
+
+(** [EListLen]: length of a [TList]/[Data] list value (single tail walk). *)
+let lower_list_len (lower : lower_fn) (ltv : ltv_fn) cx env sp e k =
+  ignore lower;
+  ltv cx env e (fun ev ->
+      expect_kind cx sp (B.var sp ev) 2 "cir: expected list Data" (fun () ->
+          bind_prim cx sp C.PUnListData [ B.var sp ev ] (fresh cx "xs")
+            (fun xs ->
+              let self = fresh cx "self" in
+              let xsv = fresh cx "lxs" in
+              let accv = fresh cx "n" in
+              let walk =
+                bind_prim cx sp C.PNullList [ B.var sp xsv ]
+                  (fresh cx "isnil") (fun isnil ->
+                    B.if_ sp (B.var sp isnil)
+                      (B.cont_app sp k [ B.var sp accv ])
+                      (bind_prim cx sp C.PTailList [ B.var sp xsv ]
+                         (fresh cx "tl") (fun tlv ->
+                           bind_prim cx sp C.PAdd
+                             [ B.var sp accv; B.int sp 1 ]
+                             (fresh cx "n2") (fun n2 ->
+                               C.TApp
+                                 ( C.TVar self,
+                                   [ B.var sp tlv; B.var sp n2 ] )))))
+              in
+              let loop_fn = fix_app self [ xsv; accv ] walk in
+              let loopv = fresh cx "loop" in
+              B.let_ sp loopv loop_fn
+                (C.TApp (C.TVar loopv, [ B.var sp xs; B.int sp 0 ])))))
+
+(** [EListMem]: membership of [elem] (encoded to [Data]) in a
+    [TList]/[Data] list value by [equalsData] (single walk). *)
+let lower_list_mem (lower : lower_fn) (ltv : ltv_fn) cx env sp elem e k =
+  ignore lower;
+  let te = tyof cx env elem in
+  ltv cx env elem (fun evv ->
+      ltv cx env e (fun ev ->
+          let kd = fresh cx "kd" in
+          let dv = fresh cx "ed" in
+          B.letcont sp kd [ dv ]
+            (expect_kind cx sp (B.var sp ev) 2 "cir: expected list Data"
+               (fun () ->
+                 bind_prim cx sp C.PUnListData [ B.var sp ev ]
+                   (fresh cx "xs") (fun xs ->
+                     let self = fresh cx "self" in
+                     let xsv = fresh cx "lxs" in
+                     let walk =
+                       bind_prim cx sp C.PNullList [ B.var sp xsv ]
+                         (fresh cx "isnil") (fun isnil ->
+                           B.if_ sp (B.var sp isnil)
+                             (B.cont_app sp k [ B.bool sp false ])
+                             (bind_prim cx sp C.PHeadList [ B.var sp xsv ]
+                                (fresh cx "hd") (fun hdv ->
+                                  bind_prim cx sp C.PTailList
+                                    [ B.var sp xsv ] (fresh cx "tl")
+                                    (fun tlv ->
+                                      bind_prim cx sp C.PEqualsData
+                                        [ B.var sp hdv; B.var sp dv ]
+                                        (fresh cx "eq") (fun eq ->
+                                          B.if_ sp (B.var sp eq)
+                                            (B.cont_app sp k
+                                               [ B.bool sp true ])
+                                            (C.TApp
+                                               ( C.TVar self,
+                                                 [ B.var sp tlv ] )))))))
+                     in
+                     let loop_fn = fix_app self [ xsv ] walk in
+                     let loopv = fresh cx "loop" in
+                     B.let_ sp loopv loop_fn
+                       (C.TApp (C.TVar loopv, [ B.var sp xs ])))))
+            (encode_as cx sp te evv kd)))
+
+(** Per-dispatch-arm ledger needs: whether the arm body (through helper
+    calls; validated programs are acyclic so the scan terminates) reads
+    the own out-ref or the datum. The preamble cannot know this per arm,
+    so each arm binds exactly what it uses: the subject binding is total,
+    but extracting the datum from a [Nothing] payload fails closed, hence
+    it is only extracted when the arm can observe it. *)
+let arm_needs prog body =
+  let ownref = ref false in
+  let datum = ref false in
+  let seen = Hashtbl.create 8 in
+  let rec go e =
+    match e with
+    | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ -> ownref := true
+    | IR.EDatum _ -> datum := true
+    | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
+    | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+    | IR.EValidTime _ | IR.ERedeemer _ | IR.EReject _ ->
+        ()
+    | IR.ELet (_, _, b, body, _) -> go b; go body
+    | IR.ECall (f, args, _) ->
+        List.iter go args;
+        if not (Hashtbl.mem seen f) then (
+          Hashtbl.add seen f ();
+          match IR.find_fn prog f with
+          | Some d -> go d.IR.fn_body
+          | None -> ())
+    | IR.EUnop (_, a, _) -> go a
+    | IR.EBinop (_, a, b, _) -> go a; go b
+    | IR.ETernop (_, a, b, c, _) -> go a; go b; go c
+    | IR.EIf (c, t, f, _) -> go c; go t; go f
+    | IR.EDispatch (arms, _) ->
+        List.iter (fun (a : IR.dispatch_arm) -> go a.IR.dispatch_body) arms
+    | IR.EMakeRecord (_, fs, _) -> List.iter go fs
+    | IR.EProject (r, _, _) -> go r
+    | IR.EMakeVariant (_, _, fs, _) -> List.iter go fs
+    | IR.EMatchVariant (r, arms, _) ->
+        go r;
+        List.iter (fun a -> go a.IR.arm_body) arms
+    | IR.EFence (_, d, _) -> go d
+    | IR.ETxOutProj (p, r, _) ->
+        go r;
+        List.iter go (IR.txout_payloads p)
+    | IR.ETxInProj (p, r, _) -> (
+        go r;
+        match p with
+        | IR.InTxOut q -> List.iter go (IR.txout_payloads q)
+        | _ -> ())
+    | IR.EWithdrawOf (c, _) -> go c
+    | IR.EMintQty (a, b, _) -> go a; go b
+    | IR.EListLen (r, _) -> go r
+    | IR.EListMem (a, b, _) -> go a; go b
+    | IR.EFold (s, _) -> (
+        (match s.IR.fold_coll with
+        | IR.UserList r -> go r
+        | _ -> ());
+        go s.IR.fold_acc_init;
+        (match s.IR.fold_pred with
+        | Some p -> go p
+        | None -> ());
+        go s.IR.fold_body)
+    | IR.EFindUnique (s, _) -> (
+        (match s.IR.find_coll with
+        | IR.UserList r -> go r
+        | _ -> ());
+        go s.IR.find_pred;
+        go s.IR.find_body)
+    | IR.EMapLookup (m, key, _) -> go m; go key
+    | IR.ERequire (c, _) -> go c
+  in
+  go body;
+  (!ownref, !datum)
+
+(** Bind a dispatch arm's purpose fields, then continue. Every arm rebinds
+    [cir_subject] (shadowing the preamble alias); the [Spending] arm also
+    rebinds [cir_ownref] and — only when the arm can observe it —
+    [cir_datum_raw], mirroring the single-purpose preamble. *)
+let bind_arm_fields cx sp purpose sifields need_ownref need_datum next =
+  let arity =
+    match purpose with
+    | SC.Minting | SC.Rewarding | SC.Voting -> 1
+    | SC.Spending | SC.Certifying | SC.Proposing -> 2
+  in
+  let bind_datum f1 inner =
+    if not need_datum then inner ()
+    else
+      split_constr cx sp (B.var sp f1) 0 "cir: missing datum"
+        (fun dmfields ->
+          take_fields cx sp dmfields 1 true (fun taken ->
+              match taken with
+              | [ d ] -> B.let_ sp "cir_datum_raw" (B.var sp d) (inner ())
+              | _ -> fail_l sp "CIR-E-LOWER" "datum field drift"))
+  in
+  check_arity cx sp sifields arity true "cir: bad purpose payload"
+    (fun () ->
+      match purpose with
+      | SC.Spending ->
+          nth_field cx sp sifields 0 (fun f0 ->
+              nth_field cx sp sifields 1 (fun f1 ->
+                  B.let_ sp "cir_subject" (B.var sp f0)
+                    (if need_ownref then
+                       B.let_ sp "cir_ownref" (B.var sp f0)
+                         (bind_datum f1 next)
+                     else bind_datum f1 next)))
+      | _ ->
+          nth_field cx sp sifields 0 (fun f0 ->
+              B.let_ sp "cir_subject" (B.var sp f0) (next ())))
+
+(** [EDispatch]: match the runtime [ScriptInfo] Constr tag against the
+    arms (first match wins; validated arms do not repeat). Each matching
+    arm binds its purpose fields and jumps to a shared join of [k]; an
+    unmatched tag fails closed ([cerr]). *)
+let lower_dispatch (lower : lower_fn) (ltv : ltv_fn) cx env sp arms k =
+  ignore ltv;
+  join cx sp k (fun jk ->
+      with_constr_parts cx sp (B.var sp "cir_scriptinfo")
+        (fun tagv sifields ->
+          let rec go = function
+            | [] -> cerr cx sp "cir: unhandled purpose"
+            | (a : IR.dispatch_arm) :: rest ->
+                bind_prim cx sp C.PEq
+                  [ B.var sp tagv
+                  ; B.int sp (SC.script_info_tag a.IR.dispatch_purpose) ]
+                  (fresh cx "ism") (fun is_m ->
+                    B.if_ sp (B.var sp is_m)
+                      (let need_ownref, need_datum =
+                         arm_needs cx.prog a.IR.dispatch_body
+                       in
+                       bind_arm_fields cx sp a.IR.dispatch_purpose sifields
+                         need_ownref need_datum (fun () ->
+                           lower cx env a.IR.dispatch_body jk))
+                      (go rest))
+          in
+          go arms))
 
 (** Resolve the own script hash: first input whose out-ref equalsData the
     own ref must pay to a script credential (fail closed otherwise). *)
@@ -1630,7 +1968,7 @@ let tx_field_var i = Printf.sprintf "cir_tx_%d" i
 let any_tx nd =
   nd.n_inputs || nd.n_refinputs || nd.n_outputs || nd.n_signatories
   || nd.n_range || nd.n_mint || nd.n_certs || nd.n_wdrl || nd.n_votes
-  || nd.n_props
+  || nd.n_props || nd.n_fee || nd.n_txid
 
 (** [nth_of fields_var idx x next]: bind [x] to field [idx]. *)
 let nth_of cx sp fields_var idx x next =
@@ -1797,7 +2135,8 @@ let with_preamble cx sp nd body =
                    "cir: bad purpose payload" (fun () ->
                      B.let_ sp "cir_si_fields" (B.var sp sifields) inner))));
   (* Mint flattening (needs cir_tx_4). *)
-  if nd.n_mint then wrap (fun inner -> bind_mint_flat cx sp (fun () -> inner));
+  if nd.n_mintflat then
+    wrap (fun inner -> bind_mint_flat cx sp (fun () -> inner));
   (* Unlisted loop collections (need their tx fields). *)
   let maybe_list flag idx name =
     if flag then
@@ -1838,11 +2177,13 @@ let with_preamble cx sp nd body =
   in
   need_field nd.n_props 13;
   need_field nd.n_votes 12;
+  need_field nd.n_txid 11;
   need_field nd.n_signatories 8;
   need_field nd.n_range 7;
   need_field nd.n_wdrl 6;
   need_field nd.n_certs 5;
   need_field nd.n_mint 4;
+  need_field nd.n_fee 3;
   need_field nd.n_outputs 2;
   need_field nd.n_refinputs 1;
   need_field nd.n_inputs 0;
@@ -1926,16 +2267,30 @@ let rec lower_expr cx env e k =
       lower_make_variant lower_expr lower_to_var cx env sp ty tag args k
   | IR.EMatchVariant (s, arms, _) ->
       lower_match lower_expr lower_to_var cx env sp s arms k
+  | IR.EDispatch (arms, _) ->
+      lower_dispatch lower_expr lower_to_var cx env sp arms k
   | IR.EOwnTxOutRef _ -> B.cont_app sp k [ B.var sp "cir_ownref" ]
   | IR.EOwnScriptHash _ -> lower_own_script_hash cx sp k
   | IR.EDatum (ty, _) -> decode_as cx sp ty "cir_datum_raw" k
   | IR.ERedeemer (ty, _) -> decode_as cx sp ty "cir_redeemer_raw" k
   | IR.EScriptSubject _ -> B.cont_app sp k [ B.var sp "cir_subject" ]
+  | IR.EScriptInfoArg (a, _) -> lower_scriptinfo_arg cx sp a k
+  | IR.ETxFee _ -> lower_tx_fee cx sp k
+  | IR.ETxId _ -> lower_tx_id cx sp k
+  | IR.EWithdrawOf (c, _) ->
+      lower_withdraw_of lower_expr lower_to_var cx env sp c k
+  | IR.EMintQty (a, b, _) ->
+      lower_mint_qty lower_expr lower_to_var cx env sp a b k
+  | IR.EListLen (e, _) -> lower_list_len lower_expr lower_to_var cx env sp e k
+  | IR.EListMem (a, b, _) ->
+      lower_list_mem lower_expr lower_to_var cx env sp a b k
   | IR.EValidTime _ -> B.cont_app sp k [ B.var sp "cir_tx_7" ]
   | IR.EFence (fence, d, _) ->
       lower_fence lower_expr lower_to_var cx env sp fence d k
   | IR.ETxOutProj (p, t, _) ->
       lower_txout_proj lower_expr lower_to_var cx env sp p t k
+  | IR.ETxInProj (p, t, _) ->
+      lower_txin_proj lower_expr lower_to_var cx env sp p t k
   | IR.EFold (s, _) -> lower_fold lower_expr lower_to_var cx env sp s k
   | IR.EFindUnique (s, _) ->
       lower_find_unique lower_expr lower_to_var cx env sp s k
@@ -1980,7 +2335,8 @@ let collect_binders prog =
     match e with
     | IR.EInt _ | IR.EBytes _ | IR.EBool _ | IR.EUnit _ | IR.EVar _
     | IR.EOwnTxOutRef _ | IR.EOwnScriptHash _ | IR.EDatum _ | IR.ERedeemer _
-    | IR.EScriptSubject _ | IR.EValidTime _ | IR.EReject _ ->
+    | IR.EScriptSubject _ | IR.EScriptInfoArg _ | IR.ETxFee _ | IR.ETxId _
+    | IR.EValidTime _ | IR.EReject _ ->
         ()
     | IR.ELet (x, _, b, body, sp) ->
         add x sp;
@@ -1999,6 +2355,8 @@ let collect_binders prog =
         go c;
         go t;
         go f
+    | IR.EDispatch (arms, _) ->
+        List.iter (fun (a : IR.dispatch_arm) -> go a.IR.dispatch_body) arms
     | IR.EMakeRecord (_, fs, _) -> List.iter go fs
     | IR.EProject (e, _, _) -> go e
     | IR.EMakeVariant (_, _, fs, _) -> List.iter go fs
@@ -2010,12 +2368,18 @@ let collect_binders prog =
             go a.IR.arm_body)
           arms
     | IR.EFence (_, d, _) -> go d
-    | IR.ETxOutProj (p, e, _) -> (
+    | IR.ETxOutProj (p, e, _) ->
+        go e;
+        List.iter go (IR.txout_payloads p)
+    | IR.ETxInProj (p, e, _) -> (
         go e;
         match p with
-        | IR.OutAsset { policy; token } -> go policy; go token
-        | IR.OutPaysPkh x | IR.OutPaysScript x -> go x
+        | IR.InTxOut q -> List.iter go (IR.txout_payloads q)
         | _ -> ())
+    | IR.EWithdrawOf (c, _) -> go c
+    | IR.EMintQty (a, b, _) -> go a; go b
+    | IR.EListLen (e, _) -> go e
+    | IR.EListMem (a, b, _) -> go a; go b
     | IR.EFold (s, sp) ->
         add s.IR.fold_acc sp;
         add s.IR.fold_elem sp;

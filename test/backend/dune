@@ -261,7 +261,8 @@
 ; compile_from_cps, No_fields), compiled at -O3/-O1 and executed through
 ; pinned pluc.
 (tests
- (names test_cardano_ir_auction test_cardano_ir_blockers)
- (modules cir_test_support test_cardano_ir_auction test_cardano_ir_blockers)
+ (names test_cardano_ir_auction test_cardano_ir_blockers test_cardano_ir_unlocks)
+ (modules cir_test_support test_cardano_ir_auction test_cardano_ir_blockers
+   test_cardano_ir_unlocks)
  (libraries cabol.backend cabol.kernel cabol.uplc cabol.common cabol.cps
             ounit2 unix zarith))
