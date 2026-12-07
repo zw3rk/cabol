@@ -2626,8 +2626,7 @@ def check_release_manifest(root):
     frozen = set(os.path.join(camp, d) for d in BATTERY_DIRS)
     for dirpath, dirnames, files in os.walk(root):
         if dirpath == root:
-            dirnames[:] = [d for d in dirnames
-                           if d not in (".git", "_build")]
+            dirnames[:] = [d for d in dirnames if not _is_scratch_dir(d)]
         if dirpath in frozen:
             dirnames[:] = []
             continue
@@ -2636,6 +2635,16 @@ def check_release_manifest(root):
                 fail("-", "release-manifest",
                      "prefail source outside frozen battery dirs: %s"
                      % os.path.relpath(os.path.join(dirpath, f), root))
+
+
+# Top-level directories that hold VCS state, build output, or agent/controller
+# worktree shadows (full checkouts of the tree). They are never corpus
+# sources, so the repo-root walks must not read them as such.
+_SCRATCH_DIRS = (".controller", ".git", ".muse", ".claude", ".glm-wo")
+
+
+def _is_scratch_dir(name):
+    return name in _SCRATCH_DIRS or name.startswith("_build")
 
 
 def check_failopen_content(root, do_reverify):
@@ -2720,8 +2729,7 @@ def check_failopen_content(root, do_reverify):
     all_files = []
     for dirpath, dirnames, files in os.walk(root):
         if dirpath == root:
-            dirnames[:] = [d for d in dirnames
-                           if d not in (".git", "_build", ".muse")]
+            dirnames[:] = [d for d in dirnames if not _is_scratch_dir(d)]
         if dirpath in frozen:
             dirnames[:] = []
             continue
