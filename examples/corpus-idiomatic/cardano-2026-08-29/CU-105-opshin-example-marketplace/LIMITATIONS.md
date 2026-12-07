@@ -6,19 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Buy leg fail-closed: check_paid (some output paying >= price lovelace to vendor address) is inexpressible - no general output iteration (probe ABA-13-foreach.abas); per-asset predicates spell (probe ABA-20-value-predicate.abas) but decomposition and address pins do not; artifact rejects all buys including correctly paid ones (strictly stronger on this leg).
-- check_single_utxo_spent (exactly one contract-UTxO input) is inexpressible (no input iteration/counting, no own-address projection); as written (unreached — the unit refuses with [ABAS-E2287] at CU-105-opshin-example-marketplace.abas:69:20 and ships no artifact) Unlist would accept without the anti-double-spend guard (strictly weaker on this leg as text); intended record, unshipped. (probe ABA-08-ctx-inputs.abas)
-- check_integrity(redeemer) has no equivalent; CASE ELSE constructor dispatch rejects malformed/unknown redeemers instead. (probe ABA-20-recursion.abas)
-- check_integrity(datum) is approximated by the typed DIM decode (missing/malformed datum rejects at DIM); recursive OpShin schema-integrity parity is not claimed.
-- USES ListingDatumV1 is a campaign datum-module stand-in with no resolvable schema product at this base (fixture VestingDatumV1 parity); controller owns schema provisioning.
-- Datum fields Price and Vendor are decoded but never read — their only consumer, check_paid, is the fail-closed leg.
-- Parse route not run by this lane (forbidden by the work order); artifact verifies via checklist A5/A6 accepted-pending-route, controller-owned.
-- Source helper functions are inlined as comments + single statements; the locked surface renders none of these operands
-(named FUNCTIONs, bounded loops and CONSTs spell -- probes
-ABA-20-function-ok.abas, ABA-13-foreach-ok.abas, ABA-16-const-bytes.abas -- but
-not over the inexpressible legs, ABA-13/ABA-16/ABA-20) and none were invented.
-
-Lane uncertainties for the reviewer: Parse route NOT run — the work order forbids running parsers/builds; the controller owns verification. Locked-surface forms (TARGET/USES/DIM/SELECT CASE/Ctx projections) are accepted-pending-route per checklist A5/A6; every form is fixture/authority-sanctioned (self-checked by token census this session). USES ListingDatumV1 has no resolvable schema product at base — same parity status as the fixture's own VestingDatumV1 (CU-021 C15 grep); schema provisioning is controller-owned. Posture judgment call for the reviewer: the Unlist leg is expressed faithfully but lacks the source's single-contract-UTxO guard (inexpressible), so the net relation is neither weaker nor stronger overall; a reviewer preferring reject-all (ABA-22) would tighten it further. Net relation is stated in the artifact header comments.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-105-opshin-example-marketplace.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-105-opshin-example-marketplace.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-function-ok.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20).
 
 ## cabol
 

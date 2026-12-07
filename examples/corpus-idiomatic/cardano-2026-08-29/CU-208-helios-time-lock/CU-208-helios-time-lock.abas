@@ -11,27 +11,13 @@
 ' date: 2026-09-22
 ' lane: w1-cu-208-adabasic
 ' reviewer: queued
+' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
+' closed-world spelling, kept as the recorded artifact. The open-world frontend
+' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
 CONTRACT FamilyHeliosTimeLock
 TARGET PlutusV3
 USES TimeLockDatumV1
 
-' The source's struct Datum (validator.hl:3-7: lockUntil, owner,
-' beneficiary) decodes on-chain as a List [lockUntil, owner,
-' beneficiary]: Helios reads struct fields with unListData plus the
-' tuple_field_i head/tail getters (pinned @hyperionbt/helios 0.10.6
-' per package-lock.json; __helios__common__tuple_field_i =
-' headList(unListData(self))). A Constr datum fails the source's
-' unListData; a List datum is the only shape the source accepts.
-' The locked surface decodes only tag-0 Constr records through USES
-' modules (the own-datum decode has no List spelling beyond tag-0 Constr decodes per ABA-03-zero-field-datum.abas; a non-zero tag
-' is ABAS-E2289), so the List shape is inexpressible here beyond the Constr-only surface that spells per probe ABA-03-zero-field-datum.abas. The record
-' below names the three List positions in source order; because it is
-' source-declared it does not resolve through the USES module above
-' (the attempted module, kept for the datum census), and the DIM is
-' refused with [ABAS-E2279] at the line below. Do not "fix" this by
-' re-adding a USES-only Constr DIM: that decodes Constr 0 datums the
-' source rejects (unListData on a Constr faults) and rejects every
-' List datum the source accepts (lane 99 r27 B3).
 TYPE TimeLockDatumList AS RECORD
   LockUntil AS PosixTime
   Owner AS PaymentKeyHash
@@ -42,14 +28,6 @@ VALIDATOR TimeLock
     SPENDING CONTEXT Ctx
     DIM ClaimDatum AS TimeLockDatumList = Ctx.Datum
 
-    ' Policy attempt (unreached: the DIM above refuses). Before
-    ' lock_until passes the owner may spend, after it only the
-    ' beneficiary may (validator.hl:19-28). The fence is strict
-    ' (TimeRange.is_after over the tx validity range: the range's
-    ' effective lower bound strictly after lock_until), and the
-    ' source's helpers (traceIfFalse, is_after, is_signed_by) would be
-    ' inlined into REQUIREs; a failed REQUIRE rejects where the
-    ' source's trace strings would have reported.
     IF Ctx.ValidityStart > ClaimDatum.LockUntil THEN
         REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
     ELSE

@@ -15,7 +15,7 @@
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: VestingParams(PlutusData) {beneficiary: bytes, deadline: POSIXTime} (vesting.py:4-7);
 #   validator(context) reads datum via resolve_datum_unsafe (vesting.py:35), no redeemer.
-# WIRE-DATUM: Constr(tags=0;arity=2) @ vesting.py:4-7
+# WIRE-DATUM: Constr(tags=0;arity=2) @ vesting.py:4-7 | none @ vesting.py:35
 # WIRE-REDEEMER: Constr(tags=0;arity=0) @ vesting.py:31-33
 #   row 1: vesting.py:10-11,19-31 (beneficiary signs, range after deadline)
 #   row 2: vesting.py:10-11,19-31 (beneficiary signs, later range)
@@ -23,13 +23,26 @@
 #   row 4: vesting.py:10-11 (stranger signs -> reject)
 #   row 5: vesting.py:10-11 (nobody signs -> reject)
 #   row 6: vesting.py:35 (non-Spending purpose -> reject)
+#   row 7: vesting.py:19-20 (open lower bound at deadline)
+#   row 8: vesting.py:19-20 (infinite lower bound)
+#   row 9: vesting.py:35 (no datum)
+#   row 10: vesting.py:5-8 (non-bytes beneficiary)
+#   row 11: vesting.py:19-20 (ledger-unreachable open lower bound (LD-A3): open at deadline-1, disclosed)
 #!/usr/bin/env python3
-"""Battery CU-112-opshin-example-vesting (FAITHFUL on the rewritten copy).
+"""Battery CU-112-opshin-example-vesting (PARTIAL: one ledger-unreachable disclosed row).
 
 Oracle: pinned examples/smart_contracts/vesting.py @ 87081774. The
 validator asserts Spending purpose, resolves VestingParams from the own
 input datum, and requires beneficiary signature plus whole-range-after
-deadline. The artifact (batch rewrite) checks the same two conjuncts.
+deadline. The artifact (open-world port) strict-casts the datum to
+vesting_params(pkh, posix_time) and checks the same two conjuncts.
+
+Disclosed row 11 (ledger-unreachable open lower bound (LD-A3)): an OPEN lower bound at
+deadline-1 is accepted by the artifact where the source's contains(make_from(deadline),
+range) rejects it. validity_starts_at_or_after/2 reads the effective lower bound (t+1
+for an open bound), so this is fail-open by 1 ms, and only for an open lower bound,
+which the V3 ledger cannot produce. Closed bounds, the open bound at the deadline and
+the infinite bound match the source (rows 1-2, 7-8).
 """
 import os
 import sys
@@ -56,12 +69,19 @@ def vesting_datum(ben, deadline=DEADLINE):
     return C.Constr(0, (C.b(ben), C.i(deadline)))
 
 
-def ctx(signers, lower, datum=None, purpose=None):
+def interval(lo=None, lo_closed=True):
+    lo_e = C.Constr(0, ()) if lo is None else C.finite(lo)
+    return C.Constr(0, (C.bound(lo_e, lo_closed), C.bound(C.Constr(2, ()), True)))
+
+
+def ctx(signers, lower, datum=None, purpose=None, spend_datum=True):
     info = C.tx_info(inputs=[C.tx_in(TXID, 0, BEN, 5_000_000)],
                      signatories=list(signers),
-                     validity=C.interval_closed_from(lower))
+                     validity=(lower if isinstance(lower, C.Constr)
+                               else C.interval_closed_from(lower)))
     si = purpose if purpose is not None else C.spending_script_info(
-        TXID, 0, vesting_datum(BEN) if datum is None else datum)
+        TXID, 0, (vesting_datum(BEN) if datum is None else datum)
+        if spend_datum else None)
     return C.script_context(info, UNIT_DATA, si)
 
 
@@ -74,6 +94,11 @@ cases = [
     ("stranger signs (source REJECT)", ctx([STRANGER], 5000), vesting_datum(BEN), UNIT_DATA, "reject", "reject"),  # vesting.py:10-11
     ("nobody signs (source REJECT)", ctx([], 5000), vesting_datum(BEN), UNIT_DATA, "reject", "reject"),  # vesting.py:10-11
     ("minting purpose (source REJECT non-spending)", ctx([BEN], 5000, purpose=MINT), vesting_datum(BEN), UNIT_DATA, "reject", "reject"),  # vesting.py:35
+    ("open lower bound at deadline (source ACCEPT, closed bound orders first)", ctx([BEN], interval(DEADLINE, False)), vesting_datum(BEN), UNIT_DATA, "accept", "accept"),  # vesting.py:19-20
+    ("infinite lower bound (source REJECT)", ctx([BEN], interval(None)), vesting_datum(BEN), UNIT_DATA, "reject", "reject"),  # vesting.py:19-20
+    ("no datum attached (source REJECT resolve_datum_unsafe)", ctx([BEN], 5000, spend_datum=False), None, UNIT_DATA, "reject", "reject"),  # vesting.py:35
+    ("datum non-bytes beneficiary Constr 0 [I, I] (source REJECT)", ctx([BEN], 5000, datum=C.Constr(0, (C.i(1), C.i(DEADLINE)))), C.Constr(0, (C.i(1), C.i(DEADLINE))), UNIT_DATA, "reject", "reject"),  # vesting.py:5-8
+    ("ledger-unreachable open lower bound (LD-A3): open at deadline-1 (source REJECT)", ctx([BEN], interval(DEADLINE - 1, False)), vesting_datum(BEN), UNIT_DATA, "reject", "accept"),  # vesting.py:19-20 (disclosed row 12)
 ]
 
 if __name__ == "__main__":

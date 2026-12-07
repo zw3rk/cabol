@@ -1,0 +1,11 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Refusing probe: unknown type 'Rational'
+CONTRACT RatProbe
+TARGET Cardano.PlutusV3
+TYPE Price CONSTR 0
+  Ratio AS Rational
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Price = Ctx.Datum
+  ACCEPT
+END VALIDATOR
+END CONTRACT

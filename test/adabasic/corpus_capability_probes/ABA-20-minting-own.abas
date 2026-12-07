@@ -1,0 +1,14 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A MINTING validator folding Ctx.Mint with FOR EACH over MintEntry fields compiles.
+CONTRACT MintOwn
+TARGET Cardano.PlutusV3
+VALIDATOR V MINTING CONTEXT Ctx
+  DIM Count AS Integer = 0
+  FOR EACH M IN Ctx.Mint
+    IF M.Quantity = 1 THEN
+      Count = Count + 1
+    END IF
+  NEXT M
+  REQUIRE Count = 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

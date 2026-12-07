@@ -1,14 +1,388 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-008-cardano-foundation-template-bet-scalus.log
 unit: CU-008-cardano-foundation-template-bet-scalus  corpus-row: CC-0008
 oracle: {"blob_sha": "e232030ace987bb120fd88348528ecd0044d5f5f", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the guard-free path", "path": "bet/fullstack/scalus/BettingValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 138, column 5-line 138, column 30: unknown function `PayoutPaysWinnerBetAmount`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 138, column 5-line 138, column 30: unknown function `PayoutPaysWinnerBetAmount`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: PARTIAL
+compile default exit=0
+  diag: 1540 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 2525 backend warnings [BE-UPLC-STRUCT-W]
+row join-valid  expect=accept artifact=accept
+  why: player2 joins: input and output hold the bet token, same address, doubled lovelace, datum rewritten with player2; BettingValidator.scala:92-158
+  arg-sha: d8d8f1522dc7fcadbe896987af3b2e44d4b2a8650d6b75ebec52a1d3bb7134af
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-upper-exp-minus-1  expect=accept artifact=accept
+  why: upper bound expiration-1 is entirely before expiration; scala:155-158
+  arg-sha: d8d8f1522dc7fcadbe896987af3b2e44d4b2a8650d6b75ebec52a1d3bb7134af
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-upper-eq-exp  expect=reject artifact=reject
+  why: closed upper bound equal to expiration is not entirely before it; scala:155-158
+  arg-sha: 51e76af938683abca2d5a1e7ec2a356dd25bf49daa4a3ce77895a85d09fa7cc4
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-upper-after-exp  expect=reject artifact=reject
+  why: upper bound after expiration; scala:155-158
+  arg-sha: cdccfe085bb0e9de48ae44f87078e3683417723d35f6d58edeedcd9da210bdb6
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-joiner-unsigned  expect=reject artifact=reject
+  why: joining player did not sign; scala:127-130
+  arg-sha: 3db4060ae3fdf922dbcfc1a754a274cbe0b4c9ef1a61d12ee6be31bc1b1bf47a
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-already-joined  expect=reject artifact=reject
+  why: current player2 is not empty; scala:109-112
+  arg-sha: 7629bd4d5515e30a953018dc923e58ae00236c233aa365bdd65e065ecf00d9a9
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-self-bet  expect=reject artifact=reject
+  why: joining player is player1; scala:139-142
+  arg-sha: 065c670522a8ce8c56fe0fdce86c5699c324e86d880383d4ca9606c3bfe3aff0
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-joiner-is-oracle  expect=reject artifact=reject
+  why: joining player is the oracle; scala:143-146
+  arg-sha: b4f22095aa14a17960d776ef8c9788334efb95f9d2cfd6c5edd08cb384c0a821
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-not-doubled  expect=reject artifact=reject
+  why: output lovelace is not exactly twice the input; scala:147-150
+  arg-sha: 0a1800fc82d679cd6aa57247c09274cbb930c1ff95f02968ffb89ac67dd8994f
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-more-than-doubled  expect=reject artifact=reject
+  why: output lovelace more than twice the input (exact equality required); scala:147-150
+  arg-sha: 918210d79667c9f1952f9f07ba47f654fc47e175946caa604a00a92b34af4ff8
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-oracle-changed  expect=reject artifact=reject
+  why: oracle changed in the new datum; scala:131-134
+  arg-sha: 8de0406c236149de4f941649d5a5c5aab90aa30129c1332a7aa1674884e4a74d
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-player1-changed  expect=reject artifact=reject
+  why: player1 changed in the new datum; scala:135-138
+  arg-sha: 44acff31e201db01ce2dbee39b91debdb75b649f6801d1aab08b7ae2adcba67f
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-expiration-changed  expect=reject artifact=reject
+  why: expiration changed in the new datum; scala:151-154
+  arg-sha: 698b5bc7bd6093c22f0ba0405a4ad1c454d614a260523d40d26a380a05638d47
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-input-no-token  expect=reject artifact=reject
+  why: spent input holds no token of the own policy; scala:113-116
+  arg-sha: 675ff4208fe416c904fb271aeb7fc5dbccf58d40cfb6b7b3baacfb2b1e10875c
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-input-foreign-token  expect=reject artifact=reject
+  why: spent input holds only a foreign-policy token; scala:113-116
+  arg-sha: 90366a1c1f80c20b2bda64257eea1935ae4f31473fce62d25bd371e6f83c6e8e
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-output-no-token  expect=reject artifact=reject
+  why: output does not carry the bet token (V002); scala:117-121
+  arg-sha: 05c16309983975a0ae1c2fe3b1134c84e3c18537d5a9cf39ee21c55fd302dd08
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-output-address-differs-stake  expect=reject artifact=reject
+  why: output address carries a stake credential the input lacks (V016); scala:122-126
+  arg-sha: 86368482a663c216dfb356b4663f44446675ff26e0608a57db722e74b54d0058
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-input-and-output-with-stake  expect=accept artifact=accept
+  why: input and output share the same stake-bearing address: exact address equality holds; scala:122-126
+  arg-sha: 695beaeb9f3b8ef35654ac3333858ddabe51e685eaef2e4b98c2a398af1665b3
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-two-own-outputs  expect=reject artifact=reject
+  why: two outputs to the own script: not a single continuing output; scala:97-108
+  arg-sha: 1774feb73b4ef0cee1b189087b763c3aba22233ce17e14e2783eabd2d9fcfaac
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-extra-own-output-with-stake  expect=reject artifact=reject
+  why: findOwnScriptOutputs counts every output of the script credential, stake credential included; two outputs fail; scala:97-108
+  arg-sha: 6fbc06b7533c0086d5c0bf47e271a597c214a50912ca9d2672e97bc1a0b61cdf
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-no-own-output  expect=reject artifact=reject
+  why: no output to the own script; scala:97-108
+  arg-sha: 2f771ae52de17e6d1ada73da33a55b2a0f1209bcbb3b4af38df90d38df064482
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-continuing-datum-hash  expect=reject artifact=reject
+  why: continuing output has a datum hash, not an inline datum; scala:100-104
+  arg-sha: e80bc90983eef193e1febfcc9193bb84a554318b3fd2c86a548611ed1c995ea7
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-continuing-no-datum  expect=reject artifact=reject
+  why: continuing output has no datum; scala:100-104
+  arg-sha: 4c5215881e8ac44db97cca8260bca600408333fb79f3f7c7f97bedc5c037c49e
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-input-datum-not-inline  expect=reject artifact=reject
+  why: spent input carries a datum hash: initial bet datum must be inline; scala:77-89
+  arg-sha: 3ef661c4451a12775171eb188c408f2529fbe434cd66b76ec5af6f327b9e1885
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-token-other-name  expect=accept artifact=reject
+  why: any token of the own policy is the bet token (policyIds.contains); scala:113-121
+  arg-sha: 1e3a134ee4c2ecbff0761cfaa84d0be788a90f102b79afc1d48921481d956145
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-second-own-input  expect=accept artifact=reject
+  why: only the spent input counts: a second input at the script is ignored; scala:77-89
+  arg-sha: 1673fd98d7617e6238ec70ba7431033a9e66582f3868513f99affc6fe6243406
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row join-scriptinfo-datum-nothing  expect=accept artifact=reject
+  why: the ScriptInfo datum is unused (the datum is read from the spent output's inline datum); scala:71-89
+  arg-sha: 7b1b8218ce42bb2f18c53e92abaec825244788a165452506d6050f81c572c92c
+  default=reject o1=reject OK
+  encode: this row uses no ScriptInfo datum (Nothing) beside the spent output's inline Config; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-winner-player1  expect=accept artifact=accept
+  why: oracle signs strictly after expiration, player2 joined, payout output at idx 0 to the winner's key address with the bet amount, bet token burned; scala:160-199
+  arg-sha: ce9c8fbc0f1d4322453234d8d06ffc92778c3872ef1a1194a6c88d826bb32af4
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-winner-player2  expect=accept artifact=accept
+  why: winner player2; scala:168-171
+  arg-sha: 1db3c196f1ad41d68a88ececec311df854b980b8fb18f65aceb72c98d0c669b7
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-payout-at-idx-1  expect=accept artifact=accept
+  why: payout at idx 1 behind a change output; scala:162-166
+  arg-sha: 3ed87e0b115e70e6bbf110aa59abe36e3b314baebc60194b576b9ab844be1eda
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-idx-points-at-change  expect=reject artifact=reject
+  why: idx 0 points at the change output, not the payout (V005 double-satisfaction guard); scala:166-179
+  arg-sha: 55434a27edfc0072df9b30d665292933d635b206517e29347704aa489387663e
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-idx-negative  expect=reject artifact=reject
+  why: negative payout index; scala:162-165
+  arg-sha: afcb06acebe77e9c340a1f8585395e50521f3c2ec996bff1e50ced4acd943fd0
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-idx-out-of-range  expect=reject artifact=reject
+  why: payout index beyond the outputs list; scala:166
+  arg-sha: 24bf99babb134ee8769bcc9b561e30b402efbd71f5811b6a6e4f21068c7fe403
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-payout-equals-bet  expect=accept artifact=accept
+  why: payout equal to the spent lovelace passes (>=); scala:181-184
+  arg-sha: 0e472a3f7208358b5181c5b82c69785a5ddf65c1c7b2190a10d1ea5bc2ca9f45
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-payout-below-bet  expect=reject artifact=reject
+  why: payout below the spent lovelace; scala:181-184
+  arg-sha: 0c8bc842e1ada9bbd57e862421503dc270e5fc74920ff2271f3e13c4823f9c30
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-payout-with-inline-datum  expect=accept artifact=accept
+  why: the payout output's datum is not checked in this source; scala:167
+  arg-sha: 35bf8400261a3a5c37a99aa7484c420cc43042c24221200135e8c0fb7dae7124
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-payout-datum-hash  expect=accept artifact=accept
+  why: the payout output's datum is not checked in this source; scala:167
+  arg-sha: 0ca36f239e3af50f4c07e0f62ae75db954370529ca355846f028699cca722190
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-payout-with-stake  expect=reject artifact=reject
+  why: payout address carries a stake credential: not Address.fromPubKeyHash(winner); scala:176-179
+  arg-sha: c6cd6b809ae3b99a8b130ec71c98820660190a855064e3599529271c0581947b
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-payout-wrong-key  expect=reject artifact=reject
+  why: payout to a key other than the winner; scala:176-179
+  arg-sha: 95e7d0d7c1d2e252f30456fc40670d8581c1d6b336043d47f236de3722d5623a
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-payout-to-script  expect=reject artifact=reject
+  why: payout to a script address; scala:176-179
+  arg-sha: 4c5ccd3debc9fe3235d961925f4b6b5712cb2f5d859950e633142498a244ddbd
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-winner-stranger  expect=reject artifact=reject
+  why: winner is neither player1 nor player2; scala:168-171
+  arg-sha: c47141530b107eb99b6e965519c9715da3414bc85cb75f7e88735169236bce22
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-unjoined  expect=reject artifact=reject
+  why: player2 is empty; scala:172-175
+  arg-sha: f59a8f249545f64419f2c3dfbff439180f6d7bb2e052efee0d3eecbbc437d2a4
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-oracle-unsigned  expect=reject artifact=reject
+  why: oracle did not sign; scala:185-188
+  arg-sha: 5443e4964e6bb2ef1d064e4ca3a23674fb8834e3bc1d86932c6335444c346f69
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-oracle-among-signers  expect=accept artifact=accept
+  why: oracle among three signatories; scala:185-188
+  arg-sha: e3b86ffd05000da29a53f2cc4373081a42be31096650b4959b73db361440ce9a
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-lower-eq-exp  expect=reject artifact=reject
+  why: closed lower bound equal to expiration is not entirely after it; scala:189-192
+  arg-sha: 32da2aa74eccd399cc978c91ff102cbbed38a6f7b27df77d46e79bcb72960e4a
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-lower-before-exp  expect=reject artifact=reject
+  why: lower bound before expiration; scala:189-192
+  arg-sha: e0383ce7ffa3f41e0a8b939e0aaedf00c8d2eeca08d88eee1a764906e19ecd87
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-no-burn  expect=reject artifact=reject
+  why: bet token not burned; scala:193-199
+  arg-sha: faa84a1de256e0f91e80ddf44c4b2b538e80cb1783124a5d9e27a0f4c6f424fd
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-mint-instead-of-burn  expect=reject artifact=reject
+  why: bet token minted +1 instead of burned; scala:193-199
+  arg-sha: 82d1f70e7743214b5a831f4d236bb866b1a305ee577b8bcb1076cc46efce5655
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-burn-two  expect=reject artifact=reject
+  why: quantity -2 is not exactly -1; scala:193-199
+  arg-sha: 9f28428629823b2b9b66e17500ae82e00512fd2215a5420e64bd35c2f6502f7b
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-burn-foreign-policy  expect=reject artifact=reject
+  why: a foreign-policy burn does not count; scala:193-199
+  arg-sha: 935b174368a1c59b08906b45b0cf9fa92dbd94dd1861576507728248a633d14d
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-burn-plus-foreign-mint  expect=accept artifact=accept
+  why: other policies in the mint are ignored; scala:194-199
+  arg-sha: bd935c550921098eb4bf856b92bce739dfa47657dc079b4e8d398cf05aececda
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-token-other-name  expect=accept artifact=reject
+  why: the bet token is the single token of the own policy in the spent value, whatever its name; scala:244-248
+  arg-sha: 893a111a1a37ee40a6657009785c1a3315169a0fd6821e7dcf0efa7f224d9cc1
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-two-token-types  expect=reject artifact=accept
+  why: the spent value holds two token types under the own policy: betTokenName fails; scala:244-248
+  arg-sha: fe99964a4ad344476edcbde0739dfe47f622e1365dc8ef0ba1d396ab325bbdbe
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row settle-two-qualifying-outputs  expect=accept artifact=reject
+  why: idx 0 names one of two outputs that both qualify; scala:162-166
+  arg-sha: 58bf42ad8a1ec25c64753fdc79c7afe72be6407cbfa63afcaf1cd3bd1622e78a
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-unjoined-refund-player1  expect=accept artifact=accept
+  why: no opponent: player1 refunded the whole pot after expiration, one bet input, token burned; scala:201-231
+  arg-sha: 55577f25d8b7ba3e78931cd33a6e352698fecf12303e78ed5d9596e0bd5129a7
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-unjoined-underpaid  expect=reject artifact=reject
+  why: player1 refunded less than the pot; scala:226-231
+  arg-sha: 99c1c390ead7b44c27e0991ab6db513ef36379ac55641426833a75151bbc5e66
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-unjoined-split-outputs  expect=accept artifact=accept
+  why: refund summed over several outputs to player1's key address; scala:251-255
+  arg-sha: 623932c414b115b6de4475a7aaf9797f80be563d6742652722c3615eface045a
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-unjoined-refund-with-stake  expect=reject artifact=reject
+  why: an output with a stake credential is not the key address and is not counted; scala:251-255
+  arg-sha: a9259b80571964926e633c6dabe2bf94cbdbafd0ae691b0730f90f48011f6367
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-joined-both-refunded  expect=accept artifact=accept
+  why: joined bet: each player refunded half of the doubled pot; scala:232-242
+  arg-sha: 0cee78011e81525379e8e169ae3ec910f34ac9a5dd65a270563f2e01c704aee8
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-joined-signed-by-player2  expect=accept artifact=accept
+  why: player2 may initiate the reclaim; scala:208-211
+  arg-sha: 870304e8bba1562272c931d2d8d1a2483d1e5ae99cb7cf4f87a7bda1972493c2
+  default=accept o1=accept OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-joined-player1-underpaid  expect=reject artifact=reject
+  why: player1 refunded less than their stake; scala:235-238
+  arg-sha: 5c66c22d3e670c6592f77c799213f45e6286902d34c2ba0fc27efb67e3d0a5ae
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-joined-player2-underpaid  expect=reject artifact=reject
+  why: player2 refunded less than their stake; scala:239-242
+  arg-sha: 4a391dc08c12d606cc261d40b00f7ca8f623c073a66044ad65e43fbe99f10a90
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-oracle-only-signs  expect=reject artifact=reject
+  why: reclaim must be signed by player1 or player2; scala:208-211
+  arg-sha: 5307891a67293e033e438ac62bba5656a868e8d634e9ac8054c1f9ec7af7835d
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-lower-eq-exp  expect=reject artifact=reject
+  why: closed lower bound equal to expiration: bet not yet expired; scala:203-206
+  arg-sha: 6e1e7632aa278c9dd5470f7a23ef1f5193044f48c910917304c16df1df5dc2f1
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-no-burn  expect=reject artifact=reject
+  why: bet token not burned on timeout; scala:219-225
+  arg-sha: 9a8d728c78fd3d907ece826ac257550def980a70f08f2b676f95ff9ccb2c499a
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row timeout-two-own-inputs  expect=reject artifact=reject
+  why: reclaim must spend exactly one bet input; scala:215-218
+  arg-sha: 5206c72a1c9dd2aeae8ed7bd74876be580dd99ea924290026d6b108240db4f8d
+  default=reject o1=reject OK
+  encode: this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row redeemer-bare-int  expect=reject artifact=reject
+  why: bare Int redeemer is no Action; scala:38-56
+  arg-sha: 2fc5286b5ae72d103ce5d7b02218dfe151681dbd0e1ee5ffb13b2ea07239b81b
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses redeemer I 0; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row redeemer-tag-3  expect=reject artifact=reject
+  why: redeemer Constr 3 [] is no Action constructor; scala:38-56
+  arg-sha: 559217b573bf24561d9de289cdaa37198c08d48a394d85f6070e0bc0127439b0
+  default=reject o1=reject OK
+  encode: this row uses redeemer Constr 3 []; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row datum-bare-int  expect=reject artifact=reject
+  why: bare Int inline datum is not a Config; scala:77-89
+  arg-sha: 6db02f56e69a7a3cb475a20e7a2bd24aafc5d72aac09a17cd88a613d84915347
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses inline datum I 5; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row datum-tag-1  expect=reject artifact=reject
+  why: tag-1 inline datum Constr 1 [B,B,B,I] is no Config (tag 0); scala:77-89
+  arg-sha: ef4212876f8464a12d9c6aaf88f01160e43b9e50776bf015a31ac60f78d64bf7
+  default=reject o1=reject OK
+  encode: this row uses inline datum Constr 1 [B B B I]; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row mint-create-valid  expect=accept artifact=reject
+  why: CREATE: +1 token, one script output with inline Config, player1 signs, player2 empty, oracle differs, entirely before expiration; scala:266-305
+  arg-sha: 805e2f81aa78675d2bea7a47926f37f9ff11df25dbc384f5c91925b06cdfd492
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row mint-burn  expect=accept artifact=reject
+  why: burning the bet token (-1) is allowed without further checks; scala:272-278
+  arg-sha: e39b1097baefc2d689c3f25c9465c88740c7c2e96769de5c85b2b6343eeaf6eb
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row mint-create-unsigned  expect=reject artifact=reject
+  why: CREATE without the player1 signature; scala:290-293
+  arg-sha: 59bce2b8da1b3530831668d21676e8d5f0fbc9bde7a49bb9e01632cc6df748a7
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row mint-create-opponent-set  expect=reject artifact=reject
+  why: CREATE with player2 set; scala:294-297
+  arg-sha: fb74811279136e96b8705ed53e792c5758787d8e1d5973ea4adf9c12bbad5ba3
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+row mint-create-oracle-is-player1  expect=reject artifact=reject
+  why: CREATE with oracle equal to player1; scala:298-301
+  arg-sha: 5ba37f27e4a3d2e65b08bb3c0707306e34c08ad8510211e1f596660c38c4f849
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)
+rows_tested=75 accepts_matched=22 rejects_matched=53
 
 RESULT: CLAIM-VERIFIED

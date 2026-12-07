@@ -4,12 +4,9 @@
 #   fetched blob sha: 6129882ec5e15810ca2c10dfd35ac1d93610aa5f (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none (no parameters; parties ride the spent datum).
-# SOURCE COPY: batch copy rewrite-CU-106-opshin-example-micropayments/CU-106-....clog
-# (byte-identical to the repo artifact) plus authored payment_channel_datum_v1.clog
-# carrying payment_channel/5 (integer, payment_key_hash, integer,
-# payment_key_hash, integer) per PaymentChannel (micropayments.py:14-21,
-# CONSTR_ID 0, field order). The repo copy refuses compile (CLOG-E3102);
-# the batch copy compiles default and -O1. No policy line altered.
+# SOURCE COPY: repo artifact (v0.2.0 open-world: TearDown leg expressed over
+# user `:- data` types payment_channel/5 and channel_action; the Micropayments
+# fold is not expressed and always rejects).
 # WIRE SHAPE (verified row-by-row against the fetched original micropayments.py):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: PaymentChannel(balance_alice, pubkeyhash_alice, balance_bob, pubkeyhash_bob, nonce) (micropayments.py:14-21, CONSTR_ID 0)
@@ -23,22 +20,28 @@
 #   row 4: micropayments.py:91-106 (TearDown, floor outputs missing: source REJECTS, artifact REJECTS single-output-cover guard)
 #   row 5: micropayments.py:110-173 (Micropayments leg fail-closed, degenerate batch: both REJECT; valid-signature batches unbuildable without ed25519: disclosed in docstring)
 #   row 6: micropayments.py:73 (non-spending purpose: both REJECT)
+#   row 7: micropayments.py:94-100 (TearDown, alice paid by two outputs summing to the balance: both ACCEPT)
+#   row 8: micropayments.py:101-103 (TearDown, alice short by one lovelace: both REJECT)
+#   row 9: micropayments.py:104-106 (TearDown, bob short by one lovelace: both REJECT)
+#   row 10: micropayments.py:97-100 (shared key hash, balance_bob 0: source ACCEPT, artifact REJECT: disclosed)
+#   row 11: micropayments.py:97-106 (shared key hash, balance_bob positive: both REJECT)
 #!/usr/bin/env python3
 """Battery CU-106-opshin-example-micropayments (PARTIAL).
 
 Oracle: pinned original examples/smart_contracts/micropayments.py @ 8708177
 (fetched 907fc4ea... bytes). TearDown accepts iff either party signed and
-every party's outputs cover its datum balance (:85-107). The Micropayments
-fold (nonce replay, ed25519 over amount+nonce, balances, continuation
-outputs, :110-173) is fail-closed.
-
-Rows 1-2 are honored accepts (the spent input carries the channel inline,
-as the source's own_utxo read demands; single outputs cover each balance).
-Row 4 (missing floors) rejects on both sides via the single-output-cover
-guard. The guard is strictly stronger than the source sum (split payouts
-are the disclosed under-accept direction). The Micropayments acceptance
-gap is documented, not row-proven: no ed25519 signer exists in the harness.
-Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
+the lovelace paid to each party's key by all outputs covers its datum balance
+(:85-107); the artifact sums every output exactly (rows 1-2, 7 are honoured
+accepts; split payouts count). Micropayments (nonce replay, ed25519 over
+amount+nonce, balances, continuation outputs, :110-173) is NOT expressed: the
+redeemer payment list has no datum type and ed25519 and string concatenation
+are absent, so the leg always rejects (fail-closed; no valid-signature batch
+row is built, as no ed25519 signer exists in the harness).
+Disclosed row:
+  row 10: both parties share one key hash and balance_bob is 0. The source
+    credits all pay-outs to alice by if/elif (:97-100) and accepts; the
+    artifact rejects the shared-key corner outright (fail-closed).
+11 rows, dflt/-O1 agree.
 """
 import os
 import sys
@@ -94,6 +97,11 @@ cases = [
     ("teardown floors missing (source REJECT; artifact REJECT)", ctx([ALICE], FULL_INPUTS, [], TEARDOWN), DAT, TEARDOWN, "reject", "reject"),  # micropayments.py:91-106
     ("micropayments degenerate (source REJECT; artifact REJECT)", ctx([ALICE], FULL_INPUTS, FULL_OUTPUTS, MICRO), DAT, MICRO, "reject", "reject"),  # micropayments.py:110-173
     ("non-spending purpose (source REJECT)", ctx([ALICE], FULL_INPUTS, FULL_OUTPUTS, TEARDOWN, purpose=MINT), DAT, TEARDOWN, "reject", "reject"),  # micropayments.py:73
+    ("teardown alice paid by two outputs summing to balance (source ACCEPT)", ctx([ALICE], FULL_INPUTS, [C.tx_out(ALICE, BAL_A - 1_000_000), C.tx_out(ALICE, 1_000_000), C.tx_out(BOB, BAL_B)], TEARDOWN), DAT, TEARDOWN, "accept", "accept"),  # micropayments.py:94-100
+    ("teardown alice short by one lovelace (source REJECT)", ctx([ALICE], FULL_INPUTS, [C.tx_out(ALICE, BAL_A - 1), C.tx_out(BOB, BAL_B)], TEARDOWN), DAT, TEARDOWN, "reject", "reject"),  # micropayments.py:101-103
+    ("teardown bob short by one lovelace (source REJECT)", ctx([ALICE], FULL_INPUTS, [C.tx_out(ALICE, BAL_A), C.tx_out(BOB, BAL_B - 1)], TEARDOWN), DAT, TEARDOWN, "reject", "reject"),  # micropayments.py:104-106
+    ("shared key hash, balance_bob 0 (source ACCEPT; artifact rejects the corner)", ctx([ALICE], [inline_input(ALICE, channel(b=ALICE, bal_b=0))], [C.tx_out(ALICE, BAL_A)], TEARDOWN, datum_obj=channel(b=ALICE, bal_b=0)), channel(b=ALICE, bal_b=0), TEARDOWN, "accept", "reject"),  # micropayments.py:97-100
+    ("shared key hash, balance_bob positive (source REJECT)", ctx([ALICE], [inline_input(ALICE, channel(b=ALICE))], [C.tx_out(ALICE, BAL_A + BAL_B)], TEARDOWN, datum_obj=channel(b=ALICE)), channel(b=ALICE), TEARDOWN, "reject", "reject"),  # micropayments.py:97-106
 ]
 
 if __name__ == "__main__":

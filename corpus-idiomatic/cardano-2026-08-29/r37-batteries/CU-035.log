@@ -1,0 +1,56 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-035.json
+unit: CU-035-cardano-foundation-template-token-transf  corpus-row: CC-0035
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "token-transfer/onchain/aiken/validators/token-transfer.ak", "fetched_blob_sha256": "b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02", "note": "w3a PARTIAL rewrite: token_transfer(receiver, policy, assetName) parameters as typed script parameters (token-transfer.ak:20-24); the datum and redeemer are unread like the source; verdicts read from the pinned token-transfer.ak (SOURCE.md sha256 verified)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateTokenTransfer
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-035.params.json
+params sha256: cb6c3800bcf02f80f4d0bc9b8f38d9381b21179e292adaa928f13e0a59fe9bb9
+params body: {"params": [{"data": "581c52525252525252525252525252525252525252525252525252525252", "name": "ReceiverKey"}, {"data": "581c50505050505050505050505050505050505050505050505050505050", "name": "PolicyHash"}, {"data": "43544b4e", "name": "TokenName"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x360 (post-opt x20, pre-opt x340); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 143 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-asset-present-receiver-signed          expect=accept default=accept o1=accept OK
+  why: source accepts: the spent value carries the policy and the token name (token-transfer.ak:34-36,66), no output leaves with foreign assets (token-transfer.ak:42-62,64) and the receiver signed (token-transfer.ak:67)
+row acc-relock-same-address                    expect=accept default=accept o1=accept OK
+  why: source accepts: an output back at the input address is never counted as leaving (token-transfer.ak:58), here carrying the asset plus a foreign token
+row acc-dust-no-policy-unsigned                expect=accept default=accept o1=accept OK
+  why: source accepts: the None arm is True (token-transfer.ak:73); the spent value holds no expected policy, no signature, an output with a foreign token
+row acc-dust-ada-only-unsigned                 expect=accept default=accept o1=accept OK
+  why: source accepts: the None arm is True (token-transfer.ak:73); an ada-only UTxO holds no expected policy
+row rej-asset-present-unsigned                 expect=reject default=reject o1=reject OK
+  why: source rejects: key_signed(extra_signatories, receiver) fails (token-transfer.ak:67)
+row rej-asset-present-wrong-signer             expect=reject default=reject o1=reject OK
+  why: source rejects: a signature by a key other than the receiver (token-transfer.ak:67)
+row rej-foreign-policy-leaves                  expect=reject default=reject o1=reject OK
+  why: source rejects: an output at another address carries a policy other than the expected one, has_unexpected_policies (token-transfer.ak:47-51)
+row rej-foreign-name-leaves                    expect=reject default=reject o1=reject OK
+  why: source rejects: an output at another address carries a different asset name under the expected policy, has_unexpected_names (token-transfer.ak:52-57)
+row rej-mixed-output-leaks                     expect=reject default=reject o1=reject OK
+  why: source rejects: one output carries the expected token and an unexpected name together (token-transfer.ak:52-57,59)
+row rej-leak-in-second-output                  expect=reject default=reject o1=reject OK
+  why: source rejects: list.any over outputs finds the leaking second output (token-transfer.ak:43-62)
+row rej-leak-to-staked-variant-of-input-address expect=reject default=reject o1=reject OK
+  why: source rejects: the same script hash with a staking part is a different address (token-transfer.ak:58), so the foreign token leaves
+row rej-name-absent-from-policy                expect=reject default=reject o1=reject OK
+  why: source rejects: the policy is present but dict.has_key(expected_tokens, assetName) fails (token-transfer.ak:66)
+row rej-unsigned-with-other-redeemer           expect=reject default=reject o1=reject OK
+  why: source rejects: the asset-bearing UTxO needs the receiver signature whatever the redeemer carries (token-transfer.ak:67)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: every non-spend purpose fails (token-transfer.ak:77-79)
+row FAILCLOSED-second-script-input-asset-unsigned expect=reject default=reject o1=reject OK
+  why: source accepts: the None arm is True (token-transfer.ak:73); the spent UTxO (ref index 0) holds no expected policy; a second UTxO of the same script in the transaction is irrelevant to this invocation. The artifact cannot name the spent input (no TxOutRef decomposition), so it checks every own-script input and rejects because the second one carries the asset unsigned (fail-closed, disclosed)
+rows_tested=15 accepts_matched=4 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED PARTIAL

@@ -12,61 +12,194 @@
    lane: w3-cu-0035-pascard
    reviewer: queued
 
-   Single-asset receiver gate (Cardano Foundation token-transfer template,
-   Aiken, spend purpose) under the locked PasCard surface, route-register
-   shell 2 of PAS-17 (params-before-purpose; CU-019 shape). The source
-   validator (token-transfer.ak:15-24) is parameterised on (receiver,
-   policy, assetName) — each script instance escrows one specific token
-   for one receiver. This surface has no validator-parameter
-   form, and moving the receiver into the output datum would hand
-   receiver selection to whoever locks the token instead of the address
-   instantiation, changing the escrow trust model, so per PAS-21(3) the
-   receiver is the typed 56-zero instantiation placeholder below, not a
-   value taken from the source; the policy and assetName parameters have
-   no carrier on this surface (no PolicyId or ByteArray const forms) and
-   are dropped.
 
-   Expressed: the receiver-signature leg key_signed(extra_signatories,
-   receiver) (token-transfer.ak:67) as Context.Tx.SignedBy(receiver).
-   Dropped as capability gaps: the asset-presence conditionality over
-   found_policy Some/None (token-transfer.ak:34-36) — no Option matching
-   and no if/else (PAS-15(5)) with the None arm (token-transfer.ak:73);
-   the
-   dict.has_key(expected_tokens, assetName) check on the spent value
-   (token-transfer.ak:66); and the anti-batching scan that no output
-   departing the script address may carry a foreign policy or an
-   unexpected asset name under the expected policy
-   (token-transfer.ak:42-62) — no value inspection (PAS-15(12)) and no
-   output iteration (PAS-15(6)). The receiver signature is therefore
-   demanded unconditionally. Net acceptance relation (PAS-19): neither
-   weaker nor stronger than the source — weaker on the asset-present
-   leg, which this artifact no longer constrains beyond the signature,
-   and stronger on the dust escape hatch, which the source opens to
-   anyone (token-transfer.ak:73) and which this artifact keeps
-   receiver-gated (fail-closed there, not silent). The source datum
-   (_datum_opt) and redeemer (_redeemer) are both unused in the source,
-   so this artifact declares no datum record and dispatches no redeemer
-   arm; the Aiken else(_) { fail } branch (token-transfer.ak:77-79) is
-   the purpose pinning of this artifact; the four Aiken test blocks are
-   test scaffolding, not on-chain policy, and are not translated.
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-035-cardano-foundation-template-token-transf
-    (pinned pluc, default and -O1).
+   Wave 3A re-expression (lane w3a, 2026-12-07): the locked-surface form
+   refused with [PASC-EP-E005] (RECORDED-GAP, r27: no typed receiver
+   parameter, no value inspection). The Wave 2 compositional surface
+   expresses the Aiken spend handler directly:
+
+   - The three validator parameters (receiver, policy, assetName,
+     token-transfer.ak:20-24) are typed script parameters valued per
+     instance from a deployment sidecar (--params); the datum and
+     redeemer are unread by the spend handler (token-transfer.ak:25-30).
+   - Every UTxO at the own script hash is checked (token-transfer.ak:32):
+     if its value holds the policy (token-transfer.ak:34-36) then the
+     asset name must be present under it (token-transfer.ak:66), the
+     receiver must have signed (token-transfer.ak:67) and no output at a
+     different full address may carry a policy other than the expected one
+     or a name other than assetName under it (token-transfer.ak:42-62);
+     otherwise the None arm is True
+     (token-transfer.ak:73). The
+     value maps are walked entry by entry (a Data map entry is a two-item
+     list) and addresses compare structurally as Data. Accepting rows
+     acc-asset-present-receiver-signed, acc-relock-same-address,
+     acc-dust-no-policy-unsigned; the leak and signature rejects are rows
+     rej-foreign-policy-leaves, rej-foreign-name-leaves,
+     rej-leak-to-staked-variant-of-input-address and
+     rej-asset-present-unsigned.
+   - Disclosed PARTIAL difference (value-proven, r37-batteries
+     CU-035.json, fail-closed): the surface cannot decompose the spent
+     TxOutRef, so the artifact checks the rule for every own-script input
+     of the transaction rather than for the spent one only; a transaction
+     that also spends a second UTxO of the same script which the source
+     would reject rejects the otherwise-accepted invocation (row
+     FAILCLOSED-second-script-input-asset-unsigned). No fail-open row.
+   - else(_) { fail } (token-transfer.ak:77-79): other purposes reject at
+     the SpendingScript cast (row rej-minting-purpose).
 *)
 program CardanoFoundationTemplateTokenTransfer;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; receiver: VerificationKeyHash; policy: PolicyId; assetName: ByteArray;
+
+type
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
+  end;
+  TTokens = map of Bytes to Integer;
+  TOutRec = record [constr 0]
+    Address : Data;
+    Value   : map of Bytes to Data;
+    Datum   : Data;
+    RefScr  : Data;
+  end;
+
+{ A map entry is Data [key, value]; read one side by position. }
+function PairKey(const E: Data): Bytes;
+var
+  Items : list of Data;
+  X     : Data;
+  Idx   : Integer;
+  K     : Bytes;
+begin
+  Items := E as list of Data;
+  Idx := 0;
+  K := '';
+  for X in Items do
+  begin
+    if Idx = 0 then
+      K := X as Bytes;
+    Idx := Idx + 1
+  end;
+  PairKey := K
+end;
+
+function PairVal(const E: Data): Data;
+var
+  Items : list of Data;
+  X     : Data;
+  Idx   : Integer;
+  V     : Data;
+begin
+  Items := E as list of Data;
+  Idx := 0;
+  V := E;
+  for X in Items do
+  begin
+    if Idx = 1 then
+      V := X;
+    Idx := Idx + 1
+  end;
+  PairVal := V
+end;
+
+{ token-transfer.ak:52-57: a name under the expected policy that is not assetName. }
+function ForeignName(const Toks: TTokens; const Name: Bytes): Boolean;
+var
+  E   : Data;
+  Bad : Integer;
+begin
+  Bad := 0;
+  for E in Toks do
+    if PairKey(E) <> Name then
+      Bad := 1;
+  ForeignName := Bad = 1
+end;
+
+{ token-transfer.ak:46-57: non-lovelace policies other than the expected one,
+  or other names under it. }
+function ForeignAsset(const Val: map of Bytes to Data; const Policy: Bytes; const Name: Bytes): Boolean;
+var
+  E   : Data;
+  Bad : Integer;
+begin
+  Bad := 0;
+  for E in Val do
+    if PairKey(E) <> '' then
+    begin
+      if PairKey(E) <> Policy then
+        Bad := 1;
+      if PairKey(E) = Policy then
+        if ForeignName(PairVal(E) as TTokens, Name) then
+          Bad := 1
+    end;
+  ForeignAsset := Bad = 1
+end;
+
+function OutputLeaks(const O: Data; const Addr: Data; const Policy: Bytes; const Name: Bytes): Boolean;
+var
+  R : TOutRec;
+begin
+  R := O as TOutRec;
+  OutputLeaks := (R.Address <> Addr) and ForeignAsset(R.Value, Policy, Name)
+end;
+
+{ token-transfer.ak:40-69 for one own-script input: when the policy is in the
+  spent value the receiver must sign, the name must be present and no output at
+  another address may carry a foreign asset; otherwise (None, line 73) anything goes. }
+function InputBad(const Tx: TTxInfo; const In: Data; const Receiver: Bytes;
+                  const Policy: Bytes; const Name: Bytes): Boolean;
+var
+  R       : TOutRec;
+  O       : Data;
+  Found   : Integer;
+  HasName : Integer;
+  Bad     : Integer;
+begin
+  R := (In as TTxIn).Resolved as TOutRec;
+  Found := 0;
+  HasName := 0;
+  case Lookup(R.Value, Policy) of
+    Some(T):
+      begin
+        Found := 1;
+        case Lookup(T as TTokens, Name) of
+          Some(Q): HasName := 1;
+          None: HasName := 0
+        end
+      end;
+    None: Found := 0
+  end;
+  Bad := 0;
+  if Found = 1 then
+  begin
+    if HasName = 0 then
+      Bad := 1;
+    if not SignedBy(Tx, Receiver) then
+      Bad := 1;
+    for O in Tx.Outputs do
+      if OutputLeaks(O, R.Address, Policy, Name) then
+        Bad := 1
+  end;
+  InputBad := Bad = 1
+end;
+
+params Ctx: TScriptContext; ReceiverKey: PaymentKeyHash; PolicyHash: PolicyId; TokenName: AssetName;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Spend   : TSpendingScript;
+  OwnHash : TScriptHash;
+  In      : Data;
+  Bad     : Integer;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-
-  require(SignedBy(ctx.TxInfo, receiver));
+  Spend   := Ctx.ScriptInfo as TSpendingScript;
+  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+  Bad := 0;
+  for In in Ctx.TxInfo.Inputs do
+    if ((In as TTxIn).Resolved as TTxOut).ScriptHash = SomeScript(OwnHash) then
+      if InputBad(Ctx.TxInfo, In, ReceiverKey, PolicyHash, TokenName) then
+        Bad := Bad + 1;
+  require(Bad = 0);
   accept
 end.

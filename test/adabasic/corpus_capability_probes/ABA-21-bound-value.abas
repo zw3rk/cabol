@@ -1,0 +1,9 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Refusing probe: Validity is only an argument of the VALIDITY_* fences
+CONTRACT BoundProbe
+TARGET Cardano.PlutusV3
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM T AS PosixTime = Ctx.Validity
+  REQUIRE T > 0
+  ACCEPT
+END VALIDATOR
+END CONTRACT

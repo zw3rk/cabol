@@ -8,10 +8,11 @@
 # DEPLOYMENT: none parameterised. MintingParams are compile-time source
 # constants applied at Minting.hs:77-80 (mpTokenName "MYIELD" :59,
 # mpOwnerPkh a3f48e41... :79, mpDeadline 1661612400000 :80). The artifact
-# bakes all three (owner/1 fact, "4d5949454c44" name literal, 1661612399999
-# fence); no sidecar.
-# SOURCE COPY: repo artifact (r31: minting head narrowing, only-token guard,
-# burn/mint sign split, `after mpDeadline` fence as To <= D-1).
+# carries all three as literals (pkh, asset_name, validity_ends_before D);
+# no sidecar.
+# SOURCE COPY: repo artifact (w3a open-world port: tx_mint own-policy
+# singleton entry, burn/mint sign split, `after mpDeadline` fence as
+# validity_ends_before(D)).
 # WIRE SHAPE (verified row-by-row against the fetched original Minting.hs):
 # ENCODER (original type definitions fixing tag/arity/field order): validateMint params -> redeemer -> ctx (Minting.hs:84-85); MintingParams (Minting.hs:49-55)
 #   validateMint :: MintingParams -> BuiltinData -> BuiltinData -> ()

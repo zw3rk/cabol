@@ -8,10 +8,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPlutusAppsVesting | target: PlutusV3 | validators: 1 | validator 1: Retrieve (purpose: SPENDING, body items: 5)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-154-plutus-apps-use-case-vesting.abas:18:1: error: [ABAS-E2109]
 
 ## cabol
 

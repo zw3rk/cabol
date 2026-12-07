@@ -1,8 +1,8 @@
 {
  "unit": "CU-166-plinth-plutarch-comparison-certifying-vo",
  "corpus_row": "CC-0166",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.pascard",
- "artifact_sha256": "08712790c291914206150439d344f4082e75c960970d178f8c27e0474c03172a",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-166.head.pascard",
+ "artifact_sha256": "bea5bac4e033ad43292fa499a49a13fd2a9fb0a265a587d8fd605748f77ca8b2",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",

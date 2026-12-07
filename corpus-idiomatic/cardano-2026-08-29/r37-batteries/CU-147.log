@@ -1,0 +1,54 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-147.json
+unit: CU-147-plutus-apps-use-case-prism  corpus-row: CC-0147
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs", "fetched_blob_sha256": "56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523", "note": "w3a PARTIAL rewrite: UserCredential pieces (authority, credSym, credName) as typed script parameters; verdicts read from the pinned StateMachine.hs transition (SOURCE.md sha256 verified); the constraint semantics of mustMintValue/mustBeSignedBy are those of plutus-apps' constraint resolver (not in the pinned file), taken as exact valueOf equality and signatory membership"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCasePrism
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-147.params.json
+params sha256: c186059402ae590d28a3f0ce275657f63a8c166eb624b62601685a48a419886c
+params body: {"params": [{"data": "581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "Authority"}, {"data": "581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "name": "CredSym"}, {"data": "48637265646e616d65", "name": "CredName"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x59 (post-opt x3, pre-opt x56); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 21 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-revoke-signed-burn                     expect=accept default=accept o1=accept OK
+  why: source accepts: (Active, RevokeCredential) -> mustBeSignedBy authority <> mustMintValue (inv ucToken); the successor state Revoked is final, so no continuing output is required (StateMachine.hs:71-76,84-85)
+row acc-revoke-signed-by-several               expect=accept default=accept o1=accept OK
+  why: source accepts: mustBeSignedBy authority only needs the authority among the signatories (StateMachine.hs:73)
+row rej-revoke-no-burn                         expect=reject default=reject o1=reject OK
+  why: source rejects: mustMintValue (inv ucToken) unmet, nothing is minted (StateMachine.hs:74)
+row rej-revoke-burn-2                          expect=reject default=reject o1=reject OK
+  why: source rejects: the mint quantity -2 is not the required -1 of the inverted token (StateMachine.hs:74)
+row rej-revoke-mint-plus-1                     expect=reject default=reject o1=reject OK
+  why: source rejects: minting +1 instead of burning (StateMachine.hs:74)
+row rej-revoke-wrong-token-name                expect=reject default=reject o1=reject OK
+  why: source rejects: burning another token name does not satisfy mustMintValue (inv ucToken) (StateMachine.hs:74)
+row rej-revoke-wrong-policy                    expect=reject default=reject o1=reject OK
+  why: source rejects: burning the token name under another policy does not satisfy mustMintValue (inv ucToken) (StateMachine.hs:74)
+row rej-revoke-wrong-signer                    expect=reject default=reject o1=reject OK
+  why: source rejects: the holder is not the credential authority, mustBeSignedBy (unCredentialAuthority ...) fails (StateMachine.hs:73)
+row rej-revoke-unsigned                        expect=reject default=reject o1=reject OK
+  why: source rejects: no signature, mustBeSignedBy authority fails (StateMachine.hs:73)
+row rej-revoke-from-revoked                    expect=reject default=reject o1=reject OK
+  why: source rejects: the case over (state, input) has arms only for Active, a Revoked state yields Nothing (StateMachine.hs:65-77)
+row rej-unknown-redeemer                       expect=reject default=reject o1=reject OK
+  why: source rejects: IDAction has two constructors (StateMachine.hs:42-46); constructor 2 does not decode
+row rej-datum-absent                           expect=reject default=reject o1=reject OK
+  why: source rejects: the spent state is read from the datum (StateMachine.hs:64), an absent datum does not decode
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: source rejects: a spending validator only (StateMachine.hs:87-94); a minting-purpose context
+row FAILCLOSED-present-holder-signed-continued expect=reject default=reject o1=reject OK
+  why: source accepts: (Active, PresentCredential) -> mustBeSignedBy ucAddress, state Active kept with a continuing output (StateMachine.hs:66-69); the arm is not rendered and rejects
+rows_tested=14 accepts_matched=2 rejects_matched=11
+
+RESULT: CLAIM-VERIFIED PARTIAL

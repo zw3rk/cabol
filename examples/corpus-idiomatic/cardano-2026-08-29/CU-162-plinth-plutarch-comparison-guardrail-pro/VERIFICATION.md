@@ -26,11 +26,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyConstitutionGuardrail | target: PlutusV3 | validators: 1 | validator 1: Guardrail (purpose: SPENDING, body items: 1)
-- controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the purpose value onto one line (A1 12-consecutive-keys rule)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-162-plinth-plutarch-comparison-guardrail-pro.abas:21:5: error: [ABAS-E2107]
 
 ## karda
 

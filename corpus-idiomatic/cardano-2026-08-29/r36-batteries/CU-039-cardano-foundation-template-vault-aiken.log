@@ -3,9 +3,9 @@ unit: CU-039-cardano-foundation-template-vault-aiken  corpus-row: CC-0039
 oracle: {"blob_sha": "f6196f0754dd960649ca0aa02e22da7ac3192cd3", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "vault/onchain/aiken/validators/vault.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba", "source_lines": {"vault.ak": 104}}
 claim: PARTIAL
 compile default exit=0
-  diag: 65 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 35 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 292 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 59 backend warnings [BE-UPLC-STRUCT-W]
 row accept-finalize-late-owner  expect=accept artifact=accept
   why: key_signed + valid_after lock+wait (vault.ak:76-78)
   arg-sha: 5d74268e8b8c138856c8c97dc9018d577b58a25e70aa0922917366c3a0128184

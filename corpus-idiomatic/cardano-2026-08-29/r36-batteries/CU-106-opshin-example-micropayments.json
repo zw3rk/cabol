@@ -1,18 +1,877 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0106",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "6129882ec5e15810ca2c10dfd35ac1d93610aa5f",
-  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
-  "note": "spend Micropayments/TearDown (micropayments.py:85-176); TearDown lets either party close once each party's outputs pay at least its datum balance (karda header); TearDown redeemer is Constr 1 no fields (CU-106 cabol :38); datum in source order (karda header); converted form refuses instead of shipping the reject-all channel",
-  "path": "examples/smart_contracts/micropayments.py",
-  "repo": "OpShin/opshin",
-  "sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3"
- },
- "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function `ChannelTearDownPayouts.",
- "rows": [],
- "unit": "CU-106-opshin-example-micropayments"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0106",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "6129882ec5e15810ca2c10dfd35ac1d93610aa5f",
+    "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
+    "path": "examples/smart_contracts/micropayments.py",
+    "repo": "OpShin/opshin",
+    "sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3"
+  },
+  "purpose": "spending",
+  "reason": "Wave 3a open-world route: TearDown decided on the PaymentChannel datum; Micropayments arm fails closed (list fold, Ed25519 over a decimal string and value enumeration not statable)",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-alice-signs",
+      "why": "Alice signs; both parties are paid at least their datum balances; py:85-107"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-bob-signs",
+      "why": "Bob signs (either party may tear down); py:86-88"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-both-sign",
+      "why": "both parties sign; py:86-88"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-extra-signers",
+      "why": "a signatory list holding Alice among strangers; py:86-88"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-overpaid",
+      "why": "both parties paid above their balances; py:100-107"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-alice-two-outputs-summed",
+      "why": "Alice's two outputs are summed; py:94-99"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 5000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 5000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-bob-zero-balance",
+      "why": "Bob's balance is 0 and no output pays him: 0 >= 0; py:104-107"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-payees-with-stake",
+      "why": "the payee test reads the payment credential hash only; a stake part is ignored (py note in the source); py:94-99"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-script-credential-pays-alice",
+      "why": "credential_hash counts a script credential whose hash equals Alice's; py:94-99"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-extra-output-to-stranger",
+      "why": "other outputs are not restricted; py:94-107"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-same-key-zero-bob",
+      "why": "both datum keys equal: every payment is credited to Alice (elif), Bob's balance is 0; py:94-107"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 1, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "teardown-same-key-bob-balance",
+      "why": "both datum keys equal: Bob is credited nothing (elif), so a positive Bob balance fails; py:94-107"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "teardown-stranger-signs",
+      "why": "neither Alice nor Bob signed; py:86-88"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "teardown-no-signatures",
+      "why": "no signatories; py:86-88"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2999999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "teardown-alice-underpaid",
+      "why": "Alice receives 2999999 < balance_alice 3000000; py:100-102"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "teardown-bob-underpaid",
+      "why": "Bob receives 1999999 < balance_bob 2000000; py:103-105"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "teardown-no-outputs",
+      "why": "no outputs; py:94-107"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "teardown-paid-to-wrong-keys",
+      "why": "outputs pay strangers, not the parties; py:94-107"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-two-own-inputs",
+      "why": "a second input at the channel script: the source finds its input by out ref; py:75-76"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #9898989898989898989898989898989898989898989898989898989898989898], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [(B #9898989898989898989898989898989898989898989898989898989898989898, Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0])], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-datum-by-hash",
+      "why": "the spent input carries a datum hash resolved through the transaction datums map (resolve_datum_unsafe); py:77"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "teardown-scriptinfo-without-datum",
+      "why": "the source ignores the ScriptInfo datum and reads the input's inline datum; py:76-77"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "teardown-input-no-datum",
+      "why": "the spent input carries no datum: resolve_datum_unsafe fails; py:77"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List []], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "mp-empty-list",
+      "why": "no payments: balances and nonce unchanged, continuation holds the same value with an equal inline datum; py:108-175"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "mp-alice-pays",
+      "why": "Alice pays 1000000 at nonce 1 with a valid signature over \"10000001\"; py:113-132"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3500000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 1500000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 1 [I 500000, I 1, B #c73d6dac22ee43b3b14c0e20cbcbff130c2e87da41523f665eeb37c40f37543db44e7c6a4813c095cea612b3ac262029cd7a77f9577e81e20a3376d2543fee07]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "mp-bob-pays",
+      "why": "Bob pays 500000 at nonce 1 with a valid signature; py:132-139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2250000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2750000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 2]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c], Constr 1 [I 250000, I 2, B #3c061eddcb3ec80aebcb68dd9a5b01cf176f7deffa143819eb38d07bea2abf590908c2ec9111c8ad8c4e0540494cc71e2340c1cfcbda5d49e70fdc4cee069b01]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "mp-two-payments",
+      "why": "Alice then Bob, nonces 1 and 2, both signed; the state squashes to the final balances; py:111-139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [I 2000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "accept",
+      "name": "mp-value-grows",
+      "why": "the continuation holds more lovelace than the input: amount <= cont amount; py:153-157"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-bad-signature",
+      "why": "the signature does not verify: Invalid signature of Alice; py:122-130"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #42bcecd0c85330a092c195114029cdbce8fc383a91cae9a8dca4e717d43ba4598cde91a2a1827398c11ab17ce1c7bf8f1f0330f1d729e53e8c776063634cac04]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-alice-payment-signed-by-bob",
+      "why": "an Alice payment signed with Bob's key; py:122-130"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #027f6682bd632b1499f242bad0245aa89c793166e0be4436207a66205c736fe9ac450f1df15d052523f12f8f25558ecabffafbb04bc134e3466ad6ada3f75c09]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-signature-for-other-amount",
+      "why": "the signature covers a different amount; py:122-130"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 3]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 3]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 3, B #24e62b191ad4dedc46a248ec08955584ca981ca4f633460077f8d8957b42cd4cd3fc14ce2c69caaf3b672090fc12b5a5b25459ad98a53cd49fe2b7f033f94f05]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 3]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-replayed-nonce",
+      "why": "payment nonce 3 is not above the datum nonce 3: replay; py:114-117"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2250000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2750000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c], Constr 1 [I 250000, I 1, B #d5a12a5aa93b465c7007ae8de560f1eeef8dbd880a883f1c826a58a90a49b978c71a2850efba3d940ca9463e7502fcde4fa99d63e6cd1134a91745fccb28f708]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-nonce-not-increasing-in-list",
+      "why": "second payment reuses nonce 1; py:114-117"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 0, I 1, B #7ff8c29b2cff7d42c9f2ce180ec2ffb96d04928a082d9c753c9668ebf592974260c5bc980095556474cd56939fa96576460357f3aff7bc86a60bdefb9d4ec901]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-zero-amount",
+      "why": "amount 0 is not positive; py:118-120"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000005, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 1999995, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I -5, I 1, B #1356eb62124fae97fdf6a311b51a9a94d7dcdeeff2342c27d8fe836264136917db6b031af587a6c518af939bf49ac71853885830769c9668bd7fd4e0508e2d05]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-negative-amount",
+      "why": "negative amount; py:118-120"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000001, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-datum-balance-mismatch",
+      "why": "continuation datum balances differ from the squashed state; py:168-175"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-datum-nonce-not-updated",
+      "why": "continuation datum keeps the old nonce; py:168-175"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [I 2000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-value-decreased",
+      "why": "the continuation holds less lovelace than the input: Value of token decreased; py:153-157"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-no-continuation",
+      "why": "no output at the channel address: the [0] lookup fails; py:149-152"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-continuation-hash-datum",
+      "why": "continuation carries a datum hash: Must inline attached datum; py:158-162"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 2000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 3000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [List [Constr 0 [I 1000000, I 1, B #c154d56e17d0ead8d29b54691fd296da731368fa00c71d2eee9ae17b7d02bd3c9b3b3e25bd77df3cd6824590ae9341e50ddfe59c6517a9d8f9303da936bd2f0c]]], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c, I 2000000, B #8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "mp-continuation-stake-differs",
+      "why": "the only output carries a stake part the input lacks: no output at the input address; py:149-152"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0, I 9]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0, I 9]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses datum {'tag': 0, 'fields': ['I', 'B', 'I', 'B', 'I', 'I']}; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "datum-extra-field",
+      "non_wire": "extra-field; micropayments.py:14-22",
+      "why": "check_integrity(datum) rejects an additional field (opshin integrity.py:8-18); py:77-78"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 1 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 1
+      },
+      "encoder": "this row uses datum {'tag': 1, 'fields': ['I', 'B', 'I', 'B', 'I']}; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "datum-tag-1",
+      "non_wire": "tag-variant; micropayments.py:14-22",
+      "why": "check_integrity(datum) rejects a constructor id other than 0; py:77-78"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses datum {'tag': 0, 'fields': ['I', 'B', 'I', 'B']}; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "datum-fewer-fields",
+      "non_wire": "fewer-field; micropayments.py:14-22",
+      "why": "check_integrity(datum) rejects a missing field; py:77-78"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer Constr 1 [I]; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "redeemer-teardown-extra-field",
+      "why": "check_integrity(redeemer) rejects an additional field on TearDown; py:65-69"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [I 5], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [I 5]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [],
+        "tag": "I"
+      },
+      "encoder": "this row uses datum I 5; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "datum-bare-int",
+      "non_wire": "bare-instead-of-constr; micropayments.py:14-22",
+      "why": "a bare Int inline datum is no PaymentChannel: check_integrity fails; py:77-78"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer Constr 2 []; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "redeemer-tag-2",
+      "why": "redeemer Constr 2 [] is neither Micropayments nor TearDown; py:65-69,176"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer I 1; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "redeemer-bare-int",
+      "why": "bare Int redeemer is no ChannelAction; py:65-69"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [I 3000000, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 2000000, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (spending-only validator); PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)",
+      "expect": "reject",
+      "name": "minting-purpose",
+      "purpose": "minting",
+      "why": "the validator asserts the Spending purpose; a minting ScriptInfo is rejected; py:70-72"
+    }
+  ],
+  "unit": "CU-106-opshin-example-micropayments",
+  "wire": {
+    "cite": "micropayments.py:14-22",
+    "shapes": [
+      {
+        "fields": [
+          "I",
+          "B",
+          "I",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      }
+    ]
+  }
 }

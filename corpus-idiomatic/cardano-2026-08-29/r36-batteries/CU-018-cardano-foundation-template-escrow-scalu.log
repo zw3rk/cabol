@@ -1,14 +1,227 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-018-cardano-foundation-template-escrow-scalu.log
 unit: CU-018-cardano-foundation-template-escrow-scalu  corpus-row: CC-0018
 oracle: {"blob_sha": "36f669c97c4c5874f12a1bd4f38af21a3b7b0ff1", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-018-cardano-foundation-template-escrow-scalu.prefail.karda", "path": "escrow/fullstack/scalus/EscrowValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 107, column 5-line 107, column 32: unknown function `EscrowPaysSellerFullBalance`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 107, column 5-line 107, column 32: unknown function `EscrowPaysSellerFullBalance`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: FAITHFUL
+compile default exit=0
+  diag: 325 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 549 backend warnings [BE-UPLC-STRUCT-W]
+row DEPOSIT/ok  expect=accept artifact=accept
+  why: buyer-signed deposit: one contract output with esc+init and the datum preserved, one buyer change output; accepts; EscrowValidator.scala:69-110
+  arg-sha: 8570b73c9b5ec2826ceb89cdbe17245d966ca0fdab07e8ef3541e141afdd5d22
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/ok-buyer-funding-input  expect=accept artifact=accept
+  why: the buyer's own funding input is not at the contract credential and does not change the balance; accepts; EscrowValidator.scala:56-57,90-93
+  arg-sha: ece21d33a4951cf0fab146c1aaceec756ea0970508448a9283e3adb1c71d1b4e
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/ok-both-sign  expect=accept artifact=accept
+  why: extra seller signature does not matter; the buyer signed; accepts; EscrowValidator.scala:76-79
+  arg-sha: f7e45cf4cb9eaeaf0f22109eea424598b1e1905054fbb7decc928283f6457e5b
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/ok-init-equals-escrow  expect=accept artifact=accept
+  why: initializationAmount == escrowAmount still deposits exactly (test 'works when initializationAmount equals escrowAmount'); accepts; EscrowValidator.scala:90-100
+  arg-sha: b7b9921c5c3d981f44c352bad90041451d929d171cba6165d6b545a39779c6cf
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/seller-signs-only  expect=reject artifact=reject
+  why: only the seller signed: 'Buyer must sign deposit transaction'; rejects; EscrowValidator.scala:76-79
+  arg-sha: 77a90c3ad4dfa8e4008e7806756e727eda83b507a88d4b672b2fadd1b5b2a733
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/no-signers  expect=reject artifact=reject
+  why: no signature at all rejects; EscrowValidator.scala:76-79
+  arg-sha: a3954fa4559b9be2af9a4cf578d3e750a7b26f31049b4e58b5c8d5da2eb43cf6
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/already-funded  expect=reject artifact=reject
+  why: balance already esc+init (not the initialization amount): no idempotent re-deposit; rejects; EscrowValidator.scala:90-93
+  arg-sha: 73bd473a1b50fcf3157029531ea74242787aa1b30d882821cf0b6ae53a4e58dd
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/extra-contract-input  expect=reject artifact=reject
+  why: a second input at the contract credential raises the balance above init; rejects; EscrowValidator.scala:56-57,90-93
+  arg-sha: 86a96e2787ff4642fe51d997cfa70fd8dcd00ec7f1e1637793ba5e0288e32e58
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/two-contract-outputs  expect=reject artifact=reject
+  why: two contract outputs: 'Expected exactly one contract output'; rejects; EscrowValidator.scala:85
+  arg-sha: 7bddd4b8eb912c0ddfe2e2dd105aba77e8bb87ed67e4b1882c508324f32769c7
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/no-contract-output  expect=reject artifact=reject
+  why: no contract output rejects; EscrowValidator.scala:85
+  arg-sha: 2e33ff00410a0d6bdefdf771e11e6ac9c88e125207ea6881f9e86d6615b52f20
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/no-buyer-output  expect=reject artifact=reject
+  why: no buyer output: 'Expected exactly one buyer output'; rejects; EscrowValidator.scala:88
+  arg-sha: 01e975d573bfaa16a5b2d3f6e168afeaa1f414427aa479b9c3f00ee7d92ebeef
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/two-buyer-outputs  expect=reject artifact=reject
+  why: two buyer outputs rejects (exactly one); EscrowValidator.scala:88
+  arg-sha: 5222b3939706cf7a52185fef26ebe7e10b6eda5e01a3817c6c97d25b8df5f8fc
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/amount-one-short  expect=reject artifact=reject
+  why: contract output one lovelace under esc+init rejects (exact ===); EscrowValidator.scala:95-100
+  arg-sha: 0fb31f77433fae8978dcb0d8bd89887ac5beb735a7553711045d2d3cc959bcb4
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/amount-one-over  expect=reject artifact=reject
+  why: contract output one lovelace over esc+init rejects (exact ===, no >=); EscrowValidator.scala:95-100
+  arg-sha: c4c9d6fc0f10b2dff14c2d343aaa585ee2fa951c2d254a86d3a9f11b74dc2149
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/datum-changed  expect=reject artifact=reject
+  why: an inline datum other than the received Data: 'EscrowDatum must be preserved'; rejects; EscrowValidator.scala:102-107
+  arg-sha: 83779879e2de071acd48383bc9e384d76a161b71a512dcc401e722dbe007d149
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/datum-hash  expect=reject artifact=reject
+  why: a datum-hash contract output: 'Expected inline datum'; rejects; EscrowValidator.scala:108
+  arg-sha: f2093ba7d0735848addeb9e3ee2d02c33c3435756a6c1e6d15acabde41c26cfd
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/no-datum  expect=reject artifact=reject
+  why: a contract output without a datum rejects; EscrowValidator.scala:108
+  arg-sha: b6a6513c4cb9a4215b483ca5b8e4683ae722245920f2e30349ef99bb7900512a
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/script-credential-as-buyer  expect=reject artifact=reject
+  why: an output at a SCRIPT credential carrying the buyer's bytes is no buyer output (PubKeyCredential equality); rejects; EscrowValidator.scala:81-82,88
+  arg-sha: 308b872fdb270d8c5ebee1172f853ca67da05f39b17262e99c291f153a7d781c
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DEPOSIT/ok-contract-output-with-stake  expect=accept artifact=accept
+  why: the contract output is found by credential, so a stake part on the output address still counts (unlike a full-address match); accepts; EscrowValidator.scala:83-86
+  arg-sha: 54a79290c64c7e932b6c8b278ab8f1e0512e5f58d77ea988f7f9cf3800ac4292
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleDeposit (buyer signs; one contract and one buyer output; balance == init; contract output == esc+init with the datum preserved), EscrowValidator.scala:69-110; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/ok  expect=accept artifact=accept
+  why: buyer releases: balance esc+init, seller receives esc+init, buyer output present; accepts; EscrowValidator.scala:112-148
+  arg-sha: df903d189e04d11945479420a7fc80701e70256555d4fde3b0e500790720669a
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/ok-seller-split-outputs  expect=accept artifact=accept
+  why: the seller outputs are summed (getAdaFromOutputs over all seller outputs); accepts; EscrowValidator.scala:142-147
+  arg-sha: 3a9a1ceb048ada6246868131ae1264049c07aa3f9feaab1fa6fa1a2346d1c6e8
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/ok-split-contract-inputs  expect=accept artifact=accept
+  why: balance sums every input at the contract credential: two script inputs totalling esc+init; accepts; EscrowValidator.scala:56-57,117-120
+  arg-sha: c4cd9ec1cde7dc5425da09499e1f9758a7879bfeac2bbc0ca78b356bdb9e2a11
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/ok-split-inputs-different-stake  expect=accept artifact=accept
+  why: own inputs are found by credential: one input with a stake part and one without both count; accepts; EscrowValidator.scala:56-57
+  arg-sha: 846d6d0be56a04ec43248fceb7dc7223e534dceed975e5749051aa89f0e94bb8
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/foreign-script-input-not-counted  expect=reject artifact=reject
+  why: an input at a different script credential is not part of the balance; rejects; EscrowValidator.scala:56-57,117-120
+  arg-sha: 3eb7b09193973a9d782b19ce00044dd3c610680ae9bf027776702190f4c3dd88
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/seller-signs  expect=reject artifact=reject
+  why: only the seller signed: 'Only buyer can release payment'; rejects; EscrowValidator.scala:137-140
+  arg-sha: 88fbf3988e663130b6f2fed80f59396a8ae15d3cfcea4176fe368d9ae6a49ed9
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/not-funded  expect=reject artifact=reject
+  why: balance equals the initialization amount only: 'Contract must be fully funded before payment'; rejects; EscrowValidator.scala:117-120
+  arg-sha: df9eabc825f2e877cf28b503790bf1d75ffaf0e2a8ebe568e2e3b0c8ff07b4f5
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/wrong-amount  expect=reject artifact=reject
+  why: seller receives one lovelace short of esc+init; rejects (exact ===); EscrowValidator.scala:142-147
+  arg-sha: f8d2d6ba85a71f04ce9602a883c57055be39f5fa6d0cc9895000d633c122f05e
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/seller-overpaid  expect=reject artifact=reject
+  why: seller receives one lovelace over esc+init; rejects (exact ===); EscrowValidator.scala:142-147
+  arg-sha: 9fbd89a5fb4402a1f392665754200c6f0309369d89bca342d1c777a3ed1eb821
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/no-seller-output  expect=reject artifact=reject
+  why: no seller output: 'Seller outputs must not be empty'; rejects; EscrowValidator.scala:127-130
+  arg-sha: 3ffabddce0991074a776f205b39e542164d0be8820d68e2bba602dfbb454cbb3
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/no-buyer-output  expect=reject artifact=reject
+  why: no buyer output: 'Buyer outputs must not be empty'; rejects; EscrowValidator.scala:132-135
+  arg-sha: a8b5693d462359539d710058974150199c479398893202205e739cc13ef82c14
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row PAY/seller-bytes-at-script-credential  expect=reject artifact=reject
+  why: an output at a SCRIPT credential with the seller's bytes is no seller output; rejects; EscrowValidator.scala:124-130
+  arg-sha: f3e1bcfb272537e1fafec931781253f08c5f99e571fc756576254b507caaa4b4
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handlePay (balance == esc+init; seller and buyer outputs present; buyer signs; seller receives esc+init), EscrowValidator.scala:112-148; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REFUND/ok  expect=accept artifact=accept
+  why: seller refunds: balance esc+init, buyer receives exactly escrowAmount, seller output present; accepts; EscrowValidator.scala:150-184
+  arg-sha: f7eb63707b3abdb4a9fc07f3052f13b9092dff4ab636cdf0d37793d31332f916
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleRefund (balance == esc+init; seller and buyer outputs present; seller signs; buyer receives escrowAmount), EscrowValidator.scala:150-184; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REFUND/ok-buyer-split-outputs  expect=accept artifact=accept
+  why: the buyer outputs are summed to exactly escrowAmount; accepts; EscrowValidator.scala:180-183
+  arg-sha: 3bc5de460945417da2bdac9788d24fa144081d4fdd429e86b93db70326cfcd8a
+  default=accept o1=accept OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleRefund (balance == esc+init; seller and buyer outputs present; seller signs; buyer receives escrowAmount), EscrowValidator.scala:150-184; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REFUND/buyer-signs  expect=reject artifact=reject
+  why: only the buyer signed: 'Only seller can issue refund'; rejects; EscrowValidator.scala:175-178
+  arg-sha: 5392d6119edd39c16fde1f3efbe431e750612db346791e8d3ceac26d2d9ce3e1
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleRefund (balance == esc+init; seller and buyer outputs present; seller signs; buyer receives escrowAmount), EscrowValidator.scala:150-184; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REFUND/not-funded  expect=reject artifact=reject
+  why: balance equals the initialization amount only: 'Contract must be fully funded before refund'; rejects; EscrowValidator.scala:155-158
+  arg-sha: dac66c7d77cdb21d317f1daed2a4445db58ffa9fe5792877662bd148072aec05
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleRefund (balance == esc+init; seller and buyer outputs present; seller signs; buyer receives escrowAmount), EscrowValidator.scala:150-184; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REFUND/buyer-overpaid  expect=reject artifact=reject
+  why: buyer receives one lovelace over escrowAmount; rejects (exact ===); EscrowValidator.scala:180-183
+  arg-sha: d84328f37ca2918ec1af12c408bf6779dbdc30e4cebc3e363cd465a1d558db2a
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleRefund (balance == esc+init; seller and buyer outputs present; seller signs; buyer receives escrowAmount), EscrowValidator.scala:150-184; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REFUND/buyer-short  expect=reject artifact=reject
+  why: buyer receives one lovelace under escrowAmount; rejects; EscrowValidator.scala:180-183
+  arg-sha: 81281a6098e174ef0812bd88d5eb463f570e0fd011d401938870f808ac9d6b04
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleRefund (balance == esc+init; seller and buyer outputs present; seller signs; buyer receives escrowAmount), EscrowValidator.scala:150-184; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REFUND/no-seller-output  expect=reject artifact=reject
+  why: no seller output rejects; EscrowValidator.scala:165-168
+  arg-sha: b6d739cbcda04e1c533cac3334abd8292a9c0c538bd7248431c519cf441ee781
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleRefund (balance == esc+init; seller and buyer outputs present; seller signs; buyer receives escrowAmount), EscrowValidator.scala:150-184; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REFUND/no-buyer-output  expect=reject artifact=reject
+  why: no buyer output rejects; EscrowValidator.scala:170-173
+  arg-sha: 2db66c459dd10c5733de336741e53827a6b97d514b7deb42de6dbbd2ff22542b
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); handleRefund (balance == esc+init; seller and buyer outputs present; seller signs; buyer receives escrowAmount), EscrowValidator.scala:150-184; def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row DATUM/spend-without-datum  expect=reject artifact=reject
+  why: ScriptInfo carries no datum: datum.getOrFail('Datum not found'); rejects; EscrowValidator.scala:51
+  arg-sha: 4a5bf6d295a3efb4ba38d33dde76fd9d2eaac65a585c244cb3ee2dbbbb65f8d8
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REDEEMER/Constr3  expect=reject artifact=reject
+  why: Constr 3 is no Action constructor: the derived FromData fails; rejects; EscrowValidator.scala:28-31,53
+  arg-sha: 27c59589e5c179434fe88fb249f5921e4fa0281825e65883cd5a1b061493e3fc
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31); def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row REDEEMER/I0  expect=reject artifact=reject
+  why: a bare integer redeemer is no Action; rejects; EscrowValidator.scala:28-31,53
+  arg-sha: 341c0c12b2d2f72a1d79ee9d7bd17264ba28eac5d049124e97c473522124b607
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31); def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+row OWNREF/not-an-input  expect=reject artifact=reject
+  why: the spending out-ref matches no input: findOwnInputOrFail fails; rejects; EscrowValidator.scala:54
+  arg-sha: e2e3b027c1005bfc093deb8b1c7041bc0148e4bc2efca46e55e9020f4a9658e4
+  default=reject o1=reject OK
+  encode: Config datum (seller, buyer, escrowAmount, initializationAmount), EscrowValidator.scala:14-20; def: case class Config( seller: PubKeyHash, buyer: PubKeyHash, escrowAmount: Lovelace, initializationAmount: Lovelace ) (EscrowValidator.scala:14-20); def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31); def: enum Action derives FromData, ToData: case Deposit case Pay case Refund (EscrowValidator.scala:28-31)
+rows_tested=43 accepts_matched=11 rejects_matched=32
 
 RESULT: CLAIM-VERIFIED

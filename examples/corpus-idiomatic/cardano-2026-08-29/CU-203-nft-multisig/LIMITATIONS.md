@@ -40,18 +40,9 @@ Lane uncertainties for the reviewer: 1) Parse gate (dune exec pascard -- parse) 
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 20 ("initialized DIM has no checked lowering for this shape").
-- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Mint projection the policy needs (DIM MultisigMint AS Integer = Ctx.Mint); the gap is legs NFT1-NFT5 (mint-value projection) per the line-1 header guard.
-- Purpose gap: source is a Helios `minting nft` policy; MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm, so the file is an all-REJECT spending-boundary record with header purpose: minting (this unit ships no artifact; see RECORDED GAP above).
-- NFT1 leg inexpressible on the SPENDING shell: no minted-value access there (MINTING CONTEXT + MINTS_OWN_* inspection spells only on the minting shell per ABA-20-minting-own.abas), no current-policy-hash projection, no asset-class/value construction or equality on the locked surface.
-- NFT2 leg inexpressible: no transaction-input access, no TxId/TxOutputId spelling or equality, no iteration (ABA-13); the one-shot UTxO binding is unverifiable here.
-- NFT3-5 signer legs (3-of-3 BUYER/SELLER/ADMIN) not rendered: fixed-ADMIN pinning withheld under open decision FAM-2 (scalar PaymentKeyHash CONSTs attest per ABA-20-keyhash-eq.abas) and no validator-parameter spelling for interpolated BUYER/SELLER beyond bounded scans (ABA-13-foreach-ok.abas); datum relocation declined because the source policy carries no datum and relocating fixed ADMIN would change the trust model (backend signer becomes mint-time configuration).
-- Off-chain remainder dropped per ABA-23 subject choice with disclosure: CIP-30 wallet selection, buyer-then-seller signing order, backend /api/getSignature admin signature, submission, 2000000-lovelace min-ADA output, 500000 max-fee and 1000000 change constants, collateral, CIP-721 label-721 metadata.
-- Source trace labels "NFT1: ".."NFT5: " dropped as diagnostics with no policy effect.
-- Source acceptance (record, not a claim): source accepts a mint only when all five legs hold. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
-- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 20; no artifact ships (see RECORDED GAP above).
-
-Lane uncertainties for the reviewer: Posture choice: I rendered REJECT-all with the owed policy in comments rather than partially rendering the BUYER/SELLER legs via datum relocation, following the pinned siblings CU-201 (same repo/commit), CU-108, and CU-144 (which rejected a partial signer spelling that changes nothing about acceptance); no acceptance is claimed either way (this unit ships no artifact), but a reviewer could prefer rung (a) partial rendering. ABA-23 cross-language consistency: no sibling CU-203 artifacts existed at write time (only my .abas; a .pascard appeared from a parallel lane, untouched), so the subject choice (embedded minting policy over the off-chain signing orchestration) must be reconciled across the unit. The ADMIN key hash appears inside an apostrophe comment as provenance description (CU-201 precedent), never as a language literal.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-203-nft-multisig.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-203-nft-multisig.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-infile-type.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-minting-own.abas (ABA-20).
 
 ## karda
 

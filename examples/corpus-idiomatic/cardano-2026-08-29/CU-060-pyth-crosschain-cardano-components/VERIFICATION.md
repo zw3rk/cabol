@@ -26,11 +26,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPythPrice | target: PlutusV3 | validators: 1 | validator 1: PriceFeed (purpose: SPENDING, body items: 1)
-- controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose header value onto one line; pins unchanged (verified from the fixed header)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-060-pyth-crosschain-cardano-components.abas:21:5: error: [ABAS-E2107]
 
 ## karda
 

@@ -6,19 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 82 ("initialized DIM has no checked lowering for this shape").
-- Diagnostic-vs-capability: the diagnostic refuses the Ctx.TxOutputs projection the policy needs (DIM VestingOutputs AS Integer = Ctx.TxOutputs); the gap is the claim amount/schedule/continuation legs per the line-1 header guard.
-- Source acceptance (record, not a claim): the source accepts a non-empty subset of transactions. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
-- Redeemer amount (claim(amount: int)) inaccessible — locked surface sanctions only bare SELECT CASE variant selection (ABA-20), so amount > 0 and amount <= vested - claimed are unrenderable.
-- vested(t) = total*(t-start)/(end-start) clamped: no sanctioned integer arithmetic (*, /) for this computation on the locked surface (Int arithmetic spells only in legacy SELECT bodies per probe ABA-20-let-arith.abas; CONTEXT arms admit only REQUIRE legs per ABA-20-let.abas, and no fixture or Phase 8 authority instance covers the schedule) — the computation is unrenderable.
-- Lower-bound semantics deviation: pebble's Finite destructuring rejects an open lower bound (index.pebble:49-52); LD-A3's Ctx.ValidityStart maps a finite open bound to t+1 ms and rejects only infinite/malformed bounds — recorded, moot now that the unit ships no artifact.
-- Own-input lookup and the exactly-one-script-input count by payment credential (double-satisfaction guard, index.pebble:64-73): no transaction input access (ABA-08-ctx-inputs.abas) or list counting (ABA-20-recursion.abas) on the locked surface — unrenderable.
-- Continuation re-lock (output at the script address, lovelaces >= remaining, inline-datum decode, five field equalities incl. claimed+amount, exactly-one-output, index.pebble:81-101): no output/value/inline-datum access beyond the attested threshold predicates that spell per probe ABA-20-value-predicate.abas — unrenderable.
-- The expressible signer leg (Beneficiary IN Ctx.Signers, ABA-15) is deliberately not rendered: a REQUIRE before an unconditional REJECT is dead code and would dress the all-REJECT record up as partial policy (CU-017 pattern).
-- USES VestingDatumV1 is a campaign stand-in module (no schema products resolve at base 2c2700dcc); the five-field stand-in shape is documented in the artifact's schema note, not enforced by any schema product.
-- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 82; no artifact ships (see RECORDED GAP above).
-
-Lane uncertainties for the reviewer: Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 82; no artifact ships. Integer arithmetic (* /) has no fixture/authority instance; I treat it as unsanctioned — moot here since the arm rejects regardless, and the redeemer amount would still be inaccessible even if arithmetic were sanctioned, so the disposition would not change. CASE label spelled Claim for the source's lowercase claim constructor per ABA-17 PascalCase; source case not preserved. Header date 2026-09-22 as the ask specifies, though authored 2026-09-23. Pebble's Boundary typing (whether open finite bounds surface as non-Finite) is inferred from the source's own comment at index.pebble:49-52, not from pebble's type definitions.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-211-pebble-linear-vesting.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-211-pebble-linear-vesting.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-helper.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20).
 
 ## cabol
 
@@ -63,6 +53,14 @@ Lane uncertainties for the reviewer: Posture follows the accepted CU-042 twin (l
 - Syntax route not run (ask prohibits parsers/compilers; controller verifies) — locked-form artifact verified per A6 accepted-pending-route, to be re-verified at the wave integration gate.
 
 Lane uncertainties for the reviewer: Fail-closed spelled as bare 0b result following the accepted CU-207/CU-017/CU-025/CU-040 precedents (reviewer may prefer a require-form 0b leg). The open-bound destructure semantics were taken from the source's own comment (index.pebble:49-51); pebble's boundary type encoding was not independently verified (read-only corpus access). The exact integer constrType field spelling for total/claimed is an open surface decision by design (KRD-12/KRD-15). Syntax route `dune exec karda -- check` NOT run — the ask prohibits parsers/compilers (controller verifies); per the style guide's verification note the base-commit route rejects locked forms, so A6 accepted-pending-route and re-verification at the wave integration gate apply.
+- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The clamped linear entitlement, amount asserts and continuation schedule (index.pebble:55-101). Value-proven by r31
+  battery CU-211-pebble-linear-vesting.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-vested-claim
+  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Redeemer amount carriage and output/continuation traversal cannot be restored on
+  the locked surface, so the artifact now refuses: the honest guard VestingScheduleContinues[tx;datum]
+  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
+  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda line 134); no artifact
+  ships. Battery CU-211-pebble-linear-vesting.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
+  rejection-subset reading of this unit is superseded.
 
 ## pascard
 - Lane l88 r27 (batch E4, verified centrally):
@@ -89,11 +87,3 @@ Lane uncertainties for the reviewer: Boundary reading: pebble extracts the RAW F
 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(beneficiary), StartsAfter(start), SignedBy(nobody). Verdict battery pairs-3.json CU-211 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 
-- Lane 90 r31 (ADDENDUM 13(3) corpus ledger): RECORDED GAP. The clamped linear entitlement, amount asserts and continuation schedule (index.pebble:55-101). Value-proven by r31
-  battery CU-211-pebble-linear-vesting.prefail (the pre-gap artifact REJECTS the source-accept-shaped accept-vested-claim
-  row, CLAIM-NOT-VERIFIED at default and -O1, pinned pluc). Redeemer amount carriage and output/continuation traversal cannot be restored on
-  the locked surface, so the artifact now refuses: the honest guard VestingScheduleContinues[tx;datum]
-  spells the source check with an inexpressible operand, and `karda check` / `karda compile`
-  refuse with the located KARD-E2905 diagnostic (converted examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.karda line 134); no artifact
-  ships. Battery CU-211-pebble-linear-vesting.json re-verifies the refusal (CLAIM-VERIFIED). The PARTIAL
-  rejection-subset reading of this unit is superseded.

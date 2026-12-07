@@ -26,17 +26,17 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-010, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyConstantProductAmm | target: PlutusV3 | validators: 1 | validator 1: AmmPool (purpose: SPENDING, body items: 2)
+- mechanical state: compiled at default and -O1; 26-row wire battery PASS with the approved pluc (7 accept/accept, 18 reject/reject, 1 disclosed)
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 134, column 5-line 134, column 39: unknown function `AmmDepositRatioAndContinuationHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`) via `_build/default/src/karda/karda_main.exe`
+- exit: 0 (check), 0 (compile default), 0 (compile -O1)
+- mechanical state: compiled-clean
+- diagnostic: clean (the open-world route replaces the v0.1.0 reject-all gap)
+- battery: 31-row original-shaped battery via the pinned pluc, 12 original accepts, 19 original rejects, 28 MATCH + 3 disclosed DIFFs (swap-two-pool-inputs, mint-lp-delta-match, mint-lp-burn-delta-match), 0 wrong-accepts, default and -O1 agree (r36-batteries/CU-010-cardano-foundation-template-constant-pro.log)
 
 ## cardalog
 

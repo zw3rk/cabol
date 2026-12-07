@@ -1,12 +1,5 @@
-:- module(probe_capreferenceinput, [probe/1]).
+% CAP-REFERENCE-INPUT-2: reference inputs have no list-valued accessor (reference_inputs/2).
+:- module(probe_reference_input_2, [probe/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(probe/1).
-% CAP probe: attempts exactly one locked-missing feature.
-probe(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef, _Datum))
-) :-
-    reference_inputs(TxInfo, _Refs).
+probe(script_context(Tx, _, spending_script(_, _))) :-
+    reference_inputs(Tx, _).

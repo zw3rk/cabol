@@ -1,0 +1,17 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A helper FUNCTION over Ctx.Outputs that folds with FOR EACH and returns a Lovelace total compiles.
+CONTRACT FunHelper
+TARGET Cardano.PlutusV3
+FUNCTION PaidTo(Outs AS TxOutList, Who AS PaymentKeyHash) AS Lovelace
+  DIM Total AS Lovelace = 0
+  FOR EACH Out IN Outs
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Total = Total + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+VALIDATOR V SPENDING CONTEXT Ctx
+  REQUIRE PaidTo(Ctx.Outputs, PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")) >= 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

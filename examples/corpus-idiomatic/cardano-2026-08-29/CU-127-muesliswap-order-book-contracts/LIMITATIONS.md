@@ -37,19 +37,26 @@ Lane uncertainties for the reviewer: none open — the nested-datum refusal is l
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r30 B3): the source nests the order inside the datum (odOrder :: Order, OrderValidator.hs:72-74; OrderValidator.hs:48-53). The locked DIM decodes only tag-0 Constr records through USES modules; the source-declared nested declaration plus DIM are refused with [ABAS-E2279] at the DIM line (recorded in the ledger diagnostic with the live file:line:col; probe ABA-03-nested-datum.abas). The r29 flattened relocation is withdrawn: it decoded flat datums the source rejects and rejected every nested datum the source accepts.
-- CancelOrder owes the datum creator signature (checkSig, :148-149), FullMatch owes the correctFull/twoParties output/value/counting legs (none sanctioned, ABA-08/13/20) — all unreached.
-- The 1500000-lovelace value floors (:141-146) need a value literal; no constant-literal spelling exists (ABA-16/FAM-2).
-- License recorded exactly as given: unknown (corpus license record empty for this W7 promotion row).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-127-muesliswap-order-book-contracts.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2301] at CU-127-muesliswap-order-book-contracts.abas:24:6 ('ORDER' is a LINQ/SQL word; AdaBasic is structured BASIC. Use FOR EACH ... IF ... NEXT to filter and accumulate).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-function-helper.abas (ABA-20), ABA-20-infile-type.abas (ABA-20).
+
 ## karda
 
-- Lane 90 r37 PARTIAL rewrite (ADDENDUM-16 route): the r36 RECORDED-GAP (KRD-06 no nested datum read) is closed by reading the nest positionally — OrderDatum wrapper unwrapped by constrFields/first, Order tag + arity>=4 gated by constrTag/count, creator key gating signatories membership, unread Order fields kind-forced (bytes, bytes, integer; OrderValidator.hs:48-53). No nominal nested import needed.
-- CancelOrder leg exact (OrderValidator.hs:88,148-149): creator-signed original-shaped nested spends accept; wrong-signer, unsigned, malformed-datum/tag/arity/kinds, and flat-datum spends reject. Redeemer tag read only (any arity), matching unsafeFromBuiltinData for nullary constructors (OrderValidator.hs:67-69).
-- FullMatch leg fail-closed (disclosed liveness loss): correctFull (OrderValidator.hs:90,141-146) and twoParties (OrderValidator.hs:89-91,151-156) need payment outputs, value views, and a second order input outside the locked contract (KRD-15(5),(6)). Proven by the fullmatch-proper row (V1-reasoned source-accept, artifact-reject).
-- V1-in-V3 stance: the source is a Plutus V1 validator; battery rows carry the V3 ScriptContext encoding (own input inline datum read as Just, OrderValidator.hs:124-129); the fullmatch-proper verdict is V1-reasoned, marked as such.
-- The r36 gap record below is superseded by this PARTIAL form except the prefail triple, which is kept as history of the pre-gap flat form (still listed in NOT-FOR-RELEASE.md). The r36 refusal stub (KARD-E2905) is replaced by the shipping artifact; the ledger KARD-E2826 cite is corrected to KARD-E2905 for the historical refusal.
-- Net acceptance relation: PARTIAL. Claim: PARTIAL.
-- Nested/flat probe shapes Constr 0 [Constr, int], Constr 1 [Constr], and Constr 0 [bytes, bytes, bytes, int] match their stated verdicts (battery rows nested-cancel-od-extra-field, nested-od-tag1, flat-cancel-creator-signs, flat-cancel-other-signs).
+- Wave 3a (open-world re-expression): `PlutusV3.spending[OrderDatum; OrderAction; validate]` with `Ord`/`OrderDatum` constr codecs and `OrderAction: PlutusV3.variant[`CancelOrder`FullMatch ! (...)]`; CancelOrder = `(tx.sigs ? d.odOrder.creator) < #tx.sigs` (OrderValidator.hs:88,148-149), FullMatch = `0b`. The v0.1.0 `PlutusV3.anyValidator` / `field[...]` route no longer exists; this artifact replaces it.
+- FullMatch (correctFull + twoParties, OrderValidator.hs:89-91,141-156): the creator must receive at least the ordered amount plus 1.5 ADA across the outputs and exactly two own-script inputs must carry the value; the sums are not stated, so FullMatch fails closed (disclosed DIFF on the proper full-match row, which the source accepts).
+- Lazy decode: the surface reads datum fields where used, so an Order whose unread buyAmount is bytes or whose unread buyCurrency is an Int, which the source's strict record decode rejects (OrderValidator.hs:48-64), is accepted when the creator signs (two disclosed wrong-accept DIFFs: nested-amount-bytes-unread and nested-cancel-currency-int-unread).
+- Strict decode (FAM-2): extra fields on the redeemer, the Order or the OrderDatum that the source ignores are rejected (fail-closed DIFFs).
+- Net acceptance relation: 21-row original-shaped battery, 7 original accepts, 14 original rejects, 15 MATCH + 6 disclosed DIFFs at default and -O1. Claim: PARTIAL.
+
+Off-wire datum shape Constr 0 [B, B, B, I] (tag-0): rejected on both sides (verdicts match); rows flat-cancel-creator-signs, flat-cancel-other-signs.
+
+Off-wire datum shape Constr 0 [Constr, I] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows nested-cancel-od-extra-field.
+
+Off-wire datum shape Constr 1 [Constr] (tag-1): rejected on both sides (verdicts match); rows nested-od-tag1.
+
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+
 ## cardalog
 
 - FullMatch leg fail-closed (CLG-17 rung b, CU-017 RecipientDeposit mechanism): full_match_tag(1) fact kept, no clause selects it — net acceptance strictly stronger than source; the order book's match liveness is unreachable while cancels work exactly as the source states.
@@ -65,22 +72,3 @@ Lane uncertainties for the reviewer: none open — the nested-datum refusal is l
 - Source states no validity-interval constraint; none added (faithful, noted to preempt apparent-omission review).
 
 Lane uncertainties for the reviewer: License is recorded EXACTLY "unknown" per the work order: this row's corpus license record is empty and CU-127 is a W7 user-ruling promotion, disclosed here as instructed — not invented or upgraded (contrast same-repo CU-128, GPL-3.0). CU-128's .clog (same repo, pool validator) is a same-wave unaccepted artifact; I used it only as a stylistic census reference — all forms and postures are grounded in accepted prior-wave artifacts (locked fixture, FC05, CU-017/CU-097/CU-116) and the Phase 8 authority. The checker route was NOT run: the work order forbids builds/parsers/compilers, so accepted-pending-route status (A6) rests on the style guide's recorded HARNESS.md 2026-09-22 baseline, for the controller to verify. Provenance check run: shasum -a 256 on the local source file returned 96677cc0...c68748, matching the controller-pinned value (run twice, first and last step).
-
-## karda-r34 battery (CU-127-muesliswap-order-book-contracts)
-
-- Proven subset: CancelOrder-arm subset: creator-signed spends accept (exactly the source CancelOrder-valid set); non-creator-signed spends reject.
-- Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r34-batteries/CU-127-muesliswap-order-book-contracts.log).
-- Unmodeled: FullMatch arm unmodeled: output traversal, address-to-key-hash resolution, value construction, lovelace projection, own-input scan (KRD-15(5),(6)); creator-paid matches without creator signature are source-accepts this artifact rejects (liveness loss on the match path).
-
-## karda-r36 battery (CU-127-muesliswap-order-book-contracts)
-
-- Lane 90 r36 converts the unit to RECORDED-GAP: the r34 PARTIAL claim rested on flat artifact-shaped datums, but the source wire shape is nested Constr 0 [Constr 0 [creator, buyCurrency, buyToken, buyAmount]] (OrderValidator.hs:48-76), and flat datums are source-rejected (OrderValidator.hs:76,160-165). No nested datum read exists on the locked surface (KRD-06), and nominal nested fields have no importable constrType spelling (KRD-14).
-- Prefail proof: r36-batteries/CU-127-muesliswap-order-book-contracts.prefail.{karda,json} — 4 original-shaped rows (source rejects, pre-gap form admits) from the reviewer group-C value battery (FLAT/* WRONG-ACCEPT rows), re-verified this session with the pinned karda exe and pluc. Expect CLAIM-NOT-VERIFIED.
-- The shipped unit refuses: `karda check` / `karda compile` (default and -O1) exit 1 with the located KARD-E2905 (`NestedOrderCreatorSigns`) diagnostic; no artifact ships. Pre-gap karda-section subset claims describe the pre-gap form only and are superseded by this record.
-
-## karda-r37 battery (CU-127-muesliswap-order-book-contracts)
-
-- Supersedes the karda-r36 gap record: the r37 form ships the CancelOrder leg on original-shaped nested datums (no relocation, no flattening).
-- Proven: CancelOrder subset (6 accepts incl. extra-field datums and any-arity redeemer; 13 rejects incl. wrong-signer, malformed tags/arities/kinds, flat datums, 27-byte creator); FullMatch nopay rejects.
-- Disclosed DIFF (fail-closed liveness loss): fullmatch-proper — V1-reasoned source-accept, artifact rejects (FullMatch leg unstated).
-- Rows: 21 tested (default and -O1, pinned pluc); 7 original accepts, 14 original rejects, 1 disclosed DIFF, 0 wrong-accepts.

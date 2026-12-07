@@ -21,6 +21,7 @@ BATTERY_DIRS = (
     "r30-batteries",
     "r31-batteries",
     "r32-batteries",
+    "r37-batteries",
 )
 
 # Lane 88 r33: comma-separated (optionally spaced) line lists pin every
@@ -105,6 +106,11 @@ def unit_cites(unit, root):
             if j.get("unit") != unit:
                 continue
             if j.get("superseded_by"):
+                continue
+            # Wave 3A: shared battery dirs also hold other frontends'
+            # batteries; only .pascard-artifact batteries are PasCard evidence.
+            _art = j.get("artifact") or ""
+            if _art and not _art.endswith(".pascard"):
                 continue
             for r in j.get("rows", []):
                 why = r.get("why", "") or ""
@@ -1789,9 +1795,15 @@ def behavior_paragraphs(unit_dir):
                 out.append(("LIMITATIONS.md", b))
     ver = Path(unit_dir) / "VERIFICATION.md"
     if ver.is_file():
-        for b in _bullet_blocks(ver.read_text(
-                encoding="utf-8", errors="replace")):
-            out.append(("VERIFICATION.md", b))
+        # Wave 3A: only the unit's OWN `## pascard` section (as for
+        # LIMITATIONS.md above): the other frontends' sections hold their
+        # own behaviour prose, gated by their own checkers.
+        m = re.search(r"^## pascard\n(.*?)(?=^## |\Z)",
+                      ver.read_text(encoding="utf-8", errors="replace"),
+                      re.S | re.M)
+        if m:
+            for b in _bullet_blocks(m.group(1)):
+                out.append(("VERIFICATION.md", b))
     return out
 
 

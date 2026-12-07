@@ -40,18 +40,9 @@ Lane uncertainties for the reviewer: Sibling divergence on dead datum fields: CU
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 152 ("initialized DIM has no checked lowering for this shape").
-- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM CouponDeposits AS Integer = Ctx.Inputs); the gap is guarantee/fund/coupon/repay stages (deposit scan) per the line-1 header guard.
-- Source acceptance (record, not a claim): the source conditionally accepts the five deposit legs in their live windows plus timeout continuations (net relation stated in-artifact). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
-- Role-token authorization has no surface construct; no Ctx.Signers gate rendered (would swap role auth for signatures and require an invented identity, FAM-2/ABA-16/CU-146 rule).
-- Stage/state discrimination unobservable: no USES - the Marlowe state plus merkleized continuation cannot be carried by a locked schema (ABA-20, CU-142 precedent); the file's only DIM (line 152) is the refused Ctx.Inputs projection.
-- Five timeout fences not rendered: full validity interval unexposed (ABA-20) and no sanctioned constant-literal spelling (ABA-16/FAM-2); the pinned strict reading (Ctx.ValidityStart < fence, Semantics.hs:620-630) is documented, not guarded.
-- All value movements (deposits, funding payout, three coupon/repayment pass-throughs, guarantee refund) need value/output predicates the surface does not expose (ABA-08/ABA-20).
-- Redeemer payload binding beyond LD-A4's bare REDEEMER selection and the MarloweInput/MerkleizedTxInput wrapper (Scripts/Types.hs:85-90) have no locked spelling. (probe ABA-08-redeemer-key-view.abas)
-- Recorded gaps: role-payout redemptions (withdrawals) run on a second script -- the separate role-payout spending validator (role token required in valueSpent; withdrawn by spending the payout UTxO, Run.hs withdrawFunds) whose legs are inexpressible (ABA-08/ABA-20) -- not a rewarding-purpose boundary; the role-token mint is the one minting-purpose gap. (Post-acceptance controller fix 2026-09-30, mirroring the r1 reviewer-prescribed wording in the four revised adabasic siblings; the r1 review of this cell missed the mislabel.)
-- Checks run this ask: shasum -a 256 (match), statement-layout grep, tab/trailing-whitespace/comment-prefix awk checks, golden-reference and Semantics.hs/Types.hs anchor verification. Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 152; no artifact ships (see RECORDED GAP above).
-
-Lane uncertainties for the reviewer: The Coupon CASE intentionally spans two source stages (coupon 1 and 2) whose input content is identical - the redeemer algebra cannot separate them, only the contract's stage can; this class coverage is disclosed in-artifact. The golden reference coupon-bond-guaranteed.contract is cited for the five-When skeleton only (it scales constants to 100000000/5000000/300000..1500000). Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 152; no artifact ships. Reviewer field left 'queued' per ABA-24(1).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-175-marlowe-example-guaranteed-coupon-bond.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-175-marlowe-example-guaranteed-coupon-bond.abas:20:16 (expected end of line, found 'AS').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-20-infile-type.abas (ABA-20), ABA-20-or-and.abas (ABA-20).
 
 ## karda
 

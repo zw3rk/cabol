@@ -1,7 +1,7 @@
 {
  "unit": "CU-035-cardano-foundation-template-token-transf",
  "corpus_row": "CC-035",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-035.prefail.pascard",
  "artifact_sha256": "4cc80cf159c29f0864d015c90e23ee189051231ba9849f4fa6aa4f66c9d3c6bd",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",

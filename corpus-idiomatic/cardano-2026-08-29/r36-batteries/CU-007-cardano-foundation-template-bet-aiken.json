@@ -1,18 +1,869 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0007",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "a2dbba4433bf84b7525823ddd56c3420b6c6b646",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "ANNOUNCE_WINNER payout/output legs inexpressible on locked surface; converted form refuses instead of shipping the guard-free settlement path",
-  "path": "bet/onchain/aiken/validators/bet.ak",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998"
- },
- "reason": "fail-open settlement path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .AnnounceWinnerPaysWinnerNoDatum.",
- "rows": [],
- "unit": "CU-007-cardano-foundation-template-bet-aiken"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0007",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "a2dbba4433bf84b7525823ddd56c3420b6c6b646",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
+    "path": "bet/onchain/aiken/validators/bet.ak",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998"
+  },
+  "purpose": "spending",
+  "reason": "Wave 3a open-world route: spending[BetDatum;Action] covering JOIN and ANNOUNCE_WINNER with strict address, datum and value legs; 48/53 rows match the source; 5 disclosed DIFFs (4 fail-closed, 1 wrong-accept on a datum-hash payout)",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "settle-winner-player1",
+      "why": "oracle signs strictly after expiration, joined bet, winner player1 paid to its key address with NoDatum; bet.ak:125-144"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "settle-winner-player2",
+      "why": "winner player2 paid to its key address; bet.ak:133-139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "settle-oracle-among-signers",
+      "why": "oracle signature found among three signatories; bet.ak:140"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "settle-lower-eq-exp-plus-1",
+      "why": "lower bound expiration+1 is strictly after expiration (vodka valid_after strict); bet.ak:143"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939940], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-lower-eq-exp",
+      "why": "lower bound equals expiration: not strictly after; bet.ak:141-143"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753940040], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-lower-before-exp",
+      "why": "lower bound before expiration: early call; bet.ak:141-143"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-oracle-unsigned",
+      "why": "oracle did not sign (only player1 signs); bet.ak:140"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-no-signers",
+      "why": "no signatories; bet.ak:140"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-winner-stranger",
+      "why": "winner is neither player1 nor player2; bet.ak:133-136"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-unjoined-bet",
+      "why": "player2 is the empty sentinel (never joined): player2 != \"\" fails; bet.ak:137"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-two-outputs",
+      "why": "two outputs: list.length(outputs) == 1 fails; bet.ak:129"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-no-outputs",
+      "why": "zero outputs: list.length(outputs) == 1 fails; bet.ak:129"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [I 0], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-payout-inline-datum",
+      "why": "payout carries an inline datum: payout_output.datum == NoDatum fails; bet.ak:138"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-payout-datum-hash",
+      "why": "payout carries a datum hash: datum == NoDatum fails; bet.ak:138"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-payout-wrong-key",
+      "why": "payout goes to a key other than the winner; bet.ak:139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-payout-to-script",
+      "why": "payout to a script address; bet.ak:139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-payout-with-stake-credential",
+      "why": "payout address carries a stake credential: != from_verification_key(winner) (stake None); bet.ak:139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses no datum (Nothing); BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-no-datum",
+      "why": "datum-less spend: expect Some(current_datum_data) = input_datum fails; bet.ak:126"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [I 5]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [],
+        "tag": "I"
+      },
+      "encoder": "this row uses datum I 5; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-datum-bare-int",
+      "non_wire": "bare-instead-of-constr; bet.ak:20-27",
+      "why": "bare Int datum is not a BetDatum Constr; bet.ak:20-27,126-128"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 1
+      },
+      "encoder": "this row uses datum Constr 1 [B B B I]; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-datum-tag-1",
+      "non_wire": "tag-variant; bet.ak:20-27",
+      "why": "tag-1 datum Constr 1 [B,B,B,I] is no BetDatum (single constructor, tag 0); bet.ak:20-27"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer I 0; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-redeemer-bare-int",
+      "why": "bare Int redeemer is no Action; bet.ak:29-32"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer Constr 2 []; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "settle-redeemer-tag-2",
+      "why": "redeemer Constr 2 [] is no Action constructor (JOIN=0, ANNOUNCE_WINNER=1); bet.ak:29-32"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "join-valid",
+      "why": "player2 joins: bet token held, one continuing output with doubled lovelace, datum rewritten with joining player2; bet.ak:79-117"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "join-upper-exp-minus-1",
+      "why": "upper bound expiration-1 is strictly before expiration (vodka valid_before strict); bet.ak:117"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939940], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-upper-eq-exp",
+      "why": "upper bound equals expiration: not strictly before; bet.ak:117"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753940440], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-upper-after-exp",
+      "why": "upper bound after expiration; bet.ak:117"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-joiner-unsigned",
+      "why": "joining player did not sign; bet.ak:108"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-already-joined",
+      "why": "current datum player2 is already set: current_datum.player2 == \"\" fails; bet.ak:106"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-self-bet",
+      "why": "joining player is player1: joining_player != player1 fails; bet.ak:112"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-joiner-is-oracle",
+      "why": "joining player is the oracle: joining_player != oracle fails; bet.ak:113"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-not-doubled",
+      "why": "output lovelace 9000000 is not exactly twice the input 5000000; bet.ak:115"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 11000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-more-than-doubled",
+      "why": "output lovelace 11000000 is not exactly twice the input (not >=); bet.ak:115"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #44444444444444444444444444444444444444444444444444444444, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-oracle-changed",
+      "why": "new datum changes the oracle; bet.ak:109"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-player1-changed",
+      "why": "new datum changes player1; bet.ak:110"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939950]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-expiration-changed",
+      "why": "new datum changes expiration; bet.ak:116"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-no-bet-token",
+      "why": "spent input holds no token of the script's own policy: has_bet_token fails; bet.ak:82-86"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-token-foreign-policy",
+      "why": "spent input holds only a token of a foreign policy: has_bet_token fails; bet.ak:82-86"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865725f6265745f746f6b656e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865725f6265745f746f6b656e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "join-token-other-name",
+      "why": "any token name under the own policy counts as the bet token (policies(input_value)); bet.ak:82-86"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-two-continuing-outputs",
+      "why": "two outputs at the script address: list.length(continuing_outputs) == 1 fails; bet.ak:94"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-no-continuing-output",
+      "why": "no output at the script address; bet.ak:94"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-continuing-datum-hash",
+      "why": "continuing output carries a datum hash: expect InlineDatum fails; bet.ak:101"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-continuing-no-datum",
+      "why": "continuing output carries no datum: expect InlineDatum fails; bet.ak:101"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-continuing-with-stake",
+      "why": "continuing output address has a stake credential, so it is not equal to the input address: zero continuing outputs; bet.ak:90-94"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-input-with-stake",
+      "why": "spent input address has a stake credential: from_script(policy) never equals it, has_bet_token fails; bet.ak:82-86"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "join-extra-stake-script-output",
+      "why": "a second own-script output with a stake credential is not in the exact-address filter, so the continuing output is unique; bet.ak:90-94"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #0303030303030303030303030303030303030303030303030303030303030303, I 1], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped BetDatum and Action; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "join-second-own-input",
+      "why": "only the spent input counts: a second input at the script address is ignored; bet.ak:70-72,82-86,115"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses no datum (Nothing); BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-no-datum",
+      "why": "datum-less spend: expect Some(current_datum) = input_datum fails; bet.ak:98"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [B #]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [],
+        "tag": "B"
+      },
+      "encoder": "this row uses datum B (empty); BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "join-datum-bare-bytes",
+      "non_wire": "bare-instead-of-constr; bet.ak:20-27",
+      "why": "bare ByteArray datum is no BetDatum Constr; bet.ak:20-27"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "accept",
+      "name": "mint-create-valid",
+      "purpose": "minting",
+      "why": "CREATE: one script output with inline BetDatum, player1 signs, player2 empty, oracle differs from player1, valid_before expiration; bet.ak:38-61"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "mint-create-unsigned",
+      "purpose": "minting",
+      "why": "CREATE without the player1 signature; bet.ak:55"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "mint-create-opponent-set",
+      "purpose": "minting",
+      "why": "CREATE with player2 already set; bet.ak:56"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #11111111111111111111111111111111111111111111111111111111, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "mint-create-oracle-is-player1",
+      "purpose": "minting",
+      "why": "CREATE with oracle equal to player1; bet.ak:58"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939945], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE); the mint handler takes the Data redeemer and the policy id; BetDatum Constr 0 [B player1, B player2, B oracle, I expiration] and Action JOIN = Constr 0 [] / ANNOUNCE_WINNER = Constr 1 [B winner], bet.ak:20-32; def: pub type BetDatum { player1: VerificationKeyHash, pub type Action { JOIN ANNOUNCE_WINNER { winner: VerificationKeyHash } (bet.ak:20-32)",
+      "expect": "reject",
+      "name": "mint-create-late-upper",
+      "purpose": "minting",
+      "why": "CREATE with upper bound at/after expiration; bet.ak:59"
+    }
+  ],
+  "unit": "CU-007-cardano-foundation-template-bet-aiken",
+  "wire": {
+    "cite": "bet.ak:20-27",
+    "shapes": [
+      {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      }
+    ]
+  }
 }

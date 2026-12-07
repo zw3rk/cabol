@@ -49,21 +49,9 @@ Lane uncertainties for the reviewer: Harvest posture is a judgment call: I kept 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner), SignedBy(nobody); 3-arm constr dispatch. Verdict battery pairs-3.json CU-157 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-157-anastasia-yield-farming.abas` with [ABAS-E2279] at line 106 (the `DIM FarmInputs AS Integer = Ctx.Inputs` projection; the sanctioned datum DIM above it is kept); the refusal line is kept (ledger pins it).
-- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the Terminate/Harvest owner-credential plus input/output/datum legs per the line-1 header guard, which the DIM line itself names.
-- Validator parameters batcherCS/batcherTN are not rendered; PARAMETER declarations exist in the legacy shell (probe ABA-13-foreach-ok.abas declares PARAMETERs) but cannot be consumed in a SPENDING CONTEXT body (probe ABA-20-param-select.abas); not relocated into the datum (ABA-24) since every consuming leg is inexpressible; key CONSTs spell as values (probe ABA-16-const-key.abas) but no const literal is invented for the pins (FAM-2) — per-instance parameterization dropped, disclosed in artifact
-- Address->credential projection (PPubKeyCredential/PScriptCredential match, :133,:150-152) unexpressible; Owner kept Address-typed; Terminate/Harvest signer legs are unshipped REJECT records (record only; nothing ships)
-- Transaction input/output access, redeemer-indexed lookup (inputs[ownIndex], outputs[ownIndex], inputs[authTokenIndex]) and the ptryOwnInput scan unexpressible (ABA-08/ABA-13)
-- Out-ref projection from the script purpose (correctIdx, :171) unexpressible
-- Value predicates unexpressible: pvalueOf batcher token ==1 (:173), strict Value ordering (:172), pcountOfUniqueTokens <= 5 (:37-47,:172)
-- Raw input/output datum equality (:153,:172) unexpressible
-- Eager DIM datum decode before dispatch: for AddRewards the source never reads the datum (:156-157, :180-181) — the file's eager DIM text would reject malformed datums there where the source would not (intended record; the file does not check)
-- Redeemer payload fields ownIndex/authIndex not bindable — bare SELECT CASE variant selection only (ABA-20)
-- Source acceptance (record, not a claim; this unit ships no artifact): the source's accepted set is exactly the branch-guarded spends (recorded gap, ABA-22 rung b)
-- Source dead code pheadSingleton (:124-127) carries no policy and is not translated
-
-Lane uncertainties for the reviewer: Disclosed judgment call: Owner is kept Address-typed rather than flattened to PaymentKeyHash, because the source pattern-matches the address's credential and fails on script credentials (:133, :150-152); CU-147's key-hash flattening precedent applied only to a genuinely PaymentPubKeyHash-typed source field (Prism StateMachine.hs:51 ucAddress :: PaymentPubKeyHash, verified). A reviewer preferring maximal expression could flatten, at the cost of dropping the script-credential-rejects leg and changing the datum shape. lpCS/lpTN are decoded but never read by any source branch; kept in the stand-in schema for faithfulness. Parse route (dune exec adabasic -- parse) NOT run by this lane per lane law (controller owns verification); every form used is fixture/authority-sanctioned (LD-A3/LD-A4) and matches same-wave precedent CU-110 (textually checked only).
-
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-157-anastasia-yield-farming.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-157-anastasia-yield-farming.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-keyhash-eq.abas (ABA-20).
 
 ## karda
 

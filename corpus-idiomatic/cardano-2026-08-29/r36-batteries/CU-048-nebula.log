@@ -3,9 +3,9 @@ unit: CU-048-nebula  corpus-row: CC-0048
 oracle: {"blob_sha": "31881ce5a2cff4b95cc73ce5016289b4c8a10838", "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1", "note": "spending validator spend; TradeDatum/TradeAction sum types; Cancel arm owner-signature only", "path": "contract/src/nebula/validators/nebula.ak", "repo": "spacebudz/nebula", "sha256": "090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae", "source_lines": {"nebula.ak": 57}}
 claim: PARTIAL
 compile default exit=0
-  diag: 57 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 47 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 234 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 73 backend warnings [BE-UPLC-STRUCT-W]
 row accept-cancel-listing-owner  expect=accept artifact=accept
   why: Cancel with Listing(vk O), O signs: owner is ListingDetails.owner, VK arm -> keyhash in extra_signatories; nebula.ak:48-53; utils.ak:44-46
   arg-sha: 1b6dcc3622826e86f97d14983a4e9c2539aa120a8b2b8ea67aa6879294329828

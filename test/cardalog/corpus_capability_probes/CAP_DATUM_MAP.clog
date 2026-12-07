@@ -1,9 +1,6 @@
-% probe-cap-datum-map.clog -- lane 94 r29 batch 5.
-% Minimal locked module attempting exactly the claimed feature.
-
-:- module(probe_cap_datum_map, [probe_spend/1]).
+% CAP-DATUM-MAP: a datum field of map type cannot be declared (no map type).
+:- module(probe_datum_map, [probe/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(probe_spend/1).
-probe_spend(script_context(_TxInfo, _Redeemer, spending_script(_Ref, just(D)))) :-
-    datum_map_lookup(D, K, V).
+:- data d/1 = [d(map) -> constr(0)].
+probe(script_context(_, _, spending_script(_, just(Raw)))) :-
+    decode_data(Raw, d(_)).

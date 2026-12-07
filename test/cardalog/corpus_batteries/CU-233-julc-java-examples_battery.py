@@ -8,9 +8,8 @@
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: record VestingDatum(PlutusData beneficiary, PlutusData deadline) (VestingValidator.java:5),
 #     typed non-null first entrypoint parameter (VestingValidator.java:12);
-#     schema vesting_datum_v1 types beneficiary as payment_key_hash and deadline as
-#     integer (CU-041 schema-typing move, artifact header): Constr 0 [bytes; int]
-#     (src/cardalog/lib/vesting_datum_v1.clog: `:- constructor(vesting_datum, 0, ...)`).
+#     the artifact declares `:- data vesting_datum/2 = [vesting_datum(pkh, data) -> constr(0)]`
+#     (beneficiary as a payment key hash, deadline as opaque data): Constr 0 [bytes; data].
 #   redeemer: PlutusData redeemer (VestingValidator.java:12), received and never read (:12-15).
 #   validator core: ContextsLib.signedBy(txInfo, datum.beneficiary()) (VestingValidator.java:13-15).
 #   accept rule: beneficiary membership in the transaction signatories (VestingValidator.java:15).
@@ -21,7 +20,7 @@
 #   row 3: VestingValidator.java:15 (only outsider signs: absent -> False)
 #   row 4: VestingValidator.java:15 (nobody signs: absent -> False)
 #   row 5: VestingValidator.java:12 (wrong-shape datum: typed entrypoint decode fails -> False;
-#     artifact head just(vesting_datum(Beneficiary, _Deadline)) fails -> reject)
+#     artifact decode_data(RawDatum, vesting_datum(Beneficiary, _Deadline)) fails -> reject)
 #   row 6: VestingValidator.java:3 (minting purpose: not a Spending validator -> False;
 #     artifact spending_script head fails -> reject)
 #!/usr/bin/env python3

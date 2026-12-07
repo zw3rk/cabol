@@ -1,7 +1,7 @@
 {
  "unit": "CU-018-cardano-foundation-template-escrow-scalu",
  "corpus_row": "CC-0018",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-018.prefail.pascard",
  "artifact_sha256": "8f9d8220551336022eb140b0e695c2ae82cb6dc68fa438e48c3ccabec40736ad",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",

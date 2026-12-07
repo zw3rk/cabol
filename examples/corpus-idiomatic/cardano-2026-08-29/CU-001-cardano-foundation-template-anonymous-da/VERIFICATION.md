@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-001, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyAnonymousData | target: PlutusV3 | validators: 1 | validator 1: Reveal (purpose: SPENDING, body items: 1)
+- mechanical state: compiled at default and -O1; 21-row wire battery PASS with the approved pluc (6 accept/accept, 14 reject/reject, 1 disclosed)
 
 ## cabol
 
@@ -29,10 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r36, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2827 line 90, column 20-line 90, column 25: unknown TxInfo view `tx`mint`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.index, TxInfo.mint.policy, TxInfo.mint.quantity; unknown keys fail checking and there is no fallback to a global name (KRD-06)
+- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
+- exit: 0
+- Wave 3a battery: 31-row, 11 original accepts, 20 original rejects, 27 MATCH + 4 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-001-cardano-foundation-template-anonymous-da.log).
 
 ## pascard
 

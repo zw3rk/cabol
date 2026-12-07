@@ -1,15 +1,3 @@
-/ RECORDED GAP (lane 90 r31): the paths below are
-/ guard-free on the source check the honest guard spells, so
-/ the pre-gap form REJECTED owner-signed Deposits and recipient-signed Withdrawals the source ACCEPTS (SimpleTransferValidator.scala)
-/ (value-proven: r34 battery CU-030.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface, so the unit
-/ refuses instead of shipping: the honest guard below spells the source
-/ check, but the operand is inexpressible, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located KARD-E2905
-/ unknown-function diagnostic and no artifact is written. Battery refs:
-/ r34 battery CU-030.prefail (gap proof vs the pre-gap form) and CU-030-cardano-foundation-template-simple-trans.json
-/ (refusal, CLAIM-VERIFIED).
-
 / unit-id: CU-030-cardano-foundation-template-simple-trans
 / corpus-row: CC-0030
 / source-repo: cardano-foundation/cardano-templates
@@ -19,88 +7,63 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: w1-cu-030-karda
-/ reviewer: queued
-
-/ Owner-deposit / recipient-withdraw escrow over the contract's own
-/ UTxO balance (Cardano Foundation Scalus template, validator
-/ SimpleTransferValidator, spending purpose), translated onto the
-/ locked Karda surface. The spending datum Parties carries the owner
-/ and recipient payment-key hashes; the source itself requires it
-/ present and well formed (datum.getOrFail, then .to[Parties]), so the
-/ required-Just decode the spendingValidator combinator performs is
-/ faithful, not a deviation. The redeemer Action dispatches two
-/ decision paths: Deposit(amount) lets the owner add funds to the
-/ contract; Withdraw(amount) lets the recipient take any fraction of
-/ the deposited balance, up to and including the whole of it.
+/ lane: w3a
+/ reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ Mapping: the combinator owns the spending purpose and the required
-/ datum decode and passes no redeemer, so the Action dispatch itself
-/ is inexpressible on this surface (KRD-15-class gap). The common
-/ double-satisfaction guards (exactly one own input, at most one own
-/ output), the per-path amount positivity checks, the balance
-/ arithmetic (continuing output = balance + amount on deposit; the
-/ whole-balance / partial / exceeds three-way split on withdraw), and
-/ the unchanged-output-datum requirement each need own-input and
-/ own-output discovery by credential, value access and arithmetic, or
-/ output-datum inspection; no sanctioned TxInfo view exposes any of
-/ them. Only the two signer gates are expressible, and neither alone
-/ nor both together do they select the redeemer path or conserve the
-/ balance: a fully signed spend could still drain the contract or
-/ mangle its datum along a path the source rejects. Keeping them as
-/ guards would state a condition the source does not make, so the
-/ policy fails closed (a 0b result rejects); each redeemer path's
-/ full obligation is recorded in the policy comments below.
+/ RECORDED GAP (Wave 3a): the Scalus SimpleTransferValidator
+/ (SimpleTransferValidator.scala:42-99) is re-expressed on the open-world
+/ Karda surface as far as the surface reaches, and the one inexpressible
+/ operand is an honest guard that refuses with a located diagnostic, so no
+/ artifact ships. Fail-open is never an option: every stated leg below is a
+/ real source check, and the missing check is not replaced by a surrogate.
 /
-/ Net acceptance relation against the source: strictly stronger --
-/ this artifact rejects every spend, including every deposit and
-/ withdraw the source would accept; no unverified state transition is
-/ authorized. The imported datum module is part of the product datum
-/ library's implementation contract, in the VestingDatumV1 pattern:
-/ constructor tag 0 with fields owner, recipient in that order, both
-/ of type PlutusV3.PubKeyHash.
-
-imports:`PlutusV3`PartiesDatumV1;
-
-/ Pure business logic receives checked TxInfo and Parties values.
-simpleTransferLogic:{[tx;datum]
-  / Source common guards: "Datum not found" and the Parties decode
-  / belong to the combinator; "Contract should have exactly one own
-  / input" and "Contract should have at most one own output" need
-  / own-input/output discovery by credential -- unavailable here.
-  / Deposit path: "Deposit must be signed by owner" (owner among the
-  / tx signatories); "Negative amount"; exactly one own output
-  / ("Contract should have exactly one own output") with value
-  / balance + amount ("Contract has received incorrect amount") and
-  / the unchanged inline Parties datum ("Output datum changed").
-  / Withdraw path: "Withdraw must be signed by recipient" (recipient
-  / among the tx signatories); "Negative amount"; withdraw equal to
-  / the balance leaves no own output ("Contract own output is not
-  / empty"); balance - withdraw positive leaves exactly one own
-  / output with value balance - withdraw ("Contract balance is
-  / incorrect") and the unchanged datum ("Output datum changed");
-  / otherwise "Withdraw exceeds balance".
-  / Redeemer dispatch and amounts, own-input/output discovery, value
-  / arithmetic, and output-datum inspection are all unavailable on
-  / this surface, and the signer gates alone neither select the path
-  / nor conserve the balance. No sanctioned guard expresses any path
-  / obligation; a surrogate condition would state one the source does
-  / not make. Fail closed.
-  / RECORDED GAP honest guard: the source check "continuing output conserves balance (recorded gap: no output traversal)" needs a view
-  / this surface does not sanction; the operand is inexpressible,
-  / so this require refuses with located KARD-E2905 and no artifact ships.
-  require["continuing output conserves balance (recorded gap: no output traversal)";
-    ContinuingOutputConservesBalance[tx;datum]];
-  0b
+/ What the open-world surface states (the expressible part): the datum
+/ Parties (owner, recipient) as PlutusV3.constr[0; `owner`recipient !
+/ (`pkh;`pkh)] (scala:12-16); the redeemer Action as PlutusV3.variant over
+/ Deposit(amount: Value) = Constr 0 [Value] and Withdraw(amount: Value) =
+/ Constr 1 [Value] (scala:19-21), Value as PlutusV3.map[`bytes;
+/ PlutusV3.map[`bytes;`int]]; the double-satisfaction guards (exactly one
+/ own input, at most one own output, found by script credential,
+/ scala:50-61) as `1 = +/ tx.in.script = own` and `1 >= +/ tx.out.script =
+/ own`; and the two signer gates (Deposit signed by owner, Withdraw signed
+/ by recipient, scala:65,80) as membership folds over tx.sigs.
+/
+/ What the surface cannot state, and why the unit refuses: the amount legs
+/ are Value algebra over the REDEEMER's amount (scala:66,81): positivity,
+/ the Deposit equality continuingOutput.value = balance + amount
+/ (scala:73-76), the Withdraw whole-balance / partial / exceeds three-way
+/ split (scala:82-98), and the unchanged output datum (scala:77-78,96-97).
+/ A decoded PlutusV3.map field has no fold, lookup or arithmetic (the live
+/ compiler refuses `+/ r.amount` with KARD-E1024 "needs a ledger vector, got
+/ a scalar" and `r.amount @ k` with KARD-E1026 "cannot index a scalar"), and
+/ the ledger columns expose only lovelace (tx.in.lovelace, tx.out.lovelace)
+/ and one asset quantity per (policy; token) -- there is no whole-Value
+/ column to compare or add. Without reading the redeemer amount, any
+/ accepting form would wrong-accept a spend whose redeemer amount differs
+/ from the real balance change, so the guard ContinuingOutputConservesBalance
+/ below names the missing operand and is unbound: `karda check` and `karda
+/ compile` (default and -O 1) refuse with the located KARD-E1011 unbound-name
+/ diagnostic at that call and write no artifact.
+/
+/ The earlier v0.1.0 gap form (spendingValidator, PartiesDatumV1, refused
+/ with KARD-E2905) used retired verbs; its pre-gap battery stays as the
+/ r34 gap proof (r34-batteries CU-030 prefail rows, CLAIM-NOT-VERIFIED).
+/ Net: no acceptance relation against the source is claimed; the artifact
+/ accepts nothing and rejects nothing because it does not compile.
+imports:`PlutusV3;
+Parties: PlutusV3.constr[0; `owner`recipient ! (`pkh;`pkh)];
+Value:   PlutusV3.map[`bytes; PlutusV3.map[`bytes; `int]];
+Action:  PlutusV3.variant[`Deposit`Withdraw ! (
+           PlutusV3.constr[0; `amount ! ,Value];
+           PlutusV3.constr[1; `amount ! ,Value])];
+hasSig:  {[tx;who] (tx.sigs ? who) < #tx.sigs};
+simpleTransfer: {[tx;d;r;own]
+  / Double-satisfaction guards (SimpleTransferValidator.scala:56-61): exactly
+  / one own input and at most one own output, found by script credential.
+  guards: (1 = +/ tx.in.script = own) & (1 >= +/ tx.out.script = own);
+  guards & $[r.tag ~ `Deposit;
+    hasSig[tx;d.owner] & ContinuingOutputConservesBalance[tx;d;r];
+    hasSig[tx;d.recipient] & ContinuingOutputConservesBalance[tx;d;r]]
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  PartiesDatumV1.Parties;
-  simpleTransferLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+validator: PlutusV3.spending[Parties; Action; simpleTransfer];
+PlutusV3.export[`validator; validator];

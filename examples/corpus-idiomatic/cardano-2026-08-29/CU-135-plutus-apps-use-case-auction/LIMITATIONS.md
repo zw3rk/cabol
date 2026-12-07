@@ -6,20 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Bid leg fails closed (ABA-22 rung b): guard newBid > highestBid (Auction.hs:131) needs redeemer payload binding, unattested beyond constructor selection (ABA-20); artifact rejects all bids where the source accepts well-formed higher bids inside the deadline.
-- Bid refund is conditional on highestBid == 0 (Auction.hs:132): the zero-test spells over a readable Int (ABA-20-int-mod.abas) but the refund outputs need output access (ABA-08-ctx-outputs.abas), so the leg stays inexpressible.
-- Bid deadline fence Interval.lessThan (1 + apEndTime) (Auction.hs:134) rides the validity upper bound; the surface exposes only Ctx.ValidityStart and the full-interval spelling is itself an unspelled gap (ABA-20).
-- Payout leg fails closed after its expressible time gate: owner payout (Auction.hs:147), winner asset payout (:148) and empty-value finish (:149) are output/value legs with no locked spelling; net acceptance relation - artifact accepts no spends, strictly stronger than source (stated in artifact comments). (probe ABA-08-ctx-outputs.abas)
-- Source Payout constraints require no signature, so none was added; the CU-005/CU-006 seller-signature tightening does not apply to this source.
-- Thread-token continuity (SM.mkStateMachine (Just threadToken), Auction.hs:160) has no token/value spelling on this surface - recorded gap. (probe ABA-08-ctx-outputs.abas)
-- Validator parameters relocated to the datum (ABA-24(3)): Owner and EndTime flattened into the datum record (instance/trust-model change, disclosed in artifact); apAsset and ThreadToken not carried (untypeable Values).
-- AuctionState Ongoing/Finished constructor discrimination flattened into the flat datum record (in-file TYPE declarations are a gap); finality (isFinal Finished) holds only via the all-legs-reject net relation, not as an expressible check.
-- Off-chain clients (auctionSeller :218-238, buyer promise loop and bid endpoint :277-368) are not rendered - off-chain contract code with no on-chain counterpart on this surface.
-- Parse route not run by this lane (ask forbids parsers/compilers); artifact is accepted-pending-route pending controller verification (A5/A6).
-
-Lane uncertainties for the reviewer: Parse route not run: the ask forbids running parsers/compilers; verification is controller-owned, so the artifact is accepted-pending-route pending `dune exec adabasic -- parse`. Every form used is fixture/authority-sanctioned and matches accepted-wave precedents CU-005/CU-006/CU-154 on this same surface. USES AuctionStateV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700d); the reviewer should confirm the flat field set (HighestBid, HighestBidder, Owner, EndTime) against sibling dossiers. Reviewer token left 'queued' per ABA-24(1). The unit directory also holds a .pascard artifact from a sibling pascard lane; untouched per interlock I-6.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-135-plutus-apps-use-case-auction.abas:88:25 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-135-plutus-apps-use-case-auction.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-135-plutus-apps-use-case-auction.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-field.abas (ABA-08), ABA-20-function-helper.abas (ABA-20), ABA-20-int-mod.abas (ABA-20).
 
 ## cabol
 

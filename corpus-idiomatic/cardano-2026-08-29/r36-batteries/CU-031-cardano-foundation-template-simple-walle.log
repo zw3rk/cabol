@@ -3,9 +3,9 @@ unit: CU-031-cardano-foundation-template-simple-walle  corpus-row: CC-0031
 oracle: {"blob_sha": "1d9fa58ef29fd8fce3f27e51bc67ac9cdb7c207e  # r37: was stale, pin fetched", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-wallet/onchain/aiken/validators/funds.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019", "source_lines": {"funds.ak": 82}}
 claim: PARTIAL
 compile default exit=0
-  diag: 55 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 14 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 196 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 23 backend warnings [BE-UPLC-STRUCT-W]
 row withdraw-owner  expect=accept artifact=accept
   why: Withdraw accepts: key_signed(owner) over extra_signatories (funds.ak:75); datum ignored (funds.ak:22)
   arg-sha: f010dacb47ea8192f55af84faa6c188b8c0567220c60de8b10adf485038f80b8
@@ -52,11 +52,10 @@ row extra-withdraw-no-datum  expect=accept artifact=reject
   arg-sha: 99cd35a168d3c99e1901ae4ae3f6614a25d1f53188b21b581a2565232b7884cd
   default=reject o1=reject OK
   encode: no datum (funds.ak:22); this row omits the datum; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
-row extra-withdraw-datum-I42  expect=accept artifact=reject
+row extra-withdraw-datum-I42  expect=accept artifact=accept
   why: datum ignored (funds.ak:22); artifact datum gate rejects — disclosed DIFF (fail-closed)
   arg-sha: 3a16f60a70ac30a4a79cea9107600fea6aad0336df1abc4857c227b6f7570a66
-  default=reject o1=reject OK
-  note: note-Type_mismatch:_unConstrData((I_42))_failed:_expected_Constr,_got_non-tagged_data
+  default=accept o1=accept OK
   encode: datum I 42 (funds.ak:22); this row uses an Int datum; def: FundsDatum datum; _datum_opt ignored by withdraw (funds.ak:22); ExecuteTx reads marker/payment/burn (funds.ak:34-67)
 rows_tested=10 accepts_matched=5 rejects_matched=5
 

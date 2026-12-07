@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): Withdraw/Reclaim need payout outputs, token burns + index legs (Crowdfunding.scala:309-605); the surface refuses the projection below.
 ' unit-id: CU-012-cardano-foundation-template-crowdfund-sc
 ' corpus-row: CC-0012
 ' source-repo: cardano-foundation/cardano-templates
@@ -11,160 +10,497 @@
 ' date: 2026-09-26
 ' lane: w2-cu-012-adabasic
 ' reviewer: queued
-'
-' Goal-based crowdfunding (Cardano Foundation Scalus template;
-' CrowdfundingValidator.spend, Crowdfunding.scala:255-364). The campaign
-' datum CampaignDatum (:33-41) carries TotalSum BigInt (lovelace
-' collected), Goal BigInt, Recipient PubKeyHash, Deadline PosixTime,
-' Withdrawn BigInt (already withdrawn or reclaimed) and DonationPolicyId
-' PolicyId; the redeemer Action (:76-129) discriminates Create, Donate,
-' Withdraw and Reclaim, each with payload fields. Donations each mint one
-' donation token under a campaign-parameterized policy and sit as
-' separate UTxOs at the script address; after the deadline the recipient
-' withdraws only if the goal was reached, otherwise donors reclaim by
-' burning their tokens.
-'
-' The source file defines two scripts: the spending validator above
-' (which also carries a mint arm: Create mints one campaign NFT keyed by
-' blake2b_256 of the serialized first input outRef (:674-684, :686-766);
-' any other redeemer may only burn (:768-776)) and the donation-token
-' minting policy DonationMintingPolicy (:144-245). Only the spending
-' purpose is expressible on this surface (ABA-20), so the artifact
-' renders spend alone; both mint surfaces are recorded capability gaps.
-'
-' The source spend() ignores its datum argument (@annotation.unused,
-' :256) and re-reads the spent output's inline datum under a
-' script-credential requirement (:266-274, :296-307, :335-346). The DIM
-' below reads the same spent-output inline datum through Ctx.Datum (the
-' Spending ScriptInfo construction, LD-A3); as written a missing or malformed
-' datum ends in REJECT there; unlike the (CU-011) sibling, this unit re-runs per spent donation UTxO (:402-406).
-' donation UTxOs sit at the same script address (:402-406), so a
-' Withdraw or Reclaim transaction also runs this validator once per
-' spent donation UTxO, with a DonationDatum (:60-64) in hand; those runs
-' pass in the source when the spent outRef is listed in the redeemer's
-' donationInputIndices (:317-322, :356-361). This surface exposes one
-' typed decode (LD-A3) and no way to tell a campaign run from a donation
-' run, so as written donation runs end in REJECT at the DIM as well; the
-' leg itself is unreadable either way (redeemer payload binding beyond
-' constructor selection is unattested, ABA-20).
-'
-' Boundary groundings (pinned library copy scalus3/scalus ea3f939bdc3b):
-' isSignedBy is signatories.contains (v3 Contexts.scala:1093-1094), so a
-' signer leg is exactly IN Ctx.Signers. validRange.isEntirelyAfter(t) is
-' strict — inclusive lower bound t': t < t'; exclusive: t <= t'; a
-' non-finite lower bound is false (v1 Contexts.scala:253-259, re-exported
-' to v3 TxInfo by the v1 wildcard import at v3 Contexts.scala:15) — so
-' under the surface's Ctx.ValidityStart (closed t' -> t', open t' ->
-' t' + 1 ms, LD-A3) every finite arm reduces to Ctx.ValidityStart > t,
-' hence > and not >= (the ABA-21 helper-pinning method). On the
-' non-finite class the source's false and the surface's evaluation
-' reject both reject the transaction. isEntirelyBefore (:264-270)
-' constrains the validity upper bound; the fence spells (probe ABA-21-validity-end-fence.abas) but the arm is unverifiable on this
-' surface.
-'
-' The source accepts correctly formed Donate, Withdraw and Reclaim
-' transactions (and their donation-UTxO runs). The Withdraw and
-' Reclaim arms keep their expressible regime legs in source order,
-' but neither pair bounds a payout — the value-moving legs (payout
-' outputs, token burns, index uniqueness, continuation datums,
-' campaign-NFT presence) all need input, output, value, mint or
-' iteration access, none sanctioned. Both arms keep their REJECT
-' statements below (unreached — check refuses at line 104); the
-' unit ships nothing, so no fail-closed posture is deployed and
-' nothing is accepted, rejected, or fail-closed by it.
-'
-' Schema note: USES CampaignDatumV1 is a campaign datum-module stand-in
-' (fixture VestingDatumV1 pattern; no schema products resolve at this
-' base). It names the source's own datum type CampaignDatum (:33-41);
-' the Scalus datum shape is TotalSum BigInt, Goal BigInt, Recipient
-' PaymentKeyHash, Deadline PosixTime, Withdrawn BigInt, DonationPolicyId
-' PolicyId — deliberately distinct from sibling CU-011's CrowdfundDatumV1
-' (the aiken per-donor ledger-map shape).
 
-CONTRACT FamilyCrowdfunding
-TARGET PlutusV3
-USES CampaignDatumV1
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Goal-based crowdfunding (Cardano Foundation Scalus template,
+' Crowdfunding.scala:253-777 CrowdfundingValidator, spending purpose).
+' A campaign UTxO holds the campaign NFT (policy = the script hash read
+' from the campaign input's own address, Crowdfunding.scala:266-274) and
+' an inline CampaignDatum (Crowdfunding.scala:33-41); each donation UTxO
+' at the script address holds one donation token and a DonationDatum
+' (Crowdfunding.scala:60-64). All actions address UTxOs by redeemer
+' index (Crowdfunding.scala:76-129).
+'
+' The source ignores the script-info datum (spend, :256) and dispatches
+' on the Action. This unit models the spend handler: Donate (:262-283,
+' :367-431), Withdraw (:285-322, :434-505) and Reclaim (:324-361,
+' :508-605); Create is mint-only (:363-364). Inputs and outputs are read
+' by index with FOR EACH ... AT over the ledger views (outputs.at /
+' inputs.at fail on an out-of-range index, here a REJECT).
+' Withdraw/Reclaim on a donation UTxO only check that the UTxO is listed
+' in donationInputIndices (:317-322, :356-361); the loop stops at the
+' first match like List.exists.
+'
+' The ledger shapes (resolved outputs, value maps, addresses) are
+' declared as TYPE/CHOICE below; addresses compare as the source's
+' Address.fromScriptHash / fromPubKeyHash do (credential, no staking
+' part). Keys and policies are ByteString like the source's
+' PubKeyHash/PolicyId. The mint handler of the same script
+' (Crowdfunding.scala:674-777) and DonationMintingPolicy
+' (Crowdfunding.scala:144-245) are other purposes/scripts: this unit has
+' the SPENDING validator only, so other purposes reject.
+CONTRACT FamilyCrowdfundScalus
+TARGET Cardano.PlutusV3
 
-' Redeemer tags mined from the CABOL translation of this CU (Action =
-' Constr 0 CREATE | 1 DONATE | 2 WITHDRAW | 3 RECLAIM, Scalus enum
-' order). Arm bodies unchanged.
-TYPE Create AS CONSTR 0 ()
-TYPE Donate AS CONSTR 1 ()
-TYPE Withdraw AS CONSTR 2 ()
-TYPE Reclaim AS CONSTR 3 ()
+TYPE OutRef CONSTR 0
+  TxHash AS ByteString
+  Index AS Integer
+END TYPE
 
-VALIDATOR Crowdfunding
-    SPENDING CONTEXT Ctx
-    ' Decode the spent campaign datum once; as written a missing or
-    ' malformed datum ends in REJECT here, as the source's
-    ' script-credential and inline-datum match does (:266-274).
-    ' Donation-UTxO runs (a DonationDatum in hand) also end in REJECT
-    ' at this decode; see the provenance notes above.
-    DIM CampaignState AS CampaignDatum = Ctx.Datum
-    DIM CampaignInputs AS Integer = Ctx.Inputs
-    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
-    ' compile (default and -O1) refuse with [ABAS-E2279] at line 104 above;
-    ' the payout-output and token-burn gaps need a source guard per the
-    ' line-1 comment.
+' Crowdfunding.scala:33-41.
+TYPE CampaignDatum CONSTR 0
+  TotalSum AS Integer
+  Goal AS Integer
+  Recipient AS ByteString
+  Deadline AS PosixTime
+  Withdrawn AS Integer
+  DonationPolicyId AS ByteString
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Donate
-' Every Donate leg is inexpressible as a full leg (input-index and output co-legs need ABA-08-ctx-inputs.abas / ABA-08-ctx-outputs.abas): the input-index
-            ' self-guard (:263-264), the donation time fence —
-            ' isEntirelyBefore rides the validity upper bound
-            ' (:376-379; grounding above) — the positive amount
-            ' (:382, a redeemer payload field), the continuing
-            ' campaign output whose datum raises TotalSum by exactly
-            ' the amount (:385-399), the donation output at the
-            ' script address holding at least the amount plus the
-            ' one minted donation token (:402-421), and its inline
-            ' DonationDatum (:424-431).
-            REJECT "donation cannot be verified"
-        CASE Withdraw
-            ' Campaign-run regime legs, in source order: strictly
-            ' after the deadline (:443-446; isEntirelyAfter reduces
-            ' to the strict lower-bound test, grounding above), the
-            ' goal reached (:449-452), and the recipient signature
-            ' (:455-458).
-            REQUIRE Ctx.ValidityStart > CampaignState.Deadline
-            REQUIRE CampaignState.TotalSum >= CampaignState.Goal
-            REQUIRE CampaignState.Recipient IN Ctx.Signers
-            ' Not enforceable here: campaign-NFT presence
-            ' (:296-307, :612-618), the strictly-ascending
-            ' donationInputIndices (:461; general iteration refuses per probe
-' ABA-13-foreach.abas while the bounded paid-to+SUM scan spells per
-' probe ABA-13-foreach-ok.abas but cannot carry the index walk), the
-            ' lovelace fold over donation inputs (:464-467), the
-            ' recipient payout output (:470-478), the donation-token
-            ' burns (:481, :652-672) and the full-versus-partial
-            ' continuation datum (:484-505). A recipient-signed
-            ' post-goal spend could still move the pot anywhere, so as
-            ' written the arm ends in REJECT (ABA-22 rung b).
-            REJECT "withdraw cannot be verified"
-        CASE Reclaim
-            ' Campaign-run regime legs, in source order: strictly
-            ' after the deadline (:517-520) and the goal NOT
-            ' reached (:523-526).
-            REQUIRE Ctx.ValidityStart > CampaignState.Deadline
-            REQUIRE CampaignState.TotalSum < CampaignState.Goal
-            ' Not enforceable here: the ascending donation indices
-            ' (:529; ABA-13), the equal-length and distinct
-            ' reclaimerOutputIndices guards (:544-548, :640-645),
-            ' the per-donation refunds to the original donors with
-            ' the exact-UTxO-lovelace match (:551-578, the source's
-            ' V009 protection), the donation-token burns (:581) and
-            ' the continuation datum (:584-605). The kept legs bound
-            ' nothing — an unsuccessful campaign could be drained
-            ' without paying any donor — so as written the arm ends
-            ' in REJECT (ABA-22 rung b).
-            REJECT "reclaim cannot be verified"
-        CASE Create
-            ' The source spend()'s explicit fail (:363-364).
-            REJECT "create action is only valid for minting"
+' Crowdfunding.scala:60-64.
+TYPE DonationDatum CONSTR 0
+  Donor AS ByteString
+  Amount AS Integer
+END TYPE
+
+' Crowdfunding.scala:76-129.
+CHOICE Action
+  CASE Create(Goal AS Integer, Recipient AS ByteString, Deadline AS PosixTime) CONSTR 0
+  CASE Donate(Amount AS Integer, CampaignInputIdx AS Integer, CampaignOutputIdx AS Integer, DonationOutputIdx AS Integer) CONSTR 1
+  CASE Withdraw(CampaignInputIdx AS Integer, CampaignOutputIdx AS Integer, RecipientOutputIdx AS Integer, DonationInputIndices AS LIST OF Integer) CONSTR 2
+  CASE Reclaim(CampaignInputIdx AS Integer, CampaignOutputIdx AS Integer, DonationInputIndices AS LIST OF Integer, ReclaimerOutputIndices AS LIST OF Integer) CONSTR 3
+END CHOICE
+
+' Plutus V3 address, output datum and resolved output.
+CHOICE PaymentCred
+  CASE PubKeyCred(Hash AS ByteString) CONSTR 0
+  CASE ScriptCred(Hash AS ByteString) CONSTR 1
+END CHOICE
+
+CHOICE StakeRef
+  CASE JustStake(Part AS Data) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE LedgerAddress CONSTR 0
+  Payment AS PaymentCred
+  Staking AS StakeRef
+END TYPE
+
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE InlineDatum(D AS Data) CONSTR 2
+END CHOICE
+
+TYPE Resolved CONSTR 0
+  Address AS LedgerAddress
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE InFull CONSTR 0
+  Ref AS OutRef
+  Out AS Resolved
+END TYPE
+
+CHOICE InSlot
+  CASE InAt(Entry AS InFull) CONSTR 0
+  CASE NoIn CONSTR 1
+END CHOICE
+
+CHOICE OutSlot
+  CASE OutAt(Out AS Resolved) CONSTR 0
+  CASE NoOut CONSTR 1
+END CHOICE
+
+CHOICE Campaign
+  CASE Camp(Sh AS ByteString, Cur AS CampaignDatum) CONSTR 0
+  CASE NotCampaign CONSTR 1
+END CHOICE
+
+' inputs.at(idx) / outputs.at(idx): the slot, or a missing marker.
+FUNCTION InputAt(Ins AS TxInList, Idx AS Integer) AS InSlot
+  DIM Slot AS InSlot = NoIn
+  FOR EACH Raw AT I IN Ins
+    IF I = Idx THEN
+      DIM Full AS InFull = Raw
+      Slot = InAt(Full)
+    END IF
+  NEXT Raw
+  RETURN Slot
+END FUNCTION
+
+FUNCTION OutputAt(Outs AS TxOutList, Idx AS Integer) AS OutSlot
+  DIM Slot AS OutSlot = NoOut
+  FOR EACH Raw AT I IN Outs
+    IF I = Idx THEN
+      DIM Full AS Resolved = Raw
+      Slot = OutAt(Full)
+    END IF
+  NEXT Raw
+  RETURN Slot
+END FUNCTION
+
+' Value.getLovelace and Value.quantityOf over the policy/token maps.
+FUNCTION QuantityOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, Pol)
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, Tok)
+        CASE Some(N)
+          Q = N
         CASE ELSE
-            ' The source's redeemer.to[Action] decode fails on any
-            ' other redeemer data (:261).
-            REJECT "unsupported redeemer"
+          Q = 0
+      END SELECT
+    CASE ELSE
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+FUNCTION LovelaceOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Integer
+  RETURN QuantityOf(V, ByteString(""), ByteString(""))
+END FUNCTION
+
+' Quantity of (Pol, Tok) in the transaction mint (Value.quantityOf).
+FUNCTION Minted_Quantity(Mints AS MintList, Pol AS ByteString, Tok AS ByteString) AS Integer
+  DIM Q AS Integer = 0
+  FOR EACH M IN Mints
+    DIM Entry AS MintEntry = M
+    IF Entry.Policy = Pol AND Entry.Token = Tok THEN
+      Q = Q + Entry.Quantity
+    END IF
+  NEXT M
+  RETURN Q
+END FUNCTION
+
+' Address.fromScriptHash(Sh) / Address.fromPubKeyHash(H): the credential
+' with no staking part.
+FUNCTION IsScriptAddress(A AS LedgerAddress, Sh AS ByteString) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE A.Staking
+    CASE NoStake
+      SELECT CASE A.Payment
+        CASE ScriptCred(H)
+          Ok = (H = Sh)
+        CASE ELSE
+          Ok = FALSE
+      END SELECT
+    CASE ELSE
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+FUNCTION IsPubKeyAddress(A AS LedgerAddress, Pkh AS ByteString) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE A.Staking
+    CASE NoStake
+      SELECT CASE A.Payment
+        CASE PubKeyCred(H)
+          Ok = (H = Pkh)
+        CASE ELSE
+          Ok = FALSE
+      END SELECT
+    CASE ELSE
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' The script-credential output with an inline CampaignDatum: its script
+' hash and decoded datum (Crowdfunding.scala:266-274, 296-307).
+FUNCTION LoadCampaign(R AS Resolved) AS Campaign
+  DIM Result AS Campaign = NotCampaign
+  SELECT CASE R.Address.Payment
+    CASE ScriptCred(Sh)
+      SELECT CASE R.Datum
+        CASE InlineDatum(D)
+          DIM Cd AS CampaignDatum = D
+          Result = Camp(Sh, Cd)
+        CASE ELSE
+          Result = NotCampaign
+      END SELECT
+    CASE ELSE
+      Result = NotCampaign
+  END SELECT
+  RETURN Result
+END FUNCTION
+
+' verifyCampaignNftPresent (Crowdfunding.scala:612-618): exactly one token
+' type under the script hash, quantity one.
+FUNCTION NftIsPresent(V AS MAP OF ByteString TO MAP OF ByteString TO Integer, Sh AS ByteString) AS Boolean
+  DIM Types AS Integer = 0
+  DIM Others AS Integer = 0
+  SELECT CASE LOOKUP(V, Sh)
+    CASE Some(Inner)
+      FOR EACH E IN Inner
+        Types = Types + 1
+        IF E.Amount <> 1 THEN
+          Others = Others + 1
+        END IF
+      NEXT E
+    CASE ELSE
+      Types = 0
+  END SELECT
+  RETURN Types = 1 AND Others = 0
+END FUNCTION
+
+' requireStrictlyAscending (Crowdfunding.scala:625-632).
+FUNCTION StrictlyAscending(L AS LIST OF Integer) AS Boolean
+  DIM Prev AS Integer = -1
+  DIM Ok AS Boolean = TRUE
+  FOR EACH X IN L
+    IF NOT (Prev < X) THEN
+      Ok = FALSE
+    END IF
+    Prev = X
+  NEXT X
+  RETURN Ok
+END FUNCTION
+
+' requireDistinct (Crowdfunding.scala:640-645).
+FUNCTION AllUniqueIdx(L AS LIST OF Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH X AT I IN L
+    FOR EACH Y AT J IN L
+      IF I < J AND X = Y THEN
+        Ok = FALSE
+      END IF
+    NEXT Y
+  NEXT X
+  RETURN Ok
+END FUNCTION
+
+FUNCTION ListLength(L AS LIST OF Integer) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH X IN L
+    N = N + 1
+  NEXT X
+  RETURN N
+END FUNCTION
+
+' Sum of the lovelace of the donation inputs (Crowdfunding.scala:464-467).
+FUNCTION DonationInputsLovelaces(Ins AS TxInList, Idxs AS LIST OF Integer) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH Idx IN Idxs
+    SELECT CASE InputAt(Ins, Idx)
+      CASE InAt(Inp)
+        Total = Total + LovelaceOf(Inp.Out.Value)
+      CASE NoIn
+        REJECT "donation input index out of range"
     END SELECT
+  NEXT Idx
+  RETURN Total
+END FUNCTION
+
+' verifyDonationsBurned (Crowdfunding.scala:652-672).
+SUB VerifyDonationsBurned(Ins AS TxInList, Mints AS MintList, Pol AS ByteString, Idxs AS LIST OF Integer)
+  DIM Count AS Integer = 0
+  FOR EACH Idx IN Idxs
+    SELECT CASE InputAt(Ins, Idx)
+      CASE InAt(Inp)
+        DIM Types AS Integer = 0
+        SELECT CASE LOOKUP(Inp.Out.Value, Pol)
+          CASE Some(Toks)
+            FOR EACH E IN Toks
+              Types = Types + 1
+            NEXT E
+          CASE ELSE
+            Types = 0
+        END SELECT
+        REQUIRE Types = 1 AND QuantityOf(Inp.Out.Value, Pol, ByteString("")) = 1
+        Count = Count + 1
+      CASE NoIn
+        REJECT "donation input index out of range"
+    END SELECT
+  NEXT Idx
+  REQUIRE Minted_Quantity(Mints, Pol, ByteString("")) = 0 - Count
+END SUB
+
+' Crowdfunding.scala:551-578: every donation returns, exactly, to its donor.
+FUNCTION ReclaimTotal(Ins AS TxInList, Outs AS TxOutList, DIdx AS LIST OF Integer, RIdx AS LIST OF Integer) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH D AT K IN DIdx
+    FOR EACH R AT M IN RIdx
+      IF K = M THEN
+        SELECT CASE InputAt(Ins, D)
+          CASE InAt(Inp)
+            SELECT CASE Inp.Out.Datum
+              CASE InlineDatum(Raw)
+                DIM Dd AS DonationDatum = Raw
+                SELECT CASE OutputAt(Outs, R)
+                  CASE OutAt(Ro)
+                    REQUIRE IsPubKeyAddress(Ro.Address, Dd.Donor)
+                    REQUIRE LovelaceOf(Ro.Value) = LovelaceOf(Inp.Out.Value)
+                    Total = Total + Dd.Amount
+                  CASE NoOut
+                    REJECT "reclaimer output index out of range"
+                END SELECT
+              CASE ELSE
+                REJECT "donation input must have an inline DonationDatum"
+            END SELECT
+          CASE NoIn
+            REJECT "donation input index out of range"
+        END SELECT
+      END IF
+    NEXT R
+  NEXT D
+  RETURN Total
+END FUNCTION
+
+' List.exists over the donation indices (stops at the first match).
+FUNCTION IsDonationInIdx(Ins AS TxInList, Idxs AS LIST OF Integer, Me AS OutRef) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH Idx IN Idxs
+    IF NOT Found THEN
+      SELECT CASE InputAt(Ins, Idx)
+        CASE InAt(Inp)
+          IF Inp.Ref = Me THEN
+            Found = TRUE
+          END IF
+        CASE NoIn
+          REJECT "donation input index out of range"
+      END SELECT
+    END IF
+  NEXT Idx
+  RETURN Found
+END FUNCTION
+
+' Crowdfunding.scala:484-505, 584-605: a fully paid-out campaign needs no
+' output; otherwise the output keeps every field but Withdrawn and the NFT.
+SUB CheckCampaignOutput(Outs AS TxOutList, Idx AS Integer, Cur AS CampaignDatum, Sh AS ByteString, NewWithdrawn AS Integer)
+  IF NewWithdrawn <> Cur.TotalSum THEN
+    SELECT CASE OutputAt(Outs, Idx)
+      CASE OutAt(Co)
+        SELECT CASE Co.Datum
+          CASE InlineDatum(D)
+            DIM Nd AS CampaignDatum = D
+            DIM Expected AS CampaignDatum = CampaignDatum(Cur.TotalSum, Cur.Goal, Cur.Recipient, Cur.Deadline, NewWithdrawn, Cur.DonationPolicyId)
+            REQUIRE Nd = Expected
+            REQUIRE NftIsPresent(Co.Value, Sh)
+          CASE ELSE
+            REJECT "campaign output must have inline datum"
+        END SELECT
+      CASE NoOut
+        REJECT "campaign output index out of range"
+    END SELECT
+  END IF
+END SUB
+
+VALIDATOR Crowdfunding SPENDING CONTEXT Ctx
+  DIM Act AS Action = Ctx.Redeemer
+  DIM Me AS OutRef = Ctx.OwnRef
+  SELECT CASE Act
+    CASE Create(NewGoal, NewRecipient, NewDeadline)
+      REJECT "Create action is only valid for minting"
+
+    CASE Donate(Amount, CampIn, CampOut, DonOut)
+      SELECT CASE InputAt(Ctx.Inputs, CampIn)
+        CASE NoIn
+          REJECT "campaign input index out of range"
+        CASE InAt(Inp)
+          REQUIRE Inp.Ref = Me
+          SELECT CASE LoadCampaign(Inp.Out)
+            CASE NotCampaign
+              REJECT "campaign input must have script credential and inline datum"
+            CASE Camp(Sh, Cur)
+              REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Cur.Deadline)
+              REQUIRE Amount > 0
+              SELECT CASE OutputAt(Ctx.Outputs, CampOut)
+                CASE NoOut
+                  REJECT "campaign output index out of range"
+                CASE OutAt(Co)
+                  SELECT CASE Co.Datum
+                    CASE InlineDatum(D)
+                      DIM Nd AS CampaignDatum = D
+                      DIM Expected AS CampaignDatum = CampaignDatum(Cur.TotalSum + Amount, Cur.Goal, Cur.Recipient, Cur.Deadline, Cur.Withdrawn, Cur.DonationPolicyId)
+                      REQUIRE Nd = Expected
+                    CASE ELSE
+                      REJECT "campaign output must have inline datum"
+                  END SELECT
+              END SELECT
+              SELECT CASE OutputAt(Ctx.Outputs, DonOut)
+                CASE NoOut
+                  REJECT "donation output index out of range"
+                CASE OutAt(Dout)
+                  REQUIRE IsScriptAddress(Dout.Address, Sh)
+                  REQUIRE LovelaceOf(Dout.Value) >= Amount
+                  REQUIRE Minted_Quantity(Ctx.Mint, Cur.DonationPolicyId, ByteString("")) = 1
+                  REQUIRE QuantityOf(Dout.Value, Cur.DonationPolicyId, ByteString("")) = 1
+                  SELECT CASE Dout.Datum
+                    CASE InlineDatum(D)
+                      DIM Dd AS DonationDatum = D
+                      REQUIRE Dd.Amount = Amount
+                    CASE ELSE
+                      REJECT "donation output must have inline DonationDatum"
+                  END SELECT
+              END SELECT
+              ACCEPT
+          END SELECT
+      END SELECT
+
+    CASE Withdraw(CampIn, CampOut, RecipientOut, DonIdx)
+      SELECT CASE InputAt(Ctx.Inputs, CampIn)
+        CASE NoIn
+          REJECT "campaign input index out of range"
+        CASE InAt(Inp)
+          IF Inp.Ref = Me THEN
+            SELECT CASE LoadCampaign(Inp.Out)
+              CASE NotCampaign
+                REJECT "campaign input must have script credential and inline datum"
+              CASE Camp(Sh, Cur)
+                REQUIRE NftIsPresent(Inp.Out.Value, Sh)
+                REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Deadline)
+                REQUIRE Cur.TotalSum >= Cur.Goal
+                REQUIRE Cur.Recipient IN Ctx.Signers
+                REQUIRE StrictlyAscending(DonIdx)
+                DIM TotalWithdrawn AS Integer = DonationInputsLovelaces(Ctx.Inputs, DonIdx)
+                SELECT CASE OutputAt(Ctx.Outputs, RecipientOut)
+                  CASE NoOut
+                    REJECT "recipient output index out of range"
+                  CASE OutAt(Ro)
+                    REQUIRE IsPubKeyAddress(Ro.Address, Cur.Recipient)
+                    REQUIRE LovelaceOf(Ro.Value) >= TotalWithdrawn
+                END SELECT
+                CALL VerifyDonationsBurned(Ctx.Inputs, Ctx.Mint, Cur.DonationPolicyId, DonIdx)
+                CALL CheckCampaignOutput(Ctx.Outputs, CampOut, Cur, Sh, Cur.Withdrawn + TotalWithdrawn)
+                ACCEPT
+            END SELECT
+          ELSE
+            REQUIRE IsDonationInIdx(Ctx.Inputs, DonIdx, Me)
+            ACCEPT
+          END IF
+      END SELECT
+
+    CASE Reclaim(CampIn, CampOut, DonIdx, ReclaimIdx)
+      SELECT CASE InputAt(Ctx.Inputs, CampIn)
+        CASE NoIn
+          REJECT "campaign input index out of range"
+        CASE InAt(Inp)
+          IF Inp.Ref = Me THEN
+            SELECT CASE LoadCampaign(Inp.Out)
+              CASE NotCampaign
+                REJECT "campaign input must have script credential and inline datum"
+              CASE Camp(Sh, Cur)
+                REQUIRE NftIsPresent(Inp.Out.Value, Sh)
+                REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Deadline)
+                REQUIRE Cur.TotalSum < Cur.Goal
+                REQUIRE StrictlyAscending(DonIdx)
+                REQUIRE ListLength(DonIdx) = ListLength(ReclaimIdx)
+                REQUIRE AllUniqueIdx(ReclaimIdx)
+                DIM TotalReclaimed AS Integer = ReclaimTotal(Ctx.Inputs, Ctx.Outputs, DonIdx, ReclaimIdx)
+                CALL VerifyDonationsBurned(Ctx.Inputs, Ctx.Mint, Cur.DonationPolicyId, DonIdx)
+                CALL CheckCampaignOutput(Ctx.Outputs, CampOut, Cur, Sh, Cur.Withdrawn + TotalReclaimed)
+                ACCEPT
+            END SELECT
+          ELSE
+            REQUIRE IsDonationInIdx(Ctx.Inputs, DonIdx, Me)
+            ACCEPT
+          END IF
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

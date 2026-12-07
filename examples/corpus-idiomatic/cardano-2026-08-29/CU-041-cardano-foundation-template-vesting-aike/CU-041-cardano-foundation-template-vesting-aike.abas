@@ -1,5 +1,3 @@
-' FAITHFUL (lane 99 r34 B1, TimeLockDatumV1 rewrite): parameterless
-' vesting over VestingDatum decoded through the mined module.
 ' unit-id: CU-041-cardano-foundation-template-vesting-aike
 ' corpus-row: CC-0041
 ' source-repo: cardano-foundation/cardano-templates
@@ -12,37 +10,39 @@
 ' date: 2026-09-22
 ' lane: w1-cc-0041-adabasic
 ' reviewer: queued
-'
-' Vesting (Aiken, cardano-templates): the validator takes no
-' parameter and reads VestingDatum (lock_until, owner, beneficiary;
-' vesting.ak:13-20) from the spent UTxO datum, ignoring the redeemer
-' (vesting.ak:25). The spend is accepted exactly when the datum's
-' owner signed, or the datum's beneficiary signed once the validity
-' start passes the datum's lock (vesting.ak:32-38; strict
-' ValidityStart > lock_until per sidan-lab/vodka valid_after). A
-' single script address can host many independent vesting schedules
-' (vesting.ak:9-11), so other-owner, other-beneficiary and
-' other-deadline datums read their own schedule here, as in the
-' source. The mined module TimeLockDatumV1 carries the source wire
-' shape field for field (tag 0: lockUntil PosixTime, owner
-' PaymentKeyHash, beneficiary PaymentKeyHash); the source OR is
-' spelled as IF/ELSE. A missing or malformed datum fails the DIM,
-' matching the source's expect Some and datum cast (vesting.ak:29).
-'
-' Battery: test/adabasic/corpus_batteries/CU-041-cardano-foundation-template-vesting-aike_battery.py
-' (44 original-shaped rows; 44 agree, 0 disclosed).
+
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Vesting (Aiken, cardano-templates): the validator takes no parameter
+' and reads VestingDatum (lock_until, owner, beneficiary; vesting.ak:
+' 13-20) from the spent UTxO datum, ignoring the redeemer
+' (vesting.ak:25). The spend is accepted exactly when the datum's owner
+' signed, or the datum's beneficiary signed and the validity lower
+' bound is strictly after lock_until (vesting.ak:32-38; vodka
+' valid_after). One script address hosts many independent vesting
+' schedules (vesting.ak:8-11), so the schedule is read from the datum,
+' never from a deployment parameter. The source OR is spelled IF/ELSE;
+' the redeemer is never declared or read.
 CONTRACT VestingSlice
-TARGET PlutusV3
-USES TimeLockDatumV1
-VALIDATOR Spend
-    SPENDING CONTEXT Ctx
-    DIM ClaimDatum AS TimeLockDatum = Ctx.Datum
-    IF ClaimDatum.Owner IN Ctx.Signers THEN
-        ACCEPT
-    ELSE
-        REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
-        REQUIRE Ctx.ValidityStart > ClaimDatum.LockUntil
-        ACCEPT
-    END IF
+TARGET Cardano.PlutusV3
+
+' owner/beneficiary are ByteArray in the source (vesting.ak:18-19), so
+' they are ByteString here: any width, exact signer-membership compare.
+TYPE VestingDatum CONSTR 0
+  LockUntil AS PosixTime
+  Owner AS ByteString
+  Beneficiary AS ByteString
+END TYPE
+
+VALIDATOR Spend SPENDING CONTEXT Ctx
+  DIM Vest AS VestingDatum = Ctx.Datum
+  IF Vest.Owner IN Ctx.Signers THEN
+    ' vesting.ak:33: owner clawback is unconditional.
+    ACCEPT
+  ELSE
+    ' vesting.ak:34-37: beneficiary signs and valid_after(lock_until).
+    REQUIRE Vest.Beneficiary IN Ctx.Signers
+    REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Vest.LockUntil)
+    ACCEPT
+  END IF
 END VALIDATOR
 END CONTRACT

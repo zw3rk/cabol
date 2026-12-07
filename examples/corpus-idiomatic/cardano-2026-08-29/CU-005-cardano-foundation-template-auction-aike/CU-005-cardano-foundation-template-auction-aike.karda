@@ -7,57 +7,98 @@
 / license: MIT
 / purpose: spending/minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: pilot-cu-005-karda
-/ reviewer: queued
+/ date: 2026-12-07
+/ lane: w3a
+/ reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the settlement path below is
-/ guard-free on the source's payment/output checks (continuing output routes
-/ the item to the winner and pays the seller at least the highest bid,
-/ auction.ak END; the locked surface has no output or value traversal), so
-/ the pre-gap form ACCEPTED source-shaped settlements the source REJECTS
-/ (value-proven: r36 prefail battery CU-005.prefail (authentic-Aiken-context rows), CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface, so the unit
-/ refuses instead of shipping: the honest guard below spells the source
-/ check, but the operand is inexpressible, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located KARD-E2905
-/ unknown-function diagnostic and no artifact is written. Battery refs:
-/ r34 battery CU-005.prefail (gap proof vs the pre-gap form) and CU-005-cardano-foundation-template-auction-aike.json
-/ (refusal, CLAIM-VERIFIED).
-
-/ English auction, spending side. The source locks the auctioned NFT at the
-/ script address together with the current best bid; its datum carries
-/ seller, highest_bidder, highest_bid, expiration, asset_policy, and
-/ asset_name, and the redeemer drives mint=START, then BID*, then END
-/ after expiration. The locked Karda surface admits one spending entry
-/ with a required typed datum and no redeemer access or ledger traversal,
-/ so this artifact states the expressible guard set of the settlement
-/ path: the spend is forced strictly after the datum expiration, and the
-/ seller signature of the no-bid reclaim path is required. The mint
-/ purpose, the redeemer dispatch, and the output- and value-traversal
-/ guards (continuing output, refunds, asset movement) have no locked-
-/ surface form; they are recorded as campaign limitations, not dropped
-/ silently.
-imports:`PlutusV3`AuctionDatumV1;
-
-/ Pure business logic receives checked TxInfo and AuctionDatum values.
-/ The expiration is read from the datum, never written into the source,
-/ so one artifact serves every auction.
-settleLogic:{[tx;datum]
-  require["auction not expired";tx[`validity;`from]>datum`expiration];
-  require["seller must sign settlement";(datum`seller) in tx`signatories];
-  require["settlement pays seller at least highest bid (recorded gap: no output traversal)";
-    SettlementPaysSellerAtLeastBid[tx;datum]];
-  1b
- };
-
-/ The combinator fixes purpose, raw ABI, datum presence, and datum type.
-/ The source's spend handler expects the auction datum, so the required-
-/ Just datum of the combinator matches the source.
-compiledValidator:PlutusV3.spendingValidator[
-  AuctionDatumV1.AuctionDatum;
-  settleLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[AD; Act; auction] over
+/ the source's own AuctionDatum record (Constr 0 [seller, highest_bidder,
+/ highest_bid, expiration, asset_policy, asset_name], auction.ak:21-30) and
+/ Action (BID | WITHDRAW | END = Constr 0 | 1 | 2, auction.ak:32-36). The three
+/ spend arms are the source's (auction.ak:85-241):
+/   BID      one continuing output at the spent input's full address with an
+/            inline AuctionDatum, strictly higher bid, new bidder signed,
+/            seller/policy/name/expiration unchanged, asset in input and
+/            output, lovelace not shrinking, valid_before expiration, and the
+/            previous bidder refunded exactly highest_bid at its stake-less key
+/            address (skipped for the empty-bytes sentinel).
+/   WITHDRAW rejects (auction.ak:179).
+/   END      valid_after expiration, no output left at the script address,
+/            exactly one output carries the asset; no bidder: item to the seller
+/            key address and the seller signed; with a bidder: item to the
+/            winner key address and the seller's key-address output pays at least
+/            highest_bid (no signature needed, as in the source).
+/ Addresses are compared as whole Data: the continuing output equals the spent
+/ input's address; key addresses are the input address record with its
+/ credential replaced by a Key credential and its stake part by None
+/ (from_verification_key), so a payment to a staked address does not count.
+/ Claim: PARTIAL (61-row battery: 15 original accepts, 46 original rejects,
+/ 55 MATCH + 6 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ The 6 DIFFs are all fail-closed (the artifact rejects, the source accepts):
+/ two spends of a second UTxO at the own script in the same tx (the source finds
+/ its own input by out-ref; the unique own-input form rejects both BID and END
+/ with two own inputs), the asset check pins the datum's token name (the source
+/ tests only policies(value), so another token name under the same policy
+/ passes there), END with several seller outputs (the source reads only the
+/ first; the unique form rejects), a non-28-byte asset_policy (strict bytes28
+/ codec; the source holds any ByteArray), and the START mint purpose (this
+/ spending artifact does not host the mint; its purpose-specific ScriptInfo
+/ decode rejects, while the source accepts a valid START). Also fail-closed and
+/ not rowed: an asset_name over 32 bytes is refused by the `asset codec.
+/ valid_before and valid_after come from the unpinned cocktail/vodka package
+/ (auction.ak:5-6); they are read from the source comments as strict bounds
+/ (upper bound < expiration, lower bound > expiration, auction.ak:77,208) and
+/ every row keeps its bound clear of the expiration endpoint, so endpoint
+/ behaviour is not established.
+imports:`PlutusV3;
+/ Address codec: Credential = Key | Script (Constr 0 | 1), StakeCredential
+/ option (Some = Constr 0, None = Constr 1). seller/bidder/policy are the
+/ source's unconstrained ByteArrays; the policy is a 28-byte hash here.
+Cred: PlutusV3.variant[`Key`Script ! (PlutusV3.constr[0; `h ! `bytes]; PlutusV3.constr[1; `h ! `bytes])];
+Stk: PlutusV3.variant[`Some`None ! (PlutusV3.constr[0; `c ! `data]; PlutusV3.constr[1; ()!()])];
+Addr: PlutusV3.constr[0; `cred`stake ! (Cred;Stk)];
+AD: PlutusV3.constr[0; `seller`bidder`bid`exp`pol`tok ! (`bytes;`bytes;`int;`int;`bytes28;`asset)];
+Act: PlutusV3.variant[`BID`WITHDRAW`END ! (
+   PlutusV3.constr[0; ()!()]; PlutusV3.constr[1; ()!()]; PlutusV3.constr[2; ()!()])];
+/ from_verification_key(w): the input's own address record with the payment
+/ credential replaced by Key w and the stake part by None.
+vkAddr: {[base;w] base , (`cred`stake ! ((`Key; `h ! ,w); (`None; ()!())))};
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+/ own is the spent script's hash; exactly one input at it is the spent input
+/ (more than one is refused, fail-closed). ia is that input's full address.
+logic: {[tx;d;a;own]
+  iidx: & tx.in.script = own;
+  $[1 = #iidx;
+    [ ii: *iidx;
+      ia: tx.in.addr @ ii;
+      base: Addr $ ia;
+      $[a.tag ~ `BID;
+        [ cidx: & tx.out.addr ~ ia;
+          $[1 = #cidx;
+            [ ci: *cidx;
+              nd: AD $ tx.out.datum @ ci;
+              refundOk: $[d.bidder = 0x; 1b; 0 < #& (tx.out.lovelace = d.bid) * (tx.out.addr ~ vkAddr[base;d.bidder])];
+              (tx.valid.before < d.exp) & (nd.bid > d.bid) & hasSig[tx;nd.bidder]
+                & (nd.seller = d.seller) & (nd.pol = d.pol) & (nd.tok = d.tok) & (nd.exp = d.exp)
+                & (((tx.in.asset . (d.pol;d.tok)) @ ii) >= 1)
+                & (((tx.out.asset . (d.pol;d.tok)) @ ci) >= 1)
+                & refundOk
+                & ((tx.out.lovelace @ ci) >= (tx.in.lovelace @ ii)) ];
+            0b] ];
+        $[a.tag ~ `END;
+          [ aidx: & (tx.out.asset . (d.pol;d.tok)) >= 1;
+            $[1 = #aidx;
+              [ ai: *aidx;
+                noCont: 0 = #& tx.out.addr ~ ia;
+                $[d.bidder = 0x;
+                  (tx.valid.from > d.exp) & noCont & ((tx.out.addr @ ai) ~ vkAddr[base;d.seller]) & hasSig[tx;d.seller];
+                  [ sidx: & tx.out.addr ~ vkAddr[base;d.seller];
+                    $[1 = #sidx;
+                      [ si: *sidx;
+                        (tx.valid.from > d.exp) & noCont & ((tx.out.addr @ ai) ~ vkAddr[base;d.bidder]) & ((tx.out.lovelace @ si) >= d.bid) ];
+                      0b] ] ] ];
+              0b] ];
+          0b] ] ];
+    0b]};
+validator: PlutusV3.spending[AD; Act; logic];
+PlutusV3.export[`validator; validator];

@@ -42,19 +42,10 @@ Lane uncertainties for the reviewer: The pinned sundae-yield-v2 snapshot carries
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.owner). Verdict battery pairs-2.json CU-046-sundaeswap-yield-farming-v2-freezer agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 ## adabasic
 
-- Single policy leg multisig.satisfied(datum.owner, extra_signatories, validity_range) (freezer.ak:27-31) is wholly inexpressible — no MultisigScript type, tree traversal, or Data destructuring on the locked surface (ABA-20); artifact fails closed: REJECT only, accepts nothing, strictly stronger than the source.
-- Degenerate single-signature subset deliberately not rendered: it would weaken the datum-carried multisig tree to 1-of-1 (CU-144 posture), and the owner field has no key-hash projection on this surface anyway. (probe ABA-03-address-field.abas)
-- Full validity-range access absent from this file: the source hands the whole range to the multisig evaluation (timelock arms over both bounds); lower- and upper-bound fences spell (probes ABA-21-validity-start-fence.abas, ABA-21-validity-end-fence.abas) but the arms live inside the unrenderable script-as-data evaluation (recorded gap).
-- No AND/OR or threshold combination on the locked surface (ABA-20) — even a fixed tree shape could not be spelled.
-- USES StakeDatumV1 is a campaign datum-module stand-in (no schema products resolve at this base); fields Owner and Data are carried opaque and never read — disclosed in the artifact's schema note.
-- Aiken's unused Delegation type (intended payload of data: program, pool_ident, weight; freezer.ak:14-19) recorded as a provenance comment only; no schema fields invented for it.
-- Source test is commented out upstream behind a TODO compiler-bug note (freezer.ak:36); not translated — its scaffolding used only as purpose evidence (freezer.ak:66).
-- License unknown — recorded verbatim per the ask's W7 license caveat; never upgraded or invented.
-- Parse route not run by this lane (ask forbids parsers/builds; controller owns verification) — artifact is accepted-pending-route pending the controller's check and the queued senior review.
-
-Lane uncertainties for the reviewer: License recorded exactly as given in the ask: unknown; this row is a W7 makeup promotion whose corpus license record is empty — the promotion is disclosed here per the ask's license caveat. The corpus-local repo copy contains only freezer.ak — the sundae/multisig module (MultisigScript constructors, satisfaction semantics) is not locally readable, so the artifact describes it only as the freezer.ak call site shows (a datum-carried script evaluated against extra signatories and the validity range) and asserts no tree-constructor details. Purpose: the manifest pins Spending and the in-file scaffolding builds a Spend context; the staking-flavored naming (StakeDatum, can_unlock) leaves open upstream reuse in other purposes, but no local evidence exists, so only the spending boundary is rendered. date is pinned to 2026-09-30 by the ask (wave-consistent with CU-043). Parse route not run (lane interlock: controller verifies).
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-046-sundaeswap-yield-farming-v2-freezer.abas:80:18 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-046-sundaeswap-yield-farming-v2-freezer.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-046-sundaeswap-yield-farming-v2-freezer.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-or-and.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21), ABA-21-validity-start-fence.abas (ABA-21).
+- Refused by the open-world frontend: ABA-03-address-field.abas (ABA-03): the Address datum field type is an unknown type (address).
 
 ## karda
 

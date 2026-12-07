@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact>` (battery CU-005, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyAuction | target: PlutusV3 | validators: 1 | validator 1: Auction (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 77-row original-shaped wire battery PASS with the approved pluc (14 accept/accept, 62 reject/reject, 1 disclosed: the START mint handler, auction.ak:43-83); every row is cited to auction.ak lines and carries the original's verdict.
 
 ## cabol
 
@@ -29,21 +28,21 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 50, column 5-line 50, column 35: unknown function `SettlementPaysSellerAtLeastBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- Wave 3a (open-world re-expression): the unit is `PlutusV3.spending[AD; Act; logic]` over the source's AuctionDatum and Action records; the v0.1.0 `PlutusV3.anyValidator` route and its KARD-E2905 refusal no longer exist, and this artifact replaces them.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 61-row, 15 original accepts, 46 original rejects, 55 MATCH + 6 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-005-cardano-foundation-template-auction-aike.log). Rows cover every BID, END (no bid and winner), WITHDRAW, datum-less and purpose path of the source.
+- The 6 disclosed DIFFs are all fail-closed (the artifact rejects, the source accepts): two own-script inputs (BID and END), the asset token name pinned to the datum, END with several seller outputs, a non-28-byte asset_policy, and the START mint purpose. See LIMITATIONS.md for each.
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateAuction | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-4.json CU-005: BASE-vs-HEAD agree (pinned pluc, default and -O1, 18 contexts).
-
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-005.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows plus 1 reject-of-accept row on the disclosed seller-unsigned END narrowing); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (67:15), no artifact. R27 battery CU-005.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: CardanoFoundationTemplateAuction | uses: [PlutusV3]
+- (retired form) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-005.prefail value-proved the r22 form wrong at default and -O1; the unit then refused with the located [PASC-EP-E008], no artifact. R27 battery CU-005.json: CLAIM-VERIFIED RECORDED-GAP (superseded).
+- lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1. Live battery r37-batteries/CU-005.json: CLAIM-VERIFIED PARTIAL, 39 rows through the pinned pluc at both levels (7 accepts matched, 30 rejects matched; rows FAILCLOSED-bid-two-script-inputs and FAILCLOSED-mint-start-unrendered are the two disclosed fail-closed differences, the source accepts and the artifact rejects).
 
 ## RC N-1 provenance
 

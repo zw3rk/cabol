@@ -38,8 +38,8 @@ row acc-teardown-alice-output-with-token     expect=accept default=accept o1=acc
   why: original=accept (lovelace 5M counted, extra token irrelevant (:98)); artifact=accept
 row FAILCLOSED-teardown-script-cred-output   expect=reject default=reject o1=reject FAIL-CLOSED
   why: original=accept (credential_hash matches a ScriptCredential too (:96); source counts script-cred output to alice hash); artifact=reject
-row FAILCLOSED-teardown-negative-bob-balance expect=reject default=reject o1=reject FAIL-CLOSED
-  why: original=accept (balance_bob -1: amount_bob 0 >= -1 (:104-106)); artifact=reject
+row acc-teardown-negative-bob-balance expect=accept default=accept o1=accept OK
+  why: original=accept (balance_bob -1: amount_bob 0 >= -1 (:104-106)); artifact=accept (Wave 2 ValuePaidToAtLeast exact on non-positive bounds; w3a re-verified at default and -O1)
 row FAILCLOSED-micropayments-empty-list      expect=reject default=reject o1=reject FAIL-CLOSED
   why: original=accept (Micropayments [] : loop no-op, continuing output same value + same inline datum (:108-172)); artifact=reject
 row DISCLOSED-teardown-redeemer-extra-field  expect=reject default=reject o1=reject OK
@@ -53,6 +53,6 @@ row rej-teardown-datum-nonce-bytes           expect=reject default=reject o1=rej
 row rej-teardown-datum-nonce-bytes-neginf    expect=reject default=reject o1=reject OK
   why: original=reject (check_integrity(datum) rejects bytes nonce at NegInf lower bound (micropayments.py:21, :76)); artifact=reject
 
-rows_tested=16 accepts_matched=4 rejects_matched=9
+rows_tested=16 accepts_matched=5 rejects_matched=9
 
 RESULT: CLAIM-VERIFIED PARTIAL

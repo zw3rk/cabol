@@ -8,10 +8,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean (re-parsed lane 99 r29 after the B3 gap rewrite; check/compile refuse with [ABAS-E2279], parse stays clean)
-- diagnostic: contract: FamilyHeliosTimeLock | target: PlutusV3 | validators: 1 | validator 1: TimeLock (purpose: SPENDING, body items: 3)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-208-helios-time-lock.abas:19:1: error: [ABAS-E2109]
 
 ## cabol
 

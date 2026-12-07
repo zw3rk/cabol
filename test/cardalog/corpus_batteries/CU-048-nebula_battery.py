@@ -5,6 +5,7 @@
 #   + contract/src/nebula/lib/nebula/types.ak, utils.ak, validation.ak, constants.ak (same commit)
 #   fetched blob sha: 31881ce5a2cff4b95cc73ce5016289b4c8a10838 (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae (== SOURCE.md cardalog pin and fetch manifest row)
+# SOURCE COPY: v0.2.0 open-world artifact (see the .clog header).
 # DEPLOYMENT: none (no validator params; protocol_key/royalty_token live only
 #   inside the dropped Sell/Buy legs and are recorded, not instantiated).
 # WIRE SHAPE (verified row-by-row against the fetched originals):
@@ -40,7 +41,7 @@
 #   row 4: utils.ak:44 (Cancel Listing, owner address with staking credential: ACCEPT)
 #   row 5: utils.ak:46 (Cancel Listing, other signer: REJECT)
 #   row 6: utils.ak:46 (Cancel Bid, no signer: REJECT)
-#   row 7: utils.ak:47,51-66 (Cancel Listing, script owner, input from that script: ACCEPT)
+#   row 7: utils.ak:47,51-66 (Cancel Listing, script owner, input from that script: source ACCEPT, artifact REJECT, disclosed fail-closed)
 #   row 8: utils.ak:51-66 (Cancel Listing, script owner, no such input: REJECT)
 #   row 9: nebula.ak:24-25 (Sell over Bid, owner signs, fee legs missing: REJECT)
 #   row 10: nebula.ak:35-46 (Buy over Listing, owner signs, payment legs missing: REJECT)
@@ -49,19 +50,22 @@
 #   row 13: types.ak:22-25 (Cancel, flat-ABI Bid shape, not a record: REJECT)
 #   row 14: nebula.ak:14 (Cancel, Nothing datum, datum arg required: REJECT)
 #   row 15: utils.ak:15 (Cancel, rewarding purpose, spending only: REJECT)
-"""Battery CU-048-nebula (PARTIAL: Cancel leg exact on original wire; Sell/Buy fail-closed).
+"""Battery CU-048-nebula (PARTIAL: Cancel key-owner arm exact on original wire; script-owner Cancel, Sell, Buy fail-closed).
 
 Oracle: pinned nebula.ak @ 4226eae with types.ak/utils.ak (same commit).
 Cancel (nebula.ak:48-54) reads owner from either datum variant and demands
-tx_signed_by_address (key-credential signatory or same-script input). Sell
-(nebula.ak:21-31) and Buy (nebula.ak:32-47) additionally demand the fee trail
-(paid_fee/paid_protocol/paid_buyer/paid_seller over accepted/requested lovelace),
-which is inexpressible on the locked surface (no reference-input, value, output
-or output-datum relations, no dict/Option decode, no arithmetic beyond
-comparisons, no recursion); both legs keep no clause and every tag-0/1 spend
-fails (CLG-17(b)). Rows 1-4 and 7 are honored original-shaped accepts; rows
-5-6, 8-14 are matched rejects. Dual-verdict rows: (name, ctx, datum,
-redeemer, orig, art).
+tx_signed_by_address (key-credential signatory or same-script input). The
+open-world artifact declares TradeDatum/Address/TradeAction as `:- data` types
+with the original tags (Value map and list fields typed opaque `data`) and
+expresses the key-credential Cancel arm exactly for both variants. The
+script-credential arm needs the resolved address of each input, which the live
+surface does not expose: row 7 (script owner, input from that script) is a
+DISCLOSED fail-closed under-accept (source ACCEPT, artifact REJECT). Sell
+(nebula.ak:21-31) and Buy (nebula.ak:32-47) demand the fee trail
+(paid_fee/paid_protocol/paid_buyer/paid_seller: reference inputs, division,
+output/value scans), have no clause, and always reject. Rows 1-4 are honored
+original-shaped accepts; rows 5-6, 8-14 are matched rejects. Dual-verdict rows:
+(name, ctx, datum, redeemer, orig, art).
 """
 import os
 import os as _os
@@ -159,7 +163,7 @@ cases = [
      "reject", "reject"),
     ("Cancel Listing, script owner, input from that script",
      c(listing(saddr(OSH)), CANCEL, [], [script_in(OTHER, 1, OSH)]),
-     listing(saddr(OSH)), CANCEL, "accept", "accept"),
+     listing(saddr(OSH)), CANCEL, "accept", "reject"),
     ("Cancel Listing, script owner, no such input",
      c(listing(saddr(OSH)), CANCEL, [OWNER]), listing(saddr(OSH)), CANCEL,
      "reject", "reject"),

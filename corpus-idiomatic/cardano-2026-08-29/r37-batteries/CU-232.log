@@ -1,0 +1,34 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-232.json
+unit: CU-232-purus-example-contracts  corpus-row: CC-0232
+oracle: {"repo": "mlabs-haskell/purus", "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692", "path": "tests/purus/passing/CoreFn/Validator/Validator.purs", "note": "w3a re-run on the open-world surface; original on disk at the pinned commit (sha256 == SOURCE.md): whole policy is validateIfSignedBy membership leg (Validator.purs:42-48) over pkh = encodeUtf8 \"woop\" (Validator.purs:50-53), a 4-byte key; datum/redeemer ignored (Validator.purs:43)", "fetched_blob_sha256": "c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d"}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PurusExampleContracts
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-232-purus-example-contracts/CU-232-purus-example-contracts.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x10 (post-opt x2, pre-opt x8); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 8 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x18 (post-opt x8, pre-opt x10); rerun with --verbose for the full list
+row accept-owner-signed                        expect=accept default=accept o1=accept OK
+  why: source rejects: anyList (equalsPKH pkh) over the ledger signatories never matches, because pkh is the 4-byte encodeUtf8 "woop" (Validator.purs:42-53); artifact accepts: SignedBy(owner) with the 56-zero placeholder key signing (disclosed instantiation difference)
+row accept-owner-signed-datum-present          expect=accept default=accept o1=accept OK
+  why: source rejects: anyList (equalsPKH pkh) over the ledger signatories never matches, because pkh is the 4-byte encodeUtf8 "woop" (Validator.purs:42-53); artifact accepts: SignedBy(owner) with the 56-zero placeholder key signing (disclosed instantiation difference)
+row reject-missing-signature                   expect=reject default=reject o1=reject OK
+  why: source rejects: anyList over empty signatories is False (Validator.purs:42-48); artifact rejects: SignedBy fails
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source rejects: equalsPKH fails for every signatory (Validator.purs:39-40); artifact rejects
+row reject-mint-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: 3-positional-BuiltinData spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails
+row reject-reward-purpose                      expect=reject default=reject o1=reject OK
+  why: source rejects: spending validator applied at rewarding purpose fails; artifact rejects: RewardingScript cast fails
+rows_tested=6 accepts_matched=0 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -1,0 +1,17 @@
+' Capability probe (Wave 3a, open-world AdaBasic). OUTPUT_ASSET value predicates folded over Ctx.Outputs compile.
+CONTRACT ValuePred
+TARGET Cardano.PlutusV3
+TYPE Tok CONSTR 0
+  Policy AS PolicyId
+  Name AS AssetName
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Tok = Ctx.Datum
+  DIM Seen AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    Seen = Seen + OUTPUT_ASSET(Out, D.Policy, D.Name)
+  NEXT Out
+  REQUIRE Seen >= 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

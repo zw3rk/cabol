@@ -1,0 +1,47 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-017.json
+unit: CU-017-cardano-foundation-template-escrow-aiken  corpus-row: CC-0017
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/onchain/aiken/validators/escrow.ak", "fetched_blob_sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36", "note": "w3a PARTIAL rewrite in the ORIGINAL wire shape: EscrowDatum Initiation constr 0 / ActiveEscrow constr 1 (escrow.ak:19-27), EscrowRedeemer RecipientDeposit/CancelTrade/CompleteTrade constr 0/1/2 (escrow.ak:29-33); verdicts read from the pinned escrow.ak (SOURCE.md sha256 verified)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateEscrow
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x4 (post-opt x2, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 46 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-cancel-initiation-signed               expect=accept default=accept o1=accept OK
+  why: source accepts: CancelTrade of an Initiation UTxO with one input and no output at the own address (escrow.ak:96), an inline EscrowDatum (escrow.ak:98-99) and the initiator key signature (escrow.ak:101-103)
+row acc-cancel-initiation-other-signers-too    expect=accept default=accept o1=accept OK
+  why: source accepts: key_signed only needs the initiator key among the signatories (escrow.ak:103)
+row acc-cancel-output-other-staking-part       expect=accept default=accept o1=accept OK
+  why: source accepts: outputs_at compares the full own address, so an output at the same script hash with a staking part is not at the own address (escrow.ak:96)
+row rej-cancel-initiation-unsigned             expect=reject default=reject o1=reject OK
+  why: source rejects: key_signed(extra_signatories, pub_key) fails (escrow.ak:103)
+row rej-cancel-initiation-wrong-signer         expect=reject default=reject o1=reject OK
+  why: source rejects: a signature by a key other than the initiator (escrow.ak:103)
+row rej-cancel-continuing-output               expect=reject default=reject o1=reject OK
+  why: source rejects: expect ([input], []) fails with an output at the own address (escrow.ak:96)
+row rej-cancel-two-inputs-same-address         expect=reject default=reject o1=reject OK
+  why: source rejects: expect ([input], []) fails with two inputs at the own address (escrow.ak:96)
+row rej-cancel-initiator-script-address        expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(pub_key) = address_pub_key(initiator) fails for a script-credential initiator (escrow.ak:102)
+row rej-cancel-datum-hash                      expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum(raw_input_datum) = input.output.datum fails for a datum-hash input (escrow.ak:98)
+row FAILCLOSED-cancel-active-unrendered        expect=reject default=reject o1=reject OK
+  why: source accepts: CancelTrade of an ActiveEscrow with empty asset bundles and one party signed (escrow.ak:106-131), assuming the vodka value_geq helper holds against an empty bundle; the ActiveEscrow arm is unrendered and rejects
+row FAILCLOSED-complete-trade-unrendered       expect=reject default=reject o1=reject OK
+  why: source accepts: CompleteTrade of an ActiveEscrow with empty asset bundles and both parties signed (escrow.ak:138-161), assuming the vodka value_geq helper holds against an empty bundle; the CompleteTrade arm is unrendered and rejects
+row FAILCLOSED-cancel-second-script-input      expect=reject default=reject o1=reject OK
+  why: source accepts: CancelTrade counts only the inputs at the full own address (escrow.ak:96), so a second UTxO of the same script at another staking address is irrelevant. The artifact cannot name the spent TxOutRef, requires exactly one own-script input by hash and rejects (fail-closed, disclosed)
+rows_tested=12 accepts_matched=3 rejects_matched=6
+
+RESULT: CLAIM-VERIFIED PARTIAL

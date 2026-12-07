@@ -6,8 +6,8 @@
 #   source sha256: 98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised (Pluto.hs assembles the program with no
 # parameter application; the beneficiary key is datum-borne).
-# SOURCE COPY: repo artifact (r31: bare-datum unwrap, CU-136 Refund shape;
-# the r29 gift_datum_v1 wrap is refuted and superseded).
+# SOURCE COPY: repo artifact (v0.2.0 open-world re-expression: bare-bytes datum via
+# decode_data, signatory membership via tx_signer/3 and bytes `=`).
 # WIRE SHAPE (verified row-by-row against the fetched original validator.pluto):
 # WIRE-DATUM: bytes | Constr(tags=0;arity=1) | int @ validator.pluto:50
 # WIRE-REDEEMER: Constr(tags=0..1;arity=0..1) | int @ validator.pluto:50
@@ -31,9 +31,9 @@
 #   row 8: validator.pluto:28-36 (integer datum: both REJECT)
 #   row 9: validator.pluto:50 (redeemer Constr1[I5] ignored: both ACCEPT)
 #   row 10: validator.pluto:50 (redeemer I7 ignored: both ACCEPT)
-#   row 11: validator.pluto:28-36 (27-byte datum key: disclosed tightening, CU-112 N2)
+#   row 11: validator.pluto:28-36 (27-byte datum key + 27-byte signer: both ACCEPT, raw bytes compare)
 #   row 12: validator.pluto:28-36 (27-byte datum, 28-byte signer: both REJECT)
-"""Battery CU-231-pluto-assembler-examples (PARTIAL: 11/12 match, row 11 disclosed).
+"""Battery CU-231-pluto-assembler-examples (FAITHFUL: 12/12 match).
 
 Oracle: pinned original validator.pluto @ e0b32637.
 Bare-bytes datum = compared value; redeemer ignored.
@@ -90,8 +90,8 @@ cases = [
      ctx([BEN], C.b(BEN), redeemer=C.Constr(1, (C.i(5),))), C.b(BEN), C.Constr(1, (C.i(5),)), "accept", "accept", "validator.pluto:50 redeemer ignored; Offchain.hs:61"),
     ("beneficiary signs, wrong redeemer I7 (source ACCEPT ignored)",
      ctx([BEN], C.b(BEN), redeemer=C.i(7)), C.b(BEN), C.i(7), "accept", "accept", "validator.pluto:50 redeemer ignored"),
-    ("27-byte datum key + 27-byte signer (source ACCEPT raw; artifact REJECT width)",
-     ctx([K27], C.b(K27)), C.b(K27), UNIT_DATA, "accept", "reject", "validator.pluto:28-36 (no width check)"),
+    ("27-byte datum key + 27-byte signer (source ACCEPT raw; artifact ACCEPT raw bytes)",
+     ctx([K27], C.b(K27)), C.b(K27), UNIT_DATA, "accept", "accept", "validator.pluto:28-36 (no width check)"),
     ("27-byte datum key, 28-byte signer (source REJECT)",
      ctx([BEN], C.b(K27)), C.b(K27), UNIT_DATA, "reject", "reject", "validator.pluto:28-36"),
 ]

@@ -3,18 +3,20 @@
     src/Certifying/Contracts/Certifying.hs). mkCertifyingValidator takes
     the sunset integer (expirationData) plus the script context, narrows
     scriptInfo to PCertifyingScript (any other ScriptInfo perrors,
-    :88-90), and dispatches the carried certificate: index 0 (registration)
-    accepts outright (:66); index 1 (deregistration class) requires the tx
+    :88-90), and dispatches the carried certificate by constructor index
+    (pcertifyingValidator, :59-77): index 0 (registration) accepts
+    outright (:66); index 1 (deregistration) requires the transaction
     validity range to lie entirely after the expiration (pisEntirelyAfter,
-    :30-40); indexes 2/3 (delegation classes) require a vote delegation to
-    the abstain DRep (pisDelegateToAbstain) — dropped fail-closed here (battery
-    row FAILCLOSED-deleg-abstain; no
-    delegatee read on this surface); every other index fails (:77). The
-    expiration is carried as the typed script parameter it is (PAS-26
-    `expiration: Integer`, valued per instance from the deployment sidecar
-    r32-batteries/CU-166.params.json). The shipped legs are the
-    CertifyingScript cast plus CertKindIs(ctx.TxInfo, 0) or (CertKindIs 1
-    and StartsAfter(expiration)).
+    :30-40); indexes 2 and 3 (delegation, registration with delegation)
+    require a vote delegation to the abstain DRep (pisDelegateToAbstain,
+    :42-53); every other index fails (:77). The expiration is the typed
+    script parameter Expiration: Integer valued per instance from the
+    deployment sidecar r37-batteries/CU-166.params.json. The surface does
+    not expose the certificate payload of the ScriptInfo, so the
+    certificate is the element of Tx.Certificates at the ScriptInfo
+    index (the ledger builds the ScriptInfo certificate from exactly that
+    list entry), decoded with the user variant TCert; the legs are the
+    source's legs on that element.
 
     unit-id: CU-166-plinth-plutarch-comparison-certifying-vo
     corpus-row: CC-0166
@@ -28,35 +30,107 @@
     date: 2026-09-29
     lane: w5-cu-0166-pascard
     reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Verdict battery pairs-2d.json
-    CU-166-plinth-plutarch-comparison-certifying-vo (pinned pluc, default
-    and -O1).
-    lane l88 r27 (batch E3, RECORDED GAP, superseded r32): fail-closed
-    placeholder-signer posture (vacuous); honest guard
-    CertifyingScriptAuthorizesCertificate, located refusal, no artifact.
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
-    16) — the CertifyingScript cast plus CertKindIs/CertCredIs ship and
-    the expiration rides a typed Integer parameter; the r27 "no
-    certifying clause / no carrier" premises were false (probe/CU-166).
-    Dropped fail-closed: delegation classes 2/3 (abstain delegatee).
-    Battery r32-batteries/CU-166.json; disclosed: other cert kinds
-    dropped.
+    Wave 3A re-expression (lane w3a, 2026-12-07): the earlier forms used
+    the retired CertKindIs verb (refused with [PASC-E2401]); the
+    certificate is decoded with a user variant, so the delegation legs
+    (missing before) are rendered too. Battery
+    r37-batteries/CU-166.json (pinned pluc, default and -O1).
 *)
 program PlinthPlutarchComparisonCertifyingVo;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; expiration: Integer;
+params Ctx: TScriptContext; Expiration: Integer;
+
+type
+  { PlutusLedgerApi.V3 DRep }
+  TDRep = (
+    DRepCred           [constr 0] (Cred : Data),
+    DRepAlwaysAbstain  [constr 1],
+    DRepNoConfidence   [constr 2]
+  );
+  { PlutusLedgerApi.V3 Delegatee }
+  TDelegatee = (
+    DelegStake     [constr 0] (Pool : Data),
+    DelegVote      [constr 1] (Drep : TDRep),
+    DelegStakeVote [constr 2] (Pool : Data; Drep : TDRep)
+  );
+  { PlutusLedgerApi.V3 TxCert, constructors 0-3 (Certifying.hs:66-76); every
+    other constructor fails the decode and so rejects, like the source (:77). }
+  TTxCert = (
+    CertRegStaking   [constr 0] (Cred : Data; Deposit : Data),
+    CertUnRegStaking [constr 1] (Cred : Data; Refund : Data),
+    CertDelegStaking [constr 2] (Cred : Data; Deleg : TDelegatee),
+    CertRegDeleg     [constr 3] (Cred : Data; Deleg : TDelegatee; Deposit : Integer)
+  );
+
+{ Certifying.hs:42-53: the delegatee is a vote delegation to the abstain DRep. }
+function DelegatesToAbstain(const D: TDelegatee): Boolean;
+var
+  Ok : Integer;
+begin
+  Ok := 0;
+  case D of
+    DelegStake(P):
+      Ok := 0;
+    DelegVote(R):
+      case R of
+        DRepCred(C): Ok := 0;
+        DRepAlwaysAbstain: Ok := 1;
+        DRepNoConfidence: Ok := 0
+      end;
+    DelegStakeVote(P, R):
+      Ok := 0
+  end;
+  DelegatesToAbstain := Ok = 1
+end;
+
+{ Certifying.hs:59-77 for the certificate carried by the ScriptInfo. }
+function CertAllowed(const Tx: TTxInfo; const Raw: Data; const Exp: Integer): Boolean;
+var
+  Cert : TTxCert;
+  Ok   : Integer;
+begin
+  Cert := Raw as TTxCert;
+  Ok := 0;
+  case Cert of
+    CertRegStaking(C, Dep):
+      Ok := 1;
+    CertUnRegStaking(C, Rf):
+      if StartsAfter(Tx.Validity, Exp) then
+        Ok := 1;
+    CertDelegStaking(C, Dg):
+      if DelegatesToAbstain(Dg) then
+        Ok := 1;
+    CertRegDeleg(C, Dg, Dep):
+      if DelegatesToAbstain(Dg) then
+        Ok := 1
+  end;
+  CertAllowed := Ok = 1
+end;
 
 var
-  Si: PlutusV3.CertifyingScript;
+  Si    : TCertifyingScript;
+  C     : Data;
+  Idx   : Integer;
+  Found : Integer;
+  Good  : Integer;
 
 begin
-  Si :=
-    ctx.ScriptInfo as PlutusV3.CertifyingScript;
-  require(CertKindIs(ctx.TxInfo, 0) or
-          (CertKindIs(ctx.TxInfo, 1) and StartsAfter(ctx.TxInfo.Validity, expiration)));
+  Si    := Ctx.ScriptInfo as TCertifyingScript;
+  Idx   := 0;
+  Found := 0;
+  Good  := 0;
+  for C in Ctx.TxInfo.Certificates do
+  begin
+    if Idx = Si.Index then
+    begin
+      Found := Found + 1;
+      if CertAllowed(Ctx.TxInfo, C, Expiration) then
+        Good := Good + 1
+    end;
+    Idx := Idx + 1
+  end;
+  require(Found = 1);
+  require(Good = 1);
   accept
 end.

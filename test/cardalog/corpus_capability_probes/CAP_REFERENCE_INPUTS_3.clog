@@ -1,9 +1,5 @@
-% probe-cap-reference-inputs.clog -- lane 94 r29 batch 5.
-% Minimal locked module attempting exactly the claimed feature.
-
-:- module(probe_cap_reference_inputs, [probe_spend/1]).
+% CAP-REFERENCE-INPUTS-3: the reference-inputs list has no accessor.
+:- module(probe_reference_inputs_3, [probe/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(probe_spend/1).
-probe_spend(script_context(TxInfo, _Redeemer, spending_script(_Ref, _Datum))) :-
-    tx_info_reference_inputs(TxInfo, Refs).
+probe(script_context(Tx, _, spending_script(_, _))) :-
+    tx_info_reference_inputs(Tx, _).

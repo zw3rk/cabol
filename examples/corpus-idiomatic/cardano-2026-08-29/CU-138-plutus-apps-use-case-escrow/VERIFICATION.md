@@ -8,10 +8,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPlutusAppsEscrow | target: PlutusV3 | validators: 1 | validator 1: Escrow (purpose: SPENDING, body items: 2)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-138-plutus-apps-use-case-escrow.abas:19:13: error: [ABAS-E2103]
 
 ## cabol
 

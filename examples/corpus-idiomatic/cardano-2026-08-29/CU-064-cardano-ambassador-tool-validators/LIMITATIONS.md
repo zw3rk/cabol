@@ -34,20 +34,9 @@ Lane uncertainties for the reviewer: 1) The cocktail dependency (value_policy_in
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 90 of the .abas. Needs source guard per line-1 comment.
-- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is oracle reference lookup, own-input value + single-token burn per the header.
-- Recorded gap (ABA-22 rung b): oracle reference-input lookup (spend.ak:16-18, utils.ak:13-32), own-input resolution (:19), own-input value match (:21-22), mint burn gate (:23) all inexpressible; the unit ships no artifact (refuses at line 90), so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it.
-- No iteration on the locked surface (ABA-13): the reference-input list scan (utils.ak:17-23) is a gap.
-- Value/token predicates unattested (ABA-20): value_policy_info, quantity_of==1, policy_only_minted_token unmapped.
-- USES/DIM omitted: source binds _datum unused (spend.ak:9); a stand-in ProposalDatumV1 decode would add a reject condition the source never imposes (CU-085/CU-087/CU-060 posture).
-- oracle_nft PolicyId parameter recorded, not relocated: no parameter construct, no constant-literal spelling (FAM-2/ABA-16), no placeholder-const alternative (ABA-24); datum relocation would move trusted oracle selection into transaction data.
-- cocktail helper body unavailable in snapshot (aiken.lock: stdlib v2.2.0, vodka 0.1.13 only); burn-gate semantics from call site spend.ak:23 alone.
-- Source else(_) { fail } (spend.ak:26-28) realized by the SPENDING CONTEXT boundary (all six purposes compile and evaluate — probes ABA-20-certifying.abas, ABA-20-voting.abas, ABA-20-proposing.abas, ABA-20-minting-own.abas — but this source's fallback is spend-scoped, so no purpose swap is rendered).
-- SELECT CASE/REQUIRE omitted: the source gates on neither redeemer nor datum; adding either would strengthen the policy beyond the source.
-- Header line 6 (source-sha256) is 81 columns - comment-only over-width, CU-041 header precedent.
-- Parse route NOT run (work order forbids parsers/builds; controller verifies): expect accepted-pending-route (A5/A6) at base 2c2700dcc; checks I ran were hash (shasum -a 256, matched twice), citation verification against source lines, and artifact structure greps (tabs, statement forms, indent).
-
-Lane uncertainties for the reviewer: 1) policy_only_minted_token semantics recorded from the call site alone (spend.ak:23): the cocktail package is not vendored in the snapshot and aiken.lock pins only stdlib v2.2.0 + vodka 0.1.13, so "mint solely that token at -1" is the call-site reading; net-relation wording hedges accordingly. 2) Bare top-level REJECT mirrors the source's redeemer-less, datum-ignoring gate; shape attested by queued CU-060 and reviewed CU-084..087, but a degenerate always-reject policy is inherently a reviewer-confirm item. 3) The USES-omission rationale differs from CU-060's: here the datum exists upstream (ProposalDatum, types.ak:102-107) but is never read; a DIM would add a reject the source never imposes (None-datum spends accepted upstream). Reviewer token left queued; reviewer fills it at acceptance.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-064-cardano-ambassador-tool-validators.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-064-cardano-ambassador-tool-validators.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-certifying.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-proposing.abas (ABA-20), ABA-20-rewarding.abas (ABA-20), ABA-20-voting.abas (ABA-20).
 
 ## karda
 

@@ -33,41 +33,17 @@ Lane uncertainties for the reviewer: License recorded verbatim as "unknown": thi
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.beneficiary). Verdict battery pairs-2.json CU-235-imperator-proof-of-concept-contracts agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 ## adabasic
 
-- RECORDED GAP (lane 99 r30 B3): the source passes the key hash positionally as the bare datum (function(pkh, _, ctx) at validator.pluto:1; validator.imp:1-18) — bytes, not a Constr record. The locked DIM decodes only tag-0 Constr records through USES modules; a bare-bytes DIM (`DIM Pkh AS ByteString = Ctx.Datum`) has no checked lowering and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r29 one-field relocation is withdrawn: it decoded Constr 0 datums the source rejects and rejected every positional datum the source accepts. (probe ABA-03-bare-datum.abas)
-- No factory-PARAMETER rewrite: the source takes its redeemer positionally ("_", read by position at validator.pluto:1), which a datum/redeemer-blind parameter template would mis-handle (class (c)).
-- Counting loop and counter (validator.imp:5-12) have no locked-surface loop (ABA-13); folded into the exact membership form, unreached here.
-- Four trace statements (found sigs / checking sig / sig valid / beneficiary sig missing) have no locked-surface trace construct; dropped as observational-only (ABA-22(a)).
-- Compiled artifact's entry-name dispatch shell not translated — compiler harness, not policy.
-- Target era: source ships PlutusScriptV1; locked surface fixes TARGET PlutusV3 (ABA-03).
-- License recorded exactly as given: unknown (corpus provenance license_files: []).
-## karda
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-235-imperator-proof-of-concept-contracts.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-235-imperator-proof-of-concept-contracts.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-infile-type.abas (ABA-20).
 
 ## karda
 
-- FAITHFUL (lane 90 r36): the whole single-gate policy (validator.imp:6-16) on the source's exact wire shape —
-  the datum is the bare key-hash Data in the first ABI argument, compared with ==d against each signatory.
-  The prior BeneficiaryDatumV1 record form is retired: the policy peels the required-Just datum cell to the raw
-  Data and states the valid_sigs fold as plain membership (KRD-10 single-signer idiom). Battery
-  r36-batteries/CU-235-imperator-proof-of-concept-contracts.log proves the rows at default and -O1 (pinned
-  pluc), each source verdict corroborated by the original PlutusScriptV1 program under pluc.
-- Net acceptance relation: identical to the source — accept iff the datum Data-equals a signatory; non-bytes
-  datums (Constr, Int, ...) refuse on both sides (source: ==d False; artifact: bytewise-membership fault).
-  No datum-presence/record-shape strengthening remains.
-- Diagnostic traces "found sigs", "checking sig", "sig valid" dropped — no trace construct on the locked
-  surface (KRD-15 frozen extension list); no acceptance-relation change; failure-path message preserved as the
-  require message.
-- Generated-code counting accumulator (valid_sigs fold, +i 1) degenerated to membership; identical acceptance
-  predicate (count >= 1 <=> at least one occurrence).
-- Entry-name gate ("main"/"VNI" error) mapped to explicit exportValidator registration; the invalid-name error
-  path is unreachable by construction (KRD-05).
-- Unused redeemer parameter _ has no policy ABI on this surface ([ctx] takes the context alone); source never
-  reads it — no behavior change.
-- Raw UnConstrData/SndPair/index-7 walk incl. the generated "OOB" error mapped to the checked signatory view
-  and the Maybe-cell peel — boundary work per LD-K3, not policy code.
-- Era note: the source ships PlutusScriptV1 (validator.plutus); the surface lowers to Plutus V3 ScriptContext
-  shapes. The policy reads only the signatories, whose V1/V3 encodings coincide as key-hash lists; every row's
-  source verdict was executed on the V1 original, artifact verdicts on V3 contexts.
-- reviewer header token left 'queued'; no self-acceptance.
+- Wave 3a (open-world re-expression): `PlutusV3.spending[`pkh; `data; isBeneficiary]` with the beneficiary membership fold `(tx.sigs ? d) < #tx.sigs`. The datum is the bare key hash the source binds as its first ABI argument; the `data redeemer codec ignores the redeemer (the source's ignored `_`). The counting loop (valid_sigs >= 1) is stated as plain membership. The v0.1.0 `PlutusV3.anyValidator` route no longer exists; this artifact replaces it.
+- Net acceptance relation: the decision is the source's own single beneficiary-signature gate. 7-row original-shaped battery, 2 original accepts, 5 original rejects, 7 MATCH, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
+- The source's diagnostic traces ("found sigs", "checking sig", "sig valid") have no on-chain counterpart and are dropped; only the failure path survives. The "main"/"VNI" name gate is entry selection.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+
 ## cardalog
 
 - Trace messages (VNI, found sigs, checking sig, sig valid, beneficiary sig missing, OOB) dropped as instrumentation — no trace spelling exists on any .clog code line (CU-231 precedent); no acceptance effect.
@@ -86,7 +62,3 @@ Controller unit-level note (2026-09-30, W7 r1 revise adjudication): the pinned `
 # lane-90-r36 addendum for CU-235-imperator-proof-of-concept-contracts
 
 - FAITHFUL (single sig gate on bare key-hash datum, 7 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-235-imperator-proof-of-concept-contracts/verdict.md; the rewritten `## karda` section above supersedes the prior section.
-
-## karda-r37 battery (CU-235-imperator-proof-of-concept-contracts)
-
-- Schema migration only (no verdict change): the r37 battery carries the ORIGINAL's verdict in `expect` (identical here — every row MATCHes), purpose, source_lines, encoder def: quotes, and datum_shape per the r37 format. 7 rows, 2 original accepts, 5 original rejects, 0 DIFFs, 0 wrong-accepts at default and -O1. membership exact on the original V1 wire shape.

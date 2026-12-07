@@ -47,22 +47,9 @@ Lane uncertainties for the reviewer: the parse gate was run by the controller, n
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked `as` conversions, constr dispatch in source arm order). Preserved checks: accept-all (zero preserved); 5-arm constr dispatch. Verdict battery pairs-3.json CU-153 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 14 contexts.
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-153-plutus-apps-use-case-uniswap.abas` with [ABAS-E2279] at line 141 (the `DIM PoolMint AS Integer = Ctx.Mint` projection); the refusal line is kept (ledger pins it).
-- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the action legs' mint-symbol scan and mint value per the line-1 header guard, which the DIM line itself names.
-- Minting purpose gap: validateLiquidityMinting (OnChain.hs:305-318) not rendered; MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm; disclosed in-provenance, no spending look-alike (CU-104/CU-150 precedent).
-- All six action legs are unshipped REJECT records (ABA-22(b) record; nothing ships).
-- No input/output/mint-value access (ABA-08/ABA-20): unity checks (:48-49,:105,:113,:143,:182-185,:193,:195,:237), valueSpent factory check, mint scans (:78-84,:196,:242), continuing-output binding (:58-64,:123-126) unspellable.
-- Arithmetic gap: sqrt/ratio/integer-division math (Pool.hs:23,:38,:62) and the 3/1000 fee constant-product inequality (Pool.hs:74-75) unspellable.
-- Iteration gap (ABA-13): input filter (:308-311) and mint-symbol scan (:78-84) need loops.
-- Datum not decoded: UniswapDatum two-constructor sum with list arm; no USES/DIM (CU-146 precedent); Factory/Pool datum dispatch invisible (both renderings reject mismatched pairs).
-- Parameter relocation impossible: usCoin, pool-state coin, tn have no datum position and no constant-literal spelling (ABA-24(3)/ABA-16); nothing relocates.
-- Crypto gap: lpTicker sha2_256 derivation (Pool.hs:97-108) pre-lock only.
-- Redeemer payload binding limited to variant selection: Create's LiquidityPool payload not bindable (ABA-20).
-- tx-constraint checks (checkScriptContext/mustPayToTheScriptWithDatumInTx, OnChain.hs:106-110,:117-121,:144-149) unspellable.
-- Malformed-datum decode class: source rejects non-UniswapDatum datums pre-dispatch; artifact has no decode; invisible because every leg rejects (only nullary tag-0 DIMs spell per probe ABA-03-zero-field-datum.abas, so no decode is attempted here).
-- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 141; no artifact is produced. The earlier "parse route not run / accepted-pending-route" expectation is superseded.
-
-Lane uncertainties for the reviewer: Postures follow the newest same-repo precedents read this session: CU-150 (dual-purpose purpose-token wording; intended unshipped REJECT records need neither USES nor DIM), CU-146 (sum-typed datum defeats stand-in records), CU-142/CU-145/CU-152 (no parameter relocation without a datum position or constant spelling), CU-103/CU-104 (AMM/LP-mint fail-closed ladders). If the registry expects a datum-module stand-in for this row, the no-USES choice is the point to reconcile. I did not run the parse route (lane law forbids parsers/builds); locked-surface status is per checklist A5/A6 for the controller. Pool.hs/Types.hs line citations are from my read of the same pinned commit; the source-sha256 pin covers only OnChain.hs.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-153-plutus-apps-use-case-uniswap.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-153-plutus-apps-use-case-uniswap.abas:20:13 (expected end of line, found 'AS').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-03-zero-field-datum.abas (ABA-03), ABA-13-foreach-ok.abas (ABA-13), ABA-20-infile-type.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
 
 ## karda
 

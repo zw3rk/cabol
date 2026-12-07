@@ -11,179 +11,226 @@
 ' lane: w5-cu-028-adabasic
 ' reviewer: queued
 
-' Two-party price bet settled by an external oracle (Cardano
-' Foundation Scalus template, PricebetValidator.spend,
-' PricebetValidator.scala:47-154). The validator parameter
-' PricebetConfig (:14-17) carries oracleScriptHash ByteString.
-' The spent datum PricebetState (:30-36) carries owner PubKeyHash,
-' player Option[PubKeyHash] (unset until someone joins), deadline
-' PosixTime, and exchangeRate Rational — the immutable rate the
-' player is betting the oracle will exceed. The redeemer Action
-' (:39-42) carries Join, Win(oracleOut) — the oracle reference
-' input index — and Timeout. Lifecycle: Join (:60-99) doubles the
-' bet and stores the joiner; Win (:101-145) pays the player once a
-' beacon-authenticated oracle datum, read from a reference input,
-' shows a rate strictly above the bet rate before the deadline;
-' Timeout (:147-152) lets the owner reclaim after the deadline.
-'
-' Expressible subset, mapped:
-' - Win player signature (:103-105): the source's isDefined guard
-'   plus .get has no surface spelling (the Option has no (probe ABA-03-option-field.abas)
-'   emptiness test, ABA-20); its force is carried by the
-'   membership test on the coarsened Player field below — the
-'   sentinel an unjoined bet carries can match no genuine signer
-'   list (the None decode itself is stand-in-specified, schema
-'   note below). isSignedBy is signatories.contains (pinned
-'   library copy scalus3/scalus ea3f939bdc3b, v3
-'   Contexts.scala:1093-1094), so the signer leg is exactly
-'   IN Ctx.Signers.
-' - Win deadline (:108): the source requires NOT
-'   validRange.isEntirelyAfter(deadline). isEntirelyAfter(t) is
-'   strict — inclusive lower bound t': t < t'; exclusive: t <= t';
-'   a non-finite lower bound is false (v1 Contexts.scala:253-259,
-'   re-exported to v3 TxInfo by the v1 wildcard import at v3
-'   Contexts.scala:15) — so under the surface's Ctx.ValidityStart
-'   (closed t' -> t', open t' -> t' + 1 ms, LD-A3) every finite
-'   arm reduces to Ctx.ValidityStart > t, and its negation to
-'   Ctx.ValidityStart <= t. The flat REQUIRE guard below spells
-'   that negation exactly: reject when the validity start is
-'   already past the deadline; the deadline instant itself still
-'   wins (< would be one tick strict on the deadline instant).
-'   Residual-closure R1 A1 spelling note: this leg was an
-'   ELSE-less IF-guard REJECT, which the route refuses (the
-'   parser's block IF requires ELSE, ABAS-E2101); the negation
-'   is now the flat REQUIRE line itself — the ABA-27 skeleton's
-'   flat-guard form — with the same acceptance relation (the
-'   dropped REJECT message text carried no policy).
-' - Timeout (:149, :152): the owner signature and the strict
-'   post-deadline fence are both fully expressible; the arm below
-'   is exact.
-'
-' Inexpressible legs:
-' - Join (:60-99) fails closed (ABA-22 rung b): every check needs
-'   continuing-output access — the single output at the input's
-'   address (:65-70), the doubled lovelace (:73-79), the inline
-'   updated PricebetState (:82-85) whose player signs (:88-90)
-'   and whose owner, deadline, and exchangeRate must be unchanged
-'   (:93-99, the rate by RationalEq cross-multiplication :95-99)
-'   — plus the player-empty sentinel (:62, no Option emptiness
-'   test). Accepting a join would authorize an unverified state
-'   transition.
-' - Win's oracle authentication (:110-145) is entirely
-'   inexpressible: no reference-input access (:110 (probe ABA-08-ctx-inputs.abas)
-'   tx.referenceInputs.at(index); the Win index payload bind is
-'   sanctioned since (ABA-12 amendment) but unrendered while the
-'   reference-input co-legs stay inexpressible), no address (probe ABA-08-ctx-inputs.abas)
-'   credential projection or bytestring equality against
-'   oracleScriptHash (:111-115), no reference-input value probe
-'   for the one-shot beacon quantityOf(oracleScriptHash, "ORACLE")
-'   (spent/own-context value predicates are sanctioned since,
-'   ABA-25, but no ABA-25-family probe reads reference inputs)
-'   (:117-126; the beacon-name constant also has no (probe ABA-16-const-key.abas)
-'   constant-literal spelling, ABA-16), no oracle-datum read
-'   (:128-131, pricebet.OracleState — a type defined outside this
-'   file), hence no oracle-timestamp-in-range check (:133-138)
-'   and no cross-multiplied rate comparison (:140-145). As written
-'   (unreached — no artifact ships) this arm would accept some
-'   transactions the source would reject; intended record, unshipped.
-'
-' Posture (ABA-22): Join at rung (b) — nothing of the leg is
-' enforceable; Win at rung (a), the CU-008 adjudicated default —
-' the player signature is the design's own spending anchor (the
-' source's Win arm polices no payout output either); the rate
-' resolution it cannot verify is disclosed, not enforced. Net
-' acceptance relation as text (unreached — no artifact ships):
-' Join strictly stronger (accepts nothing where the source accepts
-' well-formed joins); Win weaker (a player-signed pre-deadline
-' spend would pass with no oracle check); Timeout exact
-' on closed lower bounds (one tick
-' wider on open bounds, recorded below); the surface also rejects the
-' non-finite-bound class the source's negation would accept
-' (LD-A3 rejects evaluating an infinite validity start; the
-' negated isEntirelyAfter yields true there — fail-closed tick,
-' CU-138 disclosed precedent). Overall: neither weaker nor
-' stronger than the source.
-'
-' The validator parameter oracleScriptHash is deliberately NOT
-' relocated into the datum: its only consumers are the
-' inexpressible oracle-authentication legs, the artifact never (probe ABA-08-ctx-inputs.abas)
-' reads it, and a datum field would be dead payload (ABA-24(3);
-' CU-031 wallet_script_hash, CU-094 owner/fee, CU-152 Account
-' precedent).
-'
-' Schema note: USES PricebetStateV1 is a campaign datum-module
-' stand-in (fixture VestingDatumV1 pattern; no schema products
-' resolve at this base). It names the source's own datum type
-' PricebetState (:30-36); the Scalus datum shape is Owner
-' PaymentKeyHash, Player PaymentKeyHash (coarsened from
-' Option[PaymentKeyHash]; the None decode is stand-in-specified
-' at this base), Deadline PosixTime, ExchangeRate
-' Rational (no surface spelling — carried nominally by the (probe ABA-20-rational.abas)
-' decode; every comparison on it is a recorded gap). Deliberately
-' distinct from sibling CU-027's aiken price-bet shape and from
-' CU-008's Bet ConfigV1. The spend entry's own-input precondition
-' (:57 findOwnInputOrFail) and datum presence (:54 getOrFail)
-' are covered by the typed DIM below, which carries
-' the required decode, and a missing or malformed datum rejects
-' there.
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Two-party price bet settled by an external oracle (Cardano Foundation
+' Scalus template, PricebetValidator.spend, PricebetValidator.scala:47-154):
+' Join doubles the bet and stores the joiner; Win pays the player when a
+' beacon-authenticated oracle reference input reports a rate above the
+' bet rate before the deadline; Timeout lets the owner reclaim after the
+' deadline. The datum, redeemer and oracle state are user schemas; the
+' spent input, the outputs and the reference inputs are read through the
+' shared ledger views. The validator parameter PricebetConfig
+' (PricebetValidator.scala:14-17) is the deployment parameter
+' OracleScriptHash, applied from the --params sidecar.
+CONTRACT FamilyPricebet
+TARGET Cardano.PlutusV3
 
-CONTRACT FamilyPriceBet
-TARGET PlutusV3
-USES PricebetStateV1
+' Rational (Constr 0 [numerator, denominator], Scalus prelude derived
+' ToData). Rates compare by cross-multiplication (PricebetValidator.scala:96, :142).
+TYPE Rate CONSTR 0
+  Num AS Integer
+  Den AS Integer
+END TYPE
 
-VALIDATOR PriceBet
-    SPENDING CONTEXT Ctx
-    ' Decode the spent bet datum once; a missing or malformed
-    ' datum rejects here, as the source's getOrFail plus
-    ' to[PricebetState] does (:54).
-    DIM BetState AS PricebetState = Ctx.Datum
+' PricebetState (PricebetValidator.scala:30-36).
+TYPE PricebetState CONSTR 0
+  Owner AS ByteString
+  Player AS OPTION OF ByteString
+  Deadline AS PosixTime
+  ExchangeRate AS Rate
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Join
-            ' All of Join (:60-99) needs the continuing output —
-            ' its address match, doubled value, inline updated
-            ' datum, joiner signature, and unchanged owner,
-            ' deadline, and exchange rate (cites in header) —
-            ' none of which this surface exposes. Fail closed
-            ' rather than authorize an unverified state
-            ' transition (ABA-22 rung b).
-            REJECT "join cannot be verified"
-        CASE Win
-            ' The expressible policy, in source order: the joined
-            ' player signs (:103-105; the isDefined guard rides on
-            ' the membership test — the unjoined sentinel can
-            ' match no genuine signer), and the deadline has not
-            ' passed (:108; the exact negation of the strict
-            ' isEntirelyAfter reduction, grounding above).
-            REQUIRE BetState.Player IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart <= BetState.Deadline
-            ' Not enforceable here: the oracle reference input at
-            ' the Win index (:110), its script-credential match
-            ' against oracleScriptHash (:111-115), the one-shot
-            ' beacon NFT (:117-126), the inline oracle datum and
-            ' its timestamp-in-range check (:128-138), and the
-            ' cross-multiplied rate comparison (:140-145) — cites
-            ' in header. As written (unreached — no artifact
-            ' ships) a player-signed pre-deadline spend would pass
-            ' with no oracle check: this arm text is
-            ' weaker than the source; intended record, unshipped.
-            ACCEPT
-        CASE Timeout
-            ' Owner reclaim after the deadline (:149, :152) —
-            ' the signature leg exact; the fence (:152,
-            ' isEntirelyAfter, raw-point strict) is exact on closed
-            ' lower bounds and one tick wider on open bounds. In
-            ' short: for a finite open lower bound, which the ledger
-            ' does not produce, this translation reads t+1 per LD-A3
-            ' where the source reads t; for every ledger-built
-            ' (closed) lower bound the fences agree.
-            REQUIRE BetState.Owner IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart > BetState.Deadline
-            ACCEPT
+' OracleState: timestamp and exchange rate (pricebet.OracleState, read at
+' PricebetValidator.scala:128-131; the type is declared outside the pinned
+' file, in the sibling OracleValidator.scala).
+TYPE OracleState CONSTR 0
+  Timestamp AS PosixTime
+  ExchangeRate AS Rate
+END TYPE
+
+' Action (PricebetValidator.scala:39-42): Join = Constr 0,
+' Win(oracleOut) = Constr 1, Timeout = Constr 2.
+CHOICE Action
+  CASE PlayerJoins CONSTR 0
+  CASE Win(OracleOut AS Integer) CONSTR 1
+  CASE Timeout CONSTR 2
+END CHOICE
+
+' Ledger shapes the source reads: Address, TxOut, OutputDatum, TxInInfo.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Payment AS Cred
+  Stake AS OPTION OF Data
+END TYPE
+
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(DHash AS ByteString) CONSTR 1
+  CASE InlineDatum(Body AS Data) CONSTR 2
+END CHOICE
+
+TYPE ChainOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO Data
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE ChainIn CONSTR 0
+  Ref AS Data
+  Resolved AS ChainOut
+END TYPE
+
+' value.getLovelace: the ada entry of a value, 0 when absent.
+FUNCTION LovelaceOf(V AS MAP OF ByteString TO Data) AS Integer
+  RETURN QuantityOf(V, ByteString(""), ByteString(""))
+END FUNCTION
+
+' value.quantityOf(policy, token): 0 when the policy or token is absent.
+FUNCTION QuantityOf(V AS MAP OF ByteString TO Data, Pol AS ByteString, Tok AS ByteString) AS Integer
+  SELECT CASE LOOKUP(V, Pol)
+    CASE Some(TokData)
+      DIM Toks AS MAP OF ByteString TO Integer = TokData
+      SELECT CASE LOOKUP(Toks, Tok)
+        CASE Some(Q)
+          RETURN Q
         CASE ELSE
-            ' The source's redeemer.to[Action] decode fails on
-            ' any other redeemer data (:55).
-            REJECT "unsupported redeemer"
-    END SELECT
+          RETURN 0
+      END SELECT
+    CASE ELSE
+      RETURN 0
+  END SELECT
+END FUNCTION
+
+' state.player.isEmpty (PricebetValidator.scala:62).
+FUNCTION PlayerIsNone(P AS OPTION OF ByteString) AS Boolean
+  SELECT CASE P
+    CASE Some(Who)
+      RETURN FALSE
+    CASE ELSE
+      RETURN TRUE
+  END SELECT
+END FUNCTION
+
+' newState.player.isDefined and tx.isSignedBy(player)
+' (PricebetValidator.scala:88-90).
+FUNCTION PlayerSigned(P AS OPTION OF ByteString, Sigs AS SignerList) AS Boolean
+  SELECT CASE P
+    CASE Some(Who)
+      RETURN Who IN Sigs
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+' The inline PricebetState of the continuation (PricebetValidator.scala:82-85).
+FUNCTION InlineBetState(Raw AS Data) AS PricebetState
+  DIM S AS PricebetState = Raw
+  RETURN S
+END FUNCTION
+
+' The inline OracleState of the oracle UTxO (PricebetValidator.scala:128-131).
+FUNCTION InlineOracle(O AS ChainOut) AS OracleState
+  SELECT CASE O.Datum
+    CASE InlineDatum(Raw)
+      DIM S AS OracleState = Raw
+      RETURN S
+    CASE ELSE
+      REJECT "Oracle must have inline datum"
+  END SELECT
+END FUNCTION
+
+' The oracle input sits at the oracle script (PricebetValidator.scala:111-115).
+FUNCTION AtOracleScript(AddrData AS Data, Oracle AS ByteString) AS Boolean
+  DIM A AS Addr = AddrData
+  SELECT CASE A.Payment
+    CASE ScriptCred(H)
+      RETURN H = Oracle
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+VALIDATOR Pricebet SPENDING CONTEXT Ctx
+  PARAMETER OracleScriptHash AS ByteString
+  DIM Cur AS PricebetState = Ctx.Datum
+  DIM Act AS Action = Ctx.Redeemer
+
+  ' findOwnInputOrFail (PricebetValidator.scala:57): the spent input.
+  DIM Found AS Integer = 0
+  DIM InAddr AS Data = Ctx.OwnRef
+  DIM InLovelace AS Integer = 0
+  FOR EACH Spent IN Ctx.Inputs
+    DIM Inp AS ChainIn = Spent
+    IF Inp.Ref = Ctx.OwnRef THEN
+      Found = Found + 1
+      InAddr = Inp.Resolved.Address
+      InLovelace = LovelaceOf(Inp.Resolved.Value)
+    END IF
+  NEXT Spent
+  REQUIRE Found >= 1
+
+  SELECT CASE Act
+    CASE PlayerJoins
+      REQUIRE PlayerIsNone(Cur.Player)
+
+      ' Exactly one output at the spent address with double the lovelace
+      ' and an inline new state that names a signing player and keeps
+      ' owner, deadline and rate (PricebetValidator.scala:65-99).
+      DIM ContCount AS Integer = 0
+      DIM ContOk AS Boolean = FALSE
+      FOR EACH Out IN Ctx.Outputs
+        IF Out.Address = InAddr THEN
+          DIM New AS PricebetState = OUTPUT_INLINE_DATUM(Out, PricebetState)
+          ContCount = ContCount + 1
+          ContOk = (Out.Lovelace = 2 * InLovelace) _
+               AND PlayerSigned(New.Player, Ctx.Signers) _
+               AND (New.Owner = Cur.Owner) _
+               AND (New.Deadline = Cur.Deadline) _
+               AND (New.ExchangeRate.Num * Cur.ExchangeRate.Den = Cur.ExchangeRate.Num * New.ExchangeRate.Den)
+        END IF
+      NEXT Out
+      REQUIRE ContCount = 1 AND ContOk
+      ACCEPT
+
+    CASE Win(OracleOut)
+      SELECT CASE Cur.Player
+        CASE Some(Who)
+          REQUIRE Who IN Ctx.Signers
+        CASE ELSE
+          REJECT "No player joined yet"
+      END SELECT
+      REQUIRE NOT VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Deadline)
+
+      ' referenceInputs.at(index) is the oracle: at the oracle script,
+      ' holding the ORACLE beacon, with a timestamp the validity range
+      ' lies after and a rate above the bet rate
+      ' (PricebetValidator.scala:110-145).
+      DIM OracleFound AS Integer = 0
+      DIM OracleOk AS Boolean = FALSE
+      FOR EACH RefIn AT Ix IN Ctx.RefInputs
+        IF Ix = OracleOut THEN
+          DIM Ref AS ChainIn = RefIn
+          DIM Orc AS OracleState = InlineOracle(Ref.Resolved)
+          OracleFound = OracleFound + 1
+          OracleOk = AtOracleScript(Ref.Resolved.Address, OracleScriptHash) _
+                 AND (QuantityOf(Ref.Resolved.Value, OracleScriptHash, TextBytes("ORACLE")) = 1) _
+                 AND VALIDITY_STARTS_AFTER(Ctx.Validity, Orc.Timestamp) _
+                 AND (Orc.ExchangeRate.Num * Cur.ExchangeRate.Den > Cur.ExchangeRate.Num * Orc.ExchangeRate.Den)
+        END IF
+      NEXT RefIn
+      REQUIRE OracleFound = 1 AND OracleOk
+      ACCEPT
+
+    CASE Timeout
+      ' The owner signs after the deadline (PricebetValidator.scala:149-152).
+      REQUIRE Cur.Owner IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Deadline)
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

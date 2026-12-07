@@ -5,15 +5,13 @@
 #   source sha256: 1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (disclosed): the source validator is parameterised over Campaign{deadline,
 # collectionDeadline, owner} (Crowdfunding.hs:83-93, applied into the script hash).
-# The battery instantiates deadline 1000 / collectionDeadline 2000
-# (rewrite-CU-136/campaign.params.json sidecar, CBOR integers) and the LD-D4
-# placeholder owner pkh('000...0') (CU-029 precedent; key hashes stay out of
-# source AND sidecars per SUB-PARAM-1). The count logic is uniform over deployments.
-# SOURCE COPY: repo artifact (r31: owner placeholder fact via CU-029 LD-D4
-# convention; bare-bytes datum bound by just(Contributor) with the locked
-# Data/bytes `=` unwrap; per-leg bound derivation with the exact Collect
-# upper fence To <= collectionDeadline - 1; sidecar deadlines bound via
-# :- param). Checks and compiles default and -O1.
+# The artifact carries them as `:- param` deployment values bound from the sidecar
+# (CU-136-plutus-apps-use-case-crowdfunding.params.json, declaration order
+# campaign_deadline 1000, campaign_collection_deadline 2000, campaign_owner 0x00*28).
+# The count logic is uniform over deployments.
+# SOURCE COPY: repo artifact (w3a open-world port: strict-cast bare-bytes
+# datum and CampaignAction redeemer, three `:- param` values, Refund /
+# Collect legs as validity_starts_at_or_after / validity_ends_before).
 # WIRE SHAPE (verified row-by-row against the fetched original Crowdfunding.hs):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: PaymentPubKeyHash NEWTYPE (Crowdfunding.hs:137) derives ToData/FromData
@@ -42,23 +40,32 @@
 #   row 13: Crowdfunding.hs:137 (wrapped Constr datum, Refund: original decode fails: both REJECT)
 #   row 14: Crowdfunding.hs:137 (wrapped Constr datum, Collect: original decode fails: both REJECT)
 #   row 15: Crowdfunding.hs:101-103 (redeemer Constr 2: both REJECT)
-#   row 16: Crowdfunding.hs:101-103 (Refund redeemer with payload field: tag dispatch accepts: both ACCEPT)
+#   row 16: Crowdfunding.hs:101-103 (Refund redeemer with payload field: tag dispatch accepts, artifact strict cast rejects: disclosed)
 #   row 17: Crowdfunding.hs:139-143 (spending-parameterised validator, minting purpose: both REJECT)
+#   row 18: Crowdfunding.hs:131-132,146-152 (ledger-unreachable open lower bound (LD-A3): Refund, open lower at collectionDeadline-1, disclosed)
+#   row 19: Crowdfunding.hs:126-127,154-160 (ledger-unreachable open lower bound (LD-A3): Collect, open lower at deadline-1, disclosed)
 #!/usr/bin/env python3
-"""Battery CU-136-plutus-apps-use-case-crowdfunding (FAITHFUL on the deployed instance).
+"""Battery CU-136-plutus-apps-use-case-crowdfunding (PARTIAL: one fail-closed row, two ledger-unreachable fail-open rows).
 
 Oracle: pinned original plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs
 @ dbafa0f (fetched 1854906d... bytes). Refund accepts iff the validity range
 lies in refundRange [collectionDeadline, +inf) and the datum contributor
 signed (:146-152); Collect accepts iff the range lies in collectionRange
-[deadline, collectionDeadline] and the campaign owner signed (:154-160).
+[deadline, collectionDeadline) and the campaign owner signed (:154-160).
 
-The r31 rewrite reads the original bare-bytes datum with just(Contributor)
-plus the locked Data/bytes `=` unwrap, splits bound derivation per leg
-(Refund never reads the upper endpoint), and closes the upper-containment
-gap with the exact half-open fence (To <= collectionDeadline - 1). It binds
-both deadlines from the deployment sidecar. Every row matches the original
-exactly on original-shaped data; no disclosed rows.
+The artifact is an open-world Prolog port: the bare-bytes datum (PaymentPubKeyHash
+newtype, :137) is cast strictly, the redeemer is a strict CampaignAction cast, and
+the Campaign parameters are `:- param` values from the sidecar.
+
+Disclosed row 16 (Refund redeemer carrying a payload field): the source's generated
+tag dispatch (unstableMakeIsData) ACCEPTS it, the artifact's strict cast REJECTS it.
+Fail-closed: the artifact accepts a strict subset of the source.
+
+Disclosed rows 18-19 (ledger-unreachable open lower bound (LD-A3)): an OPEN lower bound
+one below the threshold (Refund at collectionDeadline-1, Collect at deadline-1) is accepted
+by the artifact where the source rejects it. The lower-bound checks read the effective lower
+bound (t+1 for an open bound), so this is fail-open by 1 ms, and only for an open lower
+bound, which the V3 ledger cannot produce.
 Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
@@ -95,6 +102,12 @@ def half_open(lo, hi):
                         C.Constr(0, (C.Constr(1, (C.i(hi),)), C.boolean(False)))))
 
 
+def open_lower(lo, hi=None):
+    upper = (C.Constr(0, (C.Constr(2, ()), C.boolean(False))) if hi is None
+             else C.Constr(0, (C.Constr(1, (C.i(hi),)), C.boolean(False))))
+    return C.Constr(0, (C.Constr(0, (C.Constr(1, (C.i(lo),)), C.boolean(False))), upper))
+
+
 def inf_hi(lo):
     return C.Constr(0, (C.Constr(0, (C.Constr(1, (C.i(lo),)), C.boolean(True))),
                         C.Constr(0, (C.Constr(2, ()), C.boolean(False)))))
@@ -129,8 +142,10 @@ cases = [
     ("wrapped datum refund (source decode fails REJECT)", ctx([C1], half_open(2000, 3000), REFUND, C1, wrapped=True), WRAPPED, REFUND, "reject", "reject"),  # Crowdfunding.hs:137
     ("wrapped datum collect (source decode fails REJECT)", ctx([OWNER], half_open(1000, 2000), COLLECT, C1, wrapped=True), WRAPPED, COLLECT, "reject", "reject"),  # Crowdfunding.hs:137
     ("redeemer tag 2 (source REJECT)", ctx([C1], half_open(2000, 3000), C.Constr(2, ()), C1), C.b(C1), C.Constr(2, ()), "reject", "reject"),  # Crowdfunding.hs:101-103
-    ("refund redeemer with payload (source tag dispatch ACCEPT)", ctx([C1], half_open(2000, 3000), REFUND_PAYLOAD, C1), C.b(C1), REFUND_PAYLOAD, "accept", "accept"),  # Crowdfunding.hs:101-103
+    ("refund redeemer with payload (source tag dispatch ACCEPT)", ctx([C1], half_open(2000, 3000), REFUND_PAYLOAD, C1), C.b(C1), REFUND_PAYLOAD, "accept", "reject"),  # Crowdfunding.hs:101-103
     ("minting purpose (source REJECT)", ctx([OWNER], half_open(1000, 2000), COLLECT, C1, purpose=MINT), C.b(C1), COLLECT, "reject", "reject"),  # Crowdfunding.hs:139-143
+    ("ledger-unreachable open lower bound (LD-A3): refund, open lower at collection deadline-1 (source REJECT)", ctx([C1], open_lower(1999), REFUND, C1), C.b(C1), REFUND, "reject", "accept"),  # Crowdfunding.hs:131-132,146-152 (disclosed row 18)
+    ("ledger-unreachable open lower bound (LD-A3): collect, open lower at deadline-1 (source REJECT)", ctx([OWNER], open_lower(999, 2000), COLLECT, C1), C.b(C1), COLLECT, "reject", "accept"),  # Crowdfunding.hs:126-127,154-160 (disclosed row 19)
 ]
 
 if __name__ == "__main__":

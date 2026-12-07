@@ -1,0 +1,18 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A CHOICE redeemer arm field is bound in SELECT CASE and signs through IN Ctx.Signers.
+CONTRACT RedeemerField
+TARGET Cardano.PlutusV3
+CHOICE Act
+  CASE Spend(Provided AS PaymentKeyHash) CONSTR 0
+  CASE Other CONSTR 1
+END CHOICE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM R AS Act = Ctx.Redeemer
+  SELECT CASE R
+    CASE Spend(Provided)
+      REQUIRE Provided IN Ctx.Signers
+      ACCEPT
+    CASE Other
+      REJECT "other"
+  END SELECT
+END VALIDATOR
+END CONTRACT

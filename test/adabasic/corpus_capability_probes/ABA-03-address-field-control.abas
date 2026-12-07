@@ -1,0 +1,11 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Control twin of ABA-03-address-field.abas: compiles; the refused construct is replaced.
+CONTRACT AddrProbeControl
+TARGET Cardano.PlutusV3
+TYPE Pay CONSTR 0
+  Dest AS PaymentKeyHash
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Pay = Ctx.Datum
+  ACCEPT
+END VALIDATOR
+END CONTRACT

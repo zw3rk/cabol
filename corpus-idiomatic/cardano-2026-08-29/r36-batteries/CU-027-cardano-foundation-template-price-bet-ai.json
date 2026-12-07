@@ -1,18 +1,1166 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0027",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "bffb8523287ec1fa17ec305aa52d244b9b0cbff0",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "spend Join/Win/Timeout (bet.ak via lib/price_bet.ak validate_bet); Timeout needs validity start past the deadline plus owner signature plus the pot payout to the owner (price_bet.ak:144-158); datum in source declaration order (cabol :30-38); converted form refuses instead of shipping the guard-free Timeout settlement path",
-  "path": "pricebet/onchain/aiken/validators/bet.ak",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3"
- },
- "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function `BetTimeoutPaysOwnerPot.",
- "rows": [],
- "unit": "CU-027-cardano-foundation-template-price-bet-ai"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0027",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "bffb8523287ec1fa17ec305aa52d244b9b0cbff0",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
+    "path": "pricebet/onchain/aiken/validators/bet.ak",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3"
+  },
+  "purpose": "spending",
+  "reason": "Wave 3a open-world route: Join and Timeout decided on the PriceBetDatum; Win arm fails closed (oracle price-map lookup not statable)",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "join-valid",
+      "why": "no player yet, one continuation at the input address with an inline datum naming the signing player, unchanged fields, pot >= 2 * bet_amount, closed upper bound 2000 <= deadline; ak:53-86"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 12000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "join-valid-pot-above",
+      "why": "pot 12000000 above twice the bet amount (>=); ak:76"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "join-valid-extra-signers",
+      "why": "joining player among several signatories; ak:70"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6e6674, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "join-valid-extra-token-output",
+      "why": "the value check is lovelace only; ak:76"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "join-valid-with-stake",
+      "why": "input and continuation share a stake credential: the full address matches; ak:57-60"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "join-valid-upper-eq-deadline",
+      "why": "closed upper bound equal to the deadline: tx_upper <= deadline; ak:78-82"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 0 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "join-valid-open-upper-eq-deadline",
+      "why": "open upper bound 5000: the raw value 5000 <= deadline; ak:78-82"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 5001], Constr 0 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-open-upper-deadline-plus-1",
+      "why": "open upper bound 5001: the raw value 5001 exceeds the deadline; ak:78-82"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 5001], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-upper-after-deadline",
+      "why": "closed upper bound 5001 past the deadline; ak:78-82"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-upper-infinite",
+      "why": "no finite upper bound: the when arm returns False; ak:78-82"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "join-two-own-inputs",
+      "why": "a second input at the same script: the source finds its input by out ref and filters outputs by that address only; ak:55-61"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-player-already-set",
+      "why": "input datum already has a player: expect datum.player == None; ak:54"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-new-player-none",
+      "why": "new datum leaves the player unset: is_some fails; ak:68"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-player-unsigned",
+      "why": "the new player did not sign; ak:70"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-no-signatures",
+      "why": "no signatories; ak:70"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-owner-changed",
+      "why": "new datum changes the owner; ak:71"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-oracle-changed",
+      "why": "new datum changes the oracle script hash; ak:72"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 4, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-target-changed",
+      "why": "new datum changes the target rate; ak:73"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5001, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-deadline-changed",
+      "why": "new datum changes the deadline; ak:74"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000001]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-amount-changed",
+      "why": "new datum changes the bet amount; ak:75"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-pot-below-double",
+      "why": "continuation lovelace 9999999 below twice the bet amount; ak:76"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-no-continuation",
+      "why": "no output at the input address: expect [continuing_output] fails; ak:58-61"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-two-continuations",
+      "why": "two outputs at the input address; ak:58-61"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-continuation-stake-differs",
+      "why": "continuation address carries a stake part the input lacks; ak:57-61"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-output-hash-datum",
+      "why": "continuation carries a datum hash: expect InlineDatum fails; ak:63"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "join-output-no-datum",
+      "why": "continuation carries no datum; ak:63"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "timeout-valid",
+      "why": "owner signs, validity starts after the deadline, an output pays the owner key address at least the pot; ak:143-163"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "timeout-valid-no-player",
+      "why": "an unjoined bet times out the same way; ak:143-163"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "timeout-valid-overpaid",
+      "why": "owner paid above the pot; ak:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "timeout-valid-other-outputs",
+      "why": "other outputs do not matter; ak:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "timeout-valid-extra-signers",
+      "why": "owner among several signatories; ak:150"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 0 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "timeout-valid-open-lower-above-deadline",
+      "why": "open lower bound 5001: the raw value 5001 > deadline; ak:144-148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 0 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-open-lower-at-deadline",
+      "why": "open lower bound 5000: the raw value 5000 is not > deadline; ak:144-148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-lower-eq-deadline",
+      "why": "closed lower bound equal to the deadline; ak:144-148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-before-deadline",
+      "why": "validity before the deadline; ak:144-148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-lower-neginf",
+      "why": "NegInf lower bound: the when arm returns False; ak:144-148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-owner-unsigned",
+      "why": "only the player signs; ak:150"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-no-signatures",
+      "why": "no signatories; ak:150"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-no-payout",
+      "why": "no output pays the owner: payout_to_owner fails; ak:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-underpaid",
+      "why": "owner paid one lovelace below the pot; ak:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-split-payout",
+      "why": "two owner outputs each below the pot: list.any needs one output covering the pot; ak:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-payout-with-stake",
+      "why": "owner payout address carries a stake part: not from_verification_key(owner); ak:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "timeout-payout-to-script",
+      "why": "owner payout sent to a script address; ak:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "timeout-payout-pot-with-tokens",
+      "why": "the pot is measured in lovelace only; the input may carry tokens the payout lacks; ak:152-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "timeout-two-own-inputs",
+      "why": "a second input at the same script: the pot is the input found by out ref; ak:152-153"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 5), (I 1, I 1500), (I 2, I 4500)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "win-valid",
+      "why": "player signs, oracle reference input at the oracle script with price 5 >= target 3, oracle unexpired at the upper bound, player paid the pot, upper bound within the deadline; ak:91-141"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 3), (I 1, I 1500), (I 2, I 4500)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "accept",
+      "name": "win-valid-price-eq-target",
+      "why": "price 3 equals the target: price >= target; ak:130"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 2), (I 1, I 1500), (I 2, I 4500)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "win-price-below-target",
+      "why": "price 2 below the target 3; ak:130"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 5), (I 1, I 1500), (I 2, I 1999)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "win-oracle-expired",
+      "why": "oracle expiry 1999 below the upper bound 2000: is_oracle_valid fails; ak:124-127"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 5), (I 1, I 1500), (I 2, I 4500)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 5001], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "win-after-deadline",
+      "why": "upper bound 5001 past the deadline; ak:133-136"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 5), (I 1, I 1500), (I 2, I 4500)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "win-no-payout",
+      "why": "no output pays the player the pot; ak:119-122"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 5), (I 1, I 1500), (I 2, I 4500)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "win-player-unsigned",
+      "why": "only the owner signs; ak:94"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 5), (I 1, I 1500), (I 2, I 4500)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "win-no-player",
+      "why": "no player joined: expect Some(player) fails; ak:92"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 5), (I 1, I 1500), (I 2, I 4500)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "win-oracle-wrong-script",
+      "why": "reference input at another script address; ak:96-103"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "win-no-reference-inputs",
+      "why": "no reference inputs: no oracle found; ak:96-106"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 2 [Map [(I 0, I 5), (I 1, I 1500), (I 2, I 4500)]]]], Constr 1 []]]], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "win-upper-infinite",
+      "why": "no finite upper bound; ak:123-128"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses no datum (Nothing); PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "no-datum",
+      "why": "no datum: expect Some(datum) = datum fails; bet.ak:10-16"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [I 5]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [],
+        "tag": "I"
+      },
+      "encoder": "this row uses datum I 5; PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "datum-bare-int",
+      "non_wire": "bare-instead-of-constr; price_bet.ak:18-26",
+      "why": "a bare Int is no PriceBetDatum; price_bet.ak:18-26"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer Constr 3 []; PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "redeemer-tag-3",
+      "why": "redeemer Constr 3 [] is no PriceBetRedeemer constructor; price_bet.ak:28-32"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], I 2, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, I 3, I 5000, I 5000000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer I 2; PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "redeemer-bare-int",
+      "why": "bare Int redeemer is no PriceBetRedeemer; price_bet.ak:28-32"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (spend-only validator); PriceBetDatum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), B oracle_vkh, I target_rate, I deadline, I bet_amount] and PriceBetRedeemer Join/Win/Timeout = Constr 0/1/2 [], price_bet.ak:18-32, ascribed as datum: Option<PriceBetDatum> at bet.ak:9-12; def: pub type PriceBetDatum { owner: VerificationKeyHash (price_bet.ak:18-26); def: pub type PriceBetRedeemer { Join (price_bet.ak:28-32)",
+      "expect": "reject",
+      "name": "minting-purpose",
+      "why": "the validator has only a spend handler; a minting ScriptInfo is rejected"
+    }
+  ],
+  "unit": "CU-027-cardano-foundation-template-price-bet-ai",
+  "wire": {
+    "cite": "price_bet.ak:19-26",
+    "shapes": [
+      {
+        "fields": [
+          "B",
+          "Constr",
+          "B",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      }
+    ]
+  }
 }

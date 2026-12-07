@@ -6,8 +6,9 @@
 #   source sha256: b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised (datum-borne config; schema rides the
 # sibling subscription_datum_v1 module).
-# SOURCE COPY: repo artifact (r31: UpdateSubscription leg exact; Unlock +
-# PauseResume legs fail-closed (no clause for tags 0/2)).
+# SOURCE COPY: repo artifact (w3a open-world port: strict-cast datum and
+# redeemer; UpdateSubscription leg exact; Unlock + PauseResume legs
+# fail-closed (no clause for tags 0/2)).
 # WIRE SHAPE (verified row-by-row against the fetched original contract.py):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: Subscription(owner, model, payDate, interval, amount, token, paused, lastStart) (contract.py:50-60)
@@ -26,11 +27,24 @@
 #   row 6: contract.py:178-179 (bad tag3: both REJECT)
 #   row 7: contract.py:66 (minting purpose: both REJECT)
 #   row 8: contract.py:58-60 (malformed datum tag9: both REJECT)
+#   row 9: contract.py:21-28 (update with a payload field: both REJECT)
+#   row 10: contract.py:71 (update, owner and model both sign: both ACCEPT)
+#   row 11: contract.py:45 (update, owner field an integer: both REJECT)
 """Battery CU-118-smart-contracts-for-ai-inference-payments (PARTIAL:
 Update exact; Unlock/Pause fail-closed).
 
-Oracle: pinned original contract.py @ 85fd9d2b.
-8 rows, dflt/-O1 agree.
+Oracle: pinned original contract.py @ 85fd9d2b. The artifact is an open-world
+Prolog port: strict-cast SubscriptionDatum (tag, arity, key hashes, integer
+fields) and PaymentRedeemer; UpdateSubscription is exact (the owner signs,
+contract.py:68-73); UnlockPayment and PauseResumeSubscription have no clause
+because they read the spent input's resolved value (contract.py:95-97, 173),
+which the surface does not expose.
+
+Disclosed rows 4 and 5 (unlock-honest, pause-honest): the source accepts, the
+artifact rejects. Fail-closed: the artifact accepts a strict subset of the
+source; there is no fail-open row. The datum fields next_payment_date,
+payment_token, is_paused and pause_start_time are typed opaque data in the
+artifact (read only by the rejecting legs), so their kinds are not checked.
 """
 import os
 import sys
@@ -54,6 +68,7 @@ TOKEN = "Constr 0 [B #%s, B #abcd]" % POL
 NOTPAUSED = "Constr 0 []"
 PSTART = "Constr 0 [B #%s, I 0]" % ("00" * 28)
 DAT = "Constr 0 [B #%s, B #%s, I %d, I 100, I 500, %s, %s, %s]" % (OWNER, MODEL, PAYDATE, TOKEN, NOTPAUSED, PSTART)
+DAT_BADOWNER = "Constr 0 [I 7, B #%s, I %d, I 100, I 500, %s, %s, %s]" % (MODEL, PAYDATE, TOKEN, NOTPAUSED, PSTART)
 UPDATE = "Constr 1 []"
 UNLOCK = "Constr 0 [I 0, I 0]"
 PAUSE = "Constr 2 [Constr 1 []]"
@@ -80,6 +95,9 @@ rows = [
   ("bad-redeemer-tag3", "Reject", "Reject", c("Constr 3 []", (OWNER, MODEL)), ORIG + ":178-179"),
   ("minting-purpose", "Reject", "Reject", c(UPDATE, (OWNER,), purp="Constr 0 [B #%s]" % ("cc" * 28)), ORIG + ":66"),
   ("malformed-datum-tag9", "Reject", "Reject", c(UPDATE, (OWNER,), datum="Constr 9 []", purp=spend(OWN, 0, "Constr 9 []")), ORIG + ":58-60"),
+  ("update-redeemer-with-payload", "Reject", "Reject", c("Constr 1 [I 0]", (OWNER,)), ORIG + ":21-28"),
+  ("update-owner-and-model-sign", "Accept", "Accept", c(UPDATE, (OWNER, MODEL)), ORIG + ":71"),
+  ("update-owner-field-integer", "Reject", "Reject", c(UPDATE, (OWNER,), datum=DAT_BADOWNER), ORIG + ":45"),
 ]
 
 if __name__ == "__main__":

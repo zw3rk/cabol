@@ -3,60 +3,104 @@ unit: CU-029-cardano-foundation-template-simple-trans  corpus-row: CC-0029
 oracle: {"blob_sha": "21ea15e41a87c669e4e394c5c705d474f81578e2", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "simple-transfer/onchain/aiken/validators/simple-transfer.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "63a45637f7e8b35343da62fc7e4132b763d959ad16633cd7e77496be9ac6e045", "source_lines": {"simple-transfer.ak": 14}}
 claim: PARTIAL
 compile default exit=0
-  diag: 39 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 15 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 138 backend warnings [BE-UPLC-STRUCT-W]
-row receiver-signs-datum-R  expect=accept artifact=accept
-  why: key_signed(extra_signatories, receiver) true; simple-transfer.ak:11
-  arg-sha: 4d5d77a005bf056743283f3e2bb4bf71b92c5d6085977812180050272838c7e2
+  diag: 24 backend warnings [BE-UPLC-STRUCT-W]
+row receiver-signs-no-datum  expect=accept artifact=reject
+  why: datum-less spend: _datum_opt ignored, receiver signs; simple-transfer.ak:10-11
+  arg-sha: 6ef220f18ed07086dae9635c4185502010de6da76ad3223ac76bb80cbe5a6efb
+  default=reject o1=reject OK
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)
+row receiver-signs-datum-Constr0-B  expect=accept artifact=accept
+  why: datum ignored; receiver signs; simple-transfer.ak:10-11
+  arg-sha: 2f716a78fc2471ac6a397c757d1ed7c8406f28f6be49910dd427230a57488a45
   default=accept o1=accept OK
-  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum Constr 0 [B] (the receiver key)
+row receiver-signs-datum-I42  expect=accept artifact=accept
+  why: any datum ignored (Option<Data>); receiver signs; simple-transfer.ak:10-11
+  arg-sha: 8016daa24f5a61ef80d3cd1ca9a53934d52a1970d21a20c662349e5fdf39cf29
+  default=accept o1=accept OK
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum I 42
+row receiver-signs-datum-extra-fields  expect=accept artifact=accept
+  why: extra-field datum ignored; receiver signs; simple-transfer.ak:10-11
+  arg-sha: 5617fa773a50fc89d6b4a335cda65accb7b7541959548bef99a627834f0d31a8
+  default=accept o1=accept OK
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum Constr 0 [B, I]
+row receiver-signs-datum-tag1  expect=accept artifact=accept
+  why: tag-1 datum ignored; receiver signs; simple-transfer.ak:10-11
+  arg-sha: 82f84e73ac5a0a74456d2bc1c38019fcedd7ead1bfb455395fe5f6f46840ee2b
+  default=accept o1=accept OK
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum Constr 1 [B]
+row receiver-signs-datum-list  expect=accept artifact=accept
+  why: list datum ignored; receiver signs; simple-transfer.ak:10-11
+  arg-sha: 7550334b90d145086f4051b80f46a35ddf65e85a05d180f4e522650f077e8c54
+  default=accept o1=accept OK
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum List [I, I]
 row receiver-among-several-signers  expect=accept artifact=accept
-  why: list.has finds receiver; simple-transfer.ak:11 (vodka key_signed simple-transfer.ak:13-14)
-  arg-sha: c9aaf9f4f63f9779af14b2233b933d44b39107edc26829bfdb5d8ec8e92e8823
+  why: list.has finds the receiver among three extra_signatories; simple-transfer.ak:11
+  arg-sha: a7d5dd628a9afbea0929158a370125c40a1059e4f5812f2a03d189022e993049
   default=accept o1=accept OK
-  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
-row receiver-signs-arbitrary-redeemer  expect=accept artifact=accept
-  why: redeemer is Data and ignored; simple-transfer.ak:10-11
-  arg-sha: 596bb15a01d2427c15bc4e12c9e757d421365926f563b5ebaba8f730b9ef9bd7
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum Constr 0 [B]
+row receiver-among-several-no-datum  expect=accept artifact=reject
+  why: datum-less spend, list.has finds the receiver among three extra_signatories; simple-transfer.ak:10-11
+  arg-sha: 37be2c3327e8faa678d29ff7fc31a479d5f0d7bf002768f8c04bbfb327717cdb
+  default=reject o1=reject OK
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)
+row receiver-last-of-three  expect=accept artifact=accept
+  why: receiver is the last of three signatories; simple-transfer.ak:11
+  arg-sha: 7f567f7fa3ee91adcf0b49e703e4bab17a63e9b047aaee6abc3f9342df704115
   default=accept o1=accept OK
-  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum Constr 0 [B]
 row receiver-signs-redeemer-I0  expect=accept artifact=accept
-  why: redeemer ignored; simple-transfer.ak:10
-  arg-sha: d15ef3a398df22542b78e5e71ed23f24a711fd1423b0c001df8b62ea5869b2ba
+  why: redeemer Data ignored; simple-transfer.ak:10
+  arg-sha: 71c2027e00b4210258987be8e2b329fce7f44470e2d3419b92a410b97e6040ed
   default=accept o1=accept OK
-  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); this row uses redeemer I 0
+row receiver-signs-redeemer-Constr7  expect=accept artifact=accept
+  why: redeemer Data ignored; simple-transfer.ak:10
+  arg-sha: 184ff0397871e13a0e992636c57d1a6ef301befe63de6dbc2dfde9639989ecf8
+  default=accept o1=accept OK
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); this row uses redeemer Constr 7 [B]
+row receiver-signs-redeemer-Map  expect=accept artifact=accept
+  why: redeemer Data ignored; simple-transfer.ak:10
+  arg-sha: d146851cbbd52b74ee7b68faa06227c3813fe13d2ed62f9a3266494f9f85f90b
+  default=accept o1=accept OK
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); this row uses redeemer Map []
 row stranger-signs  expect=reject artifact=reject
   why: receiver absent from extra_signatories; simple-transfer.ak:11
-  arg-sha: 765324c24d65e5b81b9841bb661cc63563094b3e75a912e2f07b7cf74e95d6b2
+  arg-sha: de624f30e71401d0e90802f0fe2127f5e5532978878a3bcd618aad0b27a5bb46
   default=reject o1=reject OK
-  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum Constr 0 [B]
 row no-signers  expect=reject artifact=reject
   why: empty extra_signatories; simple-transfer.ak:11
-  arg-sha: 24e14026ede52e58a8fb70688890628f31fd1dba368e7d2011c9d7bd20e9afef
+  arg-sha: 77cdc526b82529510eb9167d1a914fa2d07a590117e17fb0bd82cd12b2287499
   default=reject o1=reject OK
-  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
-row receiver-signs-NO-datum  expect=accept artifact=reject
-  why: _datum_opt: Option<Data> ignored, a datum-less spend is valid; simple-transfer.ak:7,10-11 Artifact requires a decodable SimpleTransferDatum; source ignores the datum (simple-transfer.ak:10) and accepts -- disclosed PARTIAL deviation, fail-closed.
-  arg-sha: 5a1ba405e3356769f5c44d1d5d3b4a4789fe2e617dcfe8d584bad81599360b76
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum Constr 0 [B]
+row stranger-signs-no-datum  expect=reject artifact=reject
+  why: datum-less spend, receiver absent; simple-transfer.ak:10-11
+  arg-sha: c006c862d267807d02fd2564b49d15b68bf96f1067bc1fa5373fefa281b48a0a
   default=reject o1=reject OK
-  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
-row receiver-signs-datum-I42  expect=accept artifact=reject
-  why: any datum is ignored; simple-transfer.ak:10-11 Artifact role-types the datum field (bytes); source leaves the datum raw and accepts -- disclosed PARTIAL deviation, fail-closed.
-  arg-sha: f4fe9468e581ca85b41f651aa78c2bad882c142d076f95b93f1f5f196e256b17
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)
+row receiver-key-near-miss  expect=reject artifact=reject
+  why: a key differing from the receiver in the last byte is not the receiver; simple-transfer.ak:11
+  arg-sha: 97c0dd6ccae82939020386f323ad235b23ca777eede4751fa73e27a9dcec9b04
   default=reject o1=reject OK
-  note: note-Type_mismatch:_unConstrData((I_42))_failed:_expected_Constr,_got_non-tagged_data
-  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10); datum Constr 0 [B]
+row receiver-key-prefix-27-bytes  expect=reject artifact=reject
+  why: a 27-byte prefix of the receiver key is not the receiver; simple-transfer.ak:11
+  arg-sha: abdf21ad40a9b67d905c0478797057c37fab9b87ab8c647d4131ea66f4e4ed41
+  default=reject o1=reject OK
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)
 row minting-purpose-receiver-signs  expect=reject artifact=reject
-  why: only a spend handler; Aiken's default else fails for other purposes (simple-transfer.ak:8-14)
-  arg-sha: c3b1ca4b6199a2e17178af07b819462045731be65b519d10b8fc6eca3fa9ea43
+  why: only a spend handler; Aiken's default else fails other purposes; simple-transfer.ak:8-14
+  arg-sha: 46739084c62f0748bc6fc795844810900d39aae4e9734f9fb9b7d47c97a24858
   default=reject o1=reject OK
-  encode: datum Option<Data> ignored, redeemer Data ignored, simple-transfer.ak:10 (instance R pinned via artifact SimpleTransferDatum Constr 0 [B R]); def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
-row extra-datum-extra-field  expect=accept artifact=reject
-  why: extra-field datum accepted by source (decoder reads receiver only); artifact exact-shape gate rejects — disclosed DIFF (fail-closed)
-  arg-sha: f6bc3011411e2901a91aab582740b91d4ffbd1321d782e40d62980c88a0b8013
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)
+row rewarding-purpose-receiver-signs  expect=reject artifact=reject
+  why: only a spend handler; Aiken's default else fails other purposes; simple-transfer.ak:8-14
+  arg-sha: 6fba45dd2c09ee897c3f5f88a4264d9dab9aab8c1f4b5fd2f056f816db09fe1d
   default=reject o1=reject OK
-  encode: extra-field datum (simple-transfer.ak:10); this row uses an over-arity datum; def: SimpleTransfer datum (receiver); _datum_opt: Option<Data> ignored (simple-transfer.ak:10); datum ignored except receiver reads (simple-transfer.ak)
-rows_tested=10 accepts_matched=7 rejects_matched=3
+  encode: receiver validator parameter, simple-transfer.ak:8; datum Option<Data> and redeemer Data ignored, simple-transfer.ak:10; key_signed over extra_signatories, simple-transfer.ak:11; def: validator simpleTransfer(receiver: VerificationKeyHash) (simple-transfer.ak:8); def: spend(_datum_opt: Option<Data>, _redeemer: Data, (simple-transfer.ak:10)
+rows_tested=19 accepts_matched=12 rejects_matched=7
 
 RESULT: CLAIM-VERIFIED

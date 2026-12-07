@@ -1,257 +1,585 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.karda",
- "claim": "PARTIAL",
- "corpus_row": "CC-0022",
- "expect_compiles": true,
- "oracle": {
-  "blob_sha": "f405e07f44fffdf449fcfe4cfa1fd655fea08dff",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
-  "path": "htlc/fullstack/scalus/HtlcValidator.scala",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049",
-  "source_lines": {
-   "HtlcValidator.scala": 78
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0022",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "f405e07f44fffdf449fcfe4cfa1fd655fea08dff",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
+    "path": "htlc/fullstack/scalus/HtlcValidator.scala",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049",
+    "source_lines": {
+      "HtlcValidator.scala": 78
+    }
+  },
+  "purpose": "spending",
+  "reason": "Timeout arm (inclusive lower fence plus committer signature, HtlcValidator.scala:57-60) and Reveal arm (exclusive-upper fence, receiver signature and sha3_256 preimage, HtlcValidator.scala:62-66) dispatched on the Action variant tag, exact on 31/34 original-shaped rows; 3 disclosed fail-closed DIFFs: timeout 0 with no lower bound (source defaults validFrom to finite(0), HtlcValidator.scala:57) and read 27-byte committer/receiver keys (PubKeyHash decodes with no length check).",
+  "rows": [
+    {
+      "name": "timeout-committer-at-T",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Timeout: timeout <= validFrom (inclusive, 10 <= 10 correct) and the committer signs; HtlcValidator.scala:57-60",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-committer-after-T",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Timeout: validFrom after the timeout; committer signs; HtlcValidator.scala:57-60",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000007000], Constr 1 []], Constr 0 [Constr 1 [I 1700000009000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-committer-unbounded-upper",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Timeout reads only the lower bound; an infinite upper bound accepts; HtlcValidator.scala:57-60",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-committer-among-several",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Timeout: committer is one of three signatories; HtlcValidator.scala:60",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #99999999999999999999999999999999999999999999999999999999, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-before-T",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Timeout: validFrom one tick before the timeout rejects; HtlcValidator.scala:59",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999999999], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-receiver-only",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Timeout: only the receiver signs; the committer check fails; HtlcValidator.scala:60",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-nobody-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Timeout: no signatory; HtlcValidator.scala:60",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-image-5-bytes",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Timeout does not read the image: any ByteString image decodes and the arm passes; HtlcValidator.scala:14-17,57-60",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #73686f7274, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #73686f7274, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-zero-datum-lower-0",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "timeout 0 with a finite lower bound 0: 0 <= 0 and the committer signs; HtlcValidator.scala:57-60",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 0]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-zero-no-validity",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "timeout 0 with no lower bound: the source defaults validFrom to finite(0) (HtlcValidator.scala:57) and accepts 0 <= 0; the open-world fence is false on an infinite lower bound, so the artifact rejects -- disclosed DIFF, fail-closed",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 0]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-short-27-receiver",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Timeout: the receiver key is never read and PubKeyHash decodes with no length check (HtlcValidator.scala:14-17), so a 27-byte receiver accepts; the artifact decodes only the fields it reads, so the unread 27-byte key does not matter",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-good-sha3-preimage",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Reveal: validTo = timeout (exclusive upper, 10 <= 10 correct), receiver signs, sha3_256(preimage) = image; HtlcValidator.scala:62-66",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #707265696d6167652d736563726574], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-well-before-timeout",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Reveal: validTo well before the timeout; receiver signs; the preimage matches; HtlcValidator.scala:62-66",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999980000], Constr 1 []], Constr 0 [Constr 1 [I 1699999990000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #707265696d6167652d736563726574], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-empty-preimage-empty-image",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Reveal: sha3_256 of the empty preimage equals an image that is its digest; HtlcValidator.scala:66",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-after-timeout",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Reveal: validTo one tick past the timeout rejects; HtlcValidator.scala:64",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000001], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #707265696d6167652d736563726574], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-wrong-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Reveal: sha3_256(preimage) differs from the image; HtlcValidator.scala:66",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #77726f6e672d707265696d616765], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-sha256-image-not-sha3",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Reveal: an image that is sha2_256(preimage) does not match sha3_256(preimage); HtlcValidator.scala:66",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #506db7dc4317cc33218e401bc7d144cf186578e0dc4f9a774cb9b4e7b9107911, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #707265696d6167652d736563726574], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #506db7dc4317cc33218e401bc7d144cf186578e0dc4f9a774cb9b4e7b9107911, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-committer-signed-not-receiver",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Reveal: only the committer signs; the receiver check fails; HtlcValidator.scala:65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #707265696d6167652d736563726574], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-nobody-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Reveal: no signatory; HtlcValidator.scala:65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #707265696d6167652d736563726574], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-unbounded-upper",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Reveal: an infinite upper bound fails finiteOrFail(ValidRangeMustBeBound); HtlcValidator.scala:62",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #707265696d6167652d736563726574], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-short-27-committer",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Reveal: the committer key is never read and PubKeyHash decodes with no length check, so a 27-byte committer accepts; the artifact decodes only the fields it reads, so the unread 27-byte key does not matter",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #707265696d6167652d736563726574], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "timeout-27-byte-committer-signs",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "Timeout: the committer key is read; PubKeyHash decodes with no length check (HtlcValidator.scala:14-17) and a 27-byte signatory equal to it passes isSignedBy; HtlcValidator.scala:60",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "reveal-27-byte-receiver-signs",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "Reveal: the receiver key is read; PubKeyHash decodes with no length check and a 27-byte signatory equal to it passes isSignedBy; HtlcValidator.scala:65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #707265696d6167652d736563726574], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "redeemer-I7",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "redeemer I 7 is no Action; redeemer.to[Action] fails; HtlcValidator.scala:55",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], I 7, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); this row uses redeemer I 7",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "redeemer-Constr2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "tag 2 is no Action constructor; HtlcValidator.scala:23-25,55",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); this row uses redeemer Constr 2 []",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "redeemer-Reveal-no-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Reveal without its preimage field fails the Action decode; HtlcValidator.scala:25,55",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); this row uses redeemer Constr 1 []",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "redeemer-Reveal-int-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Reveal with an Int preimage fails the Action decode; HtlcValidator.scala:25,55",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1699999991000], Constr 1 []], Constr 0 [Constr 1 [I 1700000000000], Constr 0 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 3], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); this row uses redeemer Constr 1 [I 3]",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "spend-missing-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no datum: datum.getOrFail(InvalidDatum); HtlcValidator.scala:54",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)"
+    },
+    {
+      "name": "datum-tag1-Config-fields",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a tag-1 datum with the Config fields fails .to[Config]; HtlcValidator.scala:54",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 1 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); datum Constr 1 [B, B, B, I]",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "tag-variant"
+    },
+    {
+      "name": "datum-bare-int",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a bare integer datum fails .to[Config]; HtlcValidator.scala:54",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [I 42], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [I 42]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); datum I 42",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr"
+    },
+    {
+      "name": "datum-fewer-fields",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a datum without the timeout field fails .to[Config]; HtlcValidator.scala:54",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); datum Constr 0 [B, B, B]",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field"
+    },
+    {
+      "name": "datum-timeout-as-bytes",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a datum whose timeout field is a ByteString fails .to[Config]; HtlcValidator.scala:54",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, B #74]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, B #74]]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); datum Constr 0 [B, B, B, B]",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "non_wire": "field-kind"
+    },
+    {
+      "name": "minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "non-spend purpose: case _ => fail(MustBeSpending); HtlcValidator.scala:43",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)"
+    },
+    {
+      "name": "rewarding-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "non-spend purpose: case _ => fail(MustBeSpending); HtlcValidator.scala:43",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, B #e0072c41181982f49b2df987ffc50a2061c45f2463056af49706173937d02658, I 1700000000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1700000000000], Constr 1 []], Constr 0 [Constr 1 [I 1700000005000], Constr 0 []]], List [B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272]]]))",
+      "encoder": "Config(committer, receiver, image, timeout) = Constr 0 [B, B, B, I], HtlcValidator.scala:14-20; Action Timeout = Constr 0 [] / Reveal(preimage) = Constr 1 [B], HtlcValidator.scala:23-25; def: case class Config( committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime ) (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)"
+    }
+  ],
+  "unit": "CU-022-cardano-foundation-template-htlc-scalus",
+  "wire": {
+    "cite": "HtlcValidator.scala:10-20",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ]
+      }
+    ]
   }
- },
- "purpose": "spending",
- "reason": "Timeout arm exact on original wire shapes except the unbounded-lower corner (timeout <= 0 with NegInf/absent lower bound: original accepts via finite(0), artifact rejects; HtlcValidator.scala:57-60 disclosed DIFF); Reveal arm sig+upper-fence exact on the source sha3_256 leg (:62-66); keys must be exactly 28 bytes in the artifact while the original decodes PubKeyHash with no length check (disclosed DIFF: 27-byte receiver Timeout, 32-byte committer Reveal); junk/minting/missing-datum reject, 0 wrong-accepts",
- "rows": [
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "accept",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
-   "expect": "accept",
-   "name": "timeout-committer-at-T",
-   "why": "Timeout arm accepts: validFrom 1000 >= timeout 1000 (inclusive; HtlcValidator.scala:57-60) and committer signs"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 1 [I 1601], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "accept",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
-   "expect": "accept",
-   "name": "timeout-committer-after-T",
-   "why": "Timeout arm accepts: validFrom T+1 >= timeout (HtlcValidator.scala:57-60) and committer signs"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1100], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "reject",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
-   "expect": "reject",
-   "name": "timeout-before-T",
-   "why": "Timeout fence fails: validFrom 500 < timeout 1000 (HtlcValidator.scala:57-59)"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "reject",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
-   "expect": "reject",
-   "name": "timeout-receiver-only",
-   "why": "Timeout needs committer sig (HtlcValidator.scala:60); Reveal needs preimage+receiver (HtlcValidator.scala:62-66)"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], I 7)], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], I 7, Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "reject",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config HtlcValidator.scala:14-17; redeemer-shape negative: no Action encoder covers I data (HtlcValidator.scala:23-25); def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
-   "expect": "reject",
-   "name": "junk-redeemer",
-   "why": "I(7) is not Action-shaped: redeemer.to[Action] decode fails (HtlcValidator.scala:55)"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 0], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 19000000)]), (B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #78, I 1)])], Constr 0 [], Constr 1 []]], I 200000, Map [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c, Map [(B #78, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
-   "artifact": "reject",
-   "encoder": "datum Config HtlcValidator.scala:14-17; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
-   "expect": "reject",
-   "name": "minting-purpose",
-   "purpose": "minting",
-   "why": "non-spend purpose: ScriptInfo is not SpendingScript (HtlcValidator.scala:40-42)"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [B #77726f6e67206775657373212121212121212121])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #77726f6e67206775657373212121212121212121], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "reject",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config HtlcValidator.scala:14-17 (image = sha3_256 digest); redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); def: require(sha3_256(preimage) == config.image, InvalidReceiverPreimage) (HtlcValidator.scala:62-66)",
-   "expect": "reject",
-   "name": "reveal-wrong-preimage",
-   "why": "Reveal arm rejects: sha3_256(wrong) != image (HtlcValidator.scala:62-66); Timeout arm inapplicable (HtlcValidator.scala:55)"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [B #72657665616c696e6720707265696d6167652121])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #72657665616c696e6720707265696d6167652121], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "reject",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config HtlcValidator.scala:14-17; redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); def: require(sha3_256(preimage) == config.image, InvalidReceiverPreimage) (HtlcValidator.scala:62-66)",
-   "expect": "reject",
-   "name": "reveal-good-committer-signed",
-   "why": "Reveal arm needs the RECEIVER signature (HtlcValidator.scala:65); committer sig authorizes only Timeout"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1001], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [B #72657665616c696e6720707265696d6167652121])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #72657665616c696e6720707265696d6167652121], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "reject",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config HtlcValidator.scala:14-17; redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); def: require(sha3_256(preimage) == config.image, InvalidReceiverPreimage) (HtlcValidator.scala:62-66)",
-   "expect": "reject",
-   "name": "reveal-after-timeout",
-   "why": "Reveal fence fails: validTo 1001 > timeout 1000 (HtlcValidator.scala:62-64); strict artifact fence coincides on exclusive uppers"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [B #72657665616c696e6720707265696d6167652121])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #72657665616c696e6720707265696d6167652121], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "reject",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config HtlcValidator.scala:14-17; redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); def: require(sha3_256(preimage) == config.image, InvalidReceiverPreimage) (HtlcValidator.scala:62-66)",
-   "expect": "reject",
-   "name": "reveal-unbounded-upper",
-   "why": "source finiteOrFail rejects unbounded upper (HtlcValidator.scala:63); artifact to-fence FALSE on infinite"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 1 [B #72657665616c696e6720707265696d6167652121])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #72657665616c696e6720707265696d6167652121], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, B #37caaeeae2359ef9a71f1f7c2680bd3b013178bd4460e5916084d6e6eda06ba1, I 1000]]]]))",
-   "artifact": "accept",
-   "datum_shape": {
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ],
-    "tag": 0
-   },
-   "encoder": "datum Config HtlcValidator.scala:14-17 (image = sha3_256(preimage)); redeemer Reveal Constr 1 [preimage] HtlcValidator.scala:23,25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25); def: require(sha3_256(preimage) == config.image, InvalidReceiverPreimage) (HtlcValidator.scala:62-66)",
-   "expect": "accept",
-   "name": "reveal-good-sha3-preimage",
-   "why": "Reveal arm accepts: sha3_256(preimage) == image with receiver signature in-window (HtlcValidator.scala:62-66); artifact checks the source's own sha3_256 leg (lane 90 r37)"
-  },
-  {
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1600], Constr 0 []]], List [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 1 []]]))",
-   "artifact": "reject",
-   "encoder": "datum None (missing); redeemer Timeout Constr 0 [] HtlcValidator.scala:23-24; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-17); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
-   "expect": "reject",
-   "name": "spend-missing-datum",
-   "why": "source getOrFail(InvalidDatum) rejects (HtlcValidator.scala:54); artifact Config decode rejects"
-  },
-  {
-   "name": "timeout-zero-no-validity",
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, B #4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b, B #17e62f544a9da71e33afd970f04109b1a965835c572cc97b16ad5ddbe7a35b18, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, B #4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b, B #17e62f544a9da71e33afd970f04109b1a965835c572cc97b16ad5ddbe7a35b18, I 0]]]]))",
-   "expect": "accept",
-   "artifact": "reject",
-   "datum_shape": {
-    "tag": 0,
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ]
-   },
-   "encoder": "datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:14-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
-   "why": "Timeout arm: absent validity interval presents a NegInf lower bound; finite(0) maps it to 0 and 0 <= 0 (HtlcValidator.scala:57-59), committer signs (:60): the original accepts; the artifact rejects (checked from-view fails on unbounded ranges)"
-  },
-  {
-   "name": "timeout-short-27-receiver",
-   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, B #4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b, B #17e62f544a9da71e33afd970f04109b1a965835c572cc97b16ad5ddbe7a35b18, I 1760000000000]], Constr 1 []]], Constr 0 [Constr 0 [B #7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e, I 1], Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d], Constr 1 []], Map [(B #, Map [(B #, I 14800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1760000000001], Constr 1 []], Constr 0 [Constr 1 [I 1760000600001], Constr 0 []]], List [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0], Map [(Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0]], Constr 0 [])], Map [], B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c, I 0], Constr 0 [Constr 0 [B #c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0, B #4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b, B #17e62f544a9da71e33afd970f04109b1a965835c572cc97b16ad5ddbe7a35b18, I 1760000000000]]]]))",
-   "expect": "accept",
-   "artifact": "reject",
-   "datum_shape": {
-    "tag": 0,
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ]
-   },
-   "encoder": "datum Config tag 0 (committer, receiver, image, timeout) HtlcValidator.scala:14-20; redeemer Timeout Constr 0 [] HtlcValidator.scala:23-25; def: case class Config(committer: PubKeyHash, receiver: PubKeyHash, image: Image, timeout: PosixTime) derives FromData, ToData (HtlcValidator.scala:14-20); def: enum Action derives FromData, ToData: case Timeout; case Reveal(preimage: Preimage) (HtlcValidator.scala:23-25)",
-   "why": "Timeout reads the committer only; the receiver is 27 bytes: the original decodes PubKeyHash with no length check and accepts (review-r37); the artifact requires exactly 28-byte keys and rejects"
-  }
- ],
- "unit": "CU-022-cardano-foundation-template-htlc-scalus",
- "wire": {
-  "cite": "HtlcValidator.scala:10-20",
-  "shapes": [
-   {
-    "tag": 0,
-    "fields": [
-     "B",
-     "B",
-     "B",
-     "I"
-    ]
-   }
-  ]
- }
 }

@@ -3,70 +3,140 @@ unit: CU-011-cardano-foundation-template-crowdfund-ai  corpus-row: CC-0011
 oracle: {"blob_sha": "e2e8577a7ad95113d481ecdbe973bf56cc627802", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend DONATE/WITHDRAW/RECLAIM; WITHDRAW pays out only with pot>=goal after deadline (crowdfund.ak:46-50); RECLAIM needs donor ledger math (crowdfund.ak:56-92); PRE-GAP form battery (authentic-Aiken-context rows)", "path": "crowdfund/onchain/aiken/validators/crowdfund.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31"}
 claim: PARTIAL
 compile default exit=0
-  diag: 55 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 69 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 136 backend warnings [BE-UPLC-STRUCT-W]
-row DUST/donate-nosig  expect=accept artifact=accept
-  why: datum-less dust rescue accepts (None -> True); crowdfund.ak:119-121
-  arg-sha: d20e0b4c236923e322380a5433496c7fe63e8ebe221435a000623a71c0d52ad8
+  diag: 106 backend warnings [BE-UPLC-STRUCT-W]
+row SRC/withdraw-goal-met-ben-signs  expect=accept artifact=accept
+  why: beneficiary-signed WITHDRAW after the deadline with pot above goal accepts; crowdfund.ak:46-50
+  arg-sha: 2014737eed7d667924bc7a76fece1cd4617cd086704fff28d72ddb45caf843a3
   default=accept o1=accept OK
-  encode: dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21); Action over DONATE/WITHDRAW/RECLAIM, crowdfund.ak:17-21
-row DUST/withdraw-nosig  expect=accept artifact=accept
-  why: datum-less dust rescue accepts (None -> True); crowdfund.ak:119-121
-  arg-sha: 4fe085acb36511ddc3779975596aff95c98dfdc26487aa48875c00134b74369e
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/withdraw-exact-goal-at-deadline  expect=accept artifact=accept
+  why: valid_after is inclusive (deadline <= lower bound) and pot == goal passes; crowdfund.ak:46-50
+  arg-sha: 1636f5f2d65838b5178a280c47583ada2630081c0b44d2ea7762bc3e4e69aba9
   default=accept o1=accept OK
-  encode: dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21); Action over DONATE/WITHDRAW/RECLAIM, crowdfund.ak:17-21
-row DUST/reclaim-donor-signs  expect=accept artifact=accept
-  why: datum-less dust rescue accepts (None -> True); crowdfund.ak:119-121
-  arg-sha: 66afc027ff3571f09365cfc9f91ce0816ca7e49ec0bfa79e8bdbe544ec3dd1cf
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/withdraw-ben-among-signers  expect=accept artifact=accept
+  why: beneficiary among several signers accepts (list.has over extra_signatories); crowdfund.ak:46-50
+  arg-sha: d6bd6e08cf34974905afa0fc095f25407c5f00c94d68e5fb3d0830c44019a42b
   default=accept o1=accept OK
-  encode: dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21); Action over DONATE/WITHDRAW/RECLAIM, crowdfund.ak:17-21
-row DUST/redeemer-I0(uncertain)  expect=reject artifact=reject
-  why: non-Action redeemer I 0 rejected by the handler argument cast; crowdfund.ak:34
-  arg-sha: cd9c97852e59e26c23d3e1d2b3350bf94e2d71d4177400c8c61bac034ac89e12
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/withdraw-before-deadline  expect=reject artifact=reject
+  why: lower bound one tick before the deadline rejects (valid_after); crowdfund.ak:46-47
+  arg-sha: 02df392736b0ce53cd3b22eaa8a2b4da3921c1a64396b2847945b230def96d70
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/withdraw-unbounded-lower  expect=reject artifact=reject
+  why: no finite lower bound rejects (valid_after other bound types are False); crowdfund.ak:46-47
+  arg-sha: 8ac02f676a5d2f85c49df3f29610eef35f2a9dea7b88bdff95e644479c5959e8
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/withdraw-below-goal  expect=reject artifact=reject
+  why: pot one lovelace under goal rejects; crowdfund.ak:48
+  arg-sha: 0048410a0e5430caf7b79f71cdaf5c99e2d2f78d956b11de40b354378a7d6ef2
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/withdraw-not-ben  expect=reject artifact=reject
+  why: non-beneficiary signer rejects; crowdfund.ak:49
+  arg-sha: 1c989bb47f09cf9571bd8d8d77e52b9f09a86224077f159c44dbc96e80badcd1
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/withdraw-no-signers  expect=reject artifact=reject
+  why: no signature rejects; crowdfund.ak:49
+  arg-sha: 1377157f823aedc689c1192d8b457cc10f0efbfd20116e9c282e197fe9fb5c46
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/withdraw-two-script-inputs  expect=accept artifact=reject
+  why: the source finds its own input by out ref (find_input, crowdfund.ak:42), so a second input at the same script does not matter and the withdraw accepts; crowdfund.ak:42-50
+  arg-sha: 947f1f7788c4e1e43d3ef8bef2a19c72627c1a71d2aa43a1caf88f73d4a1065e
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/redeemer-Constr3  expect=reject artifact=reject
+  why: Constr 3 is no Action arm; `when redeemer is` has no default arm so the handler fails; crowdfund.ak:17-21,43-44
+  arg-sha: 0953e5684b7cc92803fc8edc78f601e99e44536468a0913f6349e04a9bb8a19d
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/redeemer-I0  expect=reject artifact=reject
+  why: a bare integer redeemer is no Action; the argument cast fails; crowdfund.ak:17-21,34
+  arg-sha: b4ebfce3d9bdb03dddd9b70946a826bac15a3427f2dcad7b4916bd08976c9783
   default=reject o1=reject OK
   note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
-  encode: dust arm over Action redeemer I 0, crowdfund.ak:34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
-row DUST/redeemer-Constr3(uncertain)  expect=reject artifact=reject
-  why: non-Action redeemer Constr 3 rejected by the handler argument cast; crowdfund.ak:34
-  arg-sha: 0c34d3b92a37d69c56015ff9c7e3588199ac476a13ac80e932ce8cbce38d9a8a
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/reclaim-partial-donor-signs  expect=accept artifact=reject
+  why: donor d1 reclaims their 2000000; continuing output keeps d0 and holds 1000000; accepts (the source test should_spend_reclaim shape); crowdfund.ak:53-93
+  arg-sha: f9bc5754a0969078754add806ef2262020d9bc2b7dd2451d4778f3687b3f5df6
   default=reject o1=reject OK
-  encode: dust arm over Action redeemer Constr 3, crowdfund.ak:34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
-row DUST/redeemer-Constr0-with-field  expect=reject artifact=reject
-  why: Action DONATE redeemer Constr 0 carrying a field rejected by the handler argument cast; crowdfund.ak:17-21,34
-  arg-sha: ffec6dbe84945561053ea0d0b69e3fecec0441adc5087548b644ae6fc43292c0
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/reclaim-last-donor-drains  expect=accept artifact=reject
+  why: donated == pot: last reclaimer drains the UTxO after the deadline with pot <= goal; accepts; crowdfund.ak:62-68
+  arg-sha: 6419de0a2273c8b85a3f7c18eec4f72e4a4ccf48f0e650e873a2a1eb28605e32
   default=reject o1=reject OK
-  encode: dust arm over Action DONATE redeemer Constr 0 with field, crowdfund.ak:17-21,34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
-row DUST/redeemer-Constr2-with-field  expect=reject artifact=reject
-  why: Action RECLAIM redeemer Constr 2 carrying a field rejected by the handler argument cast; crowdfund.ak:17-21,34
-  arg-sha: 477fd5a62db5e2ddc087a860a779039d238a9437e83dc12c1943b8ff6af18b07
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/reclaim-last-goal-reached  expect=reject artifact=reject
+  why: last-reclaimer drain with pot above goal rejects; crowdfund.ak:65-68
+  arg-sha: bd3ec7b736f009be1c372ae2b54aee517b48ddbce69607fc925d5a6da0891600
   default=reject o1=reject OK
-  encode: dust arm over Action RECLAIM redeemer Constr 2 with field, crowdfund.ak:17-21,34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
-row SRC/withdraw-goal-met-ben-signs  expect=accept artifact=reject
-  why: source accepts: beneficiary-signed WITHDRAW after the deadline with pot at/above goal (params ben/goal/deadline crowdfund.ak:27-31, gate crowdfund.ak:46-50); probe fail-closes (script params unavailable)
-  arg-sha: 3ed1380294c16bbdbda1abbd2854ae26f032d96a14f5b91105e81b078828b1b4
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/reclaim-claiming-too-much  expect=reject artifact=reject
+  why: partial reclaim whose continuing output is too small rejects (test should_not_spend_reclaim_claiming_to_much shape); crowdfund.ak:89
+  arg-sha: de2c38e69054ded3eca3f8ec9dbc76d05090f11e5e878757de8e427f963b3edb
   default=reject o1=reject OK
-  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate beneficiary-signed after deadline with pot at goal, crowdfund.ak:46-50; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
-row SRC/withdraw-below-goal  expect=reject artifact=reject
-  why: below-goal withdraw rejected by the WITHDRAW gate; crowdfund.ak:48
-  arg-sha: 8d8d8dae9df587370e4d818ab6179137d4507c8c0d9c8dca13e04c569b841a7a
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/reclaim-before-deadline  expect=reject artifact=reject
+  why: drain before the deadline rejects; crowdfund.ak:65-68
+  arg-sha: c4c71ac167eb994ef79259641afc661100de2db1e60a17b0b191cb01d3e675e5
   default=reject o1=reject OK
-  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate, crowdfund.ak:46-48; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)
-row RELOC/withdraw-below-goal  expect=reject artifact=reject
-  why: relocated datum shape rejected; below-goal withdraw rejected by the WITHDRAW gate; crowdfund.ak:48
-  arg-sha: dff47c64af8bea6a30d9decdeefa31431244296e46edb9f47da46d9276a033a6
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/reclaim-not-a-donor  expect=reject artifact=reject
+  why: a signer who is no donor reclaims nothing: donated 0, continuing output too small; rejects; crowdfund.ak:56-93
+  arg-sha: 9928a2f05761f2d42b7776b1120e03acd59f48cdf89e1d3cef3fbf6b21e4ced4
   default=reject o1=reject OK
-  encode: relocated 4-field datum (wallets map plus key/goal/deadline fields), crowdfund.ak:46-48; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)
-row SRC/withdraw-not-ben  expect=reject artifact=reject
-  why: non-beneficiary withdraw rejected by the WITHDRAW gate; crowdfund.ak:49
-  arg-sha: 8c94c551e687ae2e91471c1b9bbdfb1b591f6fd9331cf13285b62f91e6be9b34
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/reclaim-donor-not-removed  expect=reject artifact=reject
+  why: the signer is still in the rebuilt ledger: anti-replay check rejects; crowdfund.ak:80-86
+  arg-sha: 8a08140f4e4c04960e5d418b52fafc054acccad5980e7d74939312d5aa3b00c9
   default=reject o1=reject OK
-  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate needs beneficiary signature, crowdfund.ak:46-49; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/donate-grows-pot  expect=accept artifact=reject
+  why: continuing output grows the pot and the datum sum equals the output lovelace; accepts; crowdfund.ak:100-116
+  arg-sha: 222112a3283aa68afda125a0edafdc4d3a71a488e962f89f1b4602bdfe4e8ae3
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); DONATE arm: continuing output with grown pot and datum sum, crowdfund.ak:100-116; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/donate-no-growth  expect=reject artifact=reject
+  why: output lovelace equal to the input pot rejects (strict <); crowdfund.ak:111-113
+  arg-sha: 015336a1668a80e5b5d3a7d0b6e37c1524d30a568663c333d57c06b5df135eaf
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); DONATE arm: continuing output with grown pot and datum sum, crowdfund.ak:100-116; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/donate-sum-mismatch  expect=reject artifact=reject
+  why: datum sum differs from the output lovelace rejects; crowdfund.ak:114
+  arg-sha: 4f9d645abd1ec662ef77e3895903e7ddc2fd234bf732ce72440a1c561457a2e3
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); DONATE arm: continuing output with grown pot and datum sum, crowdfund.ak:100-116; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row SRC/donate-no-continuing-output  expect=reject artifact=reject
+  why: no output at the script address: `expect Some(script_output)` fails; crowdfund.ak:101-103
+  arg-sha: fcb33fac5972c1c63091264dab7390da6c94ea3a0c7716d8e651dd1d31b7e242
+  default=reject o1=reject OK
+  encode: CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); DONATE arm: continuing output with grown pot and datum sum, crowdfund.ak:100-116; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row DUST/donate-nosig  expect=accept artifact=reject
+  why: datum-less dust rescue accepts for every Action (None -> True); crowdfund.ak:119-121
+  arg-sha: dae6ad50321c38fa204e3cf449bf369a42cd317e766037423f82ef308c63570a
+  default=reject o1=reject OK
+  encode: dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row DUST/withdraw-nosig  expect=accept artifact=reject
+  why: datum-less dust rescue accepts for every Action (None -> True); crowdfund.ak:119-121
+  arg-sha: 58f930ddcb878c59b4372238a00fd7a0d6bcfd42d5e203327589299f136865c1
+  default=reject o1=reject OK
+  encode: dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
+row DUST/reclaim-nosig  expect=accept artifact=reject
+  why: datum-less dust rescue accepts for every Action (None -> True); crowdfund.ak:119-121
+  arg-sha: 60675c44c41b52c719abe9bfc527ac90b072a19d04225a88a27be7e5d629c175
+  default=reject o1=reject OK
+  encode: dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)
 row MINT/else-fail  expect=reject artifact=reject
   why: minting purpose rejected by else(_) fail; crowdfund.ak:125-127
-  arg-sha: cf182c5d299aff6c608fd5e1376425348de8da47ad1b4a0641af8596a13c3e37
+  arg-sha: 244a81d621fe066f2c16cab482451467f106a99e6fe6b72a6f080ce926263f3a
   default=reject o1=reject OK
   encode: non-spend purpose hits the validator else(_) fail branch, crowdfund.ak:125-127; def: validator else(_) { fail } branch (crowdfund.ak:125-127)
-rows_tested=12 accepts_matched=4 rejects_matched=8
+rows_tested=26 accepts_matched=10 rejects_matched=16
 
 RESULT: CLAIM-VERIFIED

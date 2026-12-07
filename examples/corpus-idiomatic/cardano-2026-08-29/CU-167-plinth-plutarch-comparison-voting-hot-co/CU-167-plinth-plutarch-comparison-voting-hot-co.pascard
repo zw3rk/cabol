@@ -6,15 +6,13 @@
     pvotingValidator authorizes the vote iff some transaction input
     carries exactly one unit of the (cs, tn) committee credential NFT
     (panyInputHasNFT / pfindTNEntry == 1, Voting.hs:64-74, :46-56). The
-    currency symbol is carried as the typed script parameter it is
-    (PAS-26 `cs: PaymentKeyHash`, valued per instance from the deployment
-    sidecar r32-batteries/CU-167.params.json); the token name has no Bytes
-    parameter form, so the instance token name is a quoted hex literal
-    ('4e4654' = "NFT"). The == 1 per-input read is narrowed to "the spent
-    sum of (cs, tn) over all inputs is exactly 1" (>= 1 and not >= 2):
-    every accepted transaction holds an input with exactly 1
-    (fail-closed narrowing — the two-inputs-1-and-5 class accepts at the
-    source and rejects here, 1 FC row).
+    currency symbol and token name are the typed script parameters Cs:
+    PolicyId and Tn: AssetName valued per instance from the deployment
+    sidecar r37-batteries/CU-167.params.json. Each transaction input is
+    read through its resolved output (Tx.Inputs elements cast as a TxIn
+    record, then Resolved as a TxOut) and its (Cs, Tn) quantity must be
+    exactly 1 for at least one input, as in the source; the voter and the
+    redeemer are unread, like the source.
 
     unit-id: CU-167-plinth-plutarch-comparison-voting-hot-co
     corpus-row: CC-0167
@@ -28,33 +26,34 @@
     date: 2026-09-29
     lane: w5-cu-0167-pascard
     reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Verdict battery pairs-2d.json
-    CU-167-plinth-plutarch-comparison-voting-hot-co (pinned pluc, default
-    and -O1).
-    lane l88 r27 (batch E3, RECORDED GAP, superseded r32): fail-closed
-    placeholder-signer posture (vacuous); honest guard
-    VotingScriptSeesProviderNftInInputs, located refusal, no artifact.
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
-    16) — the VotingScript cast ships and SpendsAssetAtLeast walks the
-    inputs; the r27 "no voting clause / no input walk" premises were
-    false (probe/CU-167). Battery r32-batteries/CU-167.json; disclosed:
-    qty-2+ narrowing, token-name literal.
+    Wave 3A re-expression (lane w3a, 2026-12-07): the earlier forms used
+    the retired SpendsAssetAtLeast verb (refused with [PASC-EP-E011]); the
+    compositional surface reads the spent values per input, so the
+    per-input == 1 test is exact (the earlier sum narrowing is gone).
+    Battery r37-batteries/CU-167.json (pinned pluc, default and -O1).
 *)
 program PlinthPlutarchComparisonVotingHotCo;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; cs: PaymentKeyHash;
+params Ctx: TScriptContext; Cs: PolicyId; Tn: AssetName;
+
+type
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
+  end;
 
 var
-  Si: PlutusV3.VotingScript;
+  Si    : TVotingScript;
+  In    : Data;
+  Holds : Integer;
 
 begin
-  Si :=
-    ctx.ScriptInfo as PlutusV3.VotingScript;
-  require(SpendsAssetAtLeast(ctx.TxInfo, cs, '4e4654', 1));
-  require(not SpendsAssetAtLeast(ctx.TxInfo, cs, '4e4654', 2));
+  Si    := Ctx.ScriptInfo as TVotingScript;
+  Holds := 0;
+  for In in Ctx.TxInfo.Inputs do
+    if AssetOf(((In as TTxIn).Resolved as TTxOut).Value, Cs, Tn) = 1 then
+      Holds := Holds + 1;
+  require(Holds >= 1);
   accept
 end.

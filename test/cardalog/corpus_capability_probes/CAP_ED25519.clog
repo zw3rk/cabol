@@ -1,12 +1,5 @@
-:- module(probe_caped25519, [probe/1]).
+% CAP-ED25519: ed25519 signature verification is not part of the vocabulary.
+:- module(probe_ed25519, [probe/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(probe/1).
-% CAP probe: attempts exactly one locked-missing feature.
-probe(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef, _Datum))
-) :-
-    ed25519_verify(_Key, _Msg, _Sig).
+probe(script_context(Tx, _, spending_script(_, _))) :-
+    ed25519_verify(bytes('00'), bytes('00'), bytes('00')).

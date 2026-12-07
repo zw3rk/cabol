@@ -1,14 +1,132 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-016-cardano-foundation-template-editable-nft.log
 unit: CU-016-cardano-foundation-template-editable-nft  corpus-row: CC-0016
-oracle: {"blob_sha": "1bc02c7cd3b543ff68eda24bd6d461d41f57a1fc", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend/burn arms of EditableNftValidator (EditableNftValidator.scala); battery covers source-rejected inputs only, no accept path is modeled (KRD-17(b)); converted form refuses instead of shipping the reject-all path", "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 139, column 145-line 139, column 166: unknown function `SpendPreservesTokenId`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 139, column 145-line 139, column 166: unknown function `SpendPreservesTokenId`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "1bc02c7cd3b543ff68eda24bd6d461d41f57a1fc", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Wave 3a open-world: EditableNftValidator spend handler (scala:114-173): edit-until-sealed with user-token and ref-token legs, Burn arm; minting endpoint (scala:51-112) is a separate purpose", "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59"}
+claim: PARTIAL
+compile default exit=0
+  diag: 251 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 422 backend warnings [BE-UPLC-STRUCT-W]
+row edit-unsealed-data  expect=accept artifact=accept
+  why: unsealed datum: only the token id must be preserved; data may change (scala:155-160)
+  arg-sha: cf25f8f51c50c322b2e74c7ef6b0588c079fabd36c472892021dc64f0bdd5ead
+  default=accept o1=accept OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row edit-unsealed-and-seal  expect=accept artifact=accept
+  why: unsealed datum may be edited and sealed in one step (scala:155-160)
+  arg-sha: afa657138d4ecb6b63bfb13ec05384f5d0808f02ba48b958bea327bbbbd6e78a
+  default=accept o1=accept OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row sealed-identical-continuation  expect=accept artifact=accept
+  why: sealed datum carried over bit-identical (scala:151-153)
+  arg-sha: 3880b30bcd617cf651d7286f883dc16b1e4f15cc2842277b75006e0d738b375d
+  default=accept o1=accept OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row edit-refout-index-1  expect=accept artifact=accept
+  why: the redeemer picks the output position that holds the ref token (scala:139-141)
+  arg-sha: 8d658d84954fd5bb0bccb710938c75e70ac4a237e2ab914f46ea9ec9911ad39d
+  default=accept o1=accept OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row burn-both-tokens  expect=accept artifact=accept
+  why: ref and user NFT both burned (scala:162-171)
+  arg-sha: 656d8ecfbd65a896b0ab3fa00356e1a9f17c9f849035009804cf47b6da770231
+  default=accept o1=accept OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row burn-with-unrelated-mint  expect=accept artifact=accept
+  why: other mint entries under the policy do not matter to the Burn arm (scala:164-170)
+  arg-sha: a59085f9a3a2a3d33d410a30a0e1b04f72515187557a902de0a8cb17d1e229dc
+  default=accept o1=accept OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row sealed-data-change  expect=reject artifact=reject
+  why: sealed datum must be identical (scala:151-153)
+  arg-sha: 898c77349ac042979561cf39305a275a2a2b86867baac8cc34a28e237891fded
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row sealed-unseal  expect=reject artifact=reject
+  why: an NFT cannot be unsealed: the datum must stay identical (scala:151-153)
+  arg-sha: 32729723d1b8a2b840608b3f26bbaa36be8affddd16e6ecf04429b0fcb270ba1
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row unsealed-token-id-change  expect=reject artifact=reject
+  why: token id is immutable (scala:158-160)
+  arg-sha: 651bf1bb40684f58311402f5bfef4f504a0b4de89f660df752b16a50d15c3135
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row missing-user-token  expect=reject artifact=reject
+  why: no input holds the user NFT (scala:136-137)
+  arg-sha: 21baeeae73998d1fc615bcfe9b0dfeb08af462c9401a6c85d9c9dab80694d060
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row wrong-user-index  expect=reject artifact=reject
+  why: userNftInputIndex points at the own input, which lacks the user NFT (scala:132-137)
+  arg-sha: 3608950158516f271455de0273530f9a120f2c9d8cede0af38f8587cdd3c9ca0
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row wrong-refout-index  expect=reject artifact=reject
+  why: refNftOutputIndex points at an output without the ref token (scala:139-144)
+  arg-sha: 0276e2b0edfb870f2e4842d61fa8e683e66130851c053ff9d4bd274a462f35ab
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row ref-token-not-returned  expect=reject artifact=reject
+  why: continuation lacks the ref NFT: quantityOf(ref) != 1 (scala:142-144)
+  arg-sha: 2928bc1d6d2e0844edd7d1818726b5191f4e472e066cfcf77655fc63e089cb5b
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row continuation-other-script  expect=reject artifact=reject
+  why: continuation at another script address (scala:141-144)
+  arg-sha: e98f730695dd9f7f8b89e1e9c75135f65f46c9cafd419d7eec698cd301417375
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row continuation-other-stake-credential  expect=reject artifact=reject
+  why: same script hash but a different staking credential: address === scriptAddress fails (scala:141-144)
+  arg-sha: 364a8161214339d5474d8bfd595798715a99487adfbea865fc341e9be17ecc1c
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row continuation-datum-hash  expect=reject artifact=reject
+  why: continuation carries a datum hash: must be an inline datum (scala:146-148)
+  arg-sha: 19102ccf98c821d530f08006608ea59344ee4282b876ed5f422e0948937cd14d
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row burn-only-ref  expect=reject artifact=reject
+  why: user NFT not burned (scala:168-170)
+  arg-sha: 37da80a5b345fdfc975831500b0c3e6089805c0fa20b0905fbf2f5c30a55382d
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row burn-only-user  expect=reject artifact=reject
+  why: ref NFT not burned (scala:165-167)
+  arg-sha: 883017836d84b41754c342464cea4bd7cee307d0fe0394ff1ed7978bdfe98e73
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row burn-nothing  expect=reject artifact=reject
+  why: empty mint (scala:165-167)
+  arg-sha: 5b8041aacb16acc0aa673ba2b085ccee1de4097fbc98c45c7d630e42083bbf01
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row redeemer-unknown-tag  expect=reject artifact=reject
+  why: SpendRedeemer has constructors 0..1 (scala:34-37)
+  arg-sha: 5ddd1782f6217259d6a7e9ff79ffcfee475c1e731ad3304dc9cb9d0f9612d0e2
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row datumless-spend  expect=reject artifact=reject
+  why: d.getOrFail(DatumRequired) fails without a ScriptInfo datum (scala:125)
+  arg-sha: 0c48c67613f696fb86bb6e61a43de584c6f15922e248692bce0083aa0c8fb675
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row two-own-inputs-edit  expect=accept artifact=reject
+  why: a second input at the script: findOwnInputOrFail locates the spent input by its ref and indexes pick the user input and output (scala:126,132-141)
+  arg-sha: 540e90d49c100f185ea7a9e2edbdbbf037e5d364276d5c599140a1d55734f343
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row mint-endpoint-accept  expect=accept artifact=reject
+  why: the minting endpoint (scala:58-112, instance seed 5e..5e#0) accepts a well-formed Mint; the spending-only artifact does not decode a minting ScriptInfo
+  arg-sha: 11f761bc4780352a3d1b55091a55c13732464d651a11770c7cf15464655e6411
+  default=reject o1=reject OK
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+row datum-bare-int-off-wire  expect=reject artifact=reject
+  why: bare I 7 datum: .to[ReferenceNftDatum] needs a Constr (scala:125)
+  arg-sha: 09a34c2e3e7ef86d88cab8c24bba8d15b6f7af29c73a7a2ea98c835d67c16658
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)
+rows_tested=24 accepts_matched=8 rejects_matched=16
 
 RESULT: CLAIM-VERIFIED

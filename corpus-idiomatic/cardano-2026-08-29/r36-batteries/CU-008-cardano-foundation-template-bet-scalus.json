@@ -1,18 +1,1256 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0008",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "e232030ace987bb120fd88348528ecd0044d5f5f",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "converted form refuses instead of shipping the guard-free path",
-  "path": "bet/fullstack/scalus/BettingValidator.scala",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322"
- },
- "reason": "guard-free path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .PayoutPaysWinnerBetAmount.",
- "rows": [],
- "unit": "CU-008-cardano-foundation-template-bet-scalus"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0008",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "e232030ace987bb120fd88348528ecd0044d5f5f",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "converted form refuses instead of shipping the guard-free path",
+    "path": "bet/fullstack/scalus/BettingValidator.scala",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322"
+  },
+  "purpose": "spending",
+  "reason": "Wave 3a open-world route: spending[data;Action] reading the spent output's inline Config; Join, AnnounceWinner and Timeout arms with address, value, mint-burn, signature and validity legs; 67/75 rows match; 8 disclosed DIFFs",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "join-valid",
+      "why": "player2 joins: input and output hold the bet token, same address, doubled lovelace, datum rewritten with player2; BettingValidator.scala:92-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "join-upper-exp-minus-1",
+      "why": "upper bound expiration-1 is entirely before expiration; scala:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939940], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-upper-eq-exp",
+      "why": "closed upper bound equal to expiration is not entirely before it; scala:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753940440], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-upper-after-exp",
+      "why": "upper bound after expiration; scala:155-158"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-joiner-unsigned",
+      "why": "joining player did not sign; scala:127-130"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-already-joined",
+      "why": "current player2 is not empty; scala:109-112"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-self-bet",
+      "why": "joining player is player1; scala:139-142"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-joiner-is-oracle",
+      "why": "joining player is the oracle; scala:143-146"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-not-doubled",
+      "why": "output lovelace is not exactly twice the input; scala:147-150"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 11000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-more-than-doubled",
+      "why": "output lovelace more than twice the input (exact equality required); scala:147-150"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #44444444444444444444444444444444444444444444444444444444, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-oracle-changed",
+      "why": "oracle changed in the new datum; scala:131-134"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-player1-changed",
+      "why": "player1 changed in the new datum; scala:135-138"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939950]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-expiration-changed",
+      "why": "expiration changed in the new datum; scala:151-154"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-input-no-token",
+      "why": "spent input holds no token of the own policy; scala:113-116"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-input-foreign-token",
+      "why": "spent input holds only a foreign-policy token; scala:113-116"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-output-no-token",
+      "why": "output does not carry the bet token (V002); scala:117-121"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-output-address-differs-stake",
+      "why": "output address carries a stake credential the input lacks (V016); scala:122-126"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "join-input-and-output-with-stake",
+      "why": "input and output share the same stake-bearing address: exact address equality holds; scala:122-126"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-two-own-outputs",
+      "why": "two outputs to the own script: not a single continuing output; scala:97-108"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-extra-own-output-with-stake",
+      "why": "findOwnScriptOutputs counts every output of the script credential, stake credential included; two outputs fail; scala:97-108"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-no-own-output",
+      "why": "no output to the own script; scala:97-108"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-continuing-datum-hash",
+      "why": "continuing output has a datum hash, not an inline datum; scala:100-104"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-continuing-no-datum",
+      "why": "continuing output has no datum; scala:100-104"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 1 [B #9898989898989898989898989898989898989898989898989898989898989898], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "join-input-datum-not-inline",
+      "why": "spent input carries a datum hash: initial bet datum must be inline; scala:77-89"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865725f6265745f746f6b656e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865725f6265745f746f6b656e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "join-token-other-name",
+      "why": "any token of the own policy is the bet token (policyIds.contains); scala:113-121"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], Constr 0 [Constr 0 [B #0303030303030303030303030303030303030303030303030303030303030303, I 1], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "join-second-own-input",
+      "why": "only the spent input counts: a second input at the script is ignored; scala:77-89"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753937940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses no ScriptInfo datum (Nothing) beside the spent output's inline Config; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "join-scriptinfo-datum-nothing",
+      "why": "the ScriptInfo datum is unused (the datum is read from the spent output's inline datum); scala:71-89"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-winner-player1",
+      "why": "oracle signs strictly after expiration, player2 joined, payout output at idx 0 to the winner's key address with the bet amount, bet token burned; scala:160-199"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #22222222222222222222222222222222222222222222222222222222, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-winner-player2",
+      "why": "winner player2; scala:168-171"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-payout-at-idx-1",
+      "why": "payout at idx 1 behind a change output; scala:162-166"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-idx-points-at-change",
+      "why": "idx 0 points at the change output, not the payout (V005 double-satisfaction guard); scala:166-179"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I -1], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-idx-negative",
+      "why": "negative payout index; scala:162-165"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 3], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-idx-out-of-range",
+      "why": "payout index beyond the outputs list; scala:166"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-payout-equals-bet",
+      "why": "payout equal to the spent lovelace passes (>=); scala:181-184"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-payout-below-bet",
+      "why": "payout below the spent lovelace; scala:181-184"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [I 0], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-payout-with-inline-datum",
+      "why": "the payout output's datum is not checked in this source; scala:167"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-payout-datum-hash",
+      "why": "the payout output's datum is not checked in this source; scala:167"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-payout-with-stake",
+      "why": "payout address carries a stake credential: not Address.fromPubKeyHash(winner); scala:176-179"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-payout-wrong-key",
+      "why": "payout to a key other than the winner; scala:176-179"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-payout-to-script",
+      "why": "payout to a script address; scala:176-179"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #44444444444444444444444444444444444444444444444444444444, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-winner-stranger",
+      "why": "winner is neither player1 nor player2; scala:168-171"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-unjoined",
+      "why": "player2 is empty; scala:172-175"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-oracle-unsigned",
+      "why": "oracle did not sign; scala:185-188"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-oracle-among-signers",
+      "why": "oracle among three signatories; scala:185-188"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939940], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-lower-eq-exp",
+      "why": "closed lower bound equal to expiration is not entirely after it; scala:189-192"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753940040], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-lower-before-exp",
+      "why": "lower bound before expiration; scala:189-192"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-no-burn",
+      "why": "bet token not burned; scala:193-199"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-mint-instead-of-burn",
+      "why": "bet token minted +1 instead of burned; scala:193-199"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-burn-two",
+      "why": "quantity -2 is not exactly -1; scala:193-199"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-burn-foreign-policy",
+      "why": "a foreign-policy burn does not count; scala:193-199"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)]), (B #c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1, Map [(B #78, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-burn-plus-foreign-mint",
+      "why": "other policies in the mint are ignored; scala:194-199"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865725f6265745f746f6b656e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865725f6265745f746f6b656e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-token-other-name",
+      "why": "the bet token is the single token of the own policy in the spent value, whatever its name; scala:244-248"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865725f6265745f746f6b656e, I 1), (B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "settle-two-token-types",
+      "why": "the spent value holds two token types under the own policy: betTokenName fails; scala:244-248"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "settle-two-qualifying-outputs",
+      "why": "idx 0 names one of two outputs that both qualify; scala:162-166"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "timeout-unjoined-refund-player1",
+      "why": "no opponent: player1 refunded the whole pot after expiration, one bet input, token burned; scala:201-231"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "timeout-unjoined-underpaid",
+      "why": "player1 refunded less than the pot; scala:226-231"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "timeout-unjoined-split-outputs",
+      "why": "refund summed over several outputs to player1's key address; scala:251-255"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "timeout-unjoined-refund-with-stake",
+      "why": "an output with a stake credential is not the key address and is not counted; scala:251-255"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "timeout-joined-both-refunded",
+      "why": "joined bet: each player refunded half of the doubled pot; scala:232-242"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "timeout-joined-signed-by-player2",
+      "why": "player2 may initiate the reclaim; scala:208-211"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "timeout-joined-player1-underpaid",
+      "why": "player1 refunded less than their stake; scala:235-238"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "timeout-joined-player2-underpaid",
+      "why": "player2 refunded less than their stake; scala:239-242"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "timeout-oracle-only-signs",
+      "why": "reclaim must be signed by player1 or player2; scala:208-211"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939940], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "timeout-lower-eq-exp",
+      "why": "closed lower bound equal to expiration: bet not yet expired; scala:203-206"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "timeout-no-burn",
+      "why": "bet token not burned on timeout; scala:219-225"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], Constr 0 [Constr 0 [B #0303030303030303030303030303030303030303030303030303030303030303, I 1], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses the wire-shaped Config and Action; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "timeout-two-own-inputs",
+      "why": "reclaim must spend exactly one bet input; scala:215-218"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer I 0; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "redeemer-bare-int",
+      "why": "bare Int redeemer is no Action; scala:38-56"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer Constr 3 []; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "redeemer-tag-3",
+      "why": "redeemer Constr 3 [] is no Action constructor; scala:38-56"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [I 5], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [I 5]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [],
+        "tag": "I"
+      },
+      "encoder": "this row uses inline datum I 5; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "datum-bare-int",
+      "non_wire": "bare-instead-of-constr; BettingValidator.scala:30-36",
+      "why": "bare Int inline datum is not a Config; scala:77-89"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753939941], Constr 1 []], Constr 0 [Constr 1 [I 1753940940], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #11111111111111111111111111111111111111111111111111111111, I 0], Constr 1 [Constr 0 [B #0101010101010101010101010101010101010101010101010101010101010101, I 0], Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 1
+      },
+      "encoder": "this row uses inline datum Constr 1 [B B B I]; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "datum-tag-1",
+      "non_wire": "tag-variant; BettingValidator.scala:30-36",
+      "why": "tag-1 inline datum Constr 1 [B,B,B,I] is no Config (tag 0); scala:77-89"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "mint-create-valid",
+      "purpose": "minting",
+      "why": "CREATE: +1 token, one script output with inline Config, player1 signs, player2 empty, oracle differs, entirely before expiration; scala:266-305"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "accept",
+      "name": "mint-burn",
+      "purpose": "minting",
+      "why": "burning the bet token (-1) is allowed without further checks; scala:272-278"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "mint-create-unsigned",
+      "purpose": "minting",
+      "why": "CREATE without the player1 signature; scala:290-293"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222, B #33333333333333333333333333333333333333333333333333333333, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "mint-create-opponent-set",
+      "purpose": "minting",
+      "why": "CREATE with player2 set; scala:294-297"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #, B #11111111111111111111111111111111111111111111111111111111, I 1753939940]], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6c75636b795f6e756d6265725f736c6576696e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1753934940], Constr 1 []], Constr 0 [Constr 1 [I 1753939939], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0202020202020202020202020202020202020202020202020202020202020202, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (CREATE or burn); the mint handler takes the Data redeemer and the policy id; Config Constr 0 [B player1, B player2, B oracle, I expiration], Action Join = Constr 0 [] / AnnounceWinner = Constr 1 [B winner, I payoutOutputIdx] / Timeout = Constr 2 [], BettingValidator.scala:30-56; def: case class Config( player1: PubKeyHash, derives FromData, enum Action derives FromData, ToData: (BettingValidator.scala:30-56)",
+      "expect": "reject",
+      "name": "mint-create-oracle-is-player1",
+      "purpose": "minting",
+      "why": "CREATE with oracle equal to player1; scala:298-301"
+    }
+  ],
+  "unit": "CU-008-cardano-foundation-template-bet-scalus",
+  "wire": {
+    "cite": "BettingValidator.scala:30-36",
+    "shapes": [
+      {
+        "fields": [
+          "B",
+          "B",
+          "B",
+          "I"
+        ],
+        "tag": 0
+      }
+    ]
+  }
 }

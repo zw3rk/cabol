@@ -42,16 +42,10 @@ Lane uncertainties for the reviewer: (1) The exact Voter wire encoding (buildooo
 
 ## adabasic
 
-- tx-votes map access has no sanctioned projection (ABA-08/ABA-20): RewardVote's entire policy (:14-15) is unspellable; arm fails closed (ABA-22 rung b)
-- output enumeration and output-payment predicate are unspellable (ABA-20; FC05 OUTPUT_PAID_TO pre-lock only): RecoverExpired's single-output count (:22) and owner credential pin (:23) gapped; arm fails closed after its expressible expiry-fence prefix (CU-006 Settle posture)
-- Net acceptance relation (for unit LIMITATIONS.md): artifact accepts nothing; source accepts datum-named-vote spends and owner recoveries past expiry with one owner output; artifact strictly stronger than source; the one-tick open-bound divergence at t == expiry sits inside an arm that rejects regardless
-- Instance/trust-model change disclosed (ABA-24(3)): parameters moved to output-datum configuration, and the recovery path - which reads no datum in the source (:20) - now requires the typed record decode
-- Voter credential sum (CommitteeHotCredential | DRepCredential | StakePoolKeyHash) has no surface spelling beyond scalar key views (ABA-08-redeemer-key-view.abas); ExpectedVoter carried opaque and never read by policy
-- VERIFICATION.md and LIMITATIONS.md not written by this lane (single-artifact lane law); their content is carried here for the controller; parse-route check not run (controller verifies)
-
-Lane uncertainties for the reviewer: 1) Pebble tx.validityInterval.from.boundary.finite() openness handling is inferred from the Plutus ledger Bound+closedness shape the source mirrors; the artifact's disclosed one-tick divergence (open lower bound t == expiry passes the artifact's t+1ms normalization but fails the source) rests on that reading of the source's own expression (:21). 2) Stand-in module name RewardVotesParamsV1 was chosen without sibling-lane coordination (no CU-214 directory existed at write time); controller reconciles the unit's languages. 3) The parse route (dune exec adabasic -- parse) was NOT run - forbidden by this lane's ask; the artifact uses only fixture + LD-A3/LD-A4 sanctioned forms, so it falls under the accepted-pending-route checklist A5/A6 posture.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2286] at CU-214-reward-governance-votes.abas:86:6 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-214-reward-governance-votes.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-214-reward-governance-votes.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08).
+- Refused by the open-world frontend: ABA-08-ctx-votes.abas (ABA-08): Ctx.Votes is refused (the context fields are Datum, Redeemer, Subject, OwnScriptHash, OwnRef, Validity and the views).
 
 ## karda
 

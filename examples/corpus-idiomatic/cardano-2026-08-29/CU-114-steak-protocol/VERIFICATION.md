@@ -30,10 +30,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilySteakChain | target: PlutusV3 | validators: 1 | validator 1: StakeChain (purpose: SPENDING, body items: 2)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-114-steak-protocol.abas:18:1: error: [ABAS-E2109]
 
 ## karda
 

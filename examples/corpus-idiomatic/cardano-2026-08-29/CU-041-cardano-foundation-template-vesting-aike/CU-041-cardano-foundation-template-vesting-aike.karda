@@ -7,70 +7,29 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: w1-cu-041-karda
+/ lane: w3a
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ PARTIAL (lane 90 r36 artifact, lane 90 r37 record): the full
-/ vesting/spend policy (vesting.ak:29-39) on the source's three-field
-/ wire shape Constr 0 [lock_until, owner, beneficiary] (vesting.ak:14-20).
-/ The owner clawback arm (vesting.ak:33) and the beneficiary claim arm
-/ (vesting.ak:34-36) combine with the locked disjunction below
-/ (KRD-07/KRD-08 scalar-or over the two membership/time legs;
-/ short-circuit evaluation keeps the time view un-walked on the
-/ pure-clawback path). Recorded narrowings, forced by the locked
-/ surface: (a) the source types owner/beneficiary as ByteArray of any
-/ length (vesting.ak:18-19) while the TimeLockDatum decode demands
-/ exactly 28 bytes, so source-accepted spends with 27-byte, empty, or
-/ 32-byte keys reject here (fail-closed); (b) the source reads datum
-/ fields lazily with no tag/arity/kind check, so source-accepted spends
-/ with a tag-1, 4-field, 2-field, Int-beneficiary, or bytes-lock_until
-/ datum reject at the 3-field decode (allowed datum-shape strictness,
-/ listed in the r37 battery). Disclosed fail-closed classes Constr 0
-/ [int, bytes, int] and Constr 0 [bytes, bytes, bytes] reject here. Battery
-/ r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log pins
-/ 19 original-shaped rows at default and -O1 (pinned pluc): 11 original
-/ accepts, 8 original rejects, 8 disclosed DIFFs, 0 wrong-accepts.
-
-/ Time-locked vesting (Cardano Foundation Aiken template, validator
-/ vesting/spend), translated onto the locked Karda surface. One script
-/ address hosts many independent schedules: the datum carries the
-/ unlock time and both payment-key hashes, and the owner keeps an
-/ unconditional clawback path while the beneficiary may collect only
-/ once lock_until has passed.
-
-/ Mapping: the combinator owns the required spending datum (the
-/ source's expect Some(datum)), passes no redeemer (the source's
-/ _redeemer is unused), and checks the spent output reference; the
-/ spending purpose is stated by the spendingValidator call site.
-/ Signatures are membership over the complete signatory list
-/ (key_signed, vodka_extra_signatories.ak), and the time leg reads the
-/ datum's lockUntil field -- the unlock time -- requiring the effective
-/ validity start strictly after it in POSIX milliseconds (pinned
-/ sidan-lab/vodka 0.1.23 valid_after: closed lower bound b gives
-/ b > required_timestamp, open b gives b >= required_timestamp, non-finite
-/ gives False; over the effective finite bound F -- closed t -> t,
-/ open t -> t+1 ms -- both finite arms reduce to F > lock_until).
-/ Non-spending purposes fall through the combinator boundary
-/ (vesting.ak:41-43 else fail). The source's five mocktail tests are
-/ host-side Aiken test code with no locked-surface counterpart.
-
-imports:`PlutusV3`TimeLockDatumV1;
-
-/ Pure business logic receives checked TxInfo and TimeLockDatum values.
-/ or{clawback, and{signed, time}} (vesting.ak:32-38): the owner signs,
-/ or the beneficiary signs once the lock has passed.
-vestingLogic:{[tx;datum]
-  require["unauthorized";(datum`owner) in tx`signatories|((datum`beneficiary) in tx`signatories&tx[`validity;`from]>datum`lockUntil)];
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  TimeLockDatumV1.TimeLockDatum;
-  vestingLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/
+/ Time-locked vesting (cardano-foundation/cardano-templates, vesting.ak) on the
+/ open-world surface: VestingDatum {lock_until: Int, owner: ByteArray,
+/ beneficiary: ByteArray} (vesting.ak:13-20) as the declared Constr 0 record
+/ (bytes fields of any length), the redeemer ignored (`data). The decision is
+/ vesting.ak:32-38: the owner may always reclaim (a masked membership fold over
+/ tx.sigs), else the beneficiary signs and the validity range starts after the
+/ lock (tx.valid.from > d.lockUntil; the `$[...]` conditional keeps the owner
+/ arm free of any time comparison, so an unbounded lower bound with the owner
+/ signature accepts). The datum decode is strict (exact Constr 0 with three
+/ fields): owner-signed spends whose datum has another tag, a trailing field
+/ or fewer fields are accepted by the source (the owner arm reads only field
+/ 1) and rejected by the artifact (fail-closed DIFFs).
+/ Claim: PARTIAL (19-row battery: 11 original accepts, 8 original
+/ rejects, 16 MATCH + 3 disclosed DIFFs, default and -O1 agree).
+imports:`PlutusV3;
+Vesting: PlutusV3.constr[0; `lockUntil`owner`beneficiary ! (`int;`bytes;`bytes)];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+vesting: {[tx;d;r;own]
+  $[hasSig[tx;d.owner];
+    1b;
+    hasSig[tx;d.beneficiary] & tx.valid.from > d.lockUntil]};
+validator: PlutusV3.spending[Vesting; `data; vesting];
+PlutusV3.export[`validator; validator];

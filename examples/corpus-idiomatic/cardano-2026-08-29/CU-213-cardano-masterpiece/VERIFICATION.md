@@ -29,10 +29,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyCardanoMasterpiece | target: PlutusV3 | validators: 1 | validator 1: Masterpiece (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-213-cardano-masterpiece.abas:20:13: error: [ABAS-E2103]
 
 ## karda
 

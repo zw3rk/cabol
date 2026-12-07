@@ -8,10 +8,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPaymentSplit | target: PlutusV3 | validators: 1 | validator 1: Split (purpose: SPENDING, body items: 2)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-025-cardano-foundation-template-payment-spli.abas:19:1: error: [ABAS-E2109]
 
 ## cabol
 
@@ -29,10 +29,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 83, column 5-line 83, column 30: unknown function `SplitPaymentPaysEqualNets`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 22-row, 11 original accepts, 11 original rejects, 17 MATCH + 5 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-025-cardano-foundation-template-payment-spli.log).
 
 ## pascard
 

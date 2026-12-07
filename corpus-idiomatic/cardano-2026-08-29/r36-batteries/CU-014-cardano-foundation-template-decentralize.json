@@ -1,18 +1,450 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0014",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "0a1be8fa45554ec6cf892539ea3cac81751b38dd",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "spend TransferOwnership/RevokeDelegate/RevokeAttribute (DecentralizedIdentityValidator.scala:257-344); owner-signature, reference-input and burn legs inexpressible, policy fails closed (0b); converted form refuses instead of shipping the gapped policy; pre-gap bytes saved as CU-014-cardano-foundation-template-decentralize.prefail.karda",
-  "path": "decentralized-identity/fullstack/DecentralizedIdentityValidator.scala",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57"
- },
- "reason": "reject-all path converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .TransferOwnershipRotatesIdentity.",
- "rows": [],
- "unit": "CU-014-cardano-foundation-template-decentralize"
+  "unit": "CU-014-cardano-foundation-template-decentralize",
+  "corpus_row": "CC-0014",
+  "oracle": {
+    "blob_sha": "0a1be8fa45554ec6cf892539ea3cac81751b38dd",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "Wave 3a open-world: DecentralizedIdentityValidator spend handler (scala:257-346): RevokeDelegate and RevokeAttribute decided, TransferOwnership fails closed; minting endpoint (scala:84-253) is a separate purpose",
+    "path": "decentralized-identity/fullstack/DecentralizedIdentityValidator.scala",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57"
+  },
+  "purpose": "spending",
+  "claim": "PARTIAL",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.karda",
+  "expect_compiles": true,
+  "reason": "Wave 3a open-world route: spending[`data;SpendAction]; RevokeDelegate/RevokeAttribute decided with datum-derived token names and the identity owner read from the unique reference input; TransferOwnership fails closed (a Value cannot be enumerated); 21/25 rows match, 4 disclosed fail-closed DIFFs.",
+  "wire": {
+    "cite": "DecentralizedIdentityValidator.scala:29-34",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "revoke-delegate-valid",
+      "expect": "accept",
+      "why": "owner signed, identity found via reference input, delegation token burned (scala:309-326)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "revoke-delegate-owner-among-sigs",
+      "expect": "accept",
+      "why": "owner among several signatories (scala:317-319)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "revoke-delegate-not-owner-signed",
+      "expect": "reject",
+      "why": "owner signature missing (scala:317-320)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-delegate-signs-only",
+      "expect": "reject",
+      "why": "the delegate cannot revoke itself: only the identity owner (scala:317-320)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-not-burned",
+      "expect": "reject",
+      "why": "delegation token not burned: quantityOf != -1 (scala:323-326)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-minted-not-burned",
+      "expect": "reject",
+      "why": "delegation token minted (+1) instead of burned (scala:323-326)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-no-identity-ref",
+      "expect": "reject",
+      "why": "no reference input holds the identity token: find fails (scala:375-379)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-wrong-identity-ref",
+      "expect": "reject",
+      "why": "the reference input holds a different identity token (scala:376-379)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6976767676767676767676767676767676767676767676767676767676, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-identity-ref-datum-hash",
+      "expect": "reject",
+      "why": "identity reference input carries a datum hash: inline datum required (scala:381-383)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-input-lacks-delegation-token",
+      "expect": "reject",
+      "why": "the spent input holds no d-prefixed token: getOrFail fails (scala:311,361-366)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-datumless",
+      "expect": "reject",
+      "why": "d.getOrFail(Datum required) fails without a ScriptInfo datum (scala:312)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-two-own-inputs",
+      "expect": "accept",
+      "why": "a second input at the script: the spent input is located by its ref (scala:264)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]], Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #616bec05928f75712cab9ecbf203ac0c74ca9800ba4dc6fa432a1b1e04, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-delegate-other-d-token",
+      "expect": "accept",
+      "why": "the handler burns whichever d-prefixed token the spent input holds, not a name derived from the datum (scala:311,323-326)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6478787878787878787878787878787878787878787878787878787878, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6478787878787878787878787878787878787878787878787878787878, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-attribute-valid",
+      "expect": "accept",
+      "why": "owner signed, identity found via reference input, attribute token burned (scala:328-344)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #616bec05928f75712cab9ecbf203ac0c74ca9800ba4dc6fa432a1b1e04, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #616bec05928f75712cab9ecbf203ac0c74ca9800ba4dc6fa432a1b1e04, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "revoke-attribute-not-owner-signed",
+      "expect": "reject",
+      "why": "owner signature missing (scala:335-338)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #616bec05928f75712cab9ecbf203ac0c74ca9800ba4dc6fa432a1b1e04, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #616bec05928f75712cab9ecbf203ac0c74ca9800ba4dc6fa432a1b1e04, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-attribute-not-burned",
+      "expect": "reject",
+      "why": "attribute token not burned (scala:341-344)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #616bec05928f75712cab9ecbf203ac0c74ca9800ba4dc6fa432a1b1e04, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-attribute-burn-other-token",
+      "expect": "reject",
+      "why": "a token other than the spent attribute token is burned (scala:342-344)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #616bec05928f75712cab9ecbf203ac0c74ca9800ba4dc6fa432a1b1e04, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6179797979797979797979797979797979797979797979797979797979, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "revoke-attribute-no-identity-ref",
+      "expect": "reject",
+      "why": "no identity reference input (scala:375-379)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "B"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #616bec05928f75712cab9ecbf203ac0c74ca9800ba4dc6fa432a1b1e04, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]], Constr 1 []]]], List [], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #616bec05928f75712cab9ecbf203ac0c74ca9800ba4dc6fa432a1b1e04, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #656d61696c, B #6140622e63]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-ownership-valid",
+      "expect": "accept",
+      "why": "owner and new owner signed, identity token returned with the new owner's datum (scala:271-307)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-ownership-new-owner-unsigned",
+      "expect": "reject",
+      "why": "the new owner must sign too (scala:286-289)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-ownership-owner-unsigned",
+      "expect": "reject",
+      "why": "the current owner must sign (scala:280-283)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-ownership-token-not-returned",
+      "expect": "reject",
+      "why": "the continuation lacks the identity token (scala:298-301)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-ownership-datum-owner-mismatch",
+      "expect": "reject",
+      "why": "the new datum must name the new owner (scala:307)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "redeemer-unknown-tag",
+      "expect": "reject",
+      "why": "SpendAction has constructors 0..2 (scala:45-49)",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B"
+        ]
+      },
+      "non_wire": "extra-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #6975757575757575757575757575757575757575757575757575757575, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "mint-endpoint-burn",
+      "expect": "accept",
+      "why": "the minting endpoint's Burn action (scala:246-251) accepts a pure burn; the spending-only artifact does not decode a minting ScriptInfo",
+      "encoder": "DecentralizedIdentityValidator.scala:16 IdentityDatum, DecentralizedIdentityValidator.scala:19-26 DelegationDatum, DecentralizedIdentityValidator.scala:29-34 AttributeDatum datums and DecentralizedIdentityValidator.scala:45-49 SpendAction redeemer; def: case class IdentityDatum(ownerPkh: PubKeyHash) derives FromData, ToData (DecentralizedIdentityValidator.scala:16); def: case class AttributeDatum( identityTokenName: ByteString, key: ByteString, value: ByteString ) derives FromData (DecentralizedIdentityValidator.scala:29-34); def: case class DelegationDatum( identityTokenName: ByteString, delegatePkh: PubKeyHash, validFrom: PosixTime, validUntil: PosixTime, delegateType: ByteString ) (DecentralizedIdentityValidator.scala:19-26); def: enum SpendAction derives FromData, ToData (DecentralizedIdentityValidator.scala:45-49)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I 1)])], Constr 2 [Constr 0 [B #6975757575757575757575757575757575757575757575757575757575, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 1000, I 9000, B #61646d696e]], Constr 1 []]]], List [], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #64248b6757cc4bb0fce99a4e4d13dc1ea18f85cc4a878c6f1955cfebb3, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e]]))",
+      "artifact": "reject"
+    }
+  ]
 }

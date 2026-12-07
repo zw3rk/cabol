@@ -1,0 +1,14 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Boolean OR and AND over signer, datum and validity legs compile.
+CONTRACT OrAnd
+TARGET Cardano.PlutusV3
+TYPE Lock CONSTR 0
+  Owner AS PaymentKeyHash
+  Beneficiary AS PaymentKeyHash
+  Deadline AS PosixTime
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Lock = Ctx.Datum
+  REQUIRE (D.Owner IN Ctx.Signers) OR (D.Beneficiary IN Ctx.Signers AND VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, D.Deadline))
+  ACCEPT
+END VALIDATOR
+END CONTRACT

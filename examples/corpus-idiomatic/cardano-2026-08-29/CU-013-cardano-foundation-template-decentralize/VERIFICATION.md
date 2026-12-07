@@ -26,17 +26,15 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-013, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyIdentityRegistry | target: PlutusV3 | validators: 1 | validator 1: Identity (purpose: SPENDING, body items: 3)
+- mechanical state: compiled at default and -O1; 31-row wire battery PASS with the approved pluc (6 accept/accept, 24 reject/reject, 1 disclosed)
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 120, column 5-line 120, column 32: unknown function `IdentityTransitionPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
+- exit: 0
+- Wave 3a battery: 29-row, 8 original accepts, 21 original rejects, 24 MATCH + 5 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-013-cardano-foundation-template-decentralize.log).
 
 ## cardalog
 

@@ -1,18 +1,451 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-013-cardano-foundation-template-decentralize/CU-013-cardano-foundation-template-decentralize.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0013",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "owner-only TransferOwner/AddDelegate/RemoveDelegate over an identity state cell (identity.ak:75-109); no expressible subset admits a transaction without authorizing unverified state transitions; converted form refuses instead of shipping the gap",
-  "path": "decentralized-identity/onchain/aiken/validators/identity.ak",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"
- },
- "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .IdentityTransitionPreserved.",
- "rows": [],
- "unit": "CU-013-cardano-foundation-template-decentralize"
+  "unit": "CU-013-cardano-foundation-template-decentralize",
+  "corpus_row": "CC-0013",
+  "oracle": {
+    "blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "Wave 3a open-world: spend handler TransferOwner (owner-signed rotation over a single continuing identity cell) plus fail-closed AddDelegate/RemoveDelegate (identity.ak:40-109)",
+    "path": "decentralized-identity/onchain/aiken/validators/identity.ak",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"
+  },
+  "purpose": "spending",
+  "claim": "PARTIAL",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-013-cardano-foundation-template-decentralize/CU-013-cardano-foundation-template-decentralize.karda",
+  "expect_compiles": true,
+  "reason": "Wave 3a open-world route: spending[`data;Action]; TransferOwner decided from the spent cell's inline IdentityDatum; AddDelegate/RemoveDelegate fail closed (datum lists are not iterable); 24/29 rows match, 5 disclosed DIFFs (4 fail-closed, 1 wrong-accept: whole-value equality is lovelace-only).",
+  "wire": {
+    "cite": "identity.ak:25-28",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "transfer-owner-rotates",
+      "expect": "accept",
+      "why": "owner signed, new owner in the continuing datum, delegates and lovelace unchanged (identity.ak:75-82)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "transfer-keeps-delegates",
+      "expect": "accept",
+      "why": "TransferOwner with a non-empty delegate list carried over unchanged (identity.ak:78-79)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "transfer-owner-among-sigs",
+      "expect": "accept",
+      "why": "owner is one of several signatories (key_signed over extra_signatories, identity.ak:71)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "transfer-same-assets-kept",
+      "expect": "accept",
+      "why": "input and output carry the same native asset and lovelace: input_value == output_value (identity.ak:80)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 1)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "datumless-scriptinfo-accepts",
+      "expect": "accept",
+      "why": "ScriptInfo carries no datum: the handler ignores datum_opt and re-reads the spent input's inline datum (identity.ak:40-55)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-not-owner-signed",
+      "expect": "reject",
+      "why": "owner key absent from signatories (identity.ak:71,76)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-no-signatures",
+      "expect": "reject",
+      "why": "empty signatories (identity.ak:76)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-new-owner-mismatch",
+      "expect": "reject",
+      "why": "continuing datum owner differs from the redeemer new_owner (identity.ak:77)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-delegates-changed",
+      "expect": "reject",
+      "why": "continuing delegates differ from the input delegates (identity.ak:78)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-lovelace-changed",
+      "expect": "reject",
+      "why": "output lovelace differs from input lovelace (identity.ak:79)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-no-continuing-output",
+      "expect": "reject",
+      "why": "no output at the spent address: expect length == 1 fails (identity.ak:62)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-two-continuing-outputs",
+      "expect": "reject",
+      "why": "two outputs at the spent address: expect length == 1 fails (identity.ak:62)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-output-hash-datum",
+      "expect": "reject",
+      "why": "continuing output carries a datum hash: expect InlineDatum fails (identity.ak:67)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-input-hash-datum",
+      "expect": "reject",
+      "why": "spent input carries a datum hash: expect InlineDatum fails (identity.ak:54)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "transfer-extra-asset-in-output",
+      "expect": "reject",
+      "why": "output holds an extra native asset: input_value == output_value fails (identity.ak:80)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #746f6b, I 1)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "two-script-inputs-transfer",
+      "expect": "accept",
+      "why": "a second input at the same script address: the handler finds the spent input by its ref and counts one continuing output (identity.ak:50,59-62)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "add-delegate-valid",
+      "expect": "accept",
+      "why": "owner signed, new delegate appended, length +1, expires after the tx upper bound (identity.ak:86-96)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "remove-delegate-valid",
+      "expect": "accept",
+      "why": "owner signed, delegate removed, length -1, value unchanged (identity.ak:100-107)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "add-delegate-not-owner-signed",
+      "expect": "reject",
+      "why": "owner signature missing on AddDelegate (identity.ak:87)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 0 []]], List [B #e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "add-delegate-expired",
+      "expect": "reject",
+      "why": "tx upper bound 9000 is past expires 5000: valid_before fails (identity.ak:94)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 9000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "add-delegate-duplicate",
+      "expect": "reject",
+      "why": "delegate already present: not has_delegate fails (identity.ak:89)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000], Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 5000], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "add-delegate-self",
+      "expect": "reject",
+      "why": "delegate equals the owner: delegate != owner fails (identity.ak:92)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 5000]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 5000], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "remove-delegate-absent",
+      "expect": "reject",
+      "why": "delegate not in the input list: has_delegate fails (identity.ak:103)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "remove-delegate-not-owner-signed",
+      "expect": "reject",
+      "why": "owner signature missing on RemoveDelegate (identity.ak:102)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7e7], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List [Constr 0 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000]]]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "redeemer-unknown-tag",
+      "expect": "reject",
+      "why": "Action has constructors 0..2; tag 3 matches no arm (identity.ak:30-34,72)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "minting-purpose",
+      "expect": "reject",
+      "why": "the validator declares only a spend handler: any other purpose fails (identity.ak:40-44)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "datum-tag1-off-wire",
+      "expect": "reject",
+      "why": "Constr 1 input datum: expect IdentityDatum {owner, delegates} fails the tag test (identity.ak:55)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "List"
+        ]
+      },
+      "non_wire": "tag-variant",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, List []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "datum-fewer-field-off-wire",
+      "expect": "reject",
+      "why": "Constr 0 [owner] input datum: the delegates field is missing so the expect decode fails (identity.ak:55)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B"
+        ]
+      },
+      "non_wire": "fewer-field",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "datum-bare-int-off-wire",
+      "expect": "reject",
+      "why": "bare I 7 input datum: expect IdentityDatum fails on a non-Constr (identity.ak:55)",
+      "encoder": "identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [I 7], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, List []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [I 7]]]))",
+      "artifact": "reject"
+    }
+  ]
 }

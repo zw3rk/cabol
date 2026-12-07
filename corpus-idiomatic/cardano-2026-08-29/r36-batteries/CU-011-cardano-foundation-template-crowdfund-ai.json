@@ -13,71 +13,71 @@
   "claim": "PARTIAL",
   "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.karda",
   "expect_compiles": true,
-  "reason": "dust route (ADDENDUM 16): probe states the datum-less rescue arm (crowdfund.ak:119-121) exactly and fail-closes datum-bearing arms; 11/12 rows MATCH the source at default and -O1 (agree); the 1 DIFF (SRC/withdraw-goal-met-ben-signs) needs script params (beneficiary/goal/deadline) unavailable on the locked surface and is disclosed",
+  "reason": "Wave 3a open-world route: WITHDRAW arm exact (valid_after deadline, pot >= goal, beneficiary signed, own input unique); RECLAIM/DONATE fail closed (no map fold on the surface), datum-less dust rescue rejects (spending prelude binds the datum), 19/26 rows MATCH the source, 7 disclosed fail-closed DIFFs, default and -O1 agree",
   "rows": [
-    {
-      "name": "DUST/donate-nosig",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "datum-less dust rescue accepts (None -> True); crowdfund.ak:119-121",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
-      "encoder": "dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21); Action over DONATE/WITHDRAW/RECLAIM, crowdfund.ak:17-21"
-    },
-    {
-      "name": "DUST/withdraw-nosig",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "datum-less dust rescue accepts (None -> True); crowdfund.ak:119-121",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
-      "encoder": "dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21); Action over DONATE/WITHDRAW/RECLAIM, crowdfund.ak:17-21"
-    },
-    {
-      "name": "DUST/reclaim-donor-signs",
-      "expect": "accept",
-      "artifact": "accept",
-      "why": "datum-less dust rescue accepts (None -> True); crowdfund.ak:119-121",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
-      "encoder": "dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21); Action over DONATE/WITHDRAW/RECLAIM, crowdfund.ak:17-21"
-    },
-    {
-      "name": "DUST/redeemer-I0(uncertain)",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "non-Action redeemer I 0 rejected by the handler argument cast; crowdfund.ak:34",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
-      "encoder": "dust arm over Action redeemer I 0, crowdfund.ak:34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
-    },
-    {
-      "name": "DUST/redeemer-Constr3(uncertain)",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "non-Action redeemer Constr 3 rejected by the handler argument cast; crowdfund.ak:34",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
-      "encoder": "dust arm over Action redeemer Constr 3, crowdfund.ak:34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
-    },
-    {
-      "name": "DUST/redeemer-Constr0-with-field",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "Action DONATE redeemer Constr 0 carrying a field rejected by the handler argument cast; crowdfund.ak:17-21,34",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
-      "encoder": "dust arm over Action DONATE redeemer Constr 0 with field, crowdfund.ak:17-21,34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
-    },
-    {
-      "name": "DUST/redeemer-Constr2-with-field",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "Action RECLAIM redeemer Constr 2 carrying a field rejected by the handler argument cast; crowdfund.ak:17-21,34",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 1 []]]))",
-      "encoder": "dust arm over Action RECLAIM redeemer Constr 2 with field, crowdfund.ak:17-21,34; dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
-    },
     {
       "name": "SRC/withdraw-goal-met-ben-signs",
       "expect": "accept",
+      "artifact": "accept",
+      "why": "beneficiary-signed WITHDRAW after the deadline with pot above goal accepts; crowdfund.ak:46-50",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/withdraw-exact-goal-at-deadline",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "valid_after is inclusive (deadline <= lower bound) and pot == goal passes; crowdfund.ak:46-50",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 100000], Constr 1 []], Constr 0 [Constr 1 [I 110000], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/withdraw-ben-among-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "beneficiary among several signers accepts (list.has over extra_signatories); crowdfund.ak:46-50",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999, B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/withdraw-before-deadline",
+      "expect": "reject",
       "artifact": "reject",
-      "why": "source accepts: beneficiary-signed WITHDRAW after the deadline with pot at/above goal (params ben/goal/deadline crowdfund.ak:27-31, gate crowdfund.ak:46-50); probe fail-closes (script params unavailable)",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 7000000)]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Constr 1 []], Map [(B #, Map [(B #, I 6800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 7000000)]]]]]))",
-      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate beneficiary-signed after deadline with pot at goal, crowdfund.ak:46-50; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "why": "lower bound one tick before the deadline rejects (valid_after); crowdfund.ak:46-47",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 99999], Constr 1 []], Constr 0 [Constr 1 [I 109999], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/withdraw-unbounded-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no finite lower bound rejects (valid_after other bound types are False); crowdfund.ak:46-47",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 200000], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
       "datum_shape": {
         "tag": 0,
         "fields": [
@@ -89,54 +89,270 @@
       "name": "SRC/withdraw-below-goal",
       "expect": "reject",
       "artifact": "reject",
-      "why": "below-goal withdraw rejected by the WITHDRAW gate; crowdfund.ak:48",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 7000000)]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 7000000)]]]]]))",
-      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate, crowdfund.ak:46-48; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)",
+      "why": "pot one lovelace under goal rejects; crowdfund.ak:48",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
       "datum_shape": {
         "tag": 0,
         "fields": [
           "Map"
         ]
       }
-    },
-    {
-      "name": "RELOC/withdraw-below-goal",
-      "expect": "reject",
-      "artifact": "reject",
-      "why": "relocated datum shape rejected; below-goal withdraw rejected by the WITHDRAW gate; crowdfund.ak:48",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe, I 6000000, I 1000000, Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 7000000)]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [B #bebebebebebebebebebebebebebebebebebebebebebebebebebebebe, I 6000000, I 1000000, Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 7000000)]]]]]))",
-      "encoder": "relocated 4-field datum (wallets map plus key/goal/deadline fields), crowdfund.ak:46-48; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)",
-      "datum_shape": {
-        "tag": 0,
-        "fields": [
-          "B",
-          "I",
-          "I",
-          "Map"
-        ]
-      },
-      "non_wire": "extra-field; crowdfund.ak:23-25"
     },
     {
       "name": "SRC/withdraw-not-ben",
       "expect": "reject",
       "artifact": "reject",
-      "why": "non-beneficiary withdraw rejected by the WITHDRAW gate; crowdfund.ak:49",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 7000000)]]], Constr 1 []]], Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefe], Constr 1 []], Map [(B #, Map [(B #, I 4800000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 7000000)]]]]]))",
-      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; WITHDRAW gate needs beneficiary signature, crowdfund.ak:46-49; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25)",
+      "why": "non-beneficiary signer rejects; crowdfund.ak:49",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
       "datum_shape": {
         "tag": 0,
         "fields": [
           "Map"
         ]
       }
+    },
+    {
+      "name": "SRC/withdraw-no-signers",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no signature rejects; crowdfund.ak:49",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/withdraw-two-script-inputs",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "the source finds its own input by out ref (find_input, crowdfund.ak:42), so a second input at the same script does not matter and the withdraw accepts; crowdfund.ak:42-50",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]], Constr 0 [Constr 0 [B #7575757575757575757575757575757575757575757575757575757575757575, I 1], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 2 [Constr 0 [Map [(B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, I 1500000)]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); WITHDRAW gate: valid_after deadline, pot >= goal, beneficiary signed, crowdfund.ak:46-50; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/redeemer-Constr3",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Constr 3 is no Action arm; `when redeemer is` has no default arm so the handler fails; crowdfund.ak:17-21,43-44",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/redeemer-I0",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a bare integer redeemer is no Action; the argument cast fails; crowdfund.ak:17-21,34",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map []]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map []]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/reclaim-partial-donor-signs",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "donor d1 reclaims their 2000000; continuing output keeps d0 and holds 1000000; accepts (the source test should_spend_reclaim shape); crowdfund.ak:53-93",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000)]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/reclaim-last-donor-drains",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "donated == pot: last reclaimer drains the UTxO after the deadline with pot <= goal; accepts; crowdfund.ak:62-68",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 3000000)]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 3000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/reclaim-last-goal-reached",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "last-reclaimer drain with pot above goal rejects; crowdfund.ak:65-68",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 6000000)]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 6000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/reclaim-claiming-too-much",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "partial reclaim whose continuing output is too small rejects (test should_not_spend_reclaim_claiming_to_much shape); crowdfund.ak:89",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 500000)])], Constr 2 [Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000)]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/reclaim-before-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "drain before the deadline rejects; crowdfund.ak:65-68",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 3000000)]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 99999], Constr 1 []], Constr 0 [Constr 1 [I 109999], Constr 1 []]], List [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 3000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/reclaim-not-a-donor",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a signer who is no donor reclaims nothing: donated 0, continuing output too small; rejects; crowdfund.ak:56-93",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/reclaim-donor-not-removed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the signer is still in the rebuilt ledger: anti-replay check rejects; crowdfund.ak:80-86",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); RECLAIM arm: signer-filtered donor sum, last-reclaimers drain or partial rebuild, crowdfund.ak:53-95; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/donate-grows-pot",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "continuing output grows the pot and the datum sum equals the output lovelace; accepts; crowdfund.ak:100-116",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000), (B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, I 1000000)]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); DONATE arm: continuing output with grown pot and datum sum, crowdfund.ak:100-116; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/donate-no-growth",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "output lovelace equal to the input pot rejects (strict <); crowdfund.ak:111-113",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); DONATE arm: continuing output with grown pot and datum sum, crowdfund.ak:100-116; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/donate-sum-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "datum sum differs from the output lovelace rejects; crowdfund.ak:114",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); DONATE arm: continuing output with grown pot and datum sum, crowdfund.ak:100-116; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "SRC/donate-no-continuing-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no output at the script address: `expect Some(script_output)` fails; crowdfund.ak:101-103",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #70707070707070707070707070707070707070707070707070707070], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000), (B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2, I 1000000)]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Map [(B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0, I 1000000), (B #d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1, I 2000000)]]]]]))",
+      "encoder": "CrowdfundDatum wallets map, crowdfund.ak:23-25; def: pub type CrowdfundDatum { wallets } (crowdfund.ak:23-25); DONATE arm: continuing output with grown pot and datum sum, crowdfund.ak:100-116; def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "DUST/donate-nosig",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "datum-less dust rescue accepts for every Action (None -> True); crowdfund.ak:119-121",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 10000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+      "encoder": "dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
+    },
+    {
+      "name": "DUST/withdraw-nosig",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "datum-less dust rescue accepts for every Action (None -> True); crowdfund.ak:119-121",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 10000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+      "encoder": "dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
+    },
+    {
+      "name": "DUST/reclaim-nosig",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "datum-less dust rescue accepts for every Action (None -> True); crowdfund.ak:119-121",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 10000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+      "encoder": "dust rescue arm (datum-less UTxOs unlocked unconditionally), crowdfund.ak:119-121; def: None -> True dust rescue (crowdfund.ak:119-121); def: pub type Action { DONATE WITHDRAW RECLAIM } (crowdfund.ak:17-21)"
     },
     {
       "name": "MINT/else-fail",
       "expect": "reject",
       "artifact": "reject",
       "why": "minting purpose rejected by else(_) fail; crowdfund.ak:125-127",
-      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #fefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefe, I 1], Constr 0 [Constr 0 [Constr 0 [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0], Map [], Map [], B #7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 101000], Constr 1 []], Constr 0 [Constr 1 [I 111000], Constr 1 []]], List [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
       "encoder": "non-spend purpose hits the validator else(_) fail branch, crowdfund.ak:125-127; def: validator else(_) { fail } branch (crowdfund.ak:125-127)"
     }
   ],

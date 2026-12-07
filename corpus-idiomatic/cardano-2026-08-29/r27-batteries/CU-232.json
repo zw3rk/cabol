@@ -50,5 +50,5 @@
  ],
  "claim": "FAITHFUL",
  "reason": "single membership predicate rendered exactly; placeholder key is instantiation correspondence, not policy change (source ignores datum so relocation would change policy); every path guarded, no leg dropped",
- "superseded_by": "r31-batteries/CU-232.json (lane 88 r31 review-r30 N4: same 6 args; accept-row why labels state the source rejection honestly; oracle note cites the on-disk original)"
+ "superseded_by": "r37-batteries/CU-232.json (Wave 3A: re-run on the open-world surface after the r31 battery file was overwritten by the Karda lane; same 6 args, original-vs-artifact verdicts recorded per row)"
 }

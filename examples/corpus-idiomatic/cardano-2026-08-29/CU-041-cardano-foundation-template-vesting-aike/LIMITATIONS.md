@@ -6,10 +6,14 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- FAITHFUL (lane 99 r34 B1, TimeLockDatumV1 rewrite): the source is a parameterless vesting validator over VestingDatum (lock_until, owner, beneficiary; vesting.ak:13-20) that ignores the redeemer (vesting.ak:25), releasing to the datum's owner unconditionally or to the datum's beneficiary once the validity start passes the datum's lock (vesting.ak:32-38; strict ValidityStart > lock_until per vodka valid_after). The file decodes the spent-output datum through the mined module TimeLockDatumV1 (tag 0: lockUntil PosixTime, owner PaymentKeyHash, beneficiary PaymentKeyHash — the source wire shape field for field) and spells the source OR as IF/ELSE; a missing or malformed datum fails the DIM, matching the source's expect Some / datum cast (vesting.ak:29). Other-owner, other-beneficiary and other-deadline schedules at the same parameterless address read their own datum, as the source does (vesting.ak:9-11). Battery: test/adabasic/corpus_batteries/CU-041-cardano-foundation-template-vesting-aike_battery.py (44 original-shaped rows; 44 agree, 0 disclosed).
-- Boundary reading stays STRICT: `REQUIRE Ctx.ValidityStart > LockUntil`, re-spelled from the pre-T-17 `>=` per T-17 F-2. Ground: sidan-lab/vodka valid_after — inclusive lower bound `b -> b > t`, exclusive `b -> b >= t`, non-finite `-> False`; the pinned tree's own off-chain drivers say the same in terms (vesting/offchain/meshjs/vesting.ts:217,219 "invalidBefore strictly after lockShortSlot"; vesting/offchain/pycardano/vesting.py:452,474 "validity_start must be strictly after lock_until_slot"). Deliberate divergence from the locked FC01 fixture's `>=`, whose own source policy was inclusive.
-- Non-spend purposes (source else(_) fail): MINTING/REWARDING CONTEXTs spell (probes ABA-20-minting-own.abas, ABA-20-rewarding.abas), but this unit's SPENDING validator rejects them by purpose shape; covered by the SPENDING-vehicle purpose constraint.
-- Aiken mocktail unit tests (vesting.ak:46-139, 5 tests) are off-chain test scaffolding, not on-chain policy — not translated.
+- Wave 3a re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Spend SPENDING CONTEXT Ctx`), compiled through the shared `Cardano_ir` lowering. The v0.1.0 closed-world spelling (`USES TimeLockDatumV1`, mined datum module) is retired; the datum is declared in the source.
+- The source is a parameterless vesting validator over `VestingDatum { lock_until, owner, beneficiary }` (vesting.ak:13-20) that ignores its redeemer (vesting.ak:25). The artifact declares `TYPE VestingDatum CONSTR 0` with `LockUntil AS PosixTime` and `Owner`/`Beneficiary AS ByteString` (the source's ByteArray, so key hashes of any width compare exactly as in the source) and never declares or reads `Ctx.Redeemer`. One script address hosts many schedules (vesting.ak:8-11): the schedule is read from the datum, never from a PARAMETER.
+- Policy (vesting.ak:32-38): `IF Vest.Owner IN Ctx.Signers THEN ACCEPT` (unconditional clawback) `ELSE` requires `Vest.Beneficiary IN Ctx.Signers` and `VALIDITY_STARTS_AFTER(Ctx.Validity, Vest.LockUntil)`. The source OR is spelled IF/ELSE.
+- Boundary reading is strict, matching vodka valid_after: the closed-normalised lower bound must be greater than lock_until (closed lower bound at the lock rejects, lock+1 accepts; an open lower bound at the lock accepts, one below rejects; an infinite lower bound rejects).
+- A missing, wrong-tag, wrong-arity, extra-field or wrong-field-type datum rejects, matching the source's `expect Some(datum)` and strict datum cast (vesting.ak:29). Non-spending purposes reject (the else(_) fail, vesting.ak:41-43).
+- Net acceptance relation: FAITHFUL. All 45 battery rows (19 accepts, 26 rejects, approved pluc, default and -O1) match the original verdict, 0 disclosed, including a 27-byte owner key and other-owner, other-beneficiary and other-deadline schedules.
+- The Aiken mocktail unit tests (vesting.ak:46-139, 5 tests) are off-chain test scaffolding, not on-chain policy, and are not translated.
+
 ## cardalog
 
 - Locked-surface route gap (A6): product schema modules cardano_plutus_v3 and vesting_datum_v1 are named locked-surface imports but not resolvable products at base commit 2c2700d; artifact disposition is accepted-pending-route, not downgraded to the pre-lock surface.
@@ -24,46 +28,26 @@ Lane uncertainties for the reviewer: The strict boundary is grounded in sidan-la
 
 ## karda
 
-- PARTIAL (lane 90 r36 artifact, lane 90 r37 record): the full or{clawback, and{signed, time}} policy (vesting.ak:29-39) on the source's
-  three-field Constr 0 [lock_until, owner, beneficiary] datum (vesting.ak:14-20), carried by the installed
-  TimeLockDatumV1.TimeLockDatum record (lockUntil POSIXTime, owner and beneficiary PubKeyHash, in source order).
-  The owner clawback arm (vesting.ak:33) is rendered, not dropped: the prior KRD-15 disjunction gap is closed by
-  the locked scalar-or over the two membership/time legs, with short-circuit evaluation keeping the time view
-  un-walked on pure-clawback spends.
-- Recorded narrowings (both fail-closed; the r37 battery lists every row):
-  (a) ByteArray length strictness — the source types owner/beneficiary as ByteArray of any length (vesting.ak:18-19)
-  while the TimeLockDatum decode demands exactly 28 bytes, so source-accepted spends with a 27-byte, empty, or
-  32-byte key reject here (r37 rows extra-27byte-owner-ben-signs, extra-32byte-beneficiary-owner-signs,
-  extra-empty-owner-ben-signs; funds stay locked);
-  (b) datum-shape strictness — the executed source reads datum fields lazily with no tag/arity/kind check, so
-  source-accepted spends with a tag-1 datum, a 4-field datum, a 2-field datum, an Int beneficiary (owner arm
-  short-circuit), or a bytes lock_until (owner arm) reject at the 3-field decode (r37 rows
-  extra-datum-tag1-owner-signs, extra-datum-4fields-owner-signs, extra-datum-2fields-owner-signs,
-  extra-int-beneficiary-owner-signs, extra-bytes-lock-owner-signs; allowed 2026-11-13 datum-shape strictness,
-  listed here as required).
-- Correction to the prior record: the 2-field Constr 0 [beneficiary, deadline] shape is NOT refused because the
-  source rejects on arity — the source accepts 2-field datums on the owner arm and rejects that row only because
-  field 1 holds I T and the owner arm's unBData fails (executed row 30). The verdict matches; the cause is corrected here.
-  The both-reject Int-owner row is Constr 0 [int, int, bytes]; verdict matches.
-- Net acceptance relation: PARTIAL. Battery r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log
-  pins 19 original-shaped rows at default and -O1 (pinned pluc): 11 original accepts, 8 original rejects,
-  8 disclosed DIFFs (the narrowings above), 0 wrong-accepts.
+- Wave 3a (open-world re-expression): `PlutusV3.spending[Vesting; `data; vesting]` with `Vesting: PlutusV3.constr[0; `lockUntil`owner`beneficiary ! (`int;`bytes;`bytes)]` and `$[hasSig[tx;d.owner]; 1b; hasSig[tx;d.beneficiary] & tx.valid.from > d.lockUntil]` (vesting.ak:32-38). The v0.1.0 `PlutusV3.spendingValidator` route no longer exists; this artifact replaces it.
+- Strict decode (FAM-2): the source reads fields lazily, so an owner-signed spend over a datum with another Constr tag, an extra field or fewer fields is accepted by the source and rejected by the artifact (fail-closed DIFFs, never a wrong-accept).
+- Net acceptance relation: 19-row original-shaped battery, 11 original accepts, 8 original rejects, 16 MATCH + 3 disclosed DIFFs at default and -O1. Claim: PARTIAL.
 
-## karda-r37 battery (CU-041-cardano-foundation-template-vesting-aike)
+Off-wire datum shape Constr 0 [B, B, B] (tag-0): accepted on both sides (verdicts match); rows extra-bytes-lock-owner-signs.
 
-- Supersedes the karda-r36 battery record (10 rows, FAITHFUL claim): the r37 battery carries 19 rows with the
-  ORIGINAL's verdict in `expect` — 10 carried rows (all match) plus 9 new rows (8 source-accept/artifact-reject
-  DIFFs from the narrowings above, 1 both-reject Int-owner MATCH). Class PARTIAL; 19 rows tested
-  (default and -O1, pinned pluc), 11 original accepts, 8 original rejects, 0 wrong-accepts.
-- Boundary reading: effective validity start strictly after lock_until (`tx[`validity;`from] > datum`lockUntil`),
-  grounded in sidan-lab/vodka 0.1.23 valid_after (closed b -> b > t, open b -> b >= t, non-finite -> False; over
-  the effective finite bound both reduce to `F > t`). Deliberate divergence from the locked FC01 fixture's `>=`
-  (that fixture's source policy was inclusive).
-- Source's five mocktail tests (vesting.ak:46-139) are Aiken host-side test code; the locked karda surface has no
-  test combinator, so untranslated.
-- Datum type imported (KRD-14 forbids inline declarations): TimeLockDatumV1 resolved from the installed module
-  set like the fixture's VestingDatumV1.
-- reviewer header token left 'queued'; no self-acceptance.
+Off-wire datum shape Constr 0 [B, I] (tag-0): rejected on both sides (verdicts match); rows reject-two-field-datum.
+
+Off-wire datum shape Constr 0 [I, B] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows extra-datum-2fields-owner-signs.
+
+Off-wire datum shape Constr 0 [I, B, B, I] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows extra-datum-4fields-owner-signs.
+
+Off-wire datum shape Constr 0 [I, B, I] (tag-0): accepted on both sides (verdicts match); rows extra-int-beneficiary-owner-signs.
+
+Off-wire datum shape Constr 0 [I, I, B] (tag-0): rejected on both sides (verdicts match); rows extra-int-owner-ben-signs.
+
+Off-wire datum shape Constr 1 [I, B, B] (tag-1): the source accepts it and the artifact rejects it (fail-closed DIFF); rows extra-datum-tag1-owner-signs.
+
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+
 ## cabol
 
 ## Expressibility gaps
@@ -198,8 +182,3 @@ Lane uncertainties for the reviewer: Strictness of valid_after is the one judgme
   18: -inf lower with finite upper D+1, both reject). The sentinel import is
   removed; the honest sibling cu041_vesting_datum_v1 import stays; no fake E3102
   import is reintroduced.
-## lane-90-r31 (ADDENDUM 13(3) corpus ledger)
-- PARTIAL: beneficiary-claim arm (vesting.ak and{beneficiary-signed, after-lock}): exact on the tested subset. owner-clawback arm (vesting.ak or-branch) unrendered: dyadic or has no locked form (KRD-15); owner-signed spends reject fail-closed; never accepts a source-reject.
-- Battery r34-batteries/CU-041-cardano-foundation-template-vesting-aike.log + r34-batteries/CU-041-cardano-foundation-template-vesting-aike.log (CLAIM-VERIFIED, default and -O1, pinned pluc).
-# lane-90-r36 addendum for CU-041-cardano-foundation-template-vesting-aike
-- FAITHFUL (vesting.ak:29-39, 10 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-041-cardano-foundation-template-vesting-aike/verdict.md; the rewritten `## karda` section above supersedes the prior section.

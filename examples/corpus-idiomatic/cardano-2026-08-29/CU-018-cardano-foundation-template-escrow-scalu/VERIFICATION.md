@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-018, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyEscrow | target: PlutusV3 | validators: 1 | validator 1: Escrow (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 44-row wire battery PASS with the approved pluc (10 accept/accept, 34 reject/reject, 0 disclosed)
 
 ## cabol
 
@@ -29,21 +28,18 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 107, column 5-line 107, column 32: unknown function `EscrowPaysSellerFullBalance`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 43-row, 11 original accepts, 32 original rejects, 43 MATCH, default and -O1 agree under the pinned pluc (r36-batteries/CU-018-cardano-foundation-template-escrow-scalu.log).
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateEscrowScalu | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-4.json CU-018: BASE-vs-HEAD agree (pinned pluc, default and -O1, 19 contexts).
-
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-018.prefail value-proves the r22 fail-open (3 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (89:15), no artifact. R27 battery CU-018.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: CardanoFoundationTemplateEscrowScalu | uses: [PlutusV3]
+- lane w3a (Wave 3A FAITHFUL, 2026-12-07): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1. Live battery r37-batteries/CU-018.json: CLAIM-VERIFIED FAITHFUL, 39 rows through the pinned pluc at both levels (8 accepts matched, e.g. row acc-deposit-buyer-funds; 31 rejects matched, e.g. row rej-pay-seller-excess; no disclosed difference).
+- (retired form, superseded w3a) lane l88 r27: the r27 refusal and prefail battery CU-018.prefail.json target the retired form.
 
 ## RC N-1 provenance
 

@@ -1,18 +1,1036 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0024",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "cc4eb4a5d4fa0f1c3a82760e8b4dec37b9fbd6b2",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "commit-reveal lottery over Empty/Revealed states (LotteryValidator.scala:86-294); hash proofs, continuation-output traversal and time fences are outside the locked surface, so no transaction is admittable; converted form refuses instead of shipping the gap",
-  "path": "lottery/fullstack/scalus/LotteryValidator.scala",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3"
- },
- "reason": "converted form refuses with a located KARD-E2905 unknown-function diagnostic; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .LotteryRevealTransitionValid.",
- "rows": [],
- "unit": "CU-024-cardano-foundation-template-lottery-scal"
+  "unit": "CU-024-cardano-foundation-template-lottery-scal",
+  "corpus_row": "CC-0024",
+  "oracle": {
+    "blob_sha": "cc4eb4a5d4fa0f1c3a82760e8b4dec37b9fbd6b2",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "commit-reveal lottery over Empty/Revealed states (LotteryValidator.scala:86-294); hash proofs, continuation-output traversal and time fences are outside the locked surface, so no transaction is admittable; converted form refuses instead of shipping the gap",
+    "path": "lottery/fullstack/scalus/LotteryValidator.scala",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3"
+  },
+  "purpose": "spending",
+  "claim": "PARTIAL",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.karda",
+  "expect_compiles": true,
+  "reason": "Wave 3a open-world route: PlutusV3.spending with State/Action user codecs; reveals, opponent reveals and timeouts decided; the Lose concession (output at a redeemer-supplied index) and two script inputs are disclosed fail-closed DIFFs; default and -O1 agree",
+  "wire": {
+    "cite": "LotteryValidator.scala:11-26",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "SRC/empty-reveal1-accept",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "P1 reveals the preimage of playerOneSecret; the single continuation output carries PlayerOneRevealed(len, pkh), P1 signed, secrets and deadline unchanged; LotteryValidator.scala:86-128",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-bad-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "preimage does not hash to playerOneSecret: Fraudulent attempt; LotteryValidator.scala:88-89",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #77726f6e67], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-no-continuation",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no output at the lottery address: Must have exactly one continuation output; LotteryValidator.scala:91-96",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-two-continuations",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "two outputs at the lottery address; LotteryValidator.scala:91-96",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-continuation-other-stake",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an output at the same script hash with another stake part is a different address: no continuation; LotteryValidator.scala:91-96",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-no-inline-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation has no inline datum: continuation out must have an inline datum; LotteryValidator.scala:100-103",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-hash-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation carries a datum hash, not an inline datum; LotteryValidator.scala:100-103",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 1 [B #6868686868686868686868686868686868686868686868686868686868686868], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-wrong-next-state",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation moves to PlayerTwoRevealed: Invalid state transition; LotteryValidator.scala:106-114",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-empty-next-state",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation stays Empty: Invalid state transition; LotteryValidator.scala:106-114",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-length-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the recorded length differs from the preimage length: Length mismatch; LotteryValidator.scala:107-108",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 22, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-unsigned-pkh",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the revealed pkh is not a signatory: Must be signed by player one; LotteryValidator.scala:109-112",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-accept-any-signed-pkh",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the recorded pkh need only sign: a different key that signed is accepted; LotteryValidator.scala:107-112",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #99999999999999999999999999999999999999999999999999999999]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-secret1-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation changes playerOneSecret; LotteryValidator.scala:117-120",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-secret2-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation changes playerTwoSecret; LotteryValidator.scala:121-124",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal1-reject-deadline-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation changes the reveal deadline; LotteryValidator.scala:125-128",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000001, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal2-accept",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "P2 reveals the preimage of playerTwoSecret with a PlayerTwoRevealed continuation; LotteryValidator.scala:130-172",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d707265], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal2-reject-wrong-next-state",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation moves to PlayerOneRevealed; LotteryValidator.scala:150-158",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d707265], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal2-reject-bad-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "preimage does not hash to playerTwoSecret; LotteryValidator.scala:132-133",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-reveal2-reject-deadline-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuation changes the reveal deadline; LotteryValidator.scala:169-172",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000001, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d707265], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-lose-reject",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Lose is impossible before a reveal: Too early to give up or claim a timeout; LotteryValidator.scala:174-175",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #626f622d7365637265742d707265, I 0], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/empty-timeout-reject",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Timeout is impossible before a reveal; LotteryValidator.scala:174-175",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-reveal1-reject",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Player one already revealed; LotteryValidator.scala:188-189",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-reveal2-accept-even-total",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "P2 reveals before the deadline and the total length 21 + 15 = 36 is even; LotteryValidator.scala:190-201",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d70726521], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-reveal2-reject-odd-total",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "total length 21 + 14 = 35 is odd: Unlucky; LotteryValidator.scala:200-201",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d707265], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-reveal2-reject-bad-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "preimage does not hash to playerTwoSecret; LotteryValidator.scala:191-193",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d70726521], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-reveal2-reject-late",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the upper bound is not before the deadline: Reveal too late; LotteryValidator.scala:196-199",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999000], Constr 1 []], Constr 0 [Constr 1 [I 1001000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d70726521], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-reveal2-reject-upper-at-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "isEntirelyBefore is strict for a closed bound: an upper bound equal to the deadline rejects; LotteryValidator.scala:196-199",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999000], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d70726521], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-reveal2-reject-unbounded-upper",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no finite upper bound: not entirely before the deadline; LotteryValidator.scala:196-199",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d70726521], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-reveal2-accept-no-signature-needed",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the winning reveal checks no signature; LotteryValidator.scala:190-201",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d70726521], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #a1e5e89ec83a83294fe42bb50cedf5cf29d1e79938955366beb00eba796538ba, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-timeout-accept",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "P1 claims after the deadline with the revealed preimage and a payout of the pot to P1; LotteryValidator.scala:221-237",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-timeout-accept-larger-payout",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "a payout above the pot also satisfies paysAtLeast; LotteryValidator.scala:298-305",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 100)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000005)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-timeout-reject-before-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the lower bound is not after the deadline: Deadline not reached; LotteryValidator.scala:227-230",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-timeout-reject-lower-at-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "isEntirelyAfter is strict for a closed bound: a lower bound equal to the deadline rejects; LotteryValidator.scala:227-230",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 1 [I 1001000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-timeout-reject-unbounded-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no finite lower bound; LotteryValidator.scala:227-230",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1001000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-timeout-reject-pays-too-little",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the revealer is paid one lovelace below the pot: Timeout must pay the revealer; LotteryValidator.scala:234-237",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 19999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-timeout-reject-pays-someone-else",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the pot goes to a third party: Timeout must pay the revealer; LotteryValidator.scala:231-237",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-timeout-reject-script-payout",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the payout output is a script credential carrying the revealer's hash; a script credential is not a PubKeyCredential; LotteryValidator.scala:299-305",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-timeout-reject-wrong-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the other player's preimage does not hash to playerOneSecret; LotteryValidator.scala:223-225",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #626f622d7365637265742d707265], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "DIFF/one-lose-accept",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "P2 concedes: the preimage hashes to playerTwoSecret and output 0 pays P1 the whole pot; LotteryValidator.scala:203-219",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #626f622d7365637265742d707265, I 0], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-lose-reject-wrong-winner",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "output 0 pays a non-winner: Wrong winner; LotteryValidator.scala:210-214",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #626f622d7365637265742d707265, I 0], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-lose-reject-bad-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "preimage does not hash to playerTwoSecret; LotteryValidator.scala:205-207",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #616c6963652d7365637265742d707265696d616765, I 0], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-lose-reject-index-out-of-range",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the output index is past the outputs; LotteryValidator.scala:210-210",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #626f622d7365637265742d707265, I 7], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-lose-reject-underpay",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "output 0 pays P1 one lovelace below the pot: Insufficient payout; LotteryValidator.scala:216-219",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 19999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #626f622d7365637265742d707265, I 0], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/one-lose-reject-script-winner-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "output 0 is a script credential: Winner must be pubkey; LotteryValidator.scala:214-214",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #626f622d7365637265742d707265, I 0], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/two-reveal2-reject",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Player two already revealed; LotteryValidator.scala:243-244",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #626f622d7365637265742d707265], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/two-reveal1-accept-even-total",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "P1 reveals before the deadline and the total length 14 + 22 = 36 is even; LotteryValidator.scala:245-257",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #fe15ba1dad5e602b6ebf4a7c8494ae93599fe6026798f91a2aaa49e8fbd79547, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d7072652d7878], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #fe15ba1dad5e602b6ebf4a7c8494ae93599fe6026798f91a2aaa49e8fbd79547, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/two-reveal1-reject-odd-total",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "total length 14 + 21 = 35 is odd: Unlucky; LotteryValidator.scala:256-257",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/two-reveal1-reject-late",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the upper bound is not before the deadline; LotteryValidator.scala:252-255",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #fe15ba1dad5e602b6ebf4a7c8494ae93599fe6026798f91a2aaa49e8fbd79547, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999000], Constr 1 []], Constr 0 [Constr 1 [I 1001000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d7072652d7878], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #fe15ba1dad5e602b6ebf4a7c8494ae93599fe6026798f91a2aaa49e8fbd79547, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/two-timeout-accept",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "P2 claims after the deadline with the revealed preimage and the pot; LotteryValidator.scala:276-293",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #626f622d7365637265742d707265], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/two-timeout-reject-before-deadline",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Deadline not reached; LotteryValidator.scala:283-286",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #626f622d7365637265742d707265], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/two-timeout-reject-pays-player-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the pot goes to the other player: Timeout must pay the revealer; LotteryValidator.scala:287-293",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #626f622d7365637265742d707265], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/two-timeout-reject-wrong-preimage",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "P1's preimage does not hash to playerTwoSecret; LotteryValidator.scala:278-281",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001000], Constr 1 []], Constr 0 [Constr 1 [I 1002000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "DIFF/two-lose-accept",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "P1 concedes: the preimage hashes to playerOneSecret and output 1 pays P2 the whole pot; LotteryValidator.scala:259-274",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #616c6963652d7365637265742d707265696d616765, I 1], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/two-lose-reject-wrong-winner",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "output 0 pays a non-winner: Wrong winner; LotteryValidator.scala:265-270",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 20000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [B #616c6963652d7365637265742d707265696d616765, I 0], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 2 [I 14, B #22222222222222222222222222222222222222222222222222222222]]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/scriptinfo-datum-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a spend whose ScriptInfo carries no datum: datum.getOrFail fails; LotteryValidator.scala:80-80",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 1 []]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)"
+    },
+    {
+      "name": "SRC/datum-wrong-tag",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "ScriptInfo datum Constr 1 [4 fields]: the State cast fails on the constructor tag; LotteryValidator.scala:15-21",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 1 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 1 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      },
+      "non_wire": "tag-variant"
+    },
+    {
+      "name": "SRC/datum-fewer-fields",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "ScriptInfo datum Constr 0 [B, B, I]: the lotteryState field is missing; LotteryValidator.scala:15-21",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I"
+        ]
+      },
+      "non_wire": "fewer-field"
+    },
+    {
+      "name": "SRC/redeemer-tag-4",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a redeemer outside the four Action arms; the Action cast fails; LotteryValidator.scala:29-33",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    },
+    {
+      "name": "SRC/minting-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the validator implements spend only; any other purpose fails; LotteryValidator.scala:67-75",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 0 [B #73737373737373737373737373737373737373737373737373737373]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)"
+    },
+    {
+      "name": "DIFF/two-script-inputs",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "two inputs at the script: the source finds its input by reference and accepts; LotteryValidator.scala:76-76",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 1], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #74747474747474747474747474747474747474747474747474747474]]]], Map [(B #, Map [(B #, I 20000000)])], Constr 2 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 1 [I 21, B #11111111111111111111111111111111111111111111111111111111]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998000], Constr 1 []], Constr 0 [Constr 1 [I 999000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #616c6963652d7365637265742d707265696d616765], Constr 1 [Constr 0 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f, I 0], Constr 0 [Constr 0 [B #8303c8da2424b4bafd07bd7e9641b3aefd2fa2f77fe4028bdbc3181ba133957b, B #bbdc339ee633598928ad4e05e1019e7a04d4f25517ef5fbc887745141610eacb, I 1000000, Constr 0 []]]]]))",
+      "encoder": "State Constr 0 [playerOneSecret,playerTwoSecret,revealDeadline,lotteryState], LotteryState Constr 0 Empty | Constr 1 [length,pkh] | Constr 2 [length,pkh], LotteryValidator.scala:11-26; Action Constr 0 RevealPlayerOne | 1 RevealPlayerTwo | 2 Lose [pre,idx] | 3 Timeout, LotteryValidator.scala:28-33; def: case class State(playerOneSecret: Secret, playerTwoSecret: Secret, revealDeadline: PosixTime, lotteryState: LotteryState) derives FromData, ToData (LotteryValidator.scala:15-21)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "Constr"
+        ]
+      }
+    }
+  ]
 }

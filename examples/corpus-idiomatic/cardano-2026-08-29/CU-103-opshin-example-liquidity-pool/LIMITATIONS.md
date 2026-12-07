@@ -57,20 +57,9 @@ Lane uncertainties for the reviewer: Posture: same-day W4 siblings (CU-056 swaps
 
 ## adabasic
 
-- All four redeemer arms fail closed (one REJECT per leg, ABA-22(b)); this validator accepts nothing - net acceptance relation is strictly stronger than the source, stated in the artifact header.
-- License leg inexpressible: input-by-index, value lookup under the license policy id, token-name byte slice 16:32 big-endian expiry decode, validity-range upper bound vs expiry - no input/value access (ABA-08), no bytestring ops (ABA-16), no full validity interval spelling (ABA-20).
-- check_change_liquidity inexpressible: fraction arithmetic, value add/>= across policy/token dicts, exact-LP-mint-value check (check_mint_exactly_n_with_name, :35-43), output address equality, output-datum equality with rebuilt PoolState. (probe ABA-08-ctx-outputs.abas)
-- check_swap inexpressible: fee'd constant-product trade with negative expected-change values and the no-LP-minted mint scan (check_mint_exactly_nothing, :46-55) (spending-side exact pins spell per probe ABA-20-spend-mint-watch.abas, but this trade does not).
-- check_upgrade inexpressible: tally input access, proposal integrity, union dispatch on old_pool_nft/new_pool_params/new_pool_address, output value>=input value, output-datum continuity. (probe ABA-08-ctx-outputs.abas)
-- Own-input cross-check of redeemer pool_input_index vs purpose out_ref (:620-623) and own-output selection by index (:625) unrenderable; SPENDING CONTEXT binds the actually-spent UTxO instead.
-- check_integrity(redeemer) (:617) has no equivalent; CASE ELSE rejects malformed redeemers instead (CU-105 precedent). (probe ABA-20-recursion.abas)
-- No signer leg exists anywhere in the source (license-token auth), so Ctx.Signers/Ctx.ValidityStart are unused and no expressible per-arm accept exists.
-- USES PoolStateDatumV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc); datum fields retained but unread (CU-105/CU-107 precedent).
-- PoolUpgrade carries no license gate in the source (no license_input_index) - rendered identically fail-closed as the other arms.
-
-Lane uncertainties for the reviewer: Parse route not run: the work order forbids running parsers/compilers; conformance was checked manually against the style guide (ABA-01..ABA-24), the locked fixture test/family/locked_fc01/family_vesting_claim.abas, and Phase 8 LD-A3/LD-A4; per the guide's verification protocol it awaits controller parse verification (accepted-pending-route convention). Checks I ran: shasum -a 256 of the source (matched 5cb8cace...), header-token order (sed -n 1,12p), word-bounded forbidden-construct grep (clean), tab scan (clean), single-file scope (git status porcelain shows only the new dir). Source quirks noted, non-rendering: :593-595 attaches its message outside the assert call (bare assert, no effect); winning_tally_result (:203-221) is the source's own dummy, so the source's upgrade leg cannot truly verify tallies either; the leg is fail-closed here regardless. Reviewer left 'queued' per ABA-24; senior review pending.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2286] at CU-103-opshin-example-liquidity-pool.abas:94:6 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-103-opshin-example-liquidity-pool.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-103-opshin-example-liquidity-pool.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-helper.abas (ABA-20), ABA-20-int-mod.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-spend-mint-watch.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20).
 
 ## karda
 

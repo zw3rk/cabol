@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'JoinRebuildsContinuingDatumWithDoubledPot'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (AnnounceWinner accepts source-rejects: unpaid/diverted settlements); located refusal, no artifact ships"
+ "reason": "fail-open (AnnounceWinner accepts source-rejects: unpaid/diverted settlements); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-007.json (Wave 3A (lane w3a): CU-007 re-expressed on the open-world surface; the PARTIAL battery is the live claim)"
 }

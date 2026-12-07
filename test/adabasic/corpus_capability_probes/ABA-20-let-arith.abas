@@ -1,0 +1,21 @@
+' Capability probe (Wave 3a, open-world AdaBasic). DIM and LET named intermediates with Integer arithmetic inside a SELECT CASE arm compile.
+CONTRACT LetArith
+TARGET Cardano.PlutusV3
+CHOICE Act
+  CASE Pay(N AS Integer) CONSTR 0
+  CASE Skip CONSTR 1
+END CHOICE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM A AS Act = Ctx.Redeemer
+  SELECT CASE A
+    CASE Pay(N)
+      DIM Fee AS Integer = N * 3 \ 100
+      DIM Net AS Integer = N - Fee
+      LET Net = Net - 1
+      REQUIRE Net > 0
+      ACCEPT
+    CASE Skip
+      REJECT "skip"
+  END SELECT
+END VALIDATOR
+END CONTRACT

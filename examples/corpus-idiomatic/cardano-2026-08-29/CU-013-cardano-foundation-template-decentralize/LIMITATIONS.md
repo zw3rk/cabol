@@ -49,39 +49,25 @@ Lane uncertainties for the reviewer: Program name CardanoFoundationTemplateDecen
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(owner); 3-arm constr dispatch. Verdict battery pairs-3.json CU-013 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 ## adabasic
 
-- Continuing-output discovery (list.filter by address, list.length == 1, list.head; identity.ak:57-63) inexpressible — no transaction-output access on the locked surface (ABA-08); dropped, not approximated.
-- New-state typed decode (:67-68) and every comparison against it — new_state.owner/delegates (:78-79, :89, :104-105) — inexpressible (no output-datum access); dropped. (probe ABA-08-ctx-outputs.abas)
-- Redeemer payload field access (new_owner, delegate, expires; :75-76, :86, :100) unattested beyond bare SELECT CASE variant selection (ABA-20); all payload-dependent legs dropped.
-- Delegate-list membership and length-delta legs (has_delegate :37; :90-92, :104-106) inexpressible — no iteration or counting on the locked surface (ABA-13); dropped.
-- Value-preservation legs input_value == output_value (:80, :95, :107) inexpressible — no value predicates on the locked surface (ABA-20); dropped.
-- valid_before(validity_range, expires) (:94) inexpressible — needs the redeemer's expires field AND the validity upper bound (no sanctioned spelling, ABA-20); when an upper-bound spelling exists, ABA-21 pins vodka valid_before as strict '<' on the effective upper bound.
-- Source's and{} conjunction structure has no locked form (boolean combinations unattested, ABA-20); rendered as independent REQUIRE/REJECT control flow instead.
-- Source requires inline datums on spent input and continuing output (:54, :67); the DIM constrains presence+decode only, not inline-vs-hashed — residual difference, no acceptance impact (artifact accepts nothing).
-- Owner-signature leg hoisted from per-arm conjunction to one REQUIRE before SELECT CASE — mirrors the source's own ordering (owner_signed at :70 precedes the when), disclosed as structural choice, not an acceptance change.
-- Net acceptance relation: strictly stronger than the source — the artifact rejects every spend; the source accepts owner-signed transitions satisfying the continuing-output constraints (stated in the artifact banner per ABA-22).
-- Posture: reject-all (ABA-22 rung b plus permitted reject-all); each arm's inexpressible remainder fails closed with a distinct quoted REJECT; CASE ELSE kept for explicit totality (unreachable in the source's total three-variant match).
-- USES IdentityDatumV1 is a campaign datum-module stand-in (no schema products resolve at this base); shape note mirrors source datum :20-28.
-- Source Aiken tests (identity.ak:114-202) not translated — test drivers, not on-chain policy (campaign scope).
-
-Lane uncertainties for the reviewer: Parse gate NOT run: the work order forbids running parsers/builds (controller verifies), so accepted-pending-route evidence (A5/A6) is not reproduced by this lane; per the style guide the pre-lock route rejects the locked TARGET spelling. USES IdentityDatumV1 is a campaign datum-module stand-in — no schema products resolve at this base (same premise the CU-094 reviewer verified by grep for its module); the controller owns the schema registry. The source additionally requires INLINE datums on the spent input and continuing output (:54, :67); the DIM requires presence+decode but cannot distinguish inline from hashed — disclosed, no acceptance impact since the artifact rejects every spend. Reviewer token left 'queued' per ABA-24(1); review provider per current CLAUDE.md substitution law.
-
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-013-cardano-foundation-template-decentralize.abas:75:26 (ledger diagnostic; r29 B4 record).
+- Wave 3a re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Identity SPENDING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the v0.1.0 recorded gap (delegates list field) is retired: the datum is the record IdentityDatum (Constr 0 [owner, delegates]) with `Delegates AS LIST OF Delegate` (identity.ak:20-28) and the redeemer is the CHOICE IdentityAction (TransferOwner, AddDelegate, RemoveDelegate = Constr 0..2, identity.ak:30-34).
+- The state is read from the spent input's inline datum (identity.ak:54-55), found by `Ctx.OwnRef`; the script-info datum is not read, as in the source body. Exactly one output must sit at the spent address (full address equality, including the staking part, identity.ak:57-62) with an inline IdentityDatum (identity.ak:64-68); each action then applies its transition rules (identity.ak:70-107): owner signature, owner/delegate-list updates with HasDelegate and a roster-size delta, `delegate <> owner` for AddDelegate, and whole-value equality between input and continuing output.
+- valid_before(validity_range, expires) (identity.ak:94) is read as `upper bound < expires` (the reading CU-005 records for the vodka helper, auction.ak:77). The fences read the inclusive-normalised upper bound, so the artifact fences at `expires - 1` with VALIDITY_ENDS_BEFORE: an OPEN upper bound equal to `expires` rejects on both sides, and a closed upper bound of `expires - 1` (which the source accepts) is rejected by the artifact. Disclosed difference (1 row of 31, fail-closed: original accepts, artifact rejects): `add delegate: valid, upper bound EXP-1`. No row has the original rejecting and the artifact accepting.
+- Keys are ByteStrings (the source types them as VerificationKeyHash, an unchecked ByteArray); the decoder rejects an input or output datum that is not an IdentityDatum record at the spent or continuing position only; other inputs and outputs are not decoded beyond their address/value fields.
+- Compiler note recorded while writing this unit: two helper FUNCTION names whose lengths differ by exactly one character make `adabasic check` raise `Invalid_argument(String.sub / Bytes.sub)` in check_unused; the helper names in this unit avoid that spelling.
 
 ## karda
 
-- Redeemer dispatch (TransferOwner/AddDelegate/RemoveDelegate) dropped: no redeemer reaches the locked policy (KRD-15(4)) -- all three Action arms untranslated.
-- new_state decode (continuing-output address filter :57-58, exactly-one count :62, output inline-datum decode :63-68) inexpressible: ledger traversal views outside the locked contract (KRD-15(5),(6)).
-- Three input_value == output_value value-conservation legs (:80, :96, :108) inexpressible -- no value views on the locked surface (KRD-15(5)).
-- valid_before(validity_range, expires) (:94) inexpressible: needs the redeemer's expires and an effective upper-bound view; only tx[`validity;`from] is documented (KRD-06); KRD-16 strict reading recorded but unspellable.
-- has_delegate membership and the +/-1 length-delta legs (:36-38, :92, :106) inexpressible -- they compute over the unreachable new state.
-- Posture KRD-17(b) fail-closed: policy body is 0b, rejects every transaction; net acceptance strictly stronger than source (source accepts owner-signed well-formed owner-only transitions; artifact accepts nothing).
-- Owner-signature leg is expressible ((datum`owner) in tx`signatories, KRD-10) but not used as an accept path: alone it would be fail-open, accepting arbitrary new_state.
-- Datum module: delegates List<Delegate>{key, expires} (:20-28) has no attested constrType spelling -- module owns the structure; capability gap recorded (KRD-14/KRD-15), no invented type.
-- Two mocktail tests and cocktail/mocktail helpers (:9-13, :116-202) are host-side Aiken scaffolding with no locked-surface counterpart.
-- Syntax route not run: `dune exec karda -- check` prohibited for this lane; artifact verifies per A6 accepted-pending-route at the wave integration gate.
+- Wave 3a (open-world re-expression): the unit is `PlutusV3.spending[`data; Action; identity]`. The source handler ignores datum_opt and re-reads the spent input's own inline datum (identity.ak:50-55); the artifact does the same: the unique own-script input, its inline IdentityDatum decoded with the user codec, the unique output at the same address (identity.ak:59-62), that output's inline datum (identity.ak:67-68). The v0.1.0 route (`PlutusV3.anyValidator`, the E2905 refusal) no longer exists; this artifact replaces it.
+- TransferOwner (identity.ak:75-82) is decided in full: owner signed, continuing owner = new_owner, delegates deep-equal (`~`), lovelace equal. AddDelegate and RemoveDelegate (identity.ak:83-107) fail closed: has_delegate and list.length need iteration and count over the datum's delegates list, which the Karda surface does not provide for decoded datum lists.
+- Net acceptance relation: 29-row original-shaped battery, 8 original accepts, 21 original rejects, 24 MATCH + 5 disclosed DIFFs. Claim: PARTIAL.
 
-Lane uncertainties for the reviewer: IdentityDatumV1 is referenced, not authored -- resolved from the installed module set per the CU-033/CU-039/CU-152 accepted precedent; no module file was written (none exists in-repo for any unit). How constrType would spell List<Delegate> is unresolved: the header documents the module as owning that structure rather than inventing a spelling; a reviewer may prefer a flattened field list. Whether `expires` is documented POSIXTime vs Int is presentation-only (field never read; POSIX-ms expiry stated). Reviewer stays `queued`; senior review pending. Syntax route NOT run: `dune exec karda -- check` is prohibited for this lane, and the style guide's verification note records the base route rejects locked forms anyway -- verification is A6 accepted-pending-route at the wave integration gate, controller-owned.
+Disclosed DIFFs: add-delegate-valid and remove-delegate-valid are accepted by the original and rejected by the artifact (fail-closed arms). datumless-scriptinfo-accepts: the original ignores datum_opt and accepts a spend whose ScriptInfo carries no datum; the artifact rejects it (fail-closed). two-script-inputs-transfer: the original finds the spent input by its reference and accepts; the artifact needs exactly one own-script input and rejects (fail-closed). transfer-extra-asset-in-output is a WRONG-ACCEPT: the surface has no whole-value column, so input_value == output_value (identity.ak:80) is stated on lovelace only; the artifact accepts an output with an extra native asset where the original rejects.
+
+Matching off-wire datum shapes: tag-1 (`Constr 1 [B, List]`) is rejected on both sides (verdicts match); the fewer-field datum `Constr 0 [B]` is rejected on both sides (verdicts match); the bare `I 7` datum is rejected on both sides (verdicts match).
+
+- valid_before(validity_range, expires) (identity.ak:94) is only reachable on the fail-closed AddDelegate arm; the battery's add-delegate rows keep the transaction upper bound away from `expires` (the pinned cocktail source was not re-derived).
+- Native-asset conservation (identity.ak:80) is the wrong-accept above; deployments that hold native assets in the identity cell are not covered.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## cardalog
 
@@ -145,12 +131,3 @@ posture: concrete first-order instances, per-language spellings above.
 - Battery: test/cardalog/corpus_batteries/CU-013-cardano-foundation-template-decentralize_gapdemo.py (verify 8-row table).
 - Change: sibling identity_datum_v1 installed next to unit (E3102 stale, unit compiles); gap is semantic (delegate-list + value-preservation), not schema.
 - Disclosure: 4 over-accepts (continuing-cell, payload-blind tag). CAP-LOCAL-DATUM-SCHEMA retired.
-## r31 recorded-gap appendix (lane 90 r31 batch-07)
-
-Owner-only identity transitions with delegate-list and value legs: value battery CU-013-cardano-foundation-template-decentralize.prefail (CLAIM-NOT-VERIFIED at default
-and -O1) proves the gap against the pre-gap form; the converted form
-refuses with the located KARD-E2905 unknown-function `IdentityTransitionPreserved` at
-check/compile (default and -O1) with no artifact shipped (battery
-CU-013-cardano-foundation-template-decentralize.json, CLAIM-VERIFIED). No expressible subset admits a transaction
-without authorizing an unverified state transition, so no accept path is
-retained.

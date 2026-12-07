@@ -1,0 +1,14 @@
+' Capability probe (Wave 3a, open-world AdaBasic). PaymentKeyHash CONST declarations and the scalar = over key hashes compile.
+CONTRACT KeyEq
+TARGET Cardano.PlutusV3
+CONST Owner AS PaymentKeyHash = PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")
+CONST Other AS PaymentKeyHash = PaymentKeyHash("bebebebebebebebebebebebebebebebebebebebebebebebebebebebe")
+VALIDATOR V SPENDING CONTEXT Ctx
+  IF Owner = Other THEN
+    REJECT "same"
+  ELSE
+    REQUIRE Owner IN Ctx.Signers
+  END IF
+  ACCEPT
+END VALIDATOR
+END CONTRACT

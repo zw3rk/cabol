@@ -43,20 +43,9 @@ Lane uncertainties for the reviewer: Parse gate not run: the ask forbids running
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 77 of the .abas. Needs source guard per line-1 comment.
-- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is tx.mint inspection (amount == -1, redeem leg) per the header.
-- Minting purpose boundary: gift_card (oneshot.ak:30-50) is not rendered as a validator in this file (MINTING CONTEXT validators spell and evaluate on this surface, probe ABA-20-minting-own.abas); its policy lives in the artifact comment block, not as a validator
-- Minted-value inspection (tx.mint, assets.tokens(policy_id), dict.to_pairs exactly-one-pair expect, oneshot.ak:13-16/33-36) inexpressible — the core leg of both validators is untranslated (spending-side exact pins spell per probe ABA-20-spend-mint-watch.abas, but this full inspection does not)
-- Token-name ByteArray literal spelling and equality inexpressible (ABA-20 constants/literals open decision), so the asset_name == token_name legs are untranslatable
-- Mint-amount comparisons (== 1 / == -1) exceed per-asset exact pins without the mint census (probe ABA-20-spend-mint-watch.abas); untranslatable
-- One-shot UTxO guard (list.find over inputs, output_reference == utxo_ref, oneshot.ak:39-40) inexpressible: no transaction-input access (ABA-08), no iteration (ABA-13), no output-reference type/equality spelling
-- Validator parameters token_name/policy_id (redeem) and token_name/utxo_ref (gift_card) have no locked construct (PARAMETER in a SPENDING CONTEXT body refuses, refusing probe ABA-20-param-select.abas); deliberately NOT datum-relocated — source datum is an ignored Option<Data> with no schema, and a datum naming its own authorization policy would change the trust model (ABA-24(3), CU-020 precedent)
-- In-file redeemer type 'pub type Action { Mint, Burn }' (oneshot.ak:25-28) declarable as an in-file TYPE (probe ABA-20-infile-type.abas spells) but unusable: the mint endpoint is unwritable (MINTING CONTEXT shells spell per probe ABA-20-minting-own.abas, but the policy legs exceed the pins), so the declaration is recorded in comments, moot under that gap
-- Six mocktail tests and builders (oneshot.ak:52-164) are off-chain test scaffolding, not translated; no test framework exists on this surface
-- Recorded gap: the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it. The source accepts redeem spends burning exactly one card (:13-17) and gift_card mints/burns satisfying the owed arms (:33-44)
-- Not run per lane law: no parse/build/compile check (dune exec adabasic -- parse) — the controller owns verification; artifact uses only fixture/authority-sanctioned forms (CONTRACT/TARGET/VALIDATOR/SPENDING CONTEXT/REJECT/END) and self-checks for foreign syntax and tabs passed via grep
-
-Lane uncertainties for the reviewer: Two judgment calls for the reviewer: (1) gift_card is recorded comment-only rather than as a CU-201-style record VALIDATOR, because a genuine spending validator (redeem) carries the file and every sibling adabasic artifact has exactly one VALIDATOR block (grep across all 71 artifacts found none with two); the reviewer may prefer the named-record form. (2) purpose header 'spending/minting' follows the CU-020/CU-061 dual convention in source file order; if the controller wants a single purpose, the written boundary is redeem's spend. Aiken own-policy passing (gift_card's policy_id argument, oneshot.ak:31) and assets.tokens semantics are stated per the source imports at :3-4.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-092-mesh-gift-card.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-092-mesh-gift-card.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-infile-type.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-spend-mint-watch.abas (ABA-20).
 
 ## karda
 

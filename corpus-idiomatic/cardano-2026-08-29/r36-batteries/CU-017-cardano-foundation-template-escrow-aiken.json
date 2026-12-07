@@ -1,18 +1,566 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0017",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "89cbddf53ed625f429030f26a9bec7b08ed90719",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "spend RecipientDeposit/CancelTrade/CompleteTrade; CancelTrade on an Initiation datum needs the initiator signature alone, ActiveEscrow unwind repays both sides (escrow.ak:101-103, escrow.ak:106-131; karda header mapping); converted form refuses instead of shipping the reject-all escrow",
-  "path": "escrow/onchain/aiken/validators/escrow.ak",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36"
- },
- "reason": "fail-open/fail-closed path converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function `EscrowCancelRepaysBothSides.",
- "rows": [],
- "unit": "CU-017-cardano-foundation-template-escrow-aiken"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-017-cardano-foundation-template-escrow-aiken/CU-017-cardano-foundation-template-escrow-aiken.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0017",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "89cbddf53ed625f429030f26a9bec7b08ed90719",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "spend RecipientDeposit/CancelTrade/CompleteTrade; CancelTrade on an Initiation datum needs the initiator signature alone, ActiveEscrow unwind repays both sides (escrow.ak:101-103, escrow.ak:106-131; karda header mapping); converted form refuses instead of shipping the reject-all escrow",
+    "path": "escrow/onchain/aiken/validators/escrow.ak",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36"
+  },
+  "reason": "Wave 3a open-world route: spending[data;Act] over the SoA columns; CancelTrade on an Initiation datum exact (unique script input, no output at the own address, inline datum cast, initiator key signs); RecipientDeposit, CancelTrade on ActiveEscrow and CompleteTrade fail closed (no value_geq over datum asset maps); 29/34 rows MATCH, 5 disclosed fail-closed DIFFs",
+  "rows": [
+    {
+      "name": "CANCEL-INIT/initiator-signs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "Initiation: the initiator's key alone suffices to reclaim; accepts; escrow.ak:100-104",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/initiator-among-signers",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "the initiator among several signers still satisfies key_signed; accepts; escrow.ak:100-104",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/foreign-inputs-and-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "other inputs and outputs not at the escrow address do not matter; accepts; escrow.ak:96-97",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #7575757575757575757575757575757575757575757575757575757575757575, I 1], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #7575757575757575757575757575757575757575757575757575757575757575, I 2], Constr 0 [Constr 0 [Constr 1 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/no-outputs-at-all",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "no output at all still satisfies the empty-outputs-at-escrow expect; accepts; escrow.ak:96-97",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/output-same-script-other-stake",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "outputs_at filters by FULL address: an output at the same script hash with a stake part is not at own_address; accepts; escrow.ak:96-97",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/stranger-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a signer other than the initiator rejects (key_signed); escrow.ak:102-103",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/no-signers",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no signature rejects; escrow.ak:102-103",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/recipient-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the (not yet named) recipient's key does not release an Initiation escrow; rejects; escrow.ak:102-103",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/initiator-is-script-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "address_pub_key(initiator) is None for a script-credential address: `expect Some(pub_key)` fails; rejects; escrow.ak:102",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 1 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/output-at-own-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an output back at the escrow address violates ([input], []) ; rejects; escrow.ak:96-97",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/two-inputs-at-own-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a second input at the same address violates inputs_at == [input]; rejects; escrow.ak:96-97",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #7575757575757575757575757575757575757575757575757575757575757575, I 1], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/datum-hash-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the own input carries a datum hash, not an inline datum: `expect InlineDatum` fails; rejects; escrow.ak:98",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 1 [B #6868686868686868686868686868686868686868686868686868686868686868], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/no-datum-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the own input carries no datum: `expect InlineDatum` fails; rejects; escrow.ak:98",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-INIT/two-inputs-different-stake",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "own_address is the spent input's full address; a second input at the same script with a stake part is NOT at own_address, so the source accepts (the artifact cannot tell which input is spent and refuses: disclosed DIFF); escrow.ak:96-97",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]], Constr 0 [Constr 0 [B #7575757575757575757575757575757575757575757575757575757575757575, I 1], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-ACTIVE/initiator-signs-both-repaid",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "ActiveEscrow: either party may unwind when BOTH sides are repaid their deposits; accepts; escrow.ak:106-132",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-ACTIVE/recipient-signs-both-repaid",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "the recipient may trigger the unwind too (one_of_keys_signed); accepts; escrow.ak:126-131",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-ACTIVE/stranger-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "neither party signed: one_of_keys_signed fails; rejects; escrow.ak:126-131",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-ACTIVE/initiator-not-repaid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the initiator output lacks the initiator's bundle: value_geq fails; rejects; escrow.ak:112-118",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-ACTIVE/recipient-not-repaid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the recipient output lacks the recipient's bundle: value_geq fails; rejects; escrow.ak:119-123",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "CANCEL-ACTIVE/recipient-is-script-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "address_pub_key(recipient) is None for a script credential: `expect Some` fails; rejects; escrow.ak:124-125",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 1 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 1 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CancelTrade arm (isolation expects, Initiation: initiator key signs; ActiveEscrow: either party signs and both are repaid), escrow.ak:95-134; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "COMPLETE/both-sign-crossed",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "both parties sign and each receives the OTHER side's bundle; accepts; escrow.ak:138-162",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CompleteTrade arm (isolation expects, ActiveEscrow only, both parties sign, crossed bundles received), escrow.ak:138-162; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "COMPLETE/only-initiator-signs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "all_key_signed needs BOTH signatures; rejects; escrow.ak:156-161",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CompleteTrade arm (isolation expects, ActiveEscrow only, both parties sign, crossed bundles received), escrow.ak:138-162; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "COMPLETE/not-crossed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "each party receives its OWN bundle back instead of the counterparty's: value_geq fails; rejects; escrow.ak:148-153",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CompleteTrade arm (isolation expects, ActiveEscrow only, both parties sign, crossed bundles received), escrow.ak:138-162; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "COMPLETE/initiation-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an Initiation datum is no ActiveEscrow: the expect pattern fails; rejects; escrow.ak:141-147",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CompleteTrade arm (isolation expects, ActiveEscrow only, both parties sign, crossed bundles received), escrow.ak:138-162; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "COMPLETE/output-at-own-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an output left at the escrow address violates ([input], []); rejects; escrow.ak:139-140",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); CompleteTrade arm (isolation expects, ActiveEscrow only, both parties sign, crossed bundles received), escrow.ak:138-162; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "DEPOSIT/ok",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "anyone calls RecipientDeposit; Initiation -> ActiveEscrow datum continuation with the recipient's bundle added; accepts; escrow.ak:50-87",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); RecipientDeposit arm (isolation expects, Initiation -> ActiveEscrow datum continuation, value_geq of the merged deposit), escrow.ak:50-87; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "DEPOSIT/output-value-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the continuing output lacks the recipient's bundle: value_geq fails; rejects; escrow.ak:80-85",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); RecipientDeposit arm (isolation expects, Initiation -> ActiveEscrow datum continuation, value_geq of the merged deposit), escrow.ak:50-87; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "DEPOSIT/recipient-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the output datum names a recipient other than the redeemer's: out_recipient == recipient fails; rejects; escrow.ak:64-65",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); RecipientDeposit arm (isolation expects, Initiation -> ActiveEscrow datum continuation, value_geq of the merged deposit), escrow.ak:50-87; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "DEPOSIT/no-continuing-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no output at the escrow address: the ([input], [output]) expect fails; rejects; escrow.ak:51-52",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); RecipientDeposit arm (isolation expects, Initiation -> ActiveEscrow datum continuation, value_geq of the merged deposit), escrow.ak:50-87; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "DEPOSIT/already-active",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the spent datum is already ActiveEscrow: expect Initiation fails; rejects; escrow.ak:55-56",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)]), (B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #544f4b42, I 3)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); RecipientDeposit arm (isolation expects, Initiation -> ActiveEscrow datum continuation, value_geq of the merged deposit), escrow.ak:50-87; def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "DATUM/tag-2",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an EscrowDatum with constructor tag 2: the `expect input_datum: EscrowDatum` cast fails; rejects; escrow.ak:19-27,98-99",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 2 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 2 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 2,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      },
+      "non_wire": "tag-variant; escrow.ak:19-27"
+    },
+    {
+      "name": "REDEEMER/Constr3",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "Constr 3 is no EscrowRedeemer arm; rejects; escrow.ak:29-33",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33); def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "REDEEMER/I0",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a bare integer redeemer is no EscrowRedeemer; rejects; escrow.ak:29-33",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]]]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33); def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      }
+    },
+    {
+      "name": "MINT/else-fail",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the validator's else(_) { fail } branch rejects non-spending purposes; escrow.ak:35-168",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #544f4b41, I 5)])]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #73737373737373737373737373737373737373737373737373737373]]))",
+      "encoder": "EscrowDatum Initiation{initiator,initiator_assets} / ActiveEscrow{initiator,initiator_assets,recipient,recipient_assets}, escrow.ak:16-27; def: pub type EscrowDatum { Initiation { initiator: Address, initiator_assets: MValue } ActiveEscrow { initiator: Address, initiator_assets: MValue, recipient: Address, recipient_assets: MValue } } (escrow.ak:19-27); non-spend purpose hits the validator else(_) fail branch, escrow.ak:35-168; def: validator else(_) { fail } branch (escrow.ak:35-168); def: pub type EscrowRedeemer { RecipientDeposit { recipient: Address, recipient_assets: MValue } CancelTrade CompleteTrade } (escrow.ak:29-33)"
+    }
+  ],
+  "unit": "CU-017-cardano-foundation-template-escrow-aiken",
+  "wire": {
+    "cite": "escrow.ak:16-27",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "Constr",
+          "Map"
+        ]
+      },
+      {
+        "tag": 1,
+        "fields": [
+          "Constr",
+          "Map",
+          "Constr",
+          "Map"
+        ]
+      }
+    ]
+  },
+  "purpose": "spending"
 }

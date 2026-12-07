@@ -37,22 +37,9 @@ Lane uncertainties for the reviewer: Two judgment calls for the controller/revie
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 66 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
-- Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability LockedMinusUnlocked (locked-minus-unlocked token census for the wrapping invariant); the gap is the wrapping-invariant census over inputs, outputs, and mint per the in-body comment.
-- Minting purpose arm not rendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas); no MINTING boundary written in this file.
-- Runtime purpose dispatch (Minting/Spending/else assert, wrapped_token.py:73-84) inexpressible: no purpose value or dispatch form on locked surface (MINTING CONTEXT spells per probe ABA-20-minting-own.abas; purpose-value dispatch does not).
-- own_policy_id/own_address (payment-credential -> policy id; Address(ScriptCredential(pid), NoStakingCredential)) inexpressible: no credential/address projection or construction (scalar key-hash equality spells per probe ABA-20-keyhash-eq.abas; credential/address projection does not).
-- own_spent_utxo out_ref resolution (wrapped_token.py:24-30) inexpressible: no TxOutRef field access or equality. (probe ABA-08-ctx-inputs.abas)
-- Input/output iteration and per-address token sums (all_tokens_unlocked/locked, wrapped_token.py:11-21,46-57) inexpressible: general iteration refuses (refusing probe ABA-13-foreach.abas; bounded scans spell per probe ABA-13-foreach-ok.abas but cannot carry the per-address sums), no tx input/output access (ABA-08), no value map lookup.
-- Output inline-datum assertion datum == SomeOutputDatum(b"") (wrapped_token.py:54-56) inexpressible: no output datum access. (probe ABA-08-ctx-outputs.abas)
-- Mint read mint[own_pid]["w"+token_name] (wrapped_token.py:92) inexpressible: no mint census beyond the own-policy exact pins that spell per probe ABA-20-minting-own.abas; no bytestring concatenation.
-- Invariant (all_locked - all_unlocked) * wrapping_factor == all_minted (wrapped_token.py:96-98) inexpressible: operators spell (probe ABA-20-let-arith.abas) but input/output/mint census operands are unreadable.
-- Three compile-time parameters not relocated into a datum (ABA-24(3)): no in-file type declaration, no schema module; binding them would not make the policy expressible.
-- Recorded gap (ABA-22): whole policy inexpressible; the unit ships no artifact, so no reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it. Nothing here is deployable as the source's spending-validator substitute.
-- Source debug print() trace statements dropped: no on-chain policy effect.
-- Parse route not run: forbidden by this lane's ask (no parsers/compilers); verification is controller-owned.
-
-Lane uncertainties for the reviewer: 1) Purpose header value: source is dual-purpose (handles Minting and Spending; built via 'opshin build spending' at wrapped_token.py:66), so I wrote 'spending/minting (dual-purpose; built as spending)' rather than picking one arm — sibling precedent (CU-108 'minting', CU-112 'spending') only had single-purpose sources. 2) The parse route was NOT run: the ask forbids running parsers/compilers; conformance rests on fixture/authority forms only (controller verifies per A5/A6). 3) The pattern's nearest siblings CU-108/CU-104 are themselves reviewer:queued — the reject-all recording pattern has wave-consensus but no senior ACCEPT yet; if review diverges from it, this artifact should be revised in step.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-113-opshin-example-wrapped-token.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-113-opshin-example-wrapped-token.abas:20:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-helper.abas (ABA-20), ABA-20-infile-type.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-minting-own.abas (ABA-20).
 
 ## karda
 

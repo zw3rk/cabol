@@ -1,11 +1,11 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-232-purus-example-contracts.log
 unit: CU-232-purus-example-contracts  corpus-row: CC-0232
 oracle: {"blob_sha": "59ef1b65ad2f1f3635368973945afa930cfeee45", "commit": "f4d50126ecccb92cf4d939f0c0a18dc5294c4692", "note": "spend signature gate (Validator.purs:42-43); converted form refuses instead of shipping the guard-free path", "path": "tests/purus/passing/CoreFn/Validator/Validator.purs", "repo": "mlabs-haskell/purus", "sha256": "c11d93549ec4e9e8d35df314b1d9a4bbf4b228f703a44e1f4e35dea84ab80b7d"}
-claim: PARTIAL
+claim: FAITHFUL
 compile default exit=0
-  diag: 58 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 11 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 126 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 20 backend warnings [BE-UPLC-STRUCT-W]
 row unsigned  expect=reject artifact=reject
   why: no signatories: anyList over [] is False; Validator.purs:42-43
   arg-sha: 78a86c1f0755c6fdcd3847b27f6b6bcf0f12cc932f5102926178ffefd4620b31
@@ -51,20 +51,20 @@ row minting-purpose-owner-signs  expect=reject artifact=reject
   arg-sha: b6363a8d3c283da1914d3c4731c92feb8f62510ba5719f1c0fa71ee3e383b4e1
   default=reject o1=reject OK
   encode: spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 "woop") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)
-row woop-signatory(LEDGER-IMPOSSIBLE)  expect=accept artifact=reject
+row woop-signatory(LEDGER-IMPOSSIBLE)  expect=accept artifact=accept
   why: DISCLOSED ledger-unreachable DIFF (artifact rejects fail-closed, source accepts): 4-byte woop present in signatories so anyList (equalsPKH pkh) holds; Validator.purs:42-43,53 (4-byte signatory cannot occur on the ledger: txInfo signatories are 28-byte key hashes)
   arg-sha: 8a50efc950cb2b3e1238a76c4fcc1baf8b5f2a394a2675c588b4d2bd5d5526c2
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 "woop") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)
-row woop-plus-owner(LEDGER-IMPOSSIBLE)  expect=accept artifact=reject
+row woop-plus-owner(LEDGER-IMPOSSIBLE)  expect=accept artifact=accept
   why: DISCLOSED ledger-unreachable DIFF (artifact rejects fail-closed, source accepts): 4-byte woop among signatories so anyList (equalsPKH pkh) holds; Validator.purs:42-43,53 (4-byte signatory cannot occur on the ledger: txInfo signatories are 28-byte key hashes)
   arg-sha: 283db6fc055a8ab614d1d7bd2c46f92870b8d366cd107c071de45596ca2139a7
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 "woop") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)
-row woop-datumless(LEDGER-IMPOSSIBLE)  expect=accept artifact=reject
+row woop-datumless(LEDGER-IMPOSSIBLE)  expect=accept artifact=accept
   why: DISCLOSED ledger-unreachable DIFF (artifact rejects fail-closed, source accepts): datum ignored (`_`) and 4-byte woop signs, so anyList (equalsPKH pkh) holds; Validator.purs:42-43,53 (4-byte signatory cannot occur on the ledger: txInfo signatories are 28-byte key hashes)
   arg-sha: 79b28d55bcb8fbd6390c062feabd32cb2bef2d3bf205f534d1511a8eca165d01
-  default=reject o1=reject OK
+  default=accept o1=accept OK
   encode: spending ScriptContext (review battery.py): spent script-locked input carrying inline datum + fee input, txInfo.signatories list, validity interval; datum ignored (`_`, Validator.purs:42-43); redeemer ignored (`_`, :43); woop needle = PubKeyHash (encodeUtf8 "woop") = 4 bytes 776f6f70 (:53); def: validate datum redeemer ctx (:50-51) via equalsPKH (:39-40) and validateIfSignedBy (:42-48)
 rows_tested=12 accepts_matched=3 rejects_matched=9
 

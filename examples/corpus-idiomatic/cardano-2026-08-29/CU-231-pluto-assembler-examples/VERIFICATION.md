@@ -26,17 +26,16 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPlutoSignerCheck | target: PlutusV3 | validators: 1 | validator 1: Spend (purpose: SPENDING, body items: 3)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-231-pluto-assembler-examples.abas:19:1: error: [ABAS-E2109]
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/CU-231-pluto-assembler-examples.karda
+- Wave 3a battery: 7-row, 2 original accepts, 5 original rejects, 7 MATCH, default and -O1 agree under the pinned pluc (r36-batteries/CU-231-pluto-assembler-examples.log).
 
 ## cardalog
 

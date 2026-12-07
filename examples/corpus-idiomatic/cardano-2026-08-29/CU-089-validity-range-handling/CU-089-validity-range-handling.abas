@@ -1,4 +1,3 @@
-' PARTIAL (lane 99 r33 B3, ADDENDUM 16 IF/ValidityEnd rewrite): the source is the pure helper normalize_time_range (validity-range-normalization.ak:25-60) folding a Cardano ValidityRange into NormalizedTimeRange (ClosedRange, FromNegInf, ToPosInf, Always, InvalidRange, :16-22); this SPENDING validator is the artifact vehicle for the pattern (the source states no purpose to preserve). The whole decision is one fence: a range is InvalidRange exactly when the resolved lower bound meets or passes the resolved upper bound (the source's own lower >= upper re-check, :47-54), which spells as Ctx.ValidityEnd <= Ctx.ValidityStart; anything else accepts. Infinite or malformed lower bounds refuse at the bound read (LD-A3) exactly where the source's catch-all arm (:58) maps them to InvalidRange -- except a NegativeInfinity lower bound, which the source accepts (Always :41, FromNegInf :42-43) but the checked view refuses: those rows reject here (disclosed class gap, decided).
 ' unit-id: CU-089-validity-range-handling
 ' corpus-row: CC-0089
 ' source-repo: Anastasia-Labs/aiken-design-patterns
@@ -11,34 +10,49 @@
 ' date: 2026-09-22
 ' lane: w1-cu-089-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' Validity-range normalization (Anastasia Labs aiken-design-patterns,
-' lib module validity-range-normalization.ak). The source declares a
-' NormalizedTimeRange datatype with five variants - ClosedRange,
-' FromNegInf, ToPosInf, Always, InvalidRange
-' (validity-range-normalization.ak:16-22) - and a pure function
-' normalize_time_range (:25-60) that folds a Cardano ValidityRange
-' into that smaller domain: open bounds are nudged inward by one
-' millisecond (resolve_lower :62-68, resolve_upper :70-76), and
-' meaningless shapes fall to InvalidRange via the catch-all arm
-' (:58) or the source's own lower >= upper re-check (:47-54), which
-' it re-performs even though Cardano phase one already does, to keep
-' the helper generic for ranges from any source.
+' Validity-range normalization (Anastasia Labs aiken-design-patterns, lib
+' module validity-range-normalization.ak), open-world Structured BASIC.
+' The source is a pure helper, normalize_time_range (:25-60), folding a
+' Cardano ValidityRange into NormalizedTimeRange (ClosedRange, FromNegInf,
+' ToPosInf, Always, InvalidRange; :16-22): open bounds move inward by one
+' millisecond (resolve_lower :62-68, resolve_upper :70-76) and meaningless
+' shapes fall to InvalidRange (the catch-all :58, or the source's own
+' lower >= upper re-check :47-54). The module states no script purpose; this
+' SPENDING validator is the vehicle that lets the helper's one policy run
+' on chain: it accepts every range except InvalidRange.
 '
-' Battery: test/adabasic/corpus_batteries/CU-089-validity-range-handling_battery.py
-' (30 original-shaped rows across the five classes; 19 agree, 11 disclosed
-' NegativeInfinity-lower rows the source accepts and this surface refuses).
-CONTRACT ValidityRangeSlice
-TARGET PlutusV3
-VALIDATOR NormRange
-    SPENDING CONTEXT Ctx
-    ' Source lower >= upper re-check (:47-54): resolved lower meeting or
-    ' passing resolved upper is InvalidRange. The fence direction compiles
-    ' (probe ABA-21-validity-end-fence.abas); equality rejects here exactly
-    ' as the re-check rejects in the source.
-    IF Ctx.ValidityEnd <= Ctx.ValidityStart THEN
-        REJECT "InvalidRange"
-    ELSE
-        ACCEPT
-    END IF
+' The VALIDITY_* fences compare the normalised bounds (open bounds already
+' moved inward, exactly as resolve_lower and resolve_upper do) against one
+' integer. The range is InvalidRange when resolved lower >= resolved upper,
+' i.e. when the upper fence at the resolved lower bound holds. The resolved
+' lower bound is found by a static bisection over the fence
+' VALIDITY_STARTS_AT_OR_AFTER, one bit per step, over 0 <= lower < 2^50
+' (POSIX milliseconds up to about 35000 years). The fences cannot tell
+' a PosInf bound from a NegInf one, so the artifact fails closed: an
+' infinite, negative or non-finite lower bound and an infinite upper
+' bound reject (the source accepts Always, FromNegInf and ToPosInf; those
+' are disclosed fail-closed rows).
+
+CONTRACT ValidityRangeNormalization
+TARGET Cardano.PlutusV3
+
+VALIDATOR NormRange SPENDING CONTEXT Ctx
+  IF VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, 0) THEN
+    DIM Lower AS Integer = 0
+    DIM Delta AS Integer = 562949953421312
+    FOR I = 0 TO 49
+      IF VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Lower + Delta) THEN
+        Lower = Lower + Delta
+      END IF
+      Delta = Delta \ 2
+    NEXT I
+    ' validity-range-normalization.ak:47-54: resolved upper at or below
+    ' resolved lower is InvalidRange.
+    REQUIRE VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, 1152921504606846976)
+    REQUIRE NOT VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, Lower)
+    ACCEPT
+  ELSE
+    REJECT "infinite or negative lower bound: not decidable from the fences"
+  END IF
 END VALIDATOR
 END CONTRACT

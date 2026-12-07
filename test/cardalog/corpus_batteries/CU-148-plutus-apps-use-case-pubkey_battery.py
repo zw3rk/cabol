@@ -5,11 +5,13 @@
 #   fetched blob sha: 8005a08b463913235f42ef5e6764bdec835e5341 (origin: github)
 #   source sha256: c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188
 #     (== SOURCE.md cardalog pin and fetch manifest row)
-# DEPLOYMENT: key is the 56-zero instantiation placeholder (validator
-# parameter pk, PubKey.hs:38,47-52; each real deployment instantiates a
-# distinct program). Battery verdicts are for this deployed instance.
-# SOURCE COPY: repo artifact (r31: spending-only head with just(D) datum
-# presence, datum constr tag 0, tx_redeemer_constr(0), owner-signer gate).
+# DEPLOYMENT: the key is the validator parameter pk (PubKey.hs:38,47-52),
+# carried as `:- param(pubkey_owner, pkh)` bound from the sidecar
+# CU-148-plutus-apps-use-case-pubkey.params.json (28 zero bytes; each real
+# deployment instantiates a distinct program). Verdicts are for this instance.
+# SOURCE COPY: repo artifact (v0.2.0 open-world dialect: spending head with
+# just(RawDatum), strict decode_data of datum and redeemer against the
+# one-constructor type unit/0 = constr(0), then tx_signed_by the param key).
 # WIRE SHAPE (verified row-by-row against the fetched original PubKey.hs):
 # ENCODER (original type definitions fixing tag/arity/field order): mkValidator (PubKey.hs:38-39); DatumType/RedeemerType = () (PubKey.hs:42-44)
 #   mkValidator pk' _ _ p = txSignedBy ... (datum () and redeemer ()
@@ -55,6 +57,7 @@ UNIT = "CU-148-plutus-apps-use-case-pubkey"
 TAG = "cu148"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".clog")
 ART = os.path.join(W, "_build", "cardalog-corpus", UNIT)
+SIDECAR = os.path.join(W, "test/cardalog/corpus_batteries", UNIT + ".params.json")
 ORIG = "PubKey.hs"
 
 KEY = "00" * 28
@@ -86,5 +89,6 @@ rows = [
 if __name__ == "__main__":
     br = [(n, "accept" if o == "Accept" else "reject", "accept" if a == "Accept" else "reject", fed, cmt)
           for (n, o, a, fed, cmt) in rows]
-    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W,
+                            extra=("--params", SIDECAR))
     raise SystemExit(run_rows(TAG, UNIT, br, arts))

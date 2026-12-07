@@ -1,14 +1,333 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-028-cardano-foundation-template-price-bet-sc.log
 unit: CU-028-cardano-foundation-template-price-bet-sc  corpus-row: CC-0028
-oracle: {"blob_sha": "fd50ae26d565171ae56af23bfd56fb81b8effea0", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the gapped policy (Join/Win/Timeout dispatch, PricebetValidator.scala:39-42); pre-gap bytes saved as CU-028-cardano-foundation-template-price-bet-sc.prefail.karda", "path": "pricebet/fullstack/scalus/PricebetValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 193, column 5-line 193, column 32: unknown function `PricebetJoinLocksDoubledPot`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 193, column 5-line 193, column 32: unknown function `PricebetJoinLocksDoubledPot`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "fd50ae26d565171ae56af23bfd56fb81b8effea0", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "pricebet/fullstack/scalus/PricebetValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329"}
+claim: PARTIAL
+compile default exit=0
+  diag: 447 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 772 backend warnings [BE-UPLC-STRUCT-W]
+row join-valid  expect=accept artifact=accept
+  why: no player yet, one continuation output at the input address with exactly twice the lovelace, new datum sets the signing player and keeps owner/deadline/rate; scala:60-99
+  arg-sha: 181cae7ac807d3367b1b54228ba96f1fc52baa0300b642b3919d3b10e3522bf2
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-valid-extra-signers  expect=accept artifact=accept
+  why: player among several signatories; scala:90
+  arg-sha: 85d3b9bbd8b588059b9a3eda6197b6765a751cfed32005d9a297d081971d6a4d
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-valid-rate-by-value  expect=accept artifact=accept
+  why: the exchange rate is compared by cross-multiplication: 2/2 equals 1/1; scala:95-99
+  arg-sha: 62cd943ae489b0fbb42f12e493ba7b323281d7e4a613782178e66a7f3db52b2b
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-valid-extra-token-output  expect=accept artifact=accept
+  why: the value check is lovelace only; extra tokens on the continuation do not matter; scala:76-80
+  arg-sha: 32f216a842a76fef34f37ece4c873a46d7dd48a82dc35f0fb114c6b8206cae23
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-valid-with-stake  expect=accept artifact=accept
+  why: input and continuation share the same stake credential: the full address matches; scala:64-66
+  arg-sha: dc188197dc0a8534525778ee657af815d94d203ab4edc8614d1bff0622867b3e
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-two-own-inputs  expect=accept artifact=reject
+  why: a second input at the same script: the source finds its input by out ref and doubles only that one; scala:61,67-82
+  arg-sha: 5d6d8b994f3f944bb18549ba97614454a1319486e8f1d8e43be9a4639971abc3
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-player-already-set  expect=reject artifact=reject
+  why: input datum already has a player: Player already joined; scala:61-62
+  arg-sha: 5f88d326ad16d4ee016fa66ca61c92a9f5c5cb7b0e22f5c2124cfdb1a96fc449
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-no-continuation  expect=reject artifact=reject
+  why: no output at the input address: length != 1; scala:64-70
+  arg-sha: 1bd912733748bffc65a88b2056da9593207e819bf55e439f15857a537f974966
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-two-continuations  expect=reject artifact=reject
+  why: two outputs at the input address; scala:64-70
+  arg-sha: 4203d95acf58e1d2c2b9db7199a956152a1dbaf9072c46c1845af4fc8fdc5ef8
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-continuation-stake-differs  expect=reject artifact=reject
+  why: continuation address carries a stake part the input lacks: not the same address; scala:64-66
+  arg-sha: e35764b43ca2ab8903e5c6272b05b43750e8edeff3ba87ce6f1e1fa0e7a44c87
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-lovelace-not-doubled  expect=reject artifact=reject
+  why: continuation lovelace 9000000 is not twice 5000000; scala:76-80
+  arg-sha: 46a33df55451b3e0fdd9515bba9b505085418405000734135ac6c22f8d01f090
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-lovelace-over-doubled  expect=reject artifact=reject
+  why: continuation lovelace 11000000: equality, not >=; scala:76-80
+  arg-sha: 213f9d8ab725f0e22a4f70181b41daa318a41b3aeb35bc7fb9d6a7f91df09b4c
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-new-player-none  expect=reject artifact=reject
+  why: new datum leaves the player unset: Player must be set; scala:88
+  arg-sha: 299b919ee1e06130c525f72ff6a7e3f9f6e0d123047391ba5431c52ce1330d49
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-player-unsigned  expect=reject artifact=reject
+  why: the new player did not sign; scala:89-90
+  arg-sha: 5811660bb04c84af16dab00062ac7be5d109a22553d75b7fb2e0486ecf9897e5
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-no-signatures  expect=reject artifact=reject
+  why: no signatories; scala:89-90
+  arg-sha: 30183acd112633baaf655d598010c35b57a2381514e3fcc429c0057785dcf3c3
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-owner-changed  expect=reject artifact=reject
+  why: new datum changes the owner; scala:93
+  arg-sha: 071ae87281064a0a0acffbecf7fd52c1a85a4a56739b8660f42ced02b9293f93
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-deadline-changed  expect=reject artifact=reject
+  why: new datum changes the deadline; scala:94
+  arg-sha: 5a14c36deaab4c918ea3f65adb72c3fa3446b11d7efe9601426e7d5ef626ca38
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-rate-changed  expect=reject artifact=reject
+  why: new datum changes the exchange rate (3/4 vs 1/1); scala:95-99
+  arg-sha: 30ed2a58673a7650f165c42824a649b2e0e8fd0038345ae0eb07e45d658a3b0e
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-output-hash-datum  expect=reject artifact=reject
+  why: continuation carries a datum hash: Continuation must have inline datum; scala:83-86
+  arg-sha: 07699c63bbb3561a9aa00b84b562aacf08218064074dc63bd7c4c42c614b4252
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row join-output-no-datum  expect=reject artifact=reject
+  why: continuation carries no datum; scala:83-86
+  arg-sha: 22d70282e844f15850af937c396f9764e1b64c94d299037092bf2d8104dd28e5
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-valid  expect=accept artifact=accept
+  why: player signs, validity before the deadline, indexed reference input at the oracle script with the beacon token and inline state: fresh timestamp 900, rate 3/2 beats 1/1; scala:101-145
+  arg-sha: c4f0b257e33d391a9e91347b3dfee119b86c738131e146bd51f3388c20e5bc9d
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-valid-second-index  expect=accept artifact=accept
+  why: the oracle sits at reference-input index 1; the redeemer names it; scala:111
+  arg-sha: cb529cc822d8901e19a035f884acbd7dad9f5f6f96d2215d0850a472309cfc5a
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-valid-cross-multiplied-rate  expect=accept artifact=accept
+  why: 7/4 beats 3/2 by cross-multiplication (14 > 12); scala:135-139
+  arg-sha: 7e90e8671996d7493ebd8a7fa0aaf423d03790da40d45f27d6268cd2896ad9c5
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-valid-lower-eq-deadline  expect=accept artifact=accept
+  why: validity starts exactly at the deadline: not entirely after it; scala:108
+  arg-sha: 9d05081fec9388ddd3ead142b80d928a3dc31902904d3e86d4b7cabf3d887247
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-valid-open-lower-above-ts  expect=accept artifact=accept
+  why: open lower bound at the oracle timestamp: isEntirelyAfter is time <= lower; scala:129-133
+  arg-sha: 71216964e7c0a39ec1fe5bc7f6c6789e074ef0beb7946675299f4fc254af8736
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-valid-extra-reference-input  expect=accept artifact=accept
+  why: other reference inputs are ignored; scala:111
+  arg-sha: 0cdbdd1716a11eae7a6132e1ba3bf17d4a86154c206974465f31a27bb8b15a65
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-valid-beaconless-twin-indexed  expect=accept artifact=accept
+  why: two reference inputs at the oracle script, only the second holds the beacon, the redeemer names the second; scala:111-124
+  arg-sha: c58040994617cf5194b2b816bb5555bbaa35e575abc36d5acbc708633a44f39e
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-valid-two-beacon-oracles  expect=accept artifact=reject
+  why: two genuine oracle reference inputs: the redeemer index picks the first; scala:111-124
+  arg-sha: c2169a43b12e28cc59f43bedd374e5362d95a3db51c149ce21e825dff0772d51
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-beaconless-twin-index-wrong  expect=reject artifact=reject
+  why: the redeemer names the beaconless twin at index 0; scala:122-125
+  arg-sha: bb50ba50a9f4d5995c2d324ddb7f439ff69a50662a8a85a6a70a64ac10c9c094
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-index-names-decoy  expect=reject artifact=reject
+  why: the redeemer names a key-address reference input: OracleInputMustBeOracleScript; scala:111-117
+  arg-sha: bd43ebafe23afb1953e7845d3dadce9dfd1111b9965f89335cc22a8756f18c9d
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-index-out-of-range  expect=reject artifact=reject
+  why: reference index 3 beyond the list; scala:111
+  arg-sha: 5f932888192daf5c4d4203816ae77d992a3a1bcb09b79d7b062c06a95ab0aea6
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-no-reference-inputs  expect=reject artifact=reject
+  why: no reference inputs at all; scala:111
+  arg-sha: fb4f3d42e15e7f206500287dfbc75ea5d5d5a2a93e3e7b601a0dd5a1e1dc1170
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-rate-equal  expect=reject artifact=reject
+  why: oracle rate 1/1 equals the bet rate: must exceed; scala:135-139
+  arg-sha: b009620935bc6be3c88366a38a41161371eb8cbe1d91f7246ee5cdf8d9af7768
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-rate-equal-by-value  expect=reject artifact=reject
+  why: oracle rate 4/4 equals 1/1 by value; scala:135-139
+  arg-sha: 191e03ba888560efd21feeac4e4bcf8589c5874a3a80d78a2627be421a46838f
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-rate-lower  expect=reject artifact=reject
+  why: oracle rate 1/2 below 1/1; scala:135-139
+  arg-sha: ca9bd78c653da7d543c9dd5df2e25c1d5a92d0c6f399260abe09cdcd38456b61
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-no-player  expect=reject artifact=reject
+  why: no player joined: No player joined yet; scala:102-103
+  arg-sha: b79f8c9b728e2cc54aed89ce1ba3429c262d83d9d974fbbd2d1854f11f445b3a
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-player-unsigned  expect=reject artifact=reject
+  why: only the owner signs; the player must; scala:104-105
+  arg-sha: 76ce50af596d90d89522fdcc96d22a0f3f705e3685231a2184a93ed5345ba590
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-no-signatures  expect=reject artifact=reject
+  why: no signatories; scala:104-105
+  arg-sha: 9c2f04e187a4a8f232b9ea5e46967bf5b0f9fb90cb2e469422351f403f5ab5d5
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-after-deadline  expect=reject artifact=reject
+  why: validity starts strictly after the deadline: Deadline passed; scala:107-108
+  arg-sha: 395ebfca72bc53ae19e336be2e193e1847e65e5e81a9bd45fb9ff4b043d8e5ad
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-oracle-wrong-script  expect=reject artifact=reject
+  why: reference input at another script address; scala:111-117
+  arg-sha: ed8bb41ef7c38b27ab43d2b328e77679d657066e6defb6bbdc5a612b989e296b
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-oracle-key-address  expect=reject artifact=reject
+  why: reference input at a pubkey address: fail(OracleInputMustBeOracleScript); scala:113
+  arg-sha: 22799ecff7f3ebd9e314a07ac423811802a4c289f7aea74f38bc03b6b9e57a69
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-oracle-no-beacon  expect=reject artifact=reject
+  why: oracle-script reference input without the beacon token: OracleInputMustHaveBeacon; scala:122-125
+  arg-sha: 03363efef35282c734ae1129b50fee53993966e73b35957287a4a760a46de725
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-oracle-beacon-other-name  expect=reject artifact=reject
+  why: beacon policy but a different token name; scala:122-125
+  arg-sha: 8dcb98f8431030d2aa2271589cd7d8d5163c92b55e481402200351c9992a7bbb
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-oracle-beacon-quantity-2  expect=reject artifact=reject
+  why: beacon quantity 2: equality with 1; scala:122-125
+  arg-sha: 98b1d29b989ca2f972fb3e6f24f2809d4e743c8c0756f9869aa73d4c615a137e
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-oracle-hash-datum  expect=reject artifact=reject
+  why: oracle input carries a datum hash: Oracle must have inline datum; scala:127-130
+  arg-sha: 8632ba2c6fbeaba54c99b608bd0a7ac18fb2ec575b92c8e53c06388ca6fafea5
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-oracle-no-datum  expect=reject artifact=reject
+  why: oracle input carries no datum; scala:127-130
+  arg-sha: 6c6d61944f25b63dab4fa82c11c154ecfb572b1c12bca5bab3257105485c29ea
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-oracle-timestamp-in-future  expect=reject artifact=reject
+  why: oracle timestamp 1200 is not before the validity start 1000; scala:131-134
+  arg-sha: 709bab9be0c5734e49ad706e0de71887c73292b582ae50fae87c5a7116467142
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-oracle-timestamp-eq-lower  expect=reject artifact=reject
+  why: closed lower bound equal to the oracle timestamp is not entirely after it; scala:131-134
+  arg-sha: 8c247331b7b12fedb0aaaf607a4ddd9c3d666b67fde1cb787ebfce79a0da80d9
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row win-lower-neginf  expect=reject artifact=reject
+  why: NegInf lower bound is not entirely after the oracle timestamp; scala:131-134
+  arg-sha: 867ea175d37504764dbcbb4df1e557f6ec6cf060b98a44982a8d4d499da0def6
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row timeout-valid  expect=accept artifact=accept
+  why: owner signs, validity starts after the deadline 5000; scala:147-153
+  arg-sha: 36c1dc550b87420040cbafa80b0d37264685ea305d13454e30ade4ea8a8048f7
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row timeout-valid-no-player  expect=accept artifact=accept
+  why: an unjoined bet times out the same way; scala:147-153
+  arg-sha: eb260e08c4f0f36c4cb35e643fa070c65f19d25cf70591b86c9365ba02503a90
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row timeout-valid-extra-signers  expect=accept artifact=accept
+  why: owner among several signatories; scala:149
+  arg-sha: a7ce8e214acfe8b0de6e9a0141ade9442b38b316b787ae0c951c2ca52426eb11
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row timeout-valid-open-lower-at-deadline  expect=accept artifact=accept
+  why: open lower bound at the deadline: isEntirelyAfter is time <= lower; scala:152
+  arg-sha: 80826ff537ab01f989b35ad3e84609c92a8b60eff548adc736626714c42ddc3b
+  default=accept o1=accept OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row timeout-lower-eq-deadline  expect=reject artifact=reject
+  why: closed lower bound at the deadline is not entirely after it; scala:152
+  arg-sha: 817c2e61a2988e6d7ddef3feb91a731d9a27e450cc78917fae9b5a236a0ac2ab
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row timeout-before-deadline  expect=reject artifact=reject
+  why: validity before the deadline: Deadline not reached; scala:152
+  arg-sha: 52ff3b6de420fbf52032170776f7c1615472c7078e003589ffb361ceaa444335
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row timeout-lower-neginf  expect=reject artifact=reject
+  why: NegInf lower bound; scala:152
+  arg-sha: ecce69f2d3850a0852b7ce1fb5a55fd15bf0100bffbef0563ff99ce96080a1ba
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row timeout-owner-unsigned  expect=reject artifact=reject
+  why: only the player signs; scala:149
+  arg-sha: eb42940d0526d46017179435133333b95f2a6bb2bc0c77e6e45a4fdc51349ded
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row timeout-no-signatures  expect=reject artifact=reject
+  why: no signatories; scala:149
+  arg-sha: 33c413dc80fa1856e223e09f5df5c2ec99fde127aec0725c1cbfcdf46ec474df
+  default=reject o1=reject OK
+  encode: PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row no-datum  expect=reject artifact=reject
+  why: no datum on the spent input: Datum must be present; scala:47-55
+  arg-sha: 1e00b4921c8026c23bd2d08dd69a628cfddfd1e296139d205df2850522b7ed49
+  default=reject o1=reject OK
+  encode: this row uses no datum (Nothing); PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row datum-bare-int  expect=reject artifact=reject
+  why: a bare Int is no PricebetState; scala:30-36,54
+  arg-sha: d61d3c6f3147c4c5c7f6c384c53b7163c308f0447715a82bcf767328a6d3a78d
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses datum I 5; PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row redeemer-tag-3  expect=reject artifact=reject
+  why: redeemer Constr 3 [] is no Action constructor; scala:39-42,55
+  arg-sha: 5125b0ae64c5da24c9e4eedf62fc229929aa98a7c5f9695e5c9abc81c221d282
+  default=reject o1=reject OK
+  encode: this row uses redeemer Constr 3 []; PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row redeemer-win-without-index  expect=reject artifact=reject
+  why: Win without its oracleOut field cannot decode; scala:41,55
+  arg-sha: 1d5415826771f9b01410cefa0f5213e005aec3e77a4e541616758c8b67698286
+  default=reject o1=reject OK
+  encode: this row uses redeemer Constr 1 []; PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row redeemer-bare-int  expect=reject artifact=reject
+  why: bare Int redeemer is no Action; scala:39-42,55
+  arg-sha: 0ddcde15d0af4973e516a58f48bb1ee760672773d03236f52c7be905e85428c3
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses redeemer I 2; PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+row minting-purpose  expect=reject artifact=reject
+  why: the validator implements spend only; a minting ScriptInfo hits the failing default handler
+  arg-sha: a5771d5617be69ac12ccd400aadedd023f039a7b2f393594f808ed37b7810dac
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (spending-only validator); PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)
+rows_tested=64 accepts_matched=18 rejects_matched=46
 
 RESULT: CLAIM-VERIFIED

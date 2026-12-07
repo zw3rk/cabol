@@ -1,14 +1,316 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-005-cardano-foundation-template-auction-aike.log
 unit: CU-005-cardano-foundation-template-auction-aike  corpus-row: CC-0005
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/onchain/aiken/validators/auction.ak", "blob_sha": "3ebda981da467679191e6cd00028670f13f3906f", "sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da", "note": "spend BID/WITHDRAW/END; END settles only with expiry passed, no continuing output and seller-payment checks (auction.ak:184-237); WITHDRAW always fails (auction.ak:179); PRE-GAP form battery (authentic-Aiken-context rows)"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 50, column 5-line 50, column 35: unknown function `SettlementPaysSellerAtLeastBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 50, column 5-line 50, column 35: unknown function `SettlementPaysSellerAtLeastBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "3ebda981da467679191e6cd00028670f13f3906f", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend BID/WITHDRAW/END and mint START over AuctionDatum; auction.ak:43-247; Wave 3a open-world re-expression, original-shaped ScriptContext rows", "path": "auction/onchain/aiken/validators/auction.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da"}
+claim: PARTIAL
+compile default exit=0
+  diag: 527 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 898 backend warnings [BE-UPLC-STRUCT-W]
+row bid-first-bid-valid  expect=accept artifact=accept
+  why: first bid (sentinel "" bidder): one continuing output with the NFT, new datum, new bidder signed, valid_before; no refund needed; auction.ak:114-173
+  arg-sha: ae70afc2cda4c4f5ddbcdb148d1af8b16cb9a08b15077e573184b589567f8ac6
+  default=accept o1=accept OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-outbid-with-refund  expect=accept artifact=accept
+  why: outbid the standing 5 ada bid: previous bidder refunded exactly 5 ada at its key address; auction.ak:145-157
+  arg-sha: 1b6b05881be7935b5f07fecc774a11544e4e688e29755ae79583196f753e9bdc
+  default=accept o1=accept OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-refund-missing  expect=reject artifact=reject
+  why: standing bidder not refunded: check_refund fails; auction.ak:145-157
+  arg-sha: 7e32961bfe819c2f22d886cfc33826e03209448f9b18ad48a7ca442fbe7c56c3
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-refund-short  expect=reject artifact=reject
+  why: refund of 4999999 != highest_bid (== required); auction.ak:152-154
+  arg-sha: 67d4fc9515e3293612487e77ded716cefb5ee75e297902a8ddf58fb3604b1880
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-refund-excess  expect=reject artifact=reject
+  why: refund of 5000001 != highest_bid (lovelace_of == highest_bid is exact); auction.ak:152-154
+  arg-sha: 886a60cc9f4fcacc161d289cc8d932310eb845955c0dc5e80eb67624db63504d
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-refund-to-stake-address  expect=reject artifact=reject
+  why: refund output address carries a stake credential: != from_verification_key(highest_bidder); auction.ak:152
+  arg-sha: f808f1769220955bb2e12e935c6c7865c9ed6234e16dbc73693a4128452baeb3
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-refund-among-extra-outputs  expect=accept artifact=accept
+  why: refund is found by list.any over all outputs, among unrelated outputs; auction.ak:149-156
+  arg-sha: 2692dea212877424abcf9325f223fda53e86e9fa7858de32fa861fbcca9eb8c9
+  default=accept o1=accept OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-not-higher  expect=reject artifact=reject
+  why: new_bid == highest_bid is not strictly higher; auction.ak:161
+  arg-sha: 3ab42936cb79351627b499cf807cb7229faac686efb99d60b6c8c97192f0f767
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-lower  expect=reject artifact=reject
+  why: new_bid below the standing bid; auction.ak:161
+  arg-sha: aaaedf503b6fca55f7d6a05a33f45f10d3352d586283181a9f4209c3e8da816c
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-first-equal-start-price  expect=reject artifact=reject
+  why: first bid equal to the start price highest_bid is not > highest_bid; auction.ak:161
+  arg-sha: 37618abda9e78e54fba5ba1058a9d2329ee7b7c381906706b35f44e63e3ef0c4
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-new-bidder-unsigned  expect=reject artifact=reject
+  why: new highest bidder did not sign (only the seller did); auction.ak:162
+  arg-sha: aa578c3252c78dd8e20e6cd4652b3d05a64ec9883289ee78da8b566158cd3707
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-signed-among-many  expect=accept artifact=accept
+  why: new bidder among several signatories; key_signed is membership; auction.ak:162
+  arg-sha: 2b5b60cdaeb2e219f2c2030065830593e81e88b2905bed712e6e1c0015a094b1
+  default=accept o1=accept OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-seller-changed  expect=reject artifact=reject
+  why: continuing datum names another seller; auction.ak:163
+  arg-sha: 5c05089ca057894ba2cdb2712bc85d64ad4efaa9d23019829a2e396992876649
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-policy-changed  expect=reject artifact=reject
+  why: continuing datum names another asset policy; auction.ak:164
+  arg-sha: fff123f707801487e34d6adb759a6bd5abffac1491e6b4601afff8669cd2a422
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-asset-name-changed  expect=reject artifact=reject
+  why: continuing datum names another asset name; auction.ak:165
+  arg-sha: 33b45bc8345d12507e999f2896e6648d895a13a550a7066223862a83dd260918
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-expiration-changed  expect=reject artifact=reject
+  why: continuing datum moves the expiration; auction.ak:169
+  arg-sha: cb9b36b5abbebba6e4a3e220cc7082266ff862006173a6a69d4d874b1d30ca94
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-asset-missing-from-output  expect=reject artifact=reject
+  why: continuing output lacks the auction asset policy; auction.ak:137-141,167
+  arg-sha: e604d51a2b1d26ec776c377b4914bc9d4090d9636599c690028151e46698ebc1
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-asset-missing-from-input  expect=reject artifact=reject
+  why: spent input lacks the auction asset policy; auction.ak:131-135,166
+  arg-sha: b8364b68a1ee2ecc3ddf999ea9740f1a7e2f4e38c13750328390fba423c18e72
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-output-lovelace-drains  expect=reject artifact=reject
+  why: continuing output holds less lovelace than the spent input; auction.ak:172
+  arg-sha: 3da5a4694d1f8db3beffbacf2dbecc2333a194f5d3d1ca9bc24b68efc933dbfe
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-output-lovelace-equal  expect=accept artifact=accept
+  why: continuing output lovelace == input lovelace satisfies non-decreasing; auction.ak:172
+  arg-sha: 989a15a83d8545d360b860c2180edaaa69159c9f878c1e961862b640dc495da8
+  default=accept o1=accept OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-after-expiration  expect=reject artifact=reject
+  why: validity upper bound above the expiration: valid_before fails; auction.ak:160
+  arg-sha: 0d9a4eb05a0b948c5c9b0a28c40f5069891c8f9b5f43ac8218c67d905436587a
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-unbounded-upper  expect=reject artifact=reject
+  why: no finite validity upper bound: valid_before is False; auction.ak:160
+  arg-sha: 290421bc549f527795d91fdfca1e2b923b4ca64c86b83be61c93f5c1b03a28c6
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-two-continuing-outputs  expect=reject artifact=reject
+  why: two outputs at the script address: length(continuing_outputs) == 1 fails; auction.ak:121
+  arg-sha: 63293ad34dc7ecd607b7563eac21528e487ee7ab210976dca87bef896ba60b00
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-no-continuing-output  expect=reject artifact=reject
+  why: no output at the script address: length == 1 fails; auction.ak:121
+  arg-sha: 107f50b8924661b8ae24765674fe6f4f879cc7e15f8cadb10fef7412891f4dd1
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-continuing-without-datum  expect=reject artifact=reject
+  why: continuing output has no inline datum: expect InlineDatum fails; auction.ak:126
+  arg-sha: ef38fbac703cd6b3508a0f450c8759b19222d78dd4301a6c6e9a33738db673b8
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-continuing-datum-hash  expect=reject artifact=reject
+  why: continuing output carries a datum hash, not an inline datum; auction.ak:126
+  arg-sha: 47cb4f485f0ece7335129f713ab8598b8bdb6ebb55f6513fdd0bc07fddce66a2
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-continuing-at-staked-script-address  expect=reject artifact=reject
+  why: the only script-credential output has a stake credential so its address differs from the spent input's: no continuing output; auction.ak:116-121
+  arg-sha: b3afb494da494f9748d55765c4471a70085674d3bfb93d706f8b40a2a9c3a805
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-with-two-own-inputs  expect=accept artifact=reject
+  why: a second UTxO at the same script is spent in the tx: the source finds its own input by out-ref and is unaffected; auction.ak:94-96
+  arg-sha: 8ad4727151aed8341db142f4e2687d01e3d8ad239fcfce313bf83a968e9672f1
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-asset-other-token-name  expect=accept artifact=reject
+  why: the source tests only the policy (policies(value)); another token name under the same policy in input and output passes; auction.ak:131-141
+  arg-sha: c0864643d55a948ec9c2e638d301f872d8e1100be1fe05582f30b67f486e78aa
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row withdraw-always-fails  expect=reject artifact=reject
+  why: WITHDRAW is fail; auction.ak:179
+  arg-sha: 32e10f36f1455a2225b6703d57e80879b21ea255daa4831f53aa7c433592cf65
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-item-back-to-seller  expect=accept artifact=accept
+  why: no bids: item returns to the seller key address after expiration, seller signed; auction.ak:203-215
+  arg-sha: a5de4187d9a00dc0a3879c9dd4d65151217deade32c60a90c1a67d0f99e0e79a
+  default=accept o1=accept OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-unsigned  expect=reject artifact=reject
+  why: no bids: seller signature required; auction.ak:214
+  arg-sha: 3cb13a52203cd6c34d6ac0713da8e77b90cb716e64f011a1f09b16faac600cc5
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-signed-by-other  expect=reject artifact=reject
+  why: no bids: a different signer is not the seller; auction.ak:214
+  arg-sha: 12c0894ac4b29917446566b089e29413118db7686318dda211515abcf6b02141
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-item-elsewhere  expect=reject artifact=reject
+  why: no bids: item sent to another key address, not the seller; auction.ak:205
+  arg-sha: b11959a5fa334403ad073dc8a140139cf607793c8d775499df7d83014e050113
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-item-to-staked-seller-address  expect=reject artifact=reject
+  why: no bids: seller address with a stake credential != from_verification_key(seller); auction.ak:205
+  arg-sha: 780ae5fb77f36413bf83dee622dd4ba62f2c648038fa5825a61f7fe906107312
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-before-expiration  expect=reject artifact=reject
+  why: no bids: validity lower bound before the expiration; valid_after fails; auction.ak:210
+  arg-sha: cb4344d8d975f443af967dcda79088d986495302c1914f8d16f2cf256f6534bf
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-unbounded-lower  expect=reject artifact=reject
+  why: no bids: no finite lower bound; valid_after is False; auction.ak:210
+  arg-sha: 082b162a312f28e055095a9a534255bf3b4a56777b2502a6c724e94ec4def495
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-continuing-output-left  expect=reject artifact=reject
+  why: no bids: an output remains at the script address; check_no_continuing fails; auction.ak:200
+  arg-sha: ee10ee7fe6276b3a744f5b2c886a278d3d7b6c755021d69a8ddfe18d13dc959c
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-two-asset-outputs  expect=reject artifact=reject
+  why: no bids: two outputs carry the asset policy; check_asset_count fails; auction.ak:201
+  arg-sha: b5cef45b1efb463849f9fd852b2f03e7286b1499558d8944ba5946da95cce158
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-no-asset-output  expect=reject artifact=reject
+  why: no bids: no output carries the asset policy: expect Some(item_out) fails; auction.ak:198
+  arg-sha: e8f8b9aa035dc0509f55f366f2caa27e734e65dd34190e22a4ea45ea56031c73
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-nobid-item-and-change  expect=accept artifact=accept
+  why: no bids: item to seller plus an unrelated change output; auction.ak:203-215
+  arg-sha: b42a1ab52c2983d54db5723c9cb5e758fc2b26e10bd75224b463e9cf75430d1e
+  default=accept o1=accept OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-settles-unsigned  expect=accept artifact=accept
+  why: winner settlement: item to the winner, seller paid >= highest_bid, no signature required; auction.ak:216-237
+  arg-sha: 3ff9501ef0dab05ca6dacd3142cf68fb25b7c251263a9e699595ff4bbdcc445c
+  default=accept o1=accept OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-seller-overpaid  expect=accept artifact=accept
+  why: seller output pays more than highest_bid; auction.ak:228
+  arg-sha: 96bf3733647eda3e6913e0d609d0cca370c51aa8de4aebfbd0ee2d9444d0696c
+  default=accept o1=accept OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-seller-underpaid  expect=reject artifact=reject
+  why: seller output pays 4999999 < highest_bid; auction.ak:227-228
+  arg-sha: 5bd310d377c2d5602ffb7f27b6c7c4b564842ad3c1a1ed6a96ebc58859952165
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-no-seller-output  expect=reject artifact=reject
+  why: no output at the seller key address: expect Some(seller_out) fails; auction.ak:222
+  arg-sha: fab0a40ab07d3ccf8b6e65146f19518e14a0b90e83b7761151d459ae84bcfacc
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-item-to-seller-not-winner  expect=reject artifact=reject
+  why: item goes to the seller instead of the winner; auction.ak:225-226
+  arg-sha: ff860157dd461afa9a4083260205c0749acace0ea5441df60b8cca0b3a00b551
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-item-to-other  expect=reject artifact=reject
+  why: item goes to a third key address; auction.ak:225-226
+  arg-sha: 1d9214fb7c4a908563db28146fe058013546ebfbe113177c01ce5741bf62df21
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-item-to-staked-winner-address  expect=reject artifact=reject
+  why: winner address with a stake credential != from_verification_key(highest_bidder); auction.ak:226
+  arg-sha: 88f3b7d4114dd367418ee1c9acb62e31cabcdb7aa90f09d701dd73b15cfa6cd3
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-seller-payment-to-staked-address  expect=reject artifact=reject
+  why: seller output at a staked address does not count as the seller's key address; auction.ak:217-222
+  arg-sha: fd53745f413a0ed924b140c1db0f4c0390ada923f2a633ad71589e33d4e91986
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-before-expiration  expect=reject artifact=reject
+  why: validity lower bound before the expiration; valid_after fails; auction.ak:231
+  arg-sha: 67415e903f023d7c426a2da8c215b70036ed12489d11593740d684aec0e0873c
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-continuing-output-left  expect=reject artifact=reject
+  why: an output remains at the script address; auction.ak:200,232
+  arg-sha: 13ad95b259c1eeffca089a60c78a9a0006074218679a6040e7daab858e214355
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-two-asset-outputs  expect=reject artifact=reject
+  why: two outputs carry the asset policy; auction.ak:201,233
+  arg-sha: 40b7a29b4aafc0616fc54259287889b92367c3b8dc8448ce33d058132a4b760f
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-first-seller-output-pays  expect=accept artifact=reject
+  why: two seller outputs: the FIRST (head) pays >= highest_bid; the source only reads head(seller_outputs); auction.ak:217-228
+  arg-sha: 7866769c66cb56319b7fa7a3d378870fe01c7e8a96495dd4dd81db8fc0af9aa9
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-first-seller-output-short  expect=reject artifact=reject
+  why: two seller outputs: the first pays 1 ada < highest_bid although the second pays enough; the source reads only the head; auction.ak:222,228
+  arg-sha: 40516b1f57bd3deed51e958a98ad1944588795afe4f388afce5fd9c1b33191be
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row end-win-two-own-inputs  expect=accept artifact=reject
+  why: a second UTxO at the same script is spent in the tx: the source finds its own input by out-ref and is unaffected; auction.ak:94-96
+  arg-sha: 799ef06835a0ad46fbf8a31a4df751630c8073e41d94940687ee28ca0bae3dcf
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row spend-without-datum  expect=reject artifact=reject
+  why: spend without a datum: expect Some(datum_data) = input_datum fails; auction.ak:98
+  arg-sha: 308e8b49a5737b886a0bdc50a41c2d4d6fd51cfef97d5b7cb7cbe542432187ae
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row bid-short-policy-bytes  expect=accept artifact=reject
+  why: the source's asset_policy is an unconstrained ByteArray: a 4-byte policy that the value really holds is accepted; auction.ak:27,131-141
+  arg-sha: 137d93e5f230f9ac5815f1fe0dbe0ac32f4a628f915ae5a9a3d20b4da9451b07
+  default=reject o1=reject OK
+  encode: AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)
+row start-mint-valid  expect=accept artifact=reject
+  why: START: one script output with the inline datum, seller signed, sentinel bidder, bid >= 0, valid_before expiration, asset present; auction.ak:43-82
+  arg-sha: 97612736241fcac2011c1611ef46e5f70ef33c936276b597a8618074baea1922
+  default=reject o1=reject OK
+  encode: START mint purpose over the same AuctionDatum record, auction.ak:21-30,43-82; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); mint(_redeemer: Data, policy_id, transaction) (auction.ak:43)
+row start-mint-unsigned  expect=reject artifact=reject
+  why: START: seller did not sign; auction.ak:74
+  arg-sha: 3b6d4036e16bb6a6c27b65c224cf40d08c00337385bfc4d19536079cca212ebc
+  default=reject o1=reject OK
+  encode: START mint purpose over the same AuctionDatum record, auction.ak:21-30,43-82; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); mint(_redeemer: Data, policy_id, transaction) (auction.ak:43)
+row start-mint-bidder-set  expect=reject artifact=reject
+  why: START: highest_bidder must be the empty sentinel; auction.ak:75
+  arg-sha: 8b7027d001d6bdff655b1ec745cc762784ef2c9f610bb26ca8048220737149b8
+  default=reject o1=reject OK
+  encode: START mint purpose over the same AuctionDatum record, auction.ak:21-30,43-82; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); mint(_redeemer: Data, policy_id, transaction) (auction.ak:43)
+row rewarding-purpose  expect=reject artifact=reject
+  why: else(_) fail rejects every purpose except mint and spend; auction.ak:245-247
+  arg-sha: 734b3234bccef750b49cba7c6019b7f9590dc9b8aa238b6b49c5d4b74c076b10
+  default=reject o1=reject OK
+  encode: START mint purpose over the same AuctionDatum record, auction.ak:21-30,43-82; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); mint(_redeemer: Data, policy_id, transaction) (auction.ak:43)
+rows_tested=61 accepts_matched=15 rejects_matched=46
 
 RESULT: CLAIM-VERIFIED

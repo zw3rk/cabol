@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): deposit/withdraw legs need own-input/output enumeration, amount payloads and value/datum accounting (SimpleTransferValidator.scala:52-53 findOwnInputs/OutputsByCredential, :57 exactly-one-own-input, :66/:81 isPositive, :73-78/:85-97 value+datum legs); the surface refuses the projection below; the surface refuses the projection below.
 ' unit-id: CU-030-cardano-foundation-template-simple-trans
 ' corpus-row: CC-0030
 ' source-repo: cardano-foundation/cardano-templates
@@ -12,104 +11,232 @@
 ' lane: w1-cu-030-adabasic
 ' reviewer: queued
 
-' Simple transfer (Cardano Foundation Scalus template, validator
-' SimpleTransferValidator, SimpleTransferValidator.scala:39-100). The
-' owner deposits native cryptocurrency into the contract and the
-' recipient withdraws arbitrary fractions of the balance (docstring,
-' SimpleTransferValidator.scala:23-38). The datum carries both parties
-' (Parties, :12-16); the redeemer is Deposit(amount) or Withdraw(amount)
-' (Action, :19-21). The datum is the source's own datum type and the
-' validator takes no parameters, so no ABA-24(3) parameter relocation
-' applies.
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Simple transfer (SimpleTransferValidator.scala:23-38): the owner
+' deposits, the recipient withdraws any fraction of the contract
+' balance. The datum is Parties(owner, recipient) (:12-16), read from
+' the spent output (:48-49, a missing datum rejects); the redeemer is
+' Deposit(Value) | Withdraw(Value) (:19-21, :63-64, :79). The spent
+' input is found by output reference (:50) and must be the only input
+' at its payment credential (:52, :57); at most one output may sit at
+' that credential (:53, :58-61). Deposit: owner signs, a positive
+' amount, exactly one contract output holding balance + amount with the
+' same inline datum (:65-78). Withdraw: recipient signs, a positive
+' amount; withdrawing the whole balance leaves no contract output;
+' withdrawing a strict part leaves exactly one output holding
+' balance - amount with the same inline datum; more than the balance
+' rejects (:80-98). Other purposes reject (only spend is implemented,
+' :42).
 '
-' The source opens every spend with datum decode (getOrFail plus
-' to[Parties], :48-49) and two double-satisfaction guards: exactly one
-' own input (:57) and at most one own output (:58-61), found via
-' findOwnInputsByCredential/findOwnOutputsByCredential (:52-53). The
-' DIM decode carries the datum decode (LD-A3). Own-input/output
-' enumeration and counting need context projections the locked surface
-' does not expose (the sanctioned members are Ctx.Signers and
-' Ctx.ValidityStart, ABA-08), so both guards are recorded gaps (ABA-20)
-' and are not approximated.
-'
-' Deposit arm (Action.Deposit, :64-78). Expressible: the owner
-' signature; Scalus isSignedBy is signatories.contains (pinned library
-' copy scalus3/scalus ea3f939b, v3 Contexts.scala:1093), so
-' IN Ctx.Signers is exact. Inexpressible: the redeemer payload binding
-' (amount, so isPositive at :66 is uncheckable), the per-arm
-' exactly-one-own-output guard (:68-71), the output-value equality
-' balance + amount (:73-76), and output-datum preservation (:77-78);
-' value arithmetic and output access are unsanctioned (ABA-20). As
-' written the arm ends in REJECT (ABA-22 rung b): the owner signature is a
-' necessary condition, not an entitlement to move value, and the
-' source's Deposit legs confine every owner-signed spend to a
-' value-preserving-and-increasing continuation, so accepting on the
-' signature alone would authorize unverified state transitions
-' (CU-022 Reveal precedent).
-'
-' Withdraw arm (Action.Withdraw, :79-98). Expressible: the recipient
-' signature (:80). Inexpressible: payload binding and isPositive
-' (:81), the withdraw-all no-own-output arm (:82-84), the
-' partial-withdraw residual accounting balance - withdraw with
-' unchanged datum (:85-97), and the exceeds-balance failure (:98).
-' The amount leg is unbindable on this bindless arm, so as written the
-' arm ends in REJECT (ABA-22 rung b, r4 A1) rather than accepting on
-' the signature alone (no rung-a entitlement: the signature never
-' suffices without the positive amount).
-'
-' Recorded gap (r4 A1): the unit ships no artifact; check refuses first
-' (see the gap note), so no posture is deployed and nothing is accepted,
-' rejected, or fail-closed by it. The source accepts deposits whose gating
-' legs hold (SimpleTransferValidator.scala:66, :68-71, :73-76, :77-78) and
-' withdraws with signature plus a positive amount (:80-81); the accounting
-' and amount legs are inexpressible here (see the arm notes). (probe ABA-08-ctx-outputs.abas)
-'
-' Schema note: USES PartiesDatumV1 is a campaign datum-module stand-in
-' (fixture VestingDatumV1 pattern; no schema products resolve at this
-' base). Shape: Owner PaymentKeyHash, Recipient PaymentKeyHash
-' (Parties, :12-16). Deliberately distinct from pilot sibling CU-029's
-' SimpleTransferDatumV1: the aiken dialect of this template bakes the
-' receiver as a validator parameter and carries no datum
-' (simple-transfer.ak:5-11).
+' Values are MAP OF Data TO MAP OF Data TO Integer. Their arithmetic is
+' stated per asset (Q reads one policy/name quantity, absent = 0), so
+' "A = B + C" is a check that every entry of A, B and C satisfies it;
+' this is the value algebra of canonical ledger values (sorted, no
+' zero entries).
+CONTRACT FamilySimpleTransferScalus
+TARGET Cardano.PlutusV3
 
-CONTRACT FamilySimpleTransfer
-TARGET PlutusV3
-TYPE Deposit AS CONSTR 0 ()
-TYPE Withdraw AS CONSTR 1 ()
-USES PartiesDatumV1
+TYPE Parties CONSTR 0
+  Owner AS ByteString
+  Recipient AS ByteString
+END TYPE
 
-VALIDATOR SimpleTransfer
-    SPENDING CONTEXT Ctx
-    DIM OwnInputs AS Integer = Ctx.Inputs
-    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
-    ' compile (default and -O1) refuse with [ABAS-E2279] at line 83 above;
-    ' the own-input/output and amount-payload gaps need a source guard per
-    ' the line-1 comment.
-    ' Decode the spent datum once; as written a missing or malformed datum
-    ' ends in REJECT here, as the source's getOrFail("Datum not found") and
-    ' to[Parties] decode failure do (SimpleTransferValidator.scala:48-49).
-    DIM Parties AS PartiesDatum = Ctx.Datum
+CHOICE Action
+  CASE Deposit(Amount AS MAP OF Data TO MAP OF Data TO Integer) CONSTR 0
+  CASE Withdraw(Amount AS MAP OF Data TO MAP OF Data TO Integer) CONSTR 1
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE Deposit
-            ' Deposit requires the owner's signature
-            ' (SimpleTransferValidator.scala:65) plus the positivity,
-            ' own-output-count, output-value and output-datum legs
-            ' (:66, :68-71, :73-76, :77-78), all inexpressible on the (probe ABA-08-ctx-outputs.abas)
-            ' locked surface (ABA-20). Accepting on the signature alone
-            ' would let an owner-signed spend drain the balance, a
-            ' state transition the source never authorizes, so as written
-            ' the arm ends in REJECT (ABA-22 rung b; CU-022 Reveal precedent).
-            REJECT "deposit accounting cannot be verified"
-        CASE Withdraw
-            ' Withdraw must be signed by the recipient AND move a
-            ' positive amount (SimpleTransferValidator.scala:80-81).
-            ' The amount payload is unbindable on this bindless arm,
-            ' so as written the arm ends in REJECT (ABA-22 rung b,
-            ' r4 A1): the signature alone does not entail the transition.
-            REJECT "withdrawal accounting cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
+TYPE Addr CONSTR 0
+  Cred AS Data
+  Stake AS Data
+END TYPE
+
+TYPE ValueOut CONSTR 0
+  Address AS Addr
+  Assets AS MAP OF Data TO MAP OF Data TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE SpentIn CONSTR 0
+  Ref AS Data
+  Output AS ValueOut
+END TYPE
+
+CHOICE FoundIn
+  CASE HaveIn(Item AS SpentIn) CONSTR 0
+  CASE NoIn CONSTR 1
+END CHOICE
+
+CHOICE FoundOut
+  CASE HaveOut(Item AS ValueOut) CONSTR 0
+  CASE NoOut CONSTR 1
+END CHOICE
+
+' Quantity of one asset in a value; 0 when the policy or name is absent.
+FUNCTION Q(V AS MAP OF Data TO MAP OF Data TO Integer, P AS Data, N AS Data) AS Integer
+  DIM R AS Integer = 0
+  SELECT CASE LOOKUP(V, P)
+    CASE Some(Toks)
+      SELECT CASE LOOKUP(Toks, N)
+        CASE Some(Qty)
+          R = Qty
+        CASE None
+          R = 0
+      END SELECT
+    CASE None
+      R = 0
+  END SELECT
+  RETURN R
+END FUNCTION
+
+' Every entry (policy, name) of X satisfies Out = Bal + S * Amt.
+FUNCTION AgreesOn(X AS MAP OF Data TO MAP OF Data TO Integer, Out AS MAP OF Data TO MAP OF Data TO Integer, Bal AS MAP OF Data TO MAP OF Data TO Integer, Amt AS MAP OF Data TO MAP OF Data TO Integer, S AS Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN X
+    DIM PK AS Data = P.Credential
+    SELECT CASE LOOKUP(X, PK)
+      CASE Some(Toks)
+        FOR EACH T IN Toks
+          DIM TN AS Data = T.Credential
+          IF Q(Out, PK, TN) <> Q(Bal, PK, TN) + S * Q(Amt, PK, TN) THEN
+            Ok = FALSE
+          END IF
+        NEXT T
+      CASE None
+        Ok = Ok
     END SELECT
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' Out = Bal + S * Amt over the union of the three values.
+FUNCTION Balanced(Out AS MAP OF Data TO MAP OF Data TO Integer, Bal AS MAP OF Data TO MAP OF Data TO Integer, Amt AS MAP OF Data TO MAP OF Data TO Integer, S AS Integer) AS Boolean
+  RETURN AgreesOn(Out, Out, Bal, Amt, S) AND AgreesOn(Bal, Out, Bal, Amt, S) AND AgreesOn(Amt, Out, Bal, Amt, S)
+END FUNCTION
+
+' A === B for canonical values.
+FUNCTION ValuesEqual(A AS MAP OF Data TO MAP OF Data TO Integer, B AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  RETURN AgreesOn(A, A, B, A, 0) AND AgreesOn(B, A, B, A, 0)
+END FUNCTION
+
+' Value.isPositive: a non-empty map whose every quantity is above zero.
+FUNCTION Positive(V AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  DIM Policies AS Integer = 0
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN V
+    Policies = Policies + 1
+    DIM PK AS Data = P.Credential
+    SELECT CASE LOOKUP(V, PK)
+      CASE Some(Toks)
+        FOR EACH T IN Toks
+          IF T.Amount <= 0 THEN
+            Ok = FALSE
+          END IF
+        NEXT T
+      CASE None
+        Ok = Ok
+    END SELECT
+  NEXT P
+  RETURN (Policies > 0) AND Ok
+END FUNCTION
+
+' (Bal - Amt).isPositive given Bal <> Amt: Bal covers Amt in every asset.
+FUNCTION Covers(Bal AS MAP OF Data TO MAP OF Data TO Integer, Amt AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Amt
+    DIM PK AS Data = P.Credential
+    SELECT CASE LOOKUP(Amt, PK)
+      CASE Some(Toks)
+        FOR EACH T IN Toks
+          DIM TN AS Data = T.Credential
+          IF Q(Bal, PK, TN) < T.Amount THEN
+            Ok = FALSE
+          END IF
+        NEXT T
+      CASE None
+        Ok = Ok
+    END SELECT
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR SimpleTransfer SPENDING CONTEXT Ctx
+  DIM D AS Parties = Ctx.Datum
+  DIM Act AS Action = Ctx.Redeemer
+  DIM Located AS Boolean = FALSE
+  DIM Own AS FoundIn = NoIn
+  FOR EACH I IN Ctx.Inputs
+    DIM E AS SpentIn = I
+    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+      Located = TRUE
+      Own = HaveIn(E)
+    END IF
+  NEXT I
+  SELECT CASE Own
+    CASE NoIn
+      REJECT "Tx input not found"
+    CASE HaveIn(Spent)
+      DIM Cred AS Data = Spent.Output.Address.Cred
+      DIM Bal AS MAP OF Data TO MAP OF Data TO Integer = Spent.Output.Assets
+      DIM Ins AS Integer = 0
+      FOR EACH I2 IN Ctx.Inputs
+        DIM E2 AS SpentIn = I2
+        IF E2.Output.Address.Cred = Cred THEN
+          Ins = Ins + 1
+        END IF
+      NEXT I2
+      REQUIRE Ins = 1
+      DIM Outs AS Integer = 0
+      DIM Cont AS FoundOut = NoOut
+      DIM DatumSame AS Boolean = FALSE
+      FOR EACH O IN Ctx.Outputs
+        DIM X AS ValueOut = O
+        IF X.Address.Cred = Cred THEN
+          Outs = Outs + 1
+          Cont = HaveOut(X)
+          IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+            DIM Got AS Parties = OUTPUT_INLINE_DATUM(O, Parties)
+            DatumSame = (Got = D)
+          ELSE
+            DatumSame = FALSE
+          END IF
+        END IF
+      NEXT O
+      REQUIRE Outs <= 1
+      SELECT CASE Act
+        CASE Deposit(Amt)
+          REQUIRE D.Owner IN Ctx.Signers
+          REQUIRE Positive(Amt)
+          REQUIRE Outs = 1
+          SELECT CASE Cont
+            CASE HaveOut(Upd)
+              REQUIRE Balanced(Upd.Assets, Bal, Amt, 1)
+            CASE NoOut
+              REJECT "Contract should have exactly one own output"
+          END SELECT
+          REQUIRE DatumSame
+          ACCEPT
+        CASE Withdraw(Amt)
+          REQUIRE D.Recipient IN Ctx.Signers
+          REQUIRE Positive(Amt)
+          IF ValuesEqual(Amt, Bal) THEN
+            REQUIRE Outs = 0
+            ACCEPT
+          ELSEIF Covers(Bal, Amt) THEN
+            REQUIRE Outs = 1
+            SELECT CASE Cont
+              CASE HaveOut(Upd)
+                REQUIRE Balanced(Upd.Assets, Bal, Amt, -1)
+              CASE NoOut
+                REJECT "Contract should have exactly one own output"
+            END SELECT
+            REQUIRE DatumSame
+            ACCEPT
+          ELSE
+            REJECT "Withdraw exceeds balance"
+          END IF
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

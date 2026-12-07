@@ -4,19 +4,18 @@
     valueSpent (scriptContextTxInfo ptx) `geq` accountToken account
     (TokenAccount.hs:128-129, accountToken = assetClassValue currency 1,
     :124-125): the value spent by the transaction must hold at least one
-    unit of the account token. The account currency symbol is carried as
-    the typed script parameter it is (PAS-26 `cur: PaymentKeyHash`,
-    valued per instance from the deployment sidecar
-    r32-batteries/CU-152.params.json); the token-name slot takes no
-    script parameter (a Data param refuses [PASC-EP-E008] in that slot),
-    so the instance token name is a quoted hex literal
-    ('6163636f756e74' = "account"). A sum of non-negative input
-    quantities holds >= 1 of one asset exactly when some input holds
-    >= 1, so SpendsAssetAtLeast(ctx.TxInfo, cur, tok, 1) renders the leg
-    exactly. Source datum DatumType TokenAccount (TokenAccount.hs:77-78),
-    strictly decoded; the () redeemer is left unread (disclosed decode
-    difference: the source's typed () redeemer rejects non-unit, this
-    form accepts (battery row DISCLOSED-nonunit-redeemer).
+    unit of the account token. The account asset class, newtype Account
+    (TokenAccount.hs:69), rides as the typed script
+    parameters Cur: PolicyId and Tok: AssetName valued per instance from
+    the deployment sidecar r37-batteries/CU-152.params.json. The value
+    spent is read from the resolved outputs of every transaction input
+    (Tx.Inputs, each element cast as a TxIn record and its Resolved field
+    as a TxOut), summing the account token over them; a sum of
+    non-negative quantities is >= 1 exactly when valueSpent geq holds.
+    Reference inputs are not part of valueSpent and are not read. The
+    datum and the redeemer are the unit type of the source
+    (TokenAccount.hs:77-78), decoded strictly as the zero-field record
+    constr 0.
 
     unit-id: CU-152-plutus-apps-use-case-token-account
     corpus-row: CC-0152
@@ -30,39 +29,39 @@
     date: 2026-09-26
     lane: w4-cu-152-pascard
     reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    to the ep_* locked surface: uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts. Verdict battery
-    pairs-2.json CU-152-plutus-apps-use-case-token-account (pinned pluc,
-    default and -O1).
-    lane l88 r27 (batch E2, RECORDED GAP, superseded r32): the whole
-    policy was claimed inexpressible and the unit refused — honest guard
-    SpendCoversParamAccountToken, located [PASC-EP-E008], no artifact.
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
-    16) — SpendsAssetAtLeast over the PaymentKeyHash currency parameter
-    plus the per-instance token literal renders the gate; the r27
-    "no surface form" premise was false (probe/CU-152, 9 rows OK).
-    Battery r32-batteries/CU-152.json; disclosed: per-instance token
-    literal, () redeemer unread.
+    Wave 3A re-expression (lane w3a, 2026-12-07): the earlier forms used
+    the retired SpendsAssetAtLeast verb (refused with [PASC-EP-E011]); the
+    compositional surface reads the spent values directly. Battery
+    r37-batteries/CU-152.json (pinned pluc, default and -O1).
 *)
 program PlutusAppsUseCaseTokenAccount;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; cur: PaymentKeyHash;
+params Ctx: TScriptContext; Cur: PolicyId; Tok: AssetName;
 
 type
-  UnitDatum = record
+  { () of TokenAccount.hs:77-78 }
+  TUnit = record [constr 0]
+  end;
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
   end;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
-  D: UnitDatum;
+  Spend : TSpendingScript;
+  D     : TUnit;
+  R     : TUnit;
+  In    : Data;
+  Total : Integer;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    SpendScript.Datum as UnitDatum;
-  require(SpendsAssetAtLeast(ctx.TxInfo, cur, '6163636f756e74', 1));
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  D     := Spend.Datum as TUnit;
+  R     := Ctx.Redeemer as TUnit;
+  Total := 0;
+  for In in Ctx.TxInfo.Inputs do
+    Total := Total + AssetOf(((In as TTxIn).Resolved as TTxOut).Value, Cur, Tok);
+  require(Total >= 1);
   accept
 end.

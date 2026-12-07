@@ -26,18 +26,15 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-233, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyJulcVesting | target: PlutusV3 | validators: 1 | validator 1: Vesting (purpose: SPENDING, body items: 3)
+- mechanical state: compiled clean at default and -O1; 23-row wire battery PASS with the approved pluc (11 accept/accept, 12 reject/reject, 0 disclosed)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-233-julc-java-examples/CU-233-julc-java-examples.karda
-- lane 90 r37 (review r36 B4): record corrected — the unit no longer claims identical accept sets. r37 battery carries the ORIGINAL's verdict in `expect`: 12 rows (11 carried + 1 new deadline-list row), 5 original accepts, 7 original rejects, 9 MATCH + 3 disclosed DIFFs (deadline bytes/Constr/List, fail-closed), 0 wrong-accepts at both levels. Claim: PARTIAL.
+- Wave 3a battery: 12-row, 5 original accepts, 7 original rejects, 12 MATCH, default and -O1 agree under the pinned pluc (r36-batteries/CU-233-julc-java-examples.log).
 
 ## cardalog
 

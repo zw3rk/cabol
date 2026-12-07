@@ -6,22 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2218] at line 81 of the .abas. Needs source guard per the in-body RECORDED GAP comment.
-- Diagnostic-vs-capability: the [ABAS-E2218] diagnostic names the missing capability ValidateTreeResult (the Script-tree evaluation result); the gap is the recursive tree evaluation over signatories and validity range per the in-body comment.
-- Entire policy is a build-time Script-tree parameter (simple_script.py:111-112); no USES schema module exists for the six-constructor union (ABA-03), in-file
-TYPEs compile (probe ABA-20-infile-type.abas) but cannot feed the tree walk
-(no recursion/loop), and ABA-24(3) datum relocation plus any CONST alternative are unavailable - the tree is unreadable on this surface.
-- validate_script recursion (:54-108) untranslatable: no general recursion or loop construct on the locked surface (recursive FUNCTIONs refused, probe ABA-20-recursion.abas; general loop bodies refused, probe ABA-13-foreach.abas; named non-recursive FUNCTIONs and bounded scans spell, probes ABA-20-function-ok.abas, ABA-13-foreach-ok.abas).
-- RequireAllOf/RequireAnyOf arms (:62-69) combine conjuncts that read the unreadable tree (AND/OR are attested surface operators, but the operands live in the untranslatable tree walk); RequireMOf (:70-79) needs threshold counting (unavailable).
-- RequireBefore arm (:80-92): the tx-end fence direction compiles (probe ABA-21-validity-end-fence.abas pins `REQUIRE Ctx.ValidityEnd < Deadline`); the arm's bound is a build-time tree parameter, and the tree is unreadable (ABA-20; in-file TYPEs compile per probe ABA-20-infile-type.abas but cannot feed the tree walk), so the arm stays unspellable; its NegInf/PosInf arms (:89-92) are unreachable.
-- RequireAfter arm (:93-105): lower bound readable as Ctx.ValidityStart, but constructor dispatch on the tree is unsanctioned (SELECT CASE only over bare REDEEMER) and the closed (>=) vs open (>) arm split has no single effective-bound spelling (probe ABA-21-validity-end-fence.abas).
-- RequireSignature arm (:60-61): IN Ctx.Signers membership is the locked form (ABA-15), but the required key hash lives inside the unreadable tree, so no signer check is spelled.
-- Recorded gap (ABA-22(b) rung): the REQUIRE/REJECT below the check refusal are unreached (line 76); the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it. The source accepts iff the parameterized tree validates (:113-116).
-- Source malformed-tree failure class ('Invalid simple script passed', :106-107) is broadened: every tree fails here, not only malformed ones.
-- No Ctx.ValidityStart DIM probe: it would add a rejection class (infinite/malformed lower bounds) the source imposes only inside RequireAfter/Before arms while authorizing nothing (CU-086 precedent).
-- Purpose recorded as spending from the OpShin ScriptContext convention; the source file carries no explicit purpose marker (CU-112 sibling precedent).
-
-Lane uncertainties for the reviewer: Source hash verified this ask via shasum -a 256 (exact match to 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c). Parse route NOT run: the ask bars parsers/compilers; controller verifies; artifact uses only fixture/authority forms, expected accepted-pending-route per the style-guide parse-route note. purpose: spending is inferred from the OpShin validator/ScriptContext convention (sibling row CU-112, same repo and commit, records spending); the file has no explicit purpose marker, and --force-three-params (:111) emulates native simple scripts, a spending-time check. Tree placement (baked build-time parameter vs first on-chain argument under --force-three-params) is ambiguous in the source comment; both readings are equally inexpressible here, so the artifact is identical under either. RequireAfter's closed(>=)/open(>) split would need an ABA-21-style helper pin if the surface ever spells tree dispatch; no pin exists and none was chosen. reviewer stays queued; controller fills it at ACCEPT (ABA-24(1)).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-111-opshin-example-simple-script.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-111-opshin-example-simple-script.abas:20:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-ok.abas (ABA-20), ABA-20-infile-type.abas (ABA-20), ABA-20-or-and.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21).
 
 ## cabol
 
@@ -58,32 +45,19 @@ Lane uncertainties for the reviewer: Purpose token: I record 'any' from __main__
 
 ## karda
 
+- Wave 3a (open-world re-expression): `PlutusV3.spending[Script; `data; simple]` with `Script: PlutusV3.variant[`Sig`After ! (...)]` (Sig = Constr 0 [pkh], After = Constr 5 [int]) and `$[d.tag ~ `Sig; (tx.sigs ? d.vkeyhash) < #tx.sigs; tx.valid.from >= d.t]`. The v0.1.0 `PlutusV3.anyValidator` / `on[...]` route no longer exists; this artifact replaces it.
+- Not rendered: AllOf, AnyOf, MOf and Before (Constr 1-4) need a recursive Script traversal; the strict variant decode rejects them, so every source-accepting spend that uses them is a fail-closed DIFF. The source's purpose-agnostic and datum-less behaviours (it never reads either) also differ: the artifact is a spending validator that decodes its datum, so minting-purpose and datum-less rows reject where the source accepts (fail-closed DIFFs).
+- Relocation (disclosed trust-model change): the Script is the spending datum instead of a deployment parameter, so a spender-written datum can accept where the deployed script would reject (wrong-accept DIFFs: accept-relocated-param and the ledger-unreachable open-lower-bound After rows).
+- Net acceptance relation: 21-row original-shaped battery, 14 original accepts, 7 original rejects, 8 MATCH + 13 disclosed DIFFs at default and -O1. Claim: PARTIAL.
 
-- Extra-field probe shapes Constr 0 [bytes, int] and Constr 5 [int, int] reject fail-closed (battery rows reject-extra-field, extra-after-extra-field; the artifact’s strict decode rejects, source accepts).
-## karda
+Off-wire datum shape Constr 0 [B, I] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows reject-extra-field.
 
-- PARTIAL (lane 90 r36): the RequireSignature leaf (simple_script.py:60-61) and the RequireAfter fence
-  (simple_script.py:93-99) on the source's original wire shape, with redeemer-blind datum dispatch (`on[`
-  over the peeled datum; Sig = Constr 0 [bytes], After = Constr 5 [int], keeping the source CONSTR_IDs). The
-  script tree relocates from the build-time parameter to the spending datum (KRD-19(3)): a spend additionally
-  requires that datum on the spent UTxO. Battery
-  r36-batteries/CU-111-opshin-example-simple-script.log proves the rows at default and -O1 (pinned pluc).
-- Net acceptance relation: exact on RequireSignature datums (accept iff vkeyhash is a signatory) and on
-  RequireAfter datums over ledger-reachable lower bounds (`from >= t`: closed finite exact, NegInf both reject);
-  every other datum shape rejects at the dispatch miss (the source's assert False arm), where the source's
-  interpreter may accept.
-- Unrendered, disclosed: RequireAllOf/RequireAnyOf/RequireMOf (recursive interpreter over List[Datum] children;
-  recursion and list-typed datum fields unattested); RequireBefore (no validity upper-bound view); the
-  minting-purpose, datum-absent, and extra-field source-accepts (Spending narrow, required-Just datum, and
-  exact-arity decode); the open-lower-bound After tick (ledger-unreachable one-tick permissiveness).
-- The RELOC divergence (datum Sig(B) + B signs accepted while the build-time-parameter instance rejects) is the
-  disclosed KRD-19(3) relocation, not a defect.
-- vkeyhash: bytes rendered as a ByteString Constr field (the locked datum vocabulary has no plain-bytes field
-  distinction beyond ByteString); the source comment ('either a PubKeyHash or a VerificationKeyHash') needs no
-  length gate on this surface.
-- No module import is needed (inline Constr variants declare the two rendered datum shapes; KRD-14's module
-  requirement governs combinator datum types, and anyValidator declares none).
-- Syntax checked by compiling (this lane ran the locked route; controller re-verifies at the gate).
+Off-wire datum shape Constr 5 [I, I] (tag-5): the source accepts it and the artifact rejects it (fail-closed DIFF); rows extra-after-extra-field.
+
+Off-wire datum shape Constr 121 [B] (tag-121): rejected on both sides (verdicts match); rows reject-unknown-tag-121.
+
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+
 ## pascard
 - Lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): one static tree instance over leaf params (PAS-26 `a/b/c/d: PaymentKeyHash`, `t: Integer`, valued per instance from the deployment sidecar r32-batteries/CU-111.params.json) — the millisecond timestamp rides an Integer parameter (the r27 "unvalued source parameter" premise was false) and the fixed tree compiles to an and/or formula over SignedBy/StartsAtOrAfter. Spending purpose only; the NegInf-lower-bound AnyOf row accepts (lane l88 r33: an absent lower bound is leg-false, composing in `or` — it agrees with the original). Battery r32-batteries/CU-111.json value-probes 8/8 tree rows plus 1 FAIL-CLOSED row at default and -O1 with the pinned pluc.
 - Lane l88 r27 (batch C6, verified centrally):
@@ -136,6 +110,3 @@ Lane uncertainties for the reviewer: No sibling-language artifacts for CU-111 ex
   accepted.
 # lane-90-r36 addendum for CU-111-opshin-example-simple-script
 - PARTIAL (Sig leaf + After fence; other constructors unrendered, 16 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-111-opshin-example-simple-script/verdict.md; the rewritten `## karda` section above supersedes the prior section.
-## karda-r37 battery (CU-111-opshin-example-simple-script)
-- The r37/r38 battery carries the ORIGINAL's verdict in `expect` -- 21 rows, 14 original accepts, 7 original rejects: 8 MATCH (Sig/After exact on spelled tags, plus unknown-tag-121 both-reject) + 13 disclosed DIFFs (10 fail-closed: unrendered AnyOf/AllOf/MOf/Before, minting purpose, datumless, extra-field incl. extra rows; 3 wrong-accepts: relocation accept-relocated-param + 2 ledger-unreachable open-bound After ticks), 0 other wrong-accepts at default and -O1. PARTIAL.
-- Correction (r38, review r37 B2): the r37 note claiming "the source positional cast accepts any datum tag (simple_script.py:35); artifact matches only tag 0 and canonical" was copied from CU-112 and false here — line 35 is blank, and unknown tags hit the source else-arm `assert False` (simple_script.py:106-107), so both sides reject (pinned by row reject-unknown-tag-121, a MATCH, not a DIFF).

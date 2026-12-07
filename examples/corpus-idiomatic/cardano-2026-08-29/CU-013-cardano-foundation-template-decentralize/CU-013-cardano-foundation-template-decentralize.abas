@@ -11,102 +11,151 @@
 ' lane: w3-cu-0013-adabasic
 ' reviewer: queued
 
-' Self-sovereign identity UTxO (Cardano Foundation Aiken template,
-' validator identity/spend). One state-cell UTxO whose inline datum
-' carries the owner's payment key hash and a list of time-bounded
-' delegate key hashes (Delegate/IdentityDatum, identity.ak:20-28);
-' the value never moves. Three owner-only actions (identity.ak:30-34):
-' TransferOwner rotates the owner key, AddDelegate appends a delegate
-' with an expiry, RemoveDelegate drops one entry.
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Self-sovereign identity cell (identity.ak:36-114), SPENDING. The state is
+' IdentityDatum{owner, delegates: List<Delegate{key, expires}>}
+' (identity.ak:20-28), read from the SPENT INPUT's inline datum
+' (identity.ak:54-55; the script-info datum is not read, as in the source).
+' Every action needs exactly one output at the spent address carrying an
+' inline IdentityDatum (identity.ak:57-68) and then checks the transition:
+'   TransferOwner  : owner signs, new owner set, delegates and value kept (:70-82)
+'   AddDelegate    : owner signs, owner kept, delegate new, one longer list,
+'                    delegate <> owner, valid_before(expires), value kept (:84-96)
+'   RemoveDelegate : owner signs, owner kept, delegate gone, one shorter, value kept (:98-107)
+' valid_before(range, point) is read as `upper bound < point`; the fence
+' reads the inclusive-normalised bound, so the artifact fences at
+' `expires - 1` (VALIDITY_ENDS_BEFORE): exact for open upper bounds, strict
+' (fail-closed) for closed ones. Keys are ByteStrings, as in the source.
+CONTRACT FamilyIdentity
+TARGET Cardano.PlutusV3
 
-' Every action requires the owner's signature (key_signed over the
-' extra signatories, identity.ak:70) and is judged against exactly
-' one continuing output at the script's own address (list.filter by
-' address and list.length == 1, identity.ak:57-63) whose inline
-' datum decodes as the new identity state (identity.ak:67-68).
-' TransferOwner owes (identity.ak:75-82): the new state's owner is
-' the redeemer's new_owner, the delegate list carries over
-' unchanged, and the value is preserved. AddDelegate owes
-' (identity.ak:86-97): the owner is unchanged, the delegate is not
-' already present, appears in the new list, the list length grows
-' by exactly one, the delegate is not the owner,
-' valid_before(validity_range, expires) refuses an already-expired
-' delegate, and the value is preserved. RemoveDelegate owes
-' (identity.ak:100-108): the owner is unchanged, the delegate is
-' present in the old list, absent from the new list, the list
-' length shrinks by exactly one, and the value is preserved.
+TYPE Delegate CONSTR 0
+  Key AS ByteString
+  Expires AS Integer
+END TYPE
 
-' The locked surface exposes none of the continuing-output half of
-' this policy: no transaction input/output or output-datum/value
-' inspection (ABA-08: only Ctx.Signers and Ctx.ValidityStart are
-' sanctioned), no iteration or counting (ABA-13), no redeemer field
-' access beyond bare variant selection (ABA-20), no validity upper
-' bound spelling (ABA-20), and no value comparison. Only the
-' owner-signature leg is expressible, so it is spelled; each arm's
-' remainder fails closed (ABA-22): an unverifiable transition would
-' let an unproven new identity state stand. The Delegates datum
-' field is decoded but never read here -- every leg that consumes
-' it is inexpressible. (probe ABA-08-ctx-outputs.abas)
+TYPE IdentityDatum CONSTR 0
+  Owner AS ByteString
+  Delegates AS LIST OF Delegate
+END TYPE
 
-' Schema note: USES IdentityDatumV1 is a campaign datum-module
-' stand-in (fixture VestingDatumV1 pattern; no schema products
-' resolve at this base). Shape mirrors the source datum
-' (identity.ak:20-28): Owner PaymentKeyHash, Delegates list of
-' Delegate (Delegate: Key PaymentKeyHash, Expires Int).
+CHOICE IdentityAction
+  CASE TransferOwner(NewOwner AS ByteString) CONSTR 0
+  CASE AddDelegate(Who AS ByteString, Until AS Integer) CONSTR 1
+  CASE RemoveDelegate(Gone AS ByteString) CONSTR 2
+END CHOICE
 
-' Net acceptance relation: strictly stronger than the source. The
-' artifact accepts nothing; the source accepts owner-signed
-' transitions satisfying the continuing-output constraints above.
-' The typed DIM mirrors the source's own typed input decode
-' (identity.ak:55) and the REQUIRE mirrors identity.ak:70, which
-' every source arm demands, so neither is a tightening. CASE ELSE
-' is unreachable in the source, whose three-variant match is total;
-' kept for explicit totality.
+' OutputDatum: NoOutputDatum | OutputDatumHash | OutputDatum (inline).
+CHOICE DatumSlot
+  CASE NoDatum CONSTR 0
+  CASE HashDatum(Hash AS ByteString) CONSTR 1
+  CASE InlineDatum(Cell AS IdentityDatum) CONSTR 2
+END CHOICE
 
-CONTRACT FamilyIdentityRegistry
-TARGET PlutusV3
-USES IdentityDatumV1
+TYPE CellOut CONSTR 0
+  Address AS Data
+  Value AS Data
+  Datum AS Data
+  RefScript AS Data
+END TYPE
 
-VALIDATOR Identity
-    SPENDING CONTEXT Ctx
-    ' Requiring and decoding the identity datum mirrors the source's
-    ' typed decode (identity.ak:54-55); a missing or malformed datum
-    ' rejects here, in every action.
-    DIM IdentityState AS IdentityDatum = Ctx.Datum
+TYPE CellIn CONSTR 0
+  Ref AS Data
+  Output AS CellOut
+END TYPE
 
-    ' The owner must sign every action (identity.ak:70, owner_signed);
-    ' the datum's owner is a key hash, so typed membership in
-    ' Ctx.Signers carries the source's key_signed leg directly.
-    REQUIRE IdentityState.Owner IN Ctx.Signers
+FUNCTION HasDelegate(Roster AS LIST OF Delegate, Who AS ByteString) AS Boolean
+  DIM Found AS Boolean = FALSE
+  FOR EACH D IN Roster
+    IF D.Key = Who THEN
+      Found = TRUE
+    END IF
+  NEXT D
+  RETURN Found
+END FUNCTION
 
-    SELECT CASE REDEEMER
-        CASE TransferOwner
-            ' The remaining legs -- the new owner taken from the
-            ' redeemer, the delegate list carried over, and value
-            ' preservation, all judged on the single continuing
-            ' output's datum and value -- are inexpressible on this (probe ABA-08-ctx-outputs.abas)
-            ' surface; fail closed rather than authorize an
-            ' unverified ownership rotation.
-            REJECT "transfer ownership cannot be verified"
-        CASE AddDelegate
-            ' The remaining legs -- delegate novelty and presence on
-            ' the old/new lists, the length+1 delta, delegate != owner,
-            ' valid_before(validity_range, expires) against the
-            ' validity upper bound, and value preservation -- are
-' inexpressible here as a full leg (output-datum/value legs need ABA-08-ctx-outputs.abas; the ValidityEnd fence direction alone spells per ABA-21-validity-end-fence.abas); fail closed rather than
-            ' anchor an unverifiable delegate.
-            REJECT "add delegate cannot be verified"
-        CASE RemoveDelegate
-            ' The remaining legs -- delegate presence/absence on the
-            ' old/new lists, the length-1 delta, and value
-' preservation -- are inexpressible here as a full leg (output-datum/value legs need ABA-08-ctx-outputs.abas); fail
-            ' closed rather than authorize an unverified strip of
-            ' delegates.
-            REJECT "remove delegate cannot be verified"
+FUNCTION CountRoster(Roster AS LIST OF Delegate) AS Integer
+  DIM N AS Integer = 0
+  FOR EACH D IN Roster
+    N = N + 1
+  NEXT D
+  RETURN N
+END FUNCTION
+
+' The transition rules of identity.ak:70-107 for one continuing output.
+FUNCTION ApplyTransition(Old AS IdentityDatum, Fresh AS IdentityDatum, OldValue AS Data, _
+                    NewValue AS Data, Act AS IdentityAction, Sigs AS SignerList, _
+                    FenceOk AS Boolean) AS Boolean
+  DIM Signed AS Boolean = Old.Owner IN Sigs
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE Act
+    CASE TransferOwner(NewOwner)
+      Ok = Signed AND (Fresh.Owner = NewOwner) AND (Fresh.Delegates = Old.Delegates) _
+           AND (OldValue = NewValue)
+    CASE AddDelegate(Who, Until)
+      Ok = Signed AND (Fresh.Owner = Old.Owner) AND (NOT HasDelegate(Old.Delegates, Who)) _
+           AND HasDelegate(Fresh.Delegates, Who) _
+           AND (CountRoster(Fresh.Delegates) = CountRoster(Old.Delegates) + 1) _
+           AND (Who <> Old.Owner) AND FenceOk AND (OldValue = NewValue)
+    CASE RemoveDelegate(Gone)
+      Ok = Signed AND (Fresh.Owner = Old.Owner) AND HasDelegate(Old.Delegates, Gone) _
+           AND (NOT HasDelegate(Fresh.Delegates, Gone)) _
+           AND (CountRoster(Fresh.Delegates) + 1 = CountRoster(Old.Delegates)) _
+           AND (OldValue = NewValue)
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' Exactly one output at the spent address (identity.ak:57-62) whose inline
+' datum is the next IdentityDatum (identity.ak:64-68).
+FUNCTION Decide(Old AS IdentityDatum, OwnAddr AS Data, OwnValue AS Data, _
+                Act AS IdentityAction, Outs AS TxOutList, Sigs AS SignerList, _
+                FenceOk AS Boolean) AS Boolean
+  DIM Count AS Integer = 0
+  DIM Verdict AS Boolean = FALSE
+  FOR EACH O IN Outs
+    DIM X AS CellOut = O
+    IF X.Address = OwnAddr THEN
+      Count = Count + 1
+      DIM Slot AS DatumSlot = X.Datum
+      SELECT CASE Slot
+        CASE InlineDatum(Fresh)
+          Verdict = ApplyTransition(Old, Fresh, OwnValue, X.Value, Act, Sigs, FenceOk)
         CASE ELSE
-            ' Unreachable in the source (its three-variant match is
-            ' total); kept for explicit totality.
-            REJECT "unsupported redeemer"
-    END SELECT
+          Verdict = FALSE
+      END SELECT
+    END IF
+  NEXT O
+  RETURN (Count = 1) AND Verdict
+END FUNCTION
+
+VALIDATOR Identity SPENDING CONTEXT Ctx
+  DIM Action AS IdentityAction = Ctx.Redeemer
+  DIM FenceOk AS Boolean = TRUE
+  SELECT CASE Action
+    CASE AddDelegate(Who, Until)
+      FenceOk = VALIDITY_ENDS_BEFORE(Ctx.Validity, Until - 1)
+    CASE ELSE
+      FenceOk = TRUE
+  END SELECT
+
+  DIM Located AS Boolean = FALSE
+  DIM Verdict AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    DIM E AS CellIn = I
+    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+      Located = TRUE
+      DIM Slot AS DatumSlot = E.Output.Datum
+      SELECT CASE Slot
+        CASE InlineDatum(Old)
+          Verdict = Decide(Old, E.Output.Address, E.Output.Value, Action, Ctx.Outputs, _
+                           Ctx.Signers, FenceOk)
+        CASE ELSE
+          Verdict = FALSE
+      END SELECT
+    END IF
+  NEXT I
+  REQUIRE Located AND Verdict
+  ACCEPT
 END VALIDATOR
 END CONTRACT

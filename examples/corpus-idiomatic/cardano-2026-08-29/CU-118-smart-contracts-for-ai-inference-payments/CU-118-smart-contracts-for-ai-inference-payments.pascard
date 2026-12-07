@@ -6,7 +6,7 @@
     hashes, two FinitePOSIXTime Constr-1 times, interval, amount, Token
     Constr-0 pair, Bool, pause-start time). The six unread fields carry
     scalar placeholder types and are never decoded (fields the body never
-    reads are never decoded, USAGE.md:506-519), so the source 8-field datum
+    reads are never decoded, USAGE.md:695-699), so the source 8-field datum
     binds exactly. UnlockPayment (contract.py:75-116) and
     PauseResumeSubscription (contract.py:118-175) are dropped fail-closed
     (no case branch): their indexed own-input/own-output lookups,

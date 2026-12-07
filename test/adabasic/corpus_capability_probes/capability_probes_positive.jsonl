@@ -1,0 +1,26 @@
+{"tag": "ABA-20", "probe": "ABA-20-keyhash-eq.abas", "detail": "PaymentKeyHash CONST declarations and the scalar = over key hashes compile."}
+{"tag": "ABA-16", "probe": "ABA-16-const-bytes.abas", "detail": "ByteString CONST literals (empty and non-empty) and the scalar = compile."}
+{"tag": "ABA-20", "probe": "ABA-20-let-arith.abas", "detail": "DIM and LET named intermediates with Integer arithmetic inside a SELECT CASE arm compile."}
+{"tag": "ABA-13", "probe": "ABA-13-foreach-ok.abas", "detail": "PARAMETER plus a bounded FOR EACH over Ctx.Outputs with OUTPUT_PAYS_PKH and a Lovelace sum compile."}
+{"tag": "ABA-20", "probe": "ABA-20-or-and.abas", "detail": "Boolean OR and AND over signer, datum and validity legs compile."}
+{"tag": "ABA-21", "probe": "ABA-21-validity-end-fence.abas", "detail": "VALIDITY_ENDS_BEFORE and VALIDITY_ENDS_AT_OR_BEFORE fences over a datum deadline compile."}
+{"tag": "ABA-20", "probe": "ABA-20-value-predicate.abas", "detail": "OUTPUT_ASSET value predicates folded over Ctx.Outputs compile."}
+{"tag": "ABA-20", "probe": "ABA-20-sha2-ok.abas", "detail": "SHA2_256 over a redeemer preimage compared with a datum digest compiles; SHA3_256 and BLAKE2B_256 compile too."}
+{"tag": "ABA-20", "probe": "ABA-20-function-ok.abas", "detail": "A named non-recursive FUNCTION and its call compile."}
+{"tag": "ABA-20", "probe": "ABA-20-function-ctx.abas", "detail": "A FUNCTION taking the Ctx.Signers view as a SignerList parameter compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-function-helper.abas", "detail": "A helper FUNCTION over Ctx.Outputs that folds with FOR EACH and returns a Lovelace total compiles."}
+{"tag": "ABA-03", "probe": "ABA-03-zero-field-datum.abas", "detail": "A zero-field CHOICE arm decodes through DIM x AS T = Ctx.Datum and SELECT CASE."}
+{"tag": "ABA-20", "probe": "ABA-20-minting-own.abas", "detail": "A MINTING validator folding Ctx.Mint with FOR EACH over MintEntry fields compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-spend-mint-watch.abas", "detail": "A SPENDING validator folding Ctx.Mint against datum operands compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-infile-type.abas", "detail": "In-file TYPE, CHOICE, ENUM and LIST OF declarations compile and feed Ctx.Datum."}
+{"tag": "ABA-20", "probe": "ABA-20-int-mod.abas", "detail": "The Integer MOD operator compiles."}
+{"tag": "ABA-08", "probe": "ABA-08-redeemer-key-view.abas", "detail": "A scalar PaymentKeyHash redeemer is read with Ctx.Redeemer and tested with IN Ctx.Signers."}
+{"tag": "ABA-20", "probe": "ABA-20-rewarding.abas", "detail": "A REWARDING validator reads Ctx.Redeemer as a key hash and tests IN Ctx.Signers."}
+{"tag": "ABA-16", "probe": "ABA-16-empty-sentinel.abas", "detail": "A datum ByteString field compared with an empty ByteString CONST in a REQUIRE compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-certifying.abas", "detail": "A CERTIFYING validator with a CONST owner signer leg compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-voting.abas", "detail": "A VOTING validator with a CONST owner signer leg compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-proposing.abas", "detail": "A PROPOSING validator with a CONST owner signer leg compiles."}
+{"tag": "ABA-16", "probe": "ABA-16-const-int.abas", "detail": "A CONST Integer in a REQUIRE arithmetic leg over a datum Integer field compiles."}
+{"tag": "ABA-20", "probe": "ABA-20-arith-mul.abas", "detail": "REQUIRE with Integer multiplication and equality over a datum Integer field compiles."}
+{"tag": "ABA-08", "probe": "ABA-08-redeemer-field.abas", "detail": "A CHOICE redeemer arm field is bound in SELECT CASE and signs through IN Ctx.Signers."}
+{"tag": "ABA-21", "probe": "ABA-21-validity-start-fence.abas", "detail": "VALIDITY_STARTS_AT_OR_AFTER and VALIDITY_STARTS_AFTER lower-bound fences over a datum deadline compile."}

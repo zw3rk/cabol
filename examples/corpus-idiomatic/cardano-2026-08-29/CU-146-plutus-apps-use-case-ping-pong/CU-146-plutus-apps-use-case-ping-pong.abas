@@ -1,4 +1,3 @@
-' PARTIAL (lane 99 r34 B2, Pinged-slice rewrite): the source is a two-role state machine over Pinged/Ponged/Stopped with Stop/Ping/Pong inputs; this file renders the Pinged-datum slice (tag-0 nullary DIM through the mined USES module PingPongStateV1), dispatches the three input tags, accepts Stop (the runner's S3/S4 checks are vacuous for the emptied final state), and rejects everything else.
 ' unit-id: CU-146-plutus-apps-use-case-ping-pong
 ' corpus-row: CC-0146
 ' source-repo: IntersectMBO/plutus-apps
@@ -11,71 +10,127 @@
 ' date: 2026-09-28
 ' lane: w4-cu-0146-adabasic
 ' reviewer: queued
-' Ping-pong state machine (plutus-apps use case; module doc
-' PingPong.hs:17: a state machine with two roles that take turns).
-' The transition table (PingPong.hs:89-94): (_, Stop) closes the
-' machine to Stopped with an emptied value; (Pinged, Pong) keeps the
-' value and moves to Ponged; (Ponged, Ping) keeps it and moves back
-' to Pinged; every other pair is Nothing (:94). The runner
-' (plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs,
-' mkValidator :114-141): a Nothing step rejects (S6, :140); a final
-' step checks only that the new value is zero (S3, :130) and that
-' the (here empty) extra constraints hold (S4, :131); a non-final
-' step needs a continuing script output carrying inline datum
-' newData with the preserved value (S5, :132-139) -- inexpressible (probe ABA-08-ctx-outputs.abas)
-' on the locked surface (no output projection, ABA-08), so turns
-' reject here even where the source accepts (stricter, disclosed).
-' The final step's checks are vacuous for this machine (newValue is
-' mempty, no extra constraints), so Stop from a decoded datum
-' is accepted, matching the source (the final step is unconditional in the source too).
-'
-' Only the nullary tag-0 datum (Pinged) decodes through the mined
-' USES module; Ponged/Stopped datums fail the DIM although the source
-' accepts Stop from any state (PingPong.hs:89-94), and a tag-0 datum
-' carrying fields fails the DIM although the source's index-only
-' nullary decode (mkUntypedValidator, PingPong.hs:111; the TH
-' unsafeReconstructCase tests the constructor index only) still
-' decodes it to Pinged: three stricter-datum rows (disclosed). The
-' redeemer dispatches on constructor tag (lane 99 r27 B3); tag-only
-' matching accepts an arity-1 Stop redeemer, which the source's
-' index-only decode accepts too (no difference). Turns reject: the S5
-' continuing-output check (OnChain.hs:132-139) is inexpressible here,
-' so the two continuing-output turn rows the source accepts are
-' disclosed differences.
-'
-' Battery: test/adabasic/corpus_batteries/CU-146-plutus-apps-use-case-ping-pong_battery.py
-' (20 original-shaped rows; 15 agree, 5 disclosed differences: 3
-' stricter-datum Stop rows (Ponged/Stopped datums + field-carrying
-' Pinged datum) + 2 continuing-output turn rows).
-CONTRACT PingPongSlice
-TARGET PlutusV3
-USES PingPongStateV1
 
-' Unit inputs (the source's Input redeemer, PingPong.hs:62).
-TYPE PingR AS CONSTR 0 ()
-TYPE PongR AS CONSTR 1 ()
-TYPE StopR AS CONSTR 2 ()
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' The source is a two-role state machine (PingPong.hs:17): states
+' Pinged | Ponged | Stopped (PingPong.hs:53), inputs Ping | Pong | Stop
+' (PingPong.hs:62), run by the library validator SM.mkValidator
+' (plutus-contract StateMachine/OnChain.hs:114-141). The transition
+' table (PingPong.hs:89-94): (_, Stop) closes to Stopped with an empty
+' value; (Pinged, Pong) -> Ponged and (Ponged, Ping) -> Pinged keep the
+' value; every other pair is Nothing and rejects (OnChain.hs:140).
+'
+' A final step checks only that the new value is zero and that the (empty)
+' extra constraints hold (OnChain.hs:130-131), so Stop is accepted from
+' any decoded state. A non-final step must satisfy mustPayToTheScript-
+' WithInlineDatum newData value (OnChain.hs:132-139): the outputs at the
+' own input's address carry at least the own input's value, and some
+' output (any address) carries the new state as inline datum.
+'
+' The artifact states each leg directly. Continues() finds the own input
+' (its TxOutRef equals Ctx.OwnRef), sums the lovelace of the outputs at
+' the own input's address, and looks for an output whose inline datum is
+' the next state. A token-bearing own input (more than one value entry)
+' is rejected: native-asset preservation is not stated (disclosed).
+CONTRACT PingPong
+TARGET Cardano.PlutusV3
 
-VALIDATOR PingPong
-    SPENDING CONTEXT Ctx
-    DIM StateDatum AS pinged = Ctx.Datum
-    SELECT CASE REDEEMER
-        CASE StopR
-            ' Source: (_, Stop) closes to Stopped with emptied value
-            ' (PingPong.hs:91); S3/S4 vacuous (OnChain.hs:130-131).
-            ACCEPT
-        CASE PongR
-            ' Source turn (Pinged, Pong) needs the S5 continuing
-            ' output (OnChain.hs:132-139), inexpressible here (probe ABA-08-ctx-outputs.abas):
-            ' fail closed (disclosed stricter row).
-            REJECT "pong turn needs S5 output"
-        CASE PingR
-            ' No (Pinged, Ping) transition (PingPong.hs:94 S6).
-            REJECT "no such transition"
+' PingPongState (PingPong.hs:53): three nullary constructors, tags 0..2.
+CHOICE PingPongState
+  CASE Pinged CONSTR 0
+  CASE Ponged CONSTR 1
+  CASE Stopped CONSTR 2
+END CHOICE
+
+' Input (PingPong.hs:62): the redeemer, tags 0..2.
+CHOICE Input
+  CASE Ping CONSTR 0
+  CASE Pong CONSTR 1
+  CASE Stop CONSTR 2
+END CHOICE
+
+' Ledger TxOut and TxInInfo, read for the own input only.
+TYPE ResolvedOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE InputInfo CONSTR 0
+  Ref AS Data
+  Out AS ResolvedOut
+END TYPE
+
+' Lovelace entry of a Value (empty policy, empty token name); 0 if absent.
+FUNCTION AdaOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Integer
+  DIM Q AS Integer = 0
+  SELECT CASE LOOKUP(V, ByteString(""))
+    CASE Some(Inner)
+      SELECT CASE LOOKUP(Inner, ByteString(""))
+        CASE Some(N)
+          Q = N
         CASE ELSE
-            ' Not a unit input: the source fails its strict ()
-            ' decode, so this arm rejects.
-            REJECT "non-unit redeemer"
-    END SELECT
+          Q = 0
+      END SELECT
+    CASE ELSE
+      Q = 0
+  END SELECT
+  RETURN Q
+END FUNCTION
+
+' Non-final step (OnChain.hs:132-139): the outputs at the own address hold
+' at least the own input's lovelace and an output carries Want inline.
+FUNCTION Continues(Ins AS TxInList, Outs AS TxOutList, Own AS Data, Want AS PingPongState) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  FOR EACH I IN Ins
+    DIM A AS InputInfo = I
+    IF A.Ref = Own THEN
+      DIM Kinds AS Integer = 0
+      FOR EACH E AT N IN A.Out.Value
+        Kinds = Kinds + 1
+      NEXT E
+      DIM Paid AS Lovelace = 0
+      DIM Tagged AS Boolean = FALSE
+      FOR EACH Out IN Outs
+        IF Out.Address = A.Out.Address THEN
+          Paid = Paid + Out.Lovelace
+        END IF
+        IF OUTPUT_HAS_INLINE_DATUM(Out) THEN
+          IF OUTPUT_INLINE_DATUM(Out, PingPongState) = Want THEN
+            Tagged = TRUE
+          END IF
+        END IF
+      NEXT Out
+      Ok = Kinds <= 1 AND Paid >= AdaOf(A.Out.Value) AND Tagged
+    END IF
+  NEXT I
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Machine SPENDING CONTEXT Ctx
+  DIM State AS PingPongState = Ctx.Datum
+  DIM Act AS Input = Ctx.Redeemer
+  SELECT CASE Act
+    CASE Stop
+      ' (_, Stop) -> Stopped with an empty value (PingPong.hs:91).
+      ACCEPT
+    CASE Pong
+      SELECT CASE State
+        CASE Pinged
+          REQUIRE Continues(Ctx.Inputs, Ctx.Outputs, Ctx.OwnRef, Ponged)
+          ACCEPT
+        CASE ELSE
+          REJECT "no such transition"
+      END SELECT
+    CASE Ping
+      SELECT CASE State
+        CASE Ponged
+          REQUIRE Continues(Ctx.Inputs, Ctx.Outputs, Ctx.OwnRef, Pinged)
+          ACCEPT
+        CASE ELSE
+          REJECT "no such transition"
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

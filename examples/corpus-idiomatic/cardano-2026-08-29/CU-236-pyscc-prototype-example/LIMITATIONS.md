@@ -30,26 +30,20 @@ Lane uncertainties for the reviewer: License recorded `unknown` exactly as the w
 
 ## adabasic
 
-- No in-file datum declaration: in-file datum declarations cannot feed a DIM (probe ABA-03-constr-tag.abas → [ABAS-E2279]); CancelDatum's record and its CONSTR_ID-0 tag are carried by the stand-in schema module CancelDatumV1, not spelled in the artifact.
-- Redeemer tag fidelity not a gap: the artifact constrains no redeemer shape, matching the source — the policy never inspects the redeemer (real_sc.py:13-14 checks only the signer), so the source accepts any redeemer shape (battery rows 4-5 annotate source-ACCEPT: `I 0` annotation-only, `Constr 1` intent with no dynamic check); the decided unread-data allowance is disclosed here — on redeemer shape the two sides agree (both accept any shape).
-- Datum tag/arity fidelity not spellable (DECIDED ADDENDUM 2): a Constr-1 datum or a two-field Constr-0 datum the source intent accepts rejects at the DIM here -- the two disclosed shape rows.
-- Non-spend (minting) purpose: the source's datum-bearing signature is the spending-validator shape; minting-purpose inputs reject at the SPENDING CONTEXT boundary (LD-A3).
-- Type fidelity: the source compares raw bytes (pubkeyhash == s.value); the artifact uses typed membership of a key hash in Ctx.Signers (LIST OF PaymentKeyHash) — same acceptance condition under the stand-in module's typing.
-- Net acceptance relation: neither weaker nor stronger — both accept a spend exactly when the datum's pubkey hash is among the transaction signatories, except for the datum-tag/arity class (decided ADDENDUM 2 strictness, battery rows 9-10: artifact rejects what the source intends to accept).
-- PySCC's host language (python-to-UPLC PoC compiler, README.md:1-9) lies outside this surface; only the on-chain policy is rendered, and the source contains no deadlines, amounts, or mints to preserve.
-
-Lane uncertainties for the reviewer: License: the corpus record for this W7 row is empty, so 'license: unknown' is recorded verbatim per the ask's caveat — CU-236 is a user-ruling W7 makeup promotion (post-acceptance follow-up, user license rulings 2026-09-30), not a license-cleared row. Purpose: the source never names a purpose; spending is inferred from the datum-bearing signature (pyscc compiles whole modules to UPLC; its prelude ScriptContext carries a purpose field) — the reading follows the CU-148 precedent. Parse route NOT run: the ask forbids running parsers/compilers; the controller owns route verification, so the artifact is accepted-pending-route like the locked fixture itself, whose rejection at campaign base 2c2700dcc is expected per the style guide. Reviewer is queued; no self-acceptance.
+- Wave 3a re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Cancel SPENDING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering. The v0.1.0 stand-in schema (`USES CancelDatumV1`) is retired: the datum record is declared in the file as `TYPE CancelDatum CONSTR 0` with `PubKeyHash AS ByteString` (real_sc.py:4-6).
+- The whole policy is `REQUIRE SpendDatum.PubKeyHash IN Ctx.Signers` then `ACCEPT` (real_sc.py:14). The key is a ByteString, as the source types it as bytes, so a key of any width compares as raw bytes (battery row: a 32-byte key signed by the same 32 bytes accepts). The redeemer is never read (real_sc.py:13-14), so every redeemer shape (unit, `Constr 1`, integer) keeps the source's accept.
+- Source oracle: the pinned pyscc toolchain does not compile real_sc.py, so no original verdict is an executed one; each original verdict in the battery is read from the source annotations at real_sc.py:4-14.
+- Two disclosed rows (2 of 16): a datum with Constr tag 1, and a datum with a second field. The source reads field 0 of its datum by position and the annotation names only the class (real_sc.py:4-6,13), so the source intent accepts both; the artifact decodes the exact `Constr` tag 0 with one field and rejects them.
+- A bare-bytes datum, a missing datum, a datum whose key is an integer, and minting or rewarding purposes reject, as the source's field read over a missing or mistyped datum does (real_sc.py:13-14).
+- Net acceptance relation: both accept a spend exactly when the datum's key is among the signers, except for the two datum tag/arity probes above.
 
 ## karda
 
-- Redeemer-blind artifact: locked policy shape [tx;datum] receives no redeemer (combinator fixes ABI; KRD-15(4)), so the source's empty-constr-0 CancelRedeemer shape check stays at the boundary — a spend presenting a redeemer the source decode rejects can pass here; net acceptance relation is weaker by exactly this dimension (stated in artifact header per KRD-17), identical on admissible redeemer data.
-- Datum field pubkeyhash retyped raw bytes -> PlutusV3.PubKeyHash (module-record key-hash nominal typing, the CU-236 pascard sibling's move); acceptance unchanged since the source check passes only when the bytes equal a real signatory key hash.
-- require message "unauthorized" added: the source rejection is a bare False return with no diagnostic and require mandates one; fixture/CU-148 signature-gate message, no acceptance effect.
-- Python any() short-circuits on first match while karda membership traverses the full signatory list (authority lines 969-971): result-equivalent on the source's typed list; karda is stricter only for malformed list elements the typed source cannot produce.
-- CancelDatumV1 datum module is a stand-in resolved from the installed module set (locked-fixture convention); the artifact references but does not ship the module.
-- No parameter relocation and no identity literal: the source has no validator parameter (key hash arrives in the datum), so no KRD-19(3) or KRD-12 gap arises; source has no validity/value/mint/output constraints and none were added.
-
-Lane uncertainties for the reviewer: License recorded exactly as dictated (`unknown`); the local pyscc tree has no LICENSE/COPYING (checked 2026-10-02, ls | grep -i license/copying: no match), consistent with the empty corpus record; W7 makeup promotion by user ruling 2026-09-30 disclosed here. Reviewer stays `queued` — senior review pending, never self-accepted. Syntax route NOT run: the ask forbids running parsers/compilers (controller verifies), and per the style guide's verification note (2026-09-22 evidence) the base-commit route rejects the locked surface anyway, so this locked-form artifact is accepted-pending-route per checklist A6. Purpose `spending` grounded in the datum/redeemer/context ABI plus compiler.py:613-636 (visit_Module applies the module's `validator` as the script entry; verified by sed this session), matching the CU-236 pascard sibling. sha256 verified this session: shasum -a 256 on the local real_sc.py printed exactly 117a7bbd…686b2.
+- Wave 3a (open-world re-expression): `PlutusV3.spending[Cancel; `data; cancel]` with `Cancel: PlutusV3.constr[0; `pubkeyhash ! ,`pkh]` and the signer-membership fold `(tx.sigs ? d.pubkeyhash) < #tx.sigs`. The v0.1.0 `PlutusV3.spendingValidator` route no longer exists; this artifact replaces it.
+- Redeemer leg: pyscc never decodes the validator arguments (real_sc.py reads no redeemer), so the `data codec admits any redeemer shape; if pyscc were to enforce the annotated CancelRedeemer (Constr 0, no fields) the artifact would be weaker exactly on malformed-redeemer inputs. No battery row probes this.
+- Net acceptance relation: the signer policy of real_sc.py:13-14. 6-row original-shaped battery, 2 original accepts, 4 original rejects, 6 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1. The original is a Python reading with no executed on-chain oracle. Claim: PARTIAL.
+- The datum pkh field decodes strictly as a 28-byte hash (FAM-2); a short-bytes datum is rejected, as the source rejects it (no 27-byte signatory can equal it). Datum shape Constr 0 [I] (field-kind) rejects on both sides (verdicts match).
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## cardalog
 
@@ -69,19 +63,3 @@ Lane uncertainties for the reviewer: License recorded exactly as given — unkno
 - Battery: test/cardalog/corpus_batteries/CU-236-pyscc-prototype-example_battery.py (6 rows read directly off real_sc.py).
 - Change: sibling cancel_datum_v1 installed next to the unit (E3102 retired); the pre-existing complete clause compiles unchanged (check rc=0, dflt/-O1).
 - Disclosure: non-28-byte datum key tightens (row 5 disclosed fail-closed; unreachable on chain — signatories are 28-byte key hashes). CAP-DATUM-PKH-BIND retired.
-## karda r34 battery (CU-236)
-
-- PARTIAL (lane 90 r31): signatory membership exact on well-formed
-  empty-CancelRedeemer contexts (r34-batteries/CU-236-pyscc-prototype-example.log, CLAIM-VERIFIED
-  default/-O1, 3 rows: 1 accept + 2 rejects). Unmodeled: the redeemer-shape
-  dimension (a source-decode-rejected redeemer can pass here); every
-  source-reject on the stated subset is rejected, never accepted.
-
-## karda-r36 battery (CU-236-pyscc-prototype-example)
-
-- Lane 90 r36 keeps PARTIAL on six well-formed rows (spec.json: two source-accept signer rows, two source-reject non-signer rows, datum-int-field and datum-short-bytes-not-signer rejects): all six match at default and -O1, verified this session with the pinned karda exe and pluc.
-- Caveat (disclosed): pyscc at the pinned commit cannot compile real_sc.py (rewrite_dataclass.py:14-16 ImportFrom restriction; classes lack @dataclass(frozen=True); no GeneratorExp / `any` support; visit_Module never passes datum/redeemer/ctx, compiler.py:615-617,641), so no on-chain original exists and orig verdicts are the Python reading of real_sc.py:13-14. The redeemer-shape dimension stays unmodeled (disclosed in the header); the datum tag/extra-field dimensions are fail-closed here.
-
-## karda-r37 battery (CU-236-pyscc-prototype-example)
-
-- Schema migration only (no verdict change): the r37 battery carries the ORIGINAL's verdict in `expect` (identical here — every row MATCHes), purpose, source_lines, encoder def: quotes, and datum_shape per the r37 format. 6 rows, 2 original accepts, 4 original rejects, 0 DIFFs, 0 wrong-accepts at default and -O1. exact on admissible inputs under the Python reading; no on-chain original (pyscc cannot compile it).

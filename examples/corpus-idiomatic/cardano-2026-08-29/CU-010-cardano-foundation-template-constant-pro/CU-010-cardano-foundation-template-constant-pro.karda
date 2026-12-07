@@ -7,140 +7,91 @@
 / license: MIT
 / purpose: spending/minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-28
-/ lane: w4-cu-0010-karda
+/ lane: w3a
 / reviewer: queued (a senior review is pending; you never self-accept)
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): redeemer, output and value legs are inexpressible on the locked surface, so the pre-gap form rejected every source-shaped input including the ratio-holding Deposit the source accepts (value-proven: r34 battery CU-010-cardano-foundation-template-constant-pro.prefail, CLAIM-NOT-VERIFIED, default and -O1). The legs cannot be restored on the locked surface (no redeemer, output-datum or value views), so the unit
-/ refuses instead of shipping: the honest guard below spells the
-/ source check, but
-/ the operand is inexpressible, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located
-/ KARD-E2905 unknown-function diagnostic and no artifact is
-/ written. Battery refs: r34 battery CU-010-cardano-foundation-template-constant-pro.prefail (gap proof vs
-/ the pre-gap form) and CU-010-cardano-foundation-template-constant-pro.json (refusal, CLAIM-VERIFIED).
-
-/ Constant-product AMM pool (Cardano Foundation Scalus template,
-/ AmmValidator), translated onto the locked Karda surface. One script
-/ hash serves two purposes (the source's own class doc, lines 41-46):
-/ the spending endpoint validates the pool's Deposit, Redeem, and
-/ Swap state transitions, and the same scriptHash is the LP token's
-/ policyId, its minting endpoint checking only that the minted or
-/ burned LP delta matches the lpSupply transition between the pool
-/ input's datum and the continuation output's datum; all invariant
-/ checks are delegated to the spending endpoint. This artifact states
-/ the spending half; the minting half has no locked statement
-/ (below). The spending datum (the source's AmmDatum) carries the
-/ two reserves r0 and r1 and the LP supply lpSupply, all
-/ arbitrary-precision integers (the source's BigInt).
-
-/ Mapping: the spendingValidator combinator owns the spent-input
-/ identification (the source's findOwnInputOrFail, line 97) and the
-/ required-Just datum decode (the source's d.getOrFail("Pool datum
-/ missing"), line 100), and it passes no redeemer, so the
-/ AmmRedeemer dispatch over Deposit, Redeem, and Swap (lines 36-39
-/ and 104-111) is inexpressible on this surface (KRD-15-class gap).
-/ A redeemer-blind policy is sound here only if it admits nothing:
-/ every path's checks need unsanctioned views. Deposit (lines
-/ 126-152) and Redeem (lines 154-176) consume redeemer-carried
-/ amounts and compare the continuation pool output's datum against
-/ an expected record built from the transition arithmetic; Swap
-/ (lines 178-208) applies the parameter fee fraction to the
-/ redeemer-carried amountIn, checks slippage and the k-invariant,
-/ and reflects the result in the datum; and the closing reserve
-/ binding (lines 116-123) requires the continuation output's value
-/ to hold exactly newDatum.r0 of token0 and newDatum.r1 of token1,
-/ the check the source itself names the protection against writing
-/ a valid-looking datum while draining the real reserves (lines
-/ 113-115). All of these read the redeemer, the transaction
-/ outputs, or an output's value and datum; the locked surface
-/ exposes none of them (KRD-15(4),(5),(6)), so no leg of any path
-/ is expressible without admitting source-rejected spends. The
-/ policy fails closed and never admits (KRD-17(b); the
-/ CU-017/CU-040/CU-042/CU-006 karda posture).
-
-/ Net acceptance relation against the source: strictly stronger -
-/ the artifact rejects every transaction; it accepts nothing the
-/ source accepts and nothing it rejects on the spending endpoint,
-/ and no entry exists for the minting endpoint, so nothing is
-/ deployed or accepted there either.
-
-/ The source's minting endpoint has no locked statement: the frozen
-/ extension list is exactly module, imports:, constrType, cast,
-/ spendingValidator, exportValidator (KRD-15(2)), and registering a
-/ spendingValidator would swap the purpose the source declares, so
-/ no minting entry is stated or exported (the recorded
-/ CU-084/CU-201/CU-104 disposition). Its obligations are kept as
-/ contract, not code: the LP policyId is this validator's own
-/ scriptHash; the endpoint (lines 66-86) locates the one pool input
-/ by its script credential equal to the policyId, reads its inline
-/ AmmDatum, finds the unique continuation output at the pool
-/ address (absent or ambiguous rejects, lines 57-63), and requires
-/ the summed minted or burned quantity under the policyId to equal
-/ continuationDatum.lpSupply - poolDatum.lpSupply, failing on
-/ "Mint: LP delta mismatch"; the mint endpoint itself performs no
-/ invariant check.
-
-/ The source parameterizes each pool instance by AmmParams applied
-/ as Data (DataParameterizedValidator, lines 13-20 and 48): the
-/ traded pair t0 and t1, each (PolicyId, TokenName), and the fee
-/ fraction feeNumerator/feeDenominator. The locked combinator takes
-/ no validator parameter; the KRD-19 default relocation into the
-/ datum record would reshape the pool datum away from the source's
-/ AmmDatum, which continuation outputs must carry exactly, while
-/ the parameters' only consumers - the swap fee legs and the
-/ reserve binding - sit in the inexpressible legs; the parameter is
-/ recorded as a gap, not relocated and not left an unresolved
-/ symbol (the CU-006 one-shot-TxOutRef posture). No placeholder
-/ identity literals exist on this surface (KRD-12).
-
-/ The imported datum module AmmDatumV1 is part of the product datum
-/ library's implementation contract, in the EscrowDatumV1 pattern:
-/ constructor tag 0 with fields r0, r1, lpSupply in that order,
-/ each an arbitrary-precision integer (the source's BigInt). Only
-/ PubKeyHash and POSIXTime field spellings are attested on the
-/ locked contract; the module record owns the integer field
-/ spellings, and the policy reads no datum field (the CU-006
-/ highestBidder and CU-040 Status precedent; the gap is recorded).
-
-imports:`PlutusV3`AmmDatumV1;
-
-/ Pure business logic receives checked TxInfo and AmmDatum values.
-ammLogic:{[tx;datum]
-  / Source obligations per AmmRedeemer (AmmValidator.scala), none
-  / enforceable soundly on this surface: Deposit - x0 and x1 both
-  / positive; with lpSupply = 0 the minted LP is sqrt(x0*x1),
-  / otherwise x0*r1 = x1*r0 must hold and the minted LP is
-  / min(x0*lpSupply/r0, x1*lpSupply/r1), nonzero; the continuation
-  / datum must equal r0+x0, r1+x1, lpSupply+minted. Redeem - 0 < lp
-  / <= lpSupply; out0 = lp*r0/lpSupply and out1 = lp*r1/lpSupply;
-  / the continuation datum must equal r0-out0, r1-out1,
-  / lpSupply-lp (the source checks no destination for the redeemed
-  / tokens: phase-1 balance plus the reserve binding cover it).
-  / Swap - amountIn positive; with dxAdjusted =
-  / amountIn*feeNumerator, token0 in pays
-  / r1*dxAdjusted/(r0*feeDenominator+dxAdjusted) into new reserves
-  / r0+amountIn, r1-out, and token1 in pays
-  / r0*dxAdjusted/(r1*feeDenominator+dxAdjusted) into r0-out,
-  / r1+amountIn; the output must meet minAmountOut, the invariant
-  / newR0*newR1 >= r0*r1 must hold, and the continuation datum
-  / carries the new reserves with lpSupply unchanged. Every spend
-  / then binds the continuation output's value to the new datum:
-  / exactly r0 of t0 ("Pool output must hold r0 of token0") and
-  / exactly r1 of t1 ("Pool output must hold r1 of token1"),
-  / guarding the datum against undelivered reserves. No admissible
-  / input can be verified without the redeemer and the output,
-  / value, and datum views, so admit nothing.
-  require["deposit amounts are positive with x0*r1==x1*r0 and the continuation datum advances (recorded gap: no redeemer/output views)";
-    AmmDepositRatioAndContinuationHold[tx;datum]];
-  0b
+/
+/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[Datum; Action; pool]
+/ with the AmmParams the source takes as its data parameter (token pair t0/t1,
+/ feeNumerator/feeDenominator, AmmValidator.scala:14-20) as instance literals
+/ -- one artifact per pool. Datum Constr 0 [I r0, I r1, I lpSupply]
+/ (AmmValidator.scala:22-27); redeemer the AmmRedeemer variant Deposit
+/ (Constr 0 [x0, x1]), Redeem (Constr 1 [lp]), Swap (Constr 2 [Bool, amountIn,
+/ minAmountOut]) (AmmValidator.scala:36-39); both decoded strictly (FAM-2).
+/ DECIDED: the spending endpoint (AmmValidator.scala:87-124), exactly. The own
+/ pool input is the unique input at the own script hash; its address names the
+/ unique pool output (findPoolOutput, :57-63; a missing or second pool output
+/ rejects); the continuation datum is the output's inline datum decoded under
+/ the same codec (readPoolDatum, :50-54). The three handlers are the source's
+/ arithmetic with mulDiv for the BigInt quotients and the successor datum
+/ built as a record update compared by `~` (EqualsData): handleDeposit
+/ (:126-152) including the ratio check and min(lp0,lp1); handleRedeem
+/ (:154-176); handleSwap (:178-208) with the fee fraction, slippage and the
+/ k-invariant. The closing reserve binding (:116-123) compares the pool
+/ output's quantity of each token with the datum reserves.
+/ FIRST DEPOSIT (lpSupply 0, :135-136): the source mints Math.sqrt(x0*x1), the
+/ floor integer square root. The surface has no loop, so the artifact states
+/ the root through its defining inequality: the LP supply the output datum
+/ carries is s with s*s <= x0*x1 < (s+1)*(s+1), which has exactly one
+/ non-negative solution.
+/ NOT STATED: the LP minting endpoint (:65-86, the same script hash as the LP
+/ policy). A Karda module exports one validator and this one is spending, so
+/ a minting or burning transaction rejects here; the deposit and redeem
+/ transitions are decided, their LP mint leg is not. The source's spending
+/ endpoint finds its own input by out ref (:97); the artifact needs exactly
+/ one input at the own script hash, so a transaction with two pool inputs
+/ rejects.
+/ Claim: PARTIAL (31-row battery: 12 original accepts, 19 original rejects,
+/ 28 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ The 3 DIFFs are all fail-closed: swap-two-pool-inputs, mint-lp-delta-match
+/ and mint-lp-burn-delta-match. Division is exact for positive operands (the
+/ rows' domain); negative reserves are not exercised.
+imports:`PlutusV3;
+pol0: 0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1;
+tok0: 0x414141;
+pol1: 0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1;
+tok1: 0x424242;
+feeN: 997;
+feeD: 1000;
+Datum:  PlutusV3.constr[0; `r0`r1`lp ! (`int;`int;`int)];
+Action: PlutusV3.variant[`Deposit`Redeem`Swap ! (
+          PlutusV3.constr[0; `x0`x1 ! (`int;`int)];
+          PlutusV3.constr[1; `lp ! ,`int];
+          PlutusV3.constr[2; `t0in`amtIn`minOut ! (`bool;`int;`int)])];
+pool: {[tx;d;r;own]
+  iidx: & tx.in.script = own;
+  $[1 = #iidx;
+    [ ii: *iidx;
+      oidx: & tx.out.addr = tx.in.addr @ ii;
+      $[1 = #oidx;
+        [ oi: *oidx;
+          nd: Datum $ tx.out.datum @ oi;
+          held0: (tx.out.asset . (pol0;tok0)) @ oi;
+          held1: (tx.out.asset . (pol1;tok1)) @ oi;
+          (held0 = nd.r0) & (held1 = nd.r1) &
+          ($[r.tag ~ `Deposit;
+            [ n: (r.x0 * r.x1);
+              s: nd.lp;
+              minted: $[d.lp = 0; s;
+                        PlutusV3.mulDiv[r.x0; d.lp; d.r0] & PlutusV3.mulDiv[r.x1; d.lp; d.r1]];
+              (r.x0 > 0) & (r.x1 > 0) & (minted > 0)
+                & ((d.lp > 0) | (((s * s) <= n) & (n < ((s + 1) * (s + 1)))))
+                & ((d.lp = 0) | ((r.x0 * d.r1) = (r.x1 * d.r0)))
+                & (nd ~ d , (`r0`r1`lp ! (d.r0 + r.x0; d.r1 + r.x1; d.lp + minted))) ]; 1b]) &
+          ($[r.tag ~ `Redeem;
+            [ out0: PlutusV3.mulDiv[r.lp; d.r0; d.lp];
+              out1: PlutusV3.mulDiv[r.lp; d.r1; d.lp];
+              (r.lp > 0) & (r.lp <= d.lp)
+                & (nd ~ d , (`r0`r1`lp ! (d.r0 - out0; d.r1 - out1; d.lp - r.lp))) ]; 1b]) &
+          ($[r.tag ~ `Swap;
+            [ dx: (r.amtIn * feeN);
+              out: $[r.t0in; PlutusV3.mulDiv[d.r1; dx; (d.r0 * feeD) + dx];
+                             PlutusV3.mulDiv[d.r0; dx; (d.r1 * feeD) + dx]];
+              nr0: $[r.t0in; d.r0 + r.amtIn; d.r0 - out];
+              nr1: $[r.t0in; d.r1 - out; d.r1 + r.amtIn];
+              (r.amtIn > 0) & (out >= r.minOut) & ((nr0 * nr1) >= (d.r0 * d.r1))
+                & (nd ~ d , (`r0`r1`lp ! (nr0; nr1; d.lp))) ]; 1b]) ];
+        0b] ];
+    0b]
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  AmmDatumV1.AmmDatum;
-  ammLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+validator: PlutusV3.spending[Datum; Action; pool];
+PlutusV3.export[`validator; validator];

@@ -6,19 +6,18 @@
 #   source sha256: 117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2
 #     (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised. The authorized key is datum
-# configuration (no CLG-19.3 relocation). State schema comes from the
-# sibling cancel_datum_v1 datum module.
-# SOURCE COPY: repo artifact (r31: sibling installed, E3102 retired; the
-# pre-existing complete clause compiles unchanged).
+# configuration (no parameter relocation). The datum schema is declared
+# in the artifact itself (`:- data cancel_datum/1`).
+# SOURCE COPY: repo artifact (v0.2.0 open-world re-expression: `:- data cancel_datum/1`
+# with a bytes field, strict decode_data cast, tx_signer/3 membership).
 # WIRE SHAPE (verified row-by-row against the fetched original real_sc.py):
 # ENCODER (original type definitions fixing tag/arity/field order): CancelDatum(pubkeyhash) (real_sc.py:4-6); CancelRedeemer (real_sc.py:9-10); validator (real_sc.py:13-14)
 #   datum: CancelDatum(pubkeyhash: bytes), Constr 0
 #   redeemer: CancelRedeemer, Constr 0, never read
 #   policy: any(datum.pubkeyhash == s.value for s in signatories)
 #     (raw bytes compare, :14)
-#   disclosed tightening: the schema types pubkeyhash as payment_key_hash,
-#     so a non-28-byte datum key rejects here while the source compares
-#     raw bytes (row 5; unreachable on chain — signatories are 28-byte)
+#   the artifact declares the field as raw bytes, so a non-28-byte datum
+#     key is compared exactly like the source (row 5 agrees)
 # WIRE-DATUM: Constr(tags=0;arity=1) @ real_sc.py:4-6 | none @ real_sc.py:13-14
 #   (row 6 negative control: absent datum, typed param: both REJECT)
 # WIRE-REDEEMER: Constr(tags=0;arity=0) @ real_sc.py:9-10
@@ -27,12 +26,12 @@
 #   row 2: real_sc.py:14 (datum key among several signers: both ACCEPT)
 #   row 3: real_sc.py:14 (no signer: both REJECT)
 #   row 4: real_sc.py:14 (stranger only: both REJECT)
-#   row 5: real_sc.py:14 (non-28-byte datum key: disclosed fail-closed tightening)
+#   row 5: real_sc.py:14 (non-28-byte datum key, holder signs: both ACCEPT, raw bytes compare)
 #   row 6: real_sc.py:13-14 (absent datum, typed param: both REJECT)
-"""Battery CU-236-pyscc-prototype-example (PARTIAL: 5/6 match, row 5 disclosed).
+"""Battery CU-236-pyscc-prototype-example (FAITHFUL: 6/6 match).
 
 Oracle: pinned original real_sc.py @ 252a1e09 (14 lines, read directly).
-Datum-key signer gate; non-28-byte key tightens (fail-closed).
+Datum-key signer gate; raw-bytes compare, no width check (as the source).
 6 rows, dflt/-O1 agree.
 """
 import os
@@ -66,7 +65,7 @@ rows = [
   ("datum key among several signers", "Accept", "Accept", c([STR, KEY]), ORIG + ":14"),
   ("no signer", "Reject", "Reject", c([]), ORIG + ":14"),
   ("stranger only", "Reject", "Reject", c([STR]), ORIG + ":14"),
-  ("non-28-byte datum key, holder signs", "Accept", "Reject", c(["00" * 27], datum="Constr 0 [B #%s]" % ("00" * 27)), ORIG + ":14 bytes compare"),
+  ("non-28-byte datum key, holder signs", "Accept", "Accept", c(["00" * 27], datum="Constr 0 [B #%s]" % ("00" * 27)), ORIG + ":14 bytes compare"),
   ("absent datum", "Reject", "Reject", (ctx([txin(OWN, 0, txout(SCRIPT, 5000000, script=True, datum="Constr 0 []"))], [txout(BEN, 4000000)], sigs=[KEY], redeemer="Constr 0 []", purpose=spend(datum=None)), None, "Constr 0 []"), ORIG + ":datum typed param"),
 ]
 

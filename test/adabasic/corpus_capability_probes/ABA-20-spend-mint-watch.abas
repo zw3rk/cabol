@@ -1,0 +1,20 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A SPENDING validator folding Ctx.Mint against datum operands compiles.
+CONTRACT SpendMint
+TARGET Cardano.PlutusV3
+TYPE Tok CONSTR 0
+  Policy AS PolicyId
+  Name AS AssetName
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Tok = Ctx.Datum
+  DIM Hit AS Integer = 0
+  FOR EACH M IN Ctx.Mint
+    IF M.Quantity = 1 THEN
+      Hit = Hit + 1
+    END IF
+  NEXT M
+  REQUIRE Hit >= 0
+  REQUIRE D.Policy = D.Policy
+  ACCEPT
+END VALIDATOR
+END CONTRACT

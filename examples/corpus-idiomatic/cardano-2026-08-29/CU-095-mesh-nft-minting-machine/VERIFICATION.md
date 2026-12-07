@@ -26,10 +26,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPlutusNftMint | target: PlutusV3 | validators: 1 | validator 1: PlutusNft (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-095-mesh-nft-minting-machine.abas:20:12: error: [ABAS-E2103]
 
 ## karda
 

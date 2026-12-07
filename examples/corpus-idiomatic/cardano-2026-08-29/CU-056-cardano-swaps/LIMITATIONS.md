@@ -48,20 +48,10 @@ Lane uncertainties for the reviewer: Subject selection: the pinned file holds tw
 
 ## adabasic
 
-- Only the source's spending leg (swap_script) is rendered; beacon_script's certifying/minting/rewarding purposes are not rendered in this file (companion boundaries spell per probes ABA-20-certifying.abas, ABA-20-minting-own.abas, ABA-20-rewarding.abas) and are disclosed in the header, not rendered.
-- All four redeemer arms fail closed (ABA-22(b)): staking_credential_approves and the beacon mint/staking execution checks need tx address, mint-value, and withdrawal access that does not exist (ABA-08).
-- valid_swap's input/output beacon-and-value scans and corresponding-output search (same address, datum equal except prev_input = Some(input_ref)) need iteration plus output/value/address/datum inspection -- gaps (ABA-13/ABA-08).
-- Price-bound leg (offer_taken * numerator <= ask_given * denominator), ada-deposit-only rule, and ask-flux >= 0 need value algebra over input/output values (inputs/outputs refuse per probes ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas) and integer multiplication (spells per probe ABA-20-arith-mul.abas, but the operands are unavailable) -- gap.
-- Expiration legs (invalid-hereafter <= expiration, expiration % 60000 == 0, upper bound required when expiration set) need the expiration Option<Int> datum field (refuses per probe ABA-03-option-field.abas) and bound containment beyond the fence that spells (upper-bound fences spell per probe ABA-21-validity-end-fence.abas; modulo spells per probe ABA-20-int-mod.abas) -- no time REQUIRE written.
-- sha2_256 beacon-identity derivations (pair/asset beacons) and sorted-pair ordering (asset1 < asset2) exceed the sha2 shape that spells (probe ABA-20-sha2-ok.abas): bytestring slicing/concatenation and sorted comparison are unattested on this surface -- gap.
-- dapp_hash validator parameter not relocated into a datum (ABA-24(3)) -- moot since no leg it serves is expressible; no placeholder-const spelling exists (ABA-16).
-- Net acceptance relation: strictly stronger -- this artifact accepts nothing (every branch rejects) while the source accepts spending executions whose owed legs pass; not deployable in the source's place.
-- CASE ELSE arm is unreachable in the source (total four-variant match); kept for explicit totality per ABA-12 and CU-097 precedent.
-- Parse route not run (prohibited for this lane); conformance checks were text-level only (header token order, banned-token scan, structure keywords, line lengths), all passed.
-
-Lane uncertainties for the reviewer: publish rendered as certifying from Aiken's Certificate-typed handler; if the controller's registry names that purpose differently only the header line needs adjusting. No sibling-language CU-056 artifact exists yet (searched examples/corpus-idiomatic recursively), so cross-language unit consistency is unverified; the single-spending-validator shell follows CU-116. A second fail-closed shell VALIDATOR for beacon_script was considered and rejected as a purpose misrepresentation (84/84 prior artifacts are single-VALIDATOR); the controller can request that shell as a one-block amendment. Parse route not run (prohibited to this lane); forms are fixture/authority-shaped and expect controller-owned accepted-pending-route verification (A5/A6).
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-056-cardano-swaps.abas:102:22 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-056-cardano-swaps.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-056-cardano-swaps.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-arith-mul.abas (ABA-20), ABA-20-certifying.abas (ABA-20), ABA-20-function-helper.abas (ABA-20), ABA-20-infile-type.abas (ABA-20), ABA-20-int-mod.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-rewarding.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21).
+- Refused by the open-world frontend: ABA-21-bound-value.abas (ABA-21): a validity bound read as a value is refused: Ctx.Validity is only a fence argument (validity bound fence).
 
 ## karda
 

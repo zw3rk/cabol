@@ -7,75 +7,109 @@
 / license: MIT
 / purpose: spending/minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-007-karda
-/ reviewer: queued
+/ lane: w3a
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/
+/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[BetDatum; Action; logic]
+/ with user codecs for the source's BetDatum (Constr 0 [player1, player2, oracle,
+/ expiration], bet.ak:20-27) and Action (JOIN = Constr 0 [], ANNOUNCE_WINNER =
+/ Constr 1 [winner], bet.ak:29-32). One compositional logic decides both spend
+/ arms; nothing in it recognises a fixed bet policy. ANNOUNCE_WINNER (bet.ak:125-144):
+/ winner in {player1, player2}, player2 != "" (the empty-bytes literal 0x), exactly
+/ one output, no datum on it, its address equal to Address(Key winner, no stake)
+/ (decoded Addr record, deep match), the oracle in tx.sigs, and the lower validity
+/ bound strictly after expiration. JOIN (bet.ak:79-117): one unique own-script input
+/ and one unique own-script output, the input address exactly Address(Script own,
+/ no stake) holding the bet token (own policy, token name betToken), the output
+/ datum decoded as BetDatum, joining player2 = output player2 signs, oracle,
+/ player1 and expiration unchanged, joining player not player1 and not the
+/ oracle, output lovelace exactly twice the input lovelace, upper bound strictly
+/ before expiration.
+/
+/ Claim: PARTIAL (53-row battery: 10 original accepts, 43 original rejects, 48 MATCH +
+/ 5 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/
+/ Disclosed DIFFs. (1) Wrong-accept: a payout output carrying a datum HASH is
+/ accepted by the artifact while the source rejects it (payout_output.datum ==
+/ NoDatum, bet.ak:138); the Karda output column tx.out.hasdatum only sees inline
+/ datums, so a datum-hash payout is not distinguishable. (2) Fail-closed: the bet
+/ token name is the instance literal betToken (lucky_number_slevin, the name the
+/ source's own tests use, bet.ak:177), while the source accepts a token of ANY
+/ name under the own policy (policies(input_value), bet.ak:82-86); the surface has
+/ no any-token-of-policy column. (3) Fail-closed: JOIN requires exactly one input
+/ at the own script (the own out-ref itself is not exposed), while the source
+/ looks at the spent input only. (4) Fail-closed: JOIN requires exactly one
+/ output whose payment credential is the own script, while the source filters by
+/ the exact address and ignores an extra own-script output that carries a stake
+/ credential. (5) Fail-closed: the mint handler (CREATE, bet.ak:38-61) belongs to
+/ a second purpose; one Karda artifact carries one purpose, so a minting context is
+/ rejected while the source accepts a valid CREATE. The other mint rows (player1
+/ unsigned, opponent set, oracle equal to player1, late upper bound) match because
+/ both sides reject.
+/
+/ Off-wire datum rows: the bare Int datum I 5 and the bare ByteArray datum are no
+/ BetDatum Constr; both sides reject them (verdicts match). The tag-1 datum
+/ Constr 1 [B, B, B, I] is no BetDatum either; both sides reject it (verdicts
+/ match). Datum-less spends are rejected on both sides (match, both arms read the
+/ datum). The artifact decodes datum and redeemer strictly (family rule); no row
+/ claims what the source does with extra-field Constr 0 datums or redeemers.
+/
+/ Validity fences: rows use closed finite bounds, where the Plutus V3 fences
+/ coincide with the vodka raw comparisons (valid_after: lower bound > expiration,
+/ valid_before: upper bound < expiration).
 
-/ RECORDED GAP (lane 90 r31, ADDENDUM 13(3)): the settlement path below is
-/ guard-free on the source's payout/output checks (single NoDatum payout
-/ output to the winner's key address, winner in {player1,player2}, joined
-/ bet, bet.ak ANNOUNCE_WINNER; the locked surface has no redeemer, output
-/ or value traversal), so the pre-gap form ACCEPTED source-shaped
-/ settlements the source REJECTS (value-proven: r34 battery CU-007.prefail,
-/ CLAIM-NOT-VERIFIED, default and -O1). The guard cannot be restored on the
-/ locked surface, so the unit refuses instead of shipping: the honest guard
-/ below spells the source check, but the operand is inexpressible, so
-/ `karda check` and `karda compile` (default and -O1) refuse with the
-/ located KARD-E2905 unknown-function diagnostic and no artifact is
-/ written. Battery refs: r34 battery CU-007.prefail (gap proof vs the
-/ pre-gap form) and CU-007-cardano-foundation-template-bet-aiken.json (refusal, CLAIM-VERIFIED).
+imports:`PlutusV3;
+BetDatum: PlutusV3.constr[0; `player1`player2`oracle`expiration ! (`bytes;`bytes;`bytes;`int)];
+Action: PlutusV3.variant[`Join`AnnounceWinner ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; `winner ! ,`pkh])];
+Cred: PlutusV3.variant[`KeyCred`ScriptCred ! (
+          PlutusV3.constr[0; `h ! ,`pkh];
+          PlutusV3.constr[1; `h ! ,`bytes28])];
+Stake: PlutusV3.variant[`SomeStake`NoStake ! (
+          PlutusV3.constr[0; `s ! ,`data];
+          PlutusV3.constr[1; ()!()])];
+Addr: PlutusV3.constr[0; `payment`stake ! (Cred;Stake)];
+betToken: 0x6c75636b795f6e756d6265725f736c6576696e;
 
-/ Two-player oracle-resolved bet (Cardano Foundation Aiken template,
-/ validator bet, carrying mint and spend handlers), translated onto
-/ the locked Karda surface. Lifecycle: mint = CREATE (player1 stakes),
-/ JOIN (player2 matches the stake exactly), then ANNOUNCE_WINNER (the
-/ oracle picks a side strictly after expiration). The minted token is
-/ the bet's identity and must travel with the UTxO until settlement;
-/ the datum carries player1, player2 (an empty sentinel until an
-/ opponent joins), oracle, and expiration.
+settle: {[tx;d;w]
+  cidx: & tx.out.pkh = w;
+  ((w ~ d.player1) | (w ~ d.player2))
+    & ~(d.player2 ~ 0x)
+    & ((tx.sigs ? d.oracle) < #tx.sigs)
+    & (tx.valid.from > d.expiration)
+    & (1 = #tx.out.lovelace)
+    & $[1 = #cidx;
+        [ ci: *cidx;
+          ~(tx.out.hasdatum @ ci)
+            & (Addr $ tx.out.addr @ ci) ~ (`payment`stake ! ((`KeyCred; `h ! ,w); `NoStake)) ];
+        0b]};
 
-/ Mapping: the combinator owns the required spending datum (every
-/ source spend path opens with expect Some(input_datum)), passes no
-/ redeemer (the JOIN / ANNOUNCE_WINNER dispatch is not expressible),
-/ and checks the spent output reference; the spending purpose is
-/ stated by the spendingValidator call site. This artifact states the
-/ expressible guard set of the ANNOUNCE_WINNER settlement path, whose
-/ checks the source states against the spent input's datum: the
-/ oracle signature is checked by membership over the complete
-/ signatory list, and the time leg reads expiration from the datum
-/ (never written into the source), requiring the effective validity
-/ start strictly after expiration in POSIX milliseconds (pinned
-/ sidan-lab/vodka 0.1.23 valid_after: the effective lower bound is
-/ strictly greater than the required timestamp). The mint purpose has no
-/ locked-surface form (no minting combinator is sanctioned; the
-/ CREATE invariants die with it), and the ledger-traversal guards
-/ have no locked form either: the single-script-output and inline-
-/ datum checks, the bet-token policy identity of the held UTxO,
-/ JOIN's exact-double stake, its new-vs-current datum invariances
-/ (oracle, player1, expiration), its joining-player signature and
-/ conflict checks (all stated on the output datum), the winner-in-
-/ {player1,player2} test and the no-datum payout to the winner's key
-/ address, and the empty-sentinel comparisons whose byte-literal
-/ spelling is an open decision outside the locked fixtures. They are
-/ recorded as campaign limitations, not dropped silently.
+pairUp: {[tx;d;own]
+  iidx: & tx.in.script = own;
+  oidx: & tx.out.script = own;
+  $[1 = #iidx;
+    [ ii: *iidx;
+      $[1 = #oidx;
+        [ oi: *oidx;
+          nd: BetDatum $ tx.out.datum @ oi;
+          j: nd.player2;
+          (d.player2 ~ 0x)
+            & ((Addr $ tx.in.addr @ ii) ~ (`payment`stake ! ((`ScriptCred; `h ! ,own); `NoStake)))
+            & (((tx.in.asset . (own;betToken)) @ ii) >= 1)
+            & ((Addr $ tx.out.addr @ oi) ~ (`payment`stake ! ((`ScriptCred; `h ! ,own); `NoStake)))
+            & ((tx.sigs ? j) < #tx.sigs)
+            & (nd.oracle ~ d.oracle)
+            & (nd.player1 ~ d.player1)
+            & ~(j ~ d.player1)
+            & ~(j ~ d.oracle)
+            & (((tx.out.lovelace @ oi)) = 2 * (tx.in.lovelace @ ii))
+            & (nd.expiration = d.expiration)
+            & (tx.valid.before < nd.expiration) ];
+        0b] ];
+    0b]};
 
-imports:`PlutusV3`BetDatumV1;
-
-/ Pure business logic receives checked TxInfo and BetDatum values.
-betSettleLogic:{[tx;datum]
-  require["settlement requires the oracle";(datum`oracle) in tx`signatories];
-  require["too early";tx[`validity;`from]>datum`expiration];
-  require["announce-winner pays the winner (recorded gap: no output traversal)";
-    AnnounceWinnerPaysWinnerNoDatum[tx;datum]];
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  BetDatumV1.BetDatum;
-  betSettleLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+logic: {[tx;d;act;own]
+  $[act.tag ~ `Join; pairUp[tx;d;own]; settle[tx;d;act.winner]]};
+validator: PlutusV3.spending[BetDatum; Action; logic];
+PlutusV3.export[`validator; validator];

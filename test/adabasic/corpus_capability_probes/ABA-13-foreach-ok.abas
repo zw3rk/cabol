@@ -1,0 +1,19 @@
+' Capability probe (Wave 3a, open-world AdaBasic). PARAMETER plus a bounded FOR EACH over Ctx.Outputs with OUTPUT_PAYS_PKH and a Lovelace sum compile.
+CONTRACT ForEachOk
+TARGET Cardano.PlutusV3
+VALIDATOR V SPENDING CONTEXT Ctx
+  PARAMETER Beneficiary AS PaymentKeyHash
+  PARAMETER Deadline AS PosixTime
+  PARAMETER MinimumPaid AS Lovelace
+  DIM Paid AS Lovelace = 0
+  FOR EACH Out IN Ctx.Outputs
+    IF OUTPUT_PAYS_PKH(Out, Beneficiary) THEN
+      Paid = Paid + Out.Lovelace
+    END IF
+  NEXT Out
+  REQUIRE Beneficiary IN Ctx.Signers
+  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Deadline)
+  REQUIRE Paid >= MinimumPaid
+  ACCEPT
+END VALIDATOR
+END CONTRACT

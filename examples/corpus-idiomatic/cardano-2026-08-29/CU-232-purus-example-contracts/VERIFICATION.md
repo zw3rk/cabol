@@ -26,18 +26,16 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPurusSignatureValidator | target: PlutusV3 | validators: 1 | validator 1: SignedSpend (purpose: SPENDING, body items: 3)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-232-purus-example-contracts.abas:19:1: error: [ABAS-E2109]
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r39, verified this session)
-- exit: 0 (check), 0 (compile default), 0 (compile -O1)
-- mechanical state: compiled-clean
-- diagnostic: clean (constant-reject route decides; prior SourceStandInKeySigns gap refusal superseded)
-- battery: 12 original-shaped rows via pluc, 3 original accepts, 9 original rejects, 9 MATCH + 3 disclosed DIFFs (ledger-unreachable 4-byte woop-signatory accepts), 0 wrong-accepts at default and -O1
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 12-row, 3 original accepts, 9 original rejects, 12 MATCH, default and -O1 agree under the pinned pluc (r36-batteries/CU-232-purus-example-contracts.log).
 
 ## cardalog
 

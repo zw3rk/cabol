@@ -1,0 +1,138 @@
+{
+ "unit": "CU-035-cardano-foundation-template-token-transf",
+ "corpus_row": "CC-0035",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-035-cardano-foundation-template-token-transf/CU-035-cardano-foundation-template-token-transf.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "token-transfer/onchain/aiken/validators/token-transfer.ak",
+  "fetched_blob_sha256": "b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02",
+  "note": "w3a PARTIAL rewrite: token_transfer(receiver, policy, assetName) parameters as typed script parameters (token-transfer.ak:20-24); the datum and redeemer are unread like the source; verdicts read from the pinned token-transfer.ak (SOURCE.md sha256 verified)"
+ },
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-035.params.json",
+ "claim": "PARTIAL",
+ "rows": [
+  {
+   "name": "acc-asset-present-receiver-signed",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the spent value carries the policy and the token name (token-transfer.ak:34-36,66), no output leaves with foreign assets (token-transfer.ak:42-62,64) and the receiver signed (token-transfer.ak:67)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "acc-relock-same-address",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: an output back at the input address is never counted as leaving (token-transfer.ak:58), here carrying the asset plus a foreign token",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 5)) ((B #554e57), (I 5))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "acc-dust-no-policy-unsigned",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the None arm is True (token-transfer.ak:73); the spent value holds no expected policy, no signature, an output with a foreign token",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 3))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 3))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "acc-dust-ada-only-unsigned",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the None arm is True (token-transfer.ak:73); an ada-only UTxO holds no expected policy",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-asset-present-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: key_signed(extra_signatories, receiver) fails (token-transfer.ak:67)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-asset-present-wrong-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a signature by a key other than the receiver (token-transfer.ak:67)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-foreign-policy-leaves",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: an output at another address carries a policy other than the expected one, has_unexpected_policies (token-transfer.ak:47-51)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-foreign-name-leaves",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: an output at another address carries a different asset name under the expected policy, has_unexpected_names (token-transfer.ak:52-57)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #554e57), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-mixed-output-leaks",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: one output carries the expected token and an unexpected name together (token-transfer.ak:52-57,59)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10)) ((B #554e57), (I 10))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-leak-in-second-output",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: list.any over outputs finds the leaking second output (token-transfer.ak:43-62)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 0 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-leak-to-staked-variant-of-input-address",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the same script hash with a staking part is a different address (token-transfer.ak:58), so the foreign token leaves",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a)])])])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 9))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-name-absent-from-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the policy is present but dict.has_key(expected_tokens, assetName) fails (token-transfer.ak:66)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #554e57), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-unsigned-with-other-redeemer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the asset-bearing UTxO needs the receiver signature whatever the redeemer carries (token-transfer.ak:67)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 7 [(I 1)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-minting-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: every non-spend purpose fails (token-transfer.ak:77-79)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "FAILCLOSED-second-script-input-asset-unsigned",
+   "original_verdict": "accept",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source accepts: the None arm is True (token-transfer.ak:73); the spent UTxO (ref index 0) holds no expected policy; a second UTxO of the same script in the transaction is irrelevant to this invocation. The artifact cannot name the spent input (no TxOutRef decomposition), so it checks every own-script input and rejects because the second one carries the asset unsigned (fail-closed, disclosed)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 3))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #544b4e), (I 10))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1500000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 3))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  }
+ ],
+ "disclosure": "PARTIAL: every source leg exact for a transaction whose own-script inputs are checked as a set; disclosed fail-closed difference F1 (an invocation whose spent UTxO the source accepts rejects when another UTxO of the same script in the transaction would fail, the spent TxOutRef is not nameable); see unit header + LIMITATIONS.md ## pascard (lane w3a); live battery r37-batteries/CU-035.json",
+ "reason": "Wave 3A re-expression over the compositional surface with the three validator parameters from a deployment sidecar: every row where the source rejects is rejected by the artifact (no fail-open row); 1 disclosed fail-closed row where the source accepts and the artifact rejects"
+}

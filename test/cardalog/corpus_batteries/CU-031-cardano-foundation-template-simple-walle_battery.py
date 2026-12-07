@@ -38,15 +38,22 @@
 #   row 13: funds.ak:15-18 r31 arity gate
 #   row 14: funds.ak:15-18 r31 arity gate
 #   row 15: funds.ak:79-81
-"""Battery CU-031-cardano-foundation-template-simple-walle (PARTIAL: intent/payment/burn conjuncts gapped).
+"""Battery CU-031-cardano-foundation-template-simple-walle (PARTIAL: ExecuteTx leg fail-closed).
 
 Oracle: pinned original simple-wallet/onchain/aiken/validators/funds.ak @ cbc86fc5.
 ExecuteTx needs intent flow + exact payment + burn + owner (funds.ak:35-70);
 Withdraw needs owner signature only (:75); else fail (:79-81). The source
-ignores the datum (:22). The artifact carries the ExecuteTx ECDSA leg
-(tag+arity gate, msg/sig fields) over the intent-input relation and the exact
-Withdraw leg; intent/payment/burn conjuncts are disclosed gaps.
-15 rows, dflt/-O1 agree.
+ignores the datum (:22). The open-world artifact is a Prolog program over
+`:- data action/0` (strict decode_data cast, declaration-order tags) with the
+owner as `:- param` funds_owner. It expresses Withdraw exactly and has no
+ExecuteTx clause: the live surface cannot read a resolved input's value or
+inline datum, so the intent lookup and exact-payment equality are inexpressible
+and ExecuteTx always rejects. Row 6 is the one disclosed row: ExecuteTx on an
+honest intent flow (source ACCEPT) is REJECTED by the artifact (fail-closed
+narrowing, never fail-open). Caveat on the oracle: the ScriptContext fed on
+rows 6-10 carries no intent input, so row 6's ORIG accept is a documented-flow
+oracle rather than a witnessed context; the artifact rejects every ExecuteTx
+context either way. 15 rows, dflt/-O1 agree.
 """
 import os
 import sys

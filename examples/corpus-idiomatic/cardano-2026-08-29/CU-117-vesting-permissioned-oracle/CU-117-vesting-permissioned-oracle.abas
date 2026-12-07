@@ -10,83 +10,123 @@
 ' date: 2026-09-23
 ' lane: w1-cu-117-adabasic
 ' reviewer: queued
-
 ' OpShin vesting with a permissioned oracle and a claim fee
-' (vesting_oracle_fee/vesting/contract.py). A spending validator over
-' a VestingParams datum (source, beneficiary, fee_address, fee,
-' deadline, limit; contract.py:17-22) with a two-constructor
-' redeemer, ClaimRedeemer (CONSTR_ID 0) and RefundRedeemer
-' (CONSTR_ID 1) (contract.py:39-48). The permissioned oracle is a
-' second on-chain datum type, PublishParams (owner, deadline, info;
-' contract.py:25-36), read from a reference input at claim time.
+' (vesting_oracle_fee/vesting/contract.py), open-world Structured BASIC.
+' A spending validator over a VestingParams datum (source, beneficiary,
+' fee_address, fee, deadline, limit; contract.py:17-22) with a two-way
+' redeemer, ClaimRedeemer (CONSTR_ID 0) and RefundRedeemer (CONSTR_ID 1)
+' (contract.py:39-48). The oracle is a second datum type, PublishParams
+' (owner, deadline, info; contract.py:34-36), read from a reference input at
+' claim time.
 '
-' Expressible subset, mapped:
-' - Claim signature (contract.py:61-63, "datum.beneficiary in
-'   context.tx_info.signatories") is the locked membership form
-'   (ABA-15).
-' - Claim deadline (contract.py:64-66,
-'   contains(make_from(deadline), valid_range)) requires the whole
-'   validity range to lie at or after the deadline; on the effective
-'   lower bound this compares inclusively - the opshin >= family
-'   (ABA-21, CU-112 precedent), not the vodka strict family.
-' - Refund signature (contract.py:93, "datum.source in
-'   context.tx_info.signatories") is the same membership form.
-' - The source's else-arm ("assert False, Wrong redeemer",
-'   contract.py:94-95) becomes CASE ELSE (ABA-12, LD-A4).
+' Claim (contract.py:56-91): the beneficiary signs (:61-63); the validity
+' range starts at or after the deadline (:64-66); some output pays the fee
+' address a lovelace amount of at least Fee (:70-78); and some reference input
+' without a reference script carries an inline datum whose info exceeds
+' Limit (:82-91). Refund (:92-93): the source signs. Any other redeemer
+' rejects (:94-95).
 '
-' Inexpressible legs, failed closed (ABA-22(b)):
-' - Fee payment (contract.py:70-78): needs transaction-output
-'   access, an output-address payment-credential hash comparison
-'   against FeeAddress, a lovelace-amount comparison against Fee, and
-'   output iteration; the locked surface exposes none of these
-'   (ABA-08, ABA-13, ABA-20 value predicates).
-' - Oracle condition (contract.py:82-91): needs reference-input
-'   access, the resolved output's datum, a PublishParams decode (no
-'   USES schema provides it, and in-file TYPEs cannot feed a DIM per
-'   probe ABA-03-flat-record.abas), and the strict info > limit
-'   comparison.
-' - Accepting a claim without them would pay out an unverified
-'   claim, so the Claim arm rejects after its expressible legs.
-'
-' Net acceptance relation: the artifact is strictly stronger than the
-' source (accepts strictly fewer transactions). Refund accepts
-' exactly when the source signs; Claim accepts nothing, where the
-' source accepts a claim when the beneficiary signs, the validity
-' range lies at or after the deadline, the fee is paid to the fee
-' address, and a reference-input oracle datum exceeds the limit.
+' Key hashes and the fee address are ByteStrings, as the source types them
+' as bytes (contract.py:17-19). The unread PublishParams fields owner and
+' deadline stay Data, so only info is decoded, as in the source (:89).
 
-CONTRACT FamilyVestingOracleFee
-TARGET PlutusV3
-TYPE ClaimRedeemer AS CONSTR 0 ()
-TYPE RefundRedeemer AS CONSTR 1 ()
-USES VestingParamsV1
+CONTRACT VestingOracleFee
+TARGET Cardano.PlutusV3
 
-VALIDATOR Vesting
-    SPENDING CONTEXT Ctx
-    ' The typed DIM mirrors the source's typed datum decode: a
-    ' missing or malformed VestingParams rejects here.
-    DIM VestingDatum AS VestingParams = Ctx.Datum
+TYPE VestingParams CONSTR 0
+  Source     AS ByteString
+  Beneficiary AS ByteString
+  FeeAddress AS ByteString
+  Fee        AS Integer
+  Deadline   AS PosixTime
+  Limit      AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE ClaimRedeemer
-            ' The beneficiary must sign, and the deadline must have
-            ' passed (contract.py:61-66); opshin's
-            ' contains(make_from(deadline), valid_range) is inclusive
-            ' on the effective lower bound (ABA-21).
-            REQUIRE VestingDatum.Beneficiary IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart >= VestingDatum.Deadline
-            ' The fee-payment and oracle-condition legs
-            ' (contract.py:70-91) cannot be verified on this surface
-            ' (see header); fail closed rather than pay out an
-            ' unverified claim (ABA-22(b)).
-            REJECT "claim fee payment and oracle condition cannot be verified"
-        CASE RefundRedeemer
-            ' The source reclaims any time by signing
-            ' (contract.py:93); this leg is fully expressible.
-            REQUIRE VestingDatum.Source IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE PublishParams CONSTR 0
+  Owner    AS Data
+  Deadline AS Data
+  Info     AS Integer
+END TYPE
+
+CHOICE VestingAction
+  CASE Claim  CONSTR 0
+  CASE Refund CONSTR 1
+END CHOICE
+
+' Ledger Maybe ScriptHash (Some = Constr 0, Nothing = Constr 1) and
+' OutputDatum (NoOutputDatum 0, OutputDatumHash 1, OutputDatum 2) shapes of
+' a reference input's resolved output.
+CHOICE RefScript
+  CASE SomeRefScript(Hash AS ByteString) CONSTR 0
+  CASE NoRefScript CONSTR 1
+END CHOICE
+
+CHOICE ResolvedDatum
+  CASE NoResolvedDatum CONSTR 0
+  CASE HashResolvedDatum(Hash AS ByteString) CONSTR 1
+  CASE InlineResolvedDatum(Payload AS Data) CONSTR 2
+END CHOICE
+
+TYPE ResolvedOutput CONSTR 0
+  Address   AS Data
+  Value     AS Data
+  Datum     AS ResolvedDatum
+  Reference AS RefScript
+END TYPE
+
+TYPE ReferenceInput CONSTR 0
+  OutRef   AS Data
+  Resolved AS ResolvedOutput
+END TYPE
+
+VALIDATOR Vesting SPENDING CONTEXT Ctx
+  DIM Vest AS VestingParams = Ctx.Datum
+  DIM Act AS VestingAction = Ctx.Redeemer
+
+  SELECT CASE Act
+    CASE Claim
+      ' contract.py:61-66: beneficiary signs, deadline has passed.
+      REQUIRE Vest.Beneficiary IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Vest.Deadline)
+
+      ' contract.py:70-78: an output to the fee address pays at least Fee.
+      ' A credential hash matches whether it is a key or a script hash.
+      DIM FeePaid AS Boolean = FALSE
+      FOR EACH Out IN Ctx.Outputs
+        IF OUTPUT_PAYS_PKH(Out, Vest.FeeAddress) OR OUTPUT_AT_SCRIPT(Out, Vest.FeeAddress) THEN
+          IF Out.Lovelace >= Vest.Fee THEN
+            FeePaid = TRUE
+          END IF
+        END IF
+      NEXT Out
+      REQUIRE FeePaid
+
+      ' contract.py:82-91: some reference input without a reference script
+      ' carries an inline oracle datum with Info > Limit.
+      DIM OracleOk AS Boolean = FALSE
+      FOR EACH Ref IN Ctx.RefInputs
+        DIM RefIn AS ReferenceInput = Ref
+        SELECT CASE RefIn.Resolved.Reference
+          CASE NoRefScript
+            SELECT CASE RefIn.Resolved.Datum
+              CASE InlineResolvedDatum(Payload)
+                DIM Oracle AS PublishParams = Payload
+                IF Oracle.Info > Vest.Limit THEN
+                  OracleOk = TRUE
+                END IF
+              CASE ELSE
+                OracleOk = OracleOk
+            END SELECT
+          CASE ELSE
+            OracleOk = OracleOk
+        END SELECT
+      NEXT Ref
+      REQUIRE OracleOk
+      ACCEPT
+    CASE Refund
+      ' contract.py:93: the source reclaims at any time by signing.
+      REQUIRE Vest.Source IN Ctx.Signers
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

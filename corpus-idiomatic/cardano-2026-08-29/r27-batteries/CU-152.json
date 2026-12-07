@@ -13,5 +13,5 @@
  "rows": [],
  "claim": "RECORDED-GAP",
  "reason": "fail-open (bare accept admits token-less spends the source rejects); param-held currency/token unnameable; located refusal, no artifact ships",
- "superseded_by": "r32-batteries/CU-152.json (lane 88 r32 review-r31 B1: rewritten with shipped features; every row in the original wire shape; this battery covered the refusing/relocated artifact shape only)"
+ "superseded_by": "r37-batteries/CU-152.json (Wave 3A (lane w3a): CU-152 re-expressed on the open-world surface; the FAITHFUL battery is the live claim)"
 }

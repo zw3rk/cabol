@@ -1,0 +1,15 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A named non-recursive FUNCTION and its call compile.
+CONTRACT FunOk
+TARGET Cardano.PlutusV3
+TYPE Amt CONSTR 0
+  N AS Integer
+END TYPE
+FUNCTION Double(X AS Integer) AS Integer
+  RETURN X + X
+END FUNCTION
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Amt = Ctx.Datum
+  REQUIRE Double(D.N) = D.N + D.N
+  ACCEPT
+END VALIDATOR
+END CONTRACT

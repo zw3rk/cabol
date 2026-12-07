@@ -6,18 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 20 ("initialized DIM has no checked lowering for this shape").
-- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Mint projection the policy needs (DIM MintedNft AS Integer = Ctx.Mint); the gap is the one-shot mint boundary (mint-value projection) per the line-1 header guard.
-- Minting purpose not rendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas) but this file renders no minting arm; the file carries one all-REJECT spending-boundary validator record - it is not a deployable mint policy (this unit ships no artifact; see RECORDED GAP above)
-- Minted-value check (tx.minted == exactly 1 of asset class (current policy hash, empty token name), nft.hl:17-23) unenforceable on the SPENDING shell: no minted-value access there (MINTING CONTEXT + MINTS_OWN_* inspection spells only on the minting shell per ABA-20-minting-own.abas), no current-policy-hash projection, no Value/AssetClass construction or equality
-- Authority-UTxO check (some input.output_id == TxOutputId::new(TxId::new(#abc123), 0), nft.hl:7-10,24-27) unenforceable: no transaction-input access or iteration (ABA-08/ABA-13), no TxId/TxOutputId spelling
-- ByteArray literal #abc123 (nft.hl:7) has no locked-surface spelling; constant/key-hash literal spellings are an open decision (FAM-2/ABA-16)
-- Boolean && of the two conditions (nft.hl:23-27) unattested on locked surface (ABA-20); ABA-10 two-REQUIRE idiom moot because each condition is separately inexpressible
-- Redeemer enum {Init} (nft.hl:3-5) ignored by main: in-file TYPE declarations spell (probe ABA-20-infile-type.abas) but the policy has no redeemer branch to translate (source fact), so no SELECT CASE was written.
-- Trace labels "NFT1: "/"NFT2: " (nft.hl:23,25) are diagnostics with no policy effect; dropped without semantic change (trace emission is unmanifested)
-- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 20; no artifact ships (see RECORDED GAP above)
-
-Lane uncertainties for the reviewer: Reviewer should confirm one decision: for a pure minting source the artifact necessarily declares the sanctioned SPENDING CONTEXT boundary the source does not have. I treated that as the ABA-20-recorded purpose gap (a validator-less record is ungrammatical per validator_decl+, dossier 08:124) and marked the validator in-source as an all-REJECT record, not a rewrite or deployable policy. Header keys follow the ask's exact lowercase tokens (consistent with CU-019/CU-084) rather than ABA-02 display case. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 20; no artifact ships. Source sha256 verified by my own shasum run: match.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-201-nft-mint.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-201-nft-mint.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-infile-type.abas (ABA-20), ABA-20-minting-own.abas (ABA-20).
 
 ## cabol
 

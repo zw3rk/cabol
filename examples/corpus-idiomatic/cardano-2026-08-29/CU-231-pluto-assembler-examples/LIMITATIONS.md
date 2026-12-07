@@ -35,20 +35,16 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids runn
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r30 B3): the source datum is the bare beneficiary PubKeyHash (Offchain.hs:47 "Datum $ PlutusTx.toBuiltinData beneficiary"; decoded at Haskell.hs:24) — bytes, not a Constr record. The locked DIM decodes only tag-0 Constr records through USES modules; a bare-bytes DIM (`DIM Beneficiary AS ByteString = Ctx.Datum`) has no checked lowering and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r29 one-field relocation is withdrawn: it decoded Constr 0 datums the source rejects and rejected every bare-pkh datum the source accepts. (probe ABA-03-bare-datum.abas)
-- No factory-PARAMETER rewrite: the source strictly decodes its unit redeemer (Haskell.hs:25), which a datum/redeemer-blind parameter template would accept (class (c)).
-- Trace plumbing (traceIfFalse "beneficiary's sig missing", validator.pluto:58) untranslated: debug annotation, not policy; failure surfaces as the failed REQUIRE.
-- Hand-rolled low-level plumbing (Y combinator, list/pair/product utilities) has no locked-surface counterpart; replaced by sanctioned Ctx.Signers + IN (ABA-15, LD-A3).
-- Off-chain give/grab endpoints (Offchain.hs:42-90) are wallet/PAB client code with no on-chain locked-surface counterpart — not translated.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-231-pluto-assembler-examples.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-231-pluto-assembler-examples.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-infile-type.abas (ABA-20).
+
 ## karda
 
-- Lane 90 r36 fix: the spendingValidator form (whose datum decode rejected the bare key-hash bytes the source carries as its datum, forcing the prior RECORDED-GAP) is rewritten to the purpose-agnostic PlutusV3.anyValidator form with an explicit Spending cast of ctx`scriptInfo and a single Maybe-cell peel of the spending datum. No datum module is used and no redeemer gate exists -- the inner cell is the datum exactly as the source binds it (validator.pluto:50), and both twins ignore the redeemer (validator.pluto:50; Haskell.hs:25). Non-spend purposes fail the cast -- the same boundary the source's spending validator owns.
-- The membership check is the source's own hasElem walk (validator.pluto:27-35,56): the peeled datum against the checked TxInfo signatory list, with the source's message ("beneficiary's sig missing", validator.pluto:58). The accept predicate is byte-identical to the source's EqualsData walk, so a non-bytes datum (e.g. Constr 0 [B #aa..]) matches no signatory on either side, and a missing datum fails the peel here exactly as the missing datum position fails there (validator.pluto:50). No explicit shape gate is needed.
-- Net acceptance relation: on spends of any redeemer shape, the decision is the source's own -- beneficiary membership over the bare-bytes datum, redeemer-blind on both sides. No undisclosed path remains. Claim: FAITHFUL.
-- The sample's off-chain halves (contract clients, QuickCheck ContractModel tests, README.md:279-284) have no on-chain locked-surface representation and are not translated.
-- Lane 90 r36: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 7-row original-shaped battery via pluc: 7 match at both levels, 0 wrong-accepts.
-
-Lane uncertainties for the reviewer: the Haskell twin (Haskell.hs:22-29) was read in a prior lane for the ABI pin only and not re-read here; the redeemer-blind reading rests on the on-chain Pluto term (validator.pluto:50), which is what executes. Controller owns accepted-pending-route per A5/A6.
+- Wave 3a (open-world re-expression): `PlutusV3.spending[`pkh; `data; isBeneficiary]` with the beneficiary membership fold `(tx.sigs ? d) < #tx.sigs`. The datum is the bare key hash the source binds directly (validator.pluto:49-50); the `data redeemer codec ignores the redeemer exactly as the source does (Haskell.hs:25), so every redeemer shape is admitted on both sides. The v0.1.0 `PlutusV3.anyValidator` route no longer exists; this artifact replaces it.
+- Net acceptance relation: the decision is the source's own beneficiary-signature gate (validator.pluto:53-58). 7-row original-shaped battery, 2 original accepts, 5 original rejects, 7 MATCH, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
+- The source's trace diagnostics have no on-chain counterpart; only the failure path survives.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
 
 ## cardalog
 
@@ -71,9 +67,3 @@ Lane uncertainties for the reviewer: The bare-bytestring datum reading rests on 
 - Battery: test/cardalog/corpus_batteries/CU-231-pluto-assembler-examples_battery.py (rewritten: verify 12-row table).
 - Change: bare-datum unwrap rewrite (just(Beneficiary) + locked `=` unwrap, CU-136 shape); the r29 gift_datum_v1 wrap is refuted (disjoint accept sets) and superseded.
 - Disclosure: r29 oracle corrected (datum IS the compared value, rows 4-5 now Reject); 27-byte datum key disclosed tightening (row 11, CU-112 N2).
-## karda-r36 battery (CU-231-pluto-assembler-examples)
-- Proven: full decision -- beneficiary-signed spends accept (including an I 0 redeemer, which the source ignores); stranger-signed, unsigned, datum-less, Constr-datum, and non-spending-purpose spends reject (exactly the source verdicts, validator.pluto:50-58).
-- Rows: 7 tested (default and -O1, pinned pluc); all match at both levels, 0 wrong-accepts (see spec.json and verdict.md).
-- Supersedes the r31 subset battery (module-datum encoding); the r34 RECORDED-GAP is overturned.
-## karda-r37 battery (CU-231-pluto-assembler-examples)
-- Schema migration only (no verdict change): the r37 battery carries the ORIGINAL's verdict in `expect` (identical here — every row MATCHes), purpose, source_lines, encoder def: quotes, and datum_shape per the r37 format. 7 rows, 2 original accepts, 5 original rejects, 0 DIFFs, 0 wrong-accepts at default and -O1. bare-key membership exact on any redeemer.

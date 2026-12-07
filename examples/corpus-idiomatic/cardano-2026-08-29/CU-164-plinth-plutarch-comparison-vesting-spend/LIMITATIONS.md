@@ -6,21 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-164-plinth-plutarch-comparison-vesting-spend.abas` with [ABAS-E2279] at line 94 (the `DIM ReleaseInputs AS Integer = Ctx.Inputs` projection; the sanctioned datum DIM above it is kept); the refusal line is kept (ledger pins it).
-- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the release amount math plus the value/fee/output legs per the line-1 header guard, which the DIM line itself names.
-- Redeemer payload (declared claim inside Release, VestingState.hs:42,70) unexposed on locked surface (ABA-20) — release arm is an unshipped REJECT record (rung b, ABA-22 record; nothing ships).
-- Linear vesting arithmetic vested(t)=total*(t-start)/duration clamped [0,total] (Vesting.hs:143-153) inexpressible (not in CONTEXT-arm position: Int arithmetic spells only in legacy SELECT bodies per probe ABA-20-let-arith.abas; CONTEXT arms admit only REQUIRE legs per ABA-20-let.abas) — recorded, not rendered.
-- released = totalAmount - contractAmount entitlement (Vesting.hs:213-220) needs own-input lookup (pfindOwnInput) and value/lovelace extraction — unexposed; recorded, not rendered.
-- Beneficiary signer gate (Vesting.hs:199, pmustBeSignedBy) expressible (ABA-15) but recorded-not-rendered: without the declared amount it bounds nothing (CU-211/CU-017 precedent); net relation unchanged either way.
-- Ada-flow equation beneAdaOut == declaredAmount + beneAdaIn - fee (Vesting.hs:243-246) needs input/output value scans and fee access — unexposed; recorded, not rendered.
-- checkContractOutput continuation guard (Vesting.hs:223-238): outputs-at-address collection, exactly-one count, full-vs-partial branch, inline-datum equality — all unexposed; recorded, not rendered.
-- Validity-range deviation: source defaults a non-finite lower bound to time 0 (pgetEarliestTime, Vesting.hs:123-129); locked Ctx.ValidityStart exposes no infinite/malformed-bound spelling beyond the attested finite fences (ABA-21-validity-end-fence.abas) (LD-A3) — moot under the unshipped record, recorded as deviation.
-- Datum schema: USES VestingDatumV1 is a campaign stand-in (no schema products resolve at base 2c2700dc); 4-field PVestingDatum mapped to Beneficiary/StartTimestamp/Duration/Amount, PascalCased per house style.
-- Source's punsafeCoerce uses and phoistAcyclic/pfix recursion plumbing are implementation details, not policy — not translated.
-- Net acceptance relation (intended record, unshipped): source accepts a non-empty subset of beneficiary-signed spends on every (datum, redeemer, tx) triple.
-- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 94; no artifact is produced. The earlier "parse check not run / A5/A6 deferred" expectation is superseded.
-
-Lane uncertainties for the reviewer: The intended net acceptance relation is stated in the artifact comments per ABA-22 (nothing ships; see the lane-99-r27 note in the file). Rendering vs record-not-render of the expressible signer leg followed the reviewed W1 precedents CU-211/CU-017 (both render nothing when every arm fails closed); adding REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers before the SELECT CASE would leave the net relation unchanged if the controller prefers it. Parse check NOT run (lanes prohibited from running parsers/builds); only fixture/LD-A3/LD-A4-sanctioned forms are used, so expect accepted-pending-route pending the controller's parse run and the queued senior review. Reviewer token left queued; never self-accepted.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-164-plinth-plutarch-comparison-vesting-spend.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-164-plinth-plutarch-comparison-vesting-spend.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-let-arith.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21).
 
 ## cabol
 

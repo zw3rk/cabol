@@ -7,144 +7,91 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-023-karda
+/ lane: w3a
 / reviewer: queued (a senior review is pending; you never self-accept)
-/ RECORDED GAP (lane 90 r31, batch-06): the Timeout1 claim path below is
-/ guard-free on the source's the LOTTERY_TOKEN burn and no-continuing-output legs (lottery.ak:100-105) plus the unrevealed-sentinel and parity legs (:97-99, :127-135); the locked surface has no mint, output or byte-parse traversal, so
-/ the pre-gap form ACCEPTED source-shaped a player2-signed spend starting strictly after end_reveal the source REJECTS
-/ (value-proven: r34 battery CU-023.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface, so the unit
-/ refuses instead of shipping: the honest guard below spells the source
-/ check, but the operand is inexpressible, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located KARD-E2905
-/ unknown-function diagnostic and no artifact is written. Battery refs:
-/ r34 battery CU-023.prefail (gap proof vs the pre-gap form) and CU-023-cardano-foundation-template-lottery-aike.json
-/ (refusal, CLAIM-VERIFIED).
-
-
-/ Commit-reveal two-player lottery (Cardano Foundation Aiken template,
-/ validator lottery/spend, lottery.ak:42-150), translated onto the
-/ locked Karda surface. Both players commit blake2b_256 hashes of their
-/ numbers up front; the datum carries player1, player2, commit1,
-/ commit2, the reveal sentinels n1 and n2 (empty bytes = not yet
-/ revealed), the reveal deadline end_reveal, and a grace period delta.
-/ Lifecycle: Reveal1 (P1 first, anti-grinding) -> Reveal2 -> Settle,
-/ where the parity of (n1+n2) mod 2 picks the winner; Timeout1 and
-/ Timeout2 let the non-stalling player take the pot when the opponent
-/ misses the reveal window (Timeout2 after the extra delta grace); the
-/ closing arms burn the LOTTERY_TOKEN under the validator's policy_id,
-/ and "else(_) { fail }" (lottery.ak:147-149) rejects every other
-/ purpose.
-
-/ Mapping: the locked spendingValidator hands the policy only the
-/ checked TxInfo and the decoded datum -- no redeemer reaches the
-/ policy (KRD-15(4)), so the five-way LotteryRedeemer dispatch cannot
-/ be preserved and this artifact states the expressible guard set of
-/ the Timeout1 claim path, the arm whose signer and time legs are
-/ expressible here (the CU-011 sibling convention; Timeout2's legs are
-/ the same pair with the fence shifted by delta against player1, and
-/ Settle's signer operand is the parity winner, uncomputable without
-/ byte parsing). Its guards mirror the source conjunct order:
-/ valid_after(validity_range, end_reveal) becomes a strict comparison
-/ against the effective validity start (pinned sidan-lab/vodka 0.1.23
-/ valid_after is STRICT over the effective finite lower bound, so the
-/ comparison spells > per KRD-16, the CU-041/CU-021 sibling
-/ precedent), and key_signed over extra_signatories becomes membership
-/ over the complete signatory list (lottery.ak:97-99). end_reveal is
-/ read from the datum, never written into the source, so one artifact
-/ serves every game. The dropped legs are recorded at their source
-/ positions in the policy comments below: Reveal1 and Reveal2 die with
-/ their hash primitive -- no locked-surface form verifies
-/ blake2b_256(revealed) == commit (KRD-15(5)) and the revealed values
-/ ride the unreachable redeemer; Settle dies with its winner
-/ computation, int.from_utf8 plus the (v1+v2) mod 2 parity pick
-/ (lottery.ak:127-135); the empty-ByteArray sentinel comparisons whose
-/ byte-literal spelling is an open decision outside the locked
-/ fixtures (KRD-12, the CU-007 sibling precedent) gate both timeouts
-/ and the reveals; the script_utxo_consumed continuing-output test
-/ (lottery.ak:71-76), the spent-UTxO game-token identity bound up in
-/ inputs_with_policy (lottery.ak:52-53), and the only_minted_token
-/ LOTTERY_TOKEN burn over tx.mint (lottery.ak:100-105) are ledger
-/ traversal outside the locked contract (KRD-15(5),(6)). Net
-/ acceptance relation: neither weaker nor stronger -- the artifact
-/ accepts player2-signed spends starting strictly after end_reveal
-/ under any redeemer and without the burn or no-continuing-output
-/ discipline, including once P1 has revealed a number that makes
-/ player1 the parity winner, which the source rejects; it rejects
-/ every source-accepted spend starting at or before end_reveal (both
-/ reveals and any Settle can land there) and, after the fence, the
-/ P1-signed arms Reveal1, Timeout2, and every Settle the parity winner
-/ of which is player1.
-
-/ Parameter relocation (KRD-19(3)): policy_id (a PolicyId) is a
-/ validator parameter and the surface has no validator-parameter form;
-/ it travels as the datum module's leading policyId field -- the
-/ standard instance/trust-model change: token selection moves to
-/ output-datum configuration, so the source's policy-id-baked script
-/ address does not survive (the CU-039/CU-021 sibling precedent) --
-/ but no translated leg can read it: its two consumers, the
-/ inputs_with_policy own-input selection and the burn check, are
-/ inexpressible views. The source's _game_index parameter is unused in
-/ the source body and stays at the boundary, not relocated (the CU-021
-/ unused-argument precedent). The source spend path requires an inline
-/ datum (lottery.ak:54), so the combinator's required-Just datum
-/ matches the source's datum presence.
 /
-/ LotteryDatumV1 (the locked module form, resolved from the installed
-/ module set like the fixture's VestingDatumV1) declares LotteryDatum
-/ as constrType tag 0 with the fields policyId (the relocated
-/ parameter, itself a byte string), player1 and player2 of type
-/ PubKeyHash (VerificationKeyHash), commit1, commit2, n1, and n2 as
-/ byte strings, and endReveal and delta of type POSIXTime (Int POSIX
-/ milliseconds; delta is a duration, typed as CU-039's duration
-/ parameter was) -- validator parameters first in their source order,
-/ then the source datum's eight fields in theirs, snake_case
-/ normalised to lowerCamelCase (end_reveal becomes endReveal). Only
-/ PubKeyHash and POSIXTime field spellings are attested on the locked
-/ contract: the module record owns the PolicyId and byte-string
-/ spellings, and the gaps are recorded in the lane limitations (the
-/ adjudicated CU-019/CU-144 FactoryDatumV1 convention). policyId,
-/ player1, commit1, commit2, n1, n2, and delta are declared for
-/ datum-shape fidelity or instance configuration; no in-policy leg can
-/ read them (no hash primitive, no sentinel comparison, no byte parse
-/ on this surface).
-
-imports:`PlutusV3`LotteryDatumV1;
-
-/ Pure business logic receives checked TxInfo and LotteryDatum values.
-/ Both guards state the Timeout1 arm; no Reveal1, Reveal2, Timeout2,
-/ or Settle arm exists on this surface, and the deadline is read from
-/ the datum, never written into the source, so one artifact serves
-/ every game.
-lotteryLogic:{[tx;datum]
-  / Timeout1 conjunct 1: n1 == "" -- P1 has not yet revealed. An
-  / empty-byte-array sentinel comparison with no locked-surface
-  / literal spelling (recorded gap).
-  / Timeout1 conjunct 2: valid_after -- the tx starts strictly
-  / after end_reveal.
-  require["too early";tx[`validity;`from]>datum`endReveal];
-  / Timeout1 conjunct 3: key_signed -- player2 signs.
-  require["unauthorized";(datum`player2) in tx`signatories];
-  / Timeout1 conjuncts 4 and 5 -- script_utxo_consumed (the state
-  / UTxO is closed out, lottery.ak:71-76) and the only_minted_token
-  / LOTTERY_TOKEN burn (lottery.ak:100-105) -- have no locked-surface
-  / form: no sanctioned TxInfo view exposes outputs or the mint
-  / (recorded gaps).
-  require["Timeout1 burns the LOTTERY_TOKEN and closes the game UTxO (recorded gap: no mint/output traversal)";
-    Timeout1BurnsLotteryToken[tx;datum]];
-  1b
+/ Cardano Foundation commit-reveal two-player lottery (Aiken validator
+/ lottery/spend, lottery.ak:42-150) on the open-world surface:
+/ PlutusV3.spending[`data; Act; lottery]. The validator parameter policy_id
+/ (:42) is the instance literal lotPol, the unused _game_index is dropped. The
+/ source ignores the ScriptInfo datum (:44) and reads the inline LotteryDatum
+/ (Constr 0 [player1, player2, commit1, commit2, n1, n2, end_reveal, delta],
+/ :18-32) of its own input, which holds the lottery token (:52-65); the
+/ artifact does the same: the unique own-script input, its LOTTERY_TOKEN, its
+/ inline datum decoded with the user codec Lot. The redeemer Act is the five-arm
+/ LotteryRedeemer (:34-40).
+/ DECIDED: Reveal1 and Reveal2 (:81-92): signer, reveal-order sentinels
+/ (empty bytes), non-empty reveal, blake2b256(reveal) = commit, and a
+/ continuing output. Timeout1 and Timeout2 (:96-119): sentinels, the strict
+/ validity fence valid_after (lower bound above end_reveal, respectively
+/ end_reveal + delta), the signer, the closed-out UTxO and the burn. Settle
+/ (:124-143): both numerals, the parity winner of the decimal sum, the winner's
+/ signature, the closed-out UTxO and the burn. The closed-out test counts the
+/ outputs whose whole address equals the own input's (:71-76); the burn is the
+/ whole mint equal to {lottery policy: {LOTTERY_TOKEN: -1}} (:100-105).
+/ DISCLOSED DIFFS (all fail-closed): (1) a datum-less ScriptInfo rejects: the
+/ prelude binds the datum first, the source never reads it. (2) two inputs at
+/ the script reject: the artifact needs the unique own-script input, the source
+/ finds its input by reference. (3) a numeral longer than eight digits rejects:
+/ the artifact's decimal scan covers eight digits, int.from_utf8 any length.
+/ Signed numerals are not parsed (rejected); no row asserts the source's verdict.
+/ Claim: PARTIAL (56-row battery: 12 original accepts, 44 original rejects,
+/ 53 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+imports:`PlutusV3;
+lotPol:  0x6c6f74746572796c6c6f74746572796c6c6f74746572796c6c6f7474;
+tokName: 0x4c4f54544552595f544f4b454e;
+Lot: PlutusV3.constr[0;
+       `player1`player2`commit1`commit2`n1`n2`endReveal`delta !
+       (`bytes;`bytes;`bytes;`bytes;`bytes;`bytes;`int;`int)];
+Act: PlutusV3.variant[`Reveal1`Reveal2`Timeout1`Timeout2`Settle ! (
+       PlutusV3.constr[0; `r ! `bytes];
+       PlutusV3.constr[1; `r ! `bytes];
+       PlutusV3.constr[2; ()!()];
+       PlutusV3.constr[3; ()!()];
+       PlutusV3.constr[4; ()!()])];
+hasSig:  {[tx;who] (tx.sigs ? who) < #tx.sigs};
+dig:     {[s;i] $[i < PlutusV3.len[s]; (PlutusV3.at[s;i] >= 48) & (PlutusV3.at[s;i] <= 57); 1b]};
+numeral: {[s] (0 < PlutusV3.len[s]) & (PlutusV3.len[s] <= 8)
+               & dig[s;0] & dig[s;1] & dig[s;2] & dig[s;3] & dig[s;4] & dig[s;5] & dig[s;6] & dig[s;7]};
+lastDig: {[s] PlutusV3.at[s; PlutusV3.len[s] - 1]};
+burned:  {[tx] ((#tx.mint.pol) = 1) & ((+/ tx.mint.qty * (tx.mint.pol = lotPol) * tx.mint.tok = tokName) = (0 - 1))};
+lottery: {[tx;d;act;own]
+  cidx: & tx.in.script = own;
+  $[1 = #cidx;
+    [ ci: *cidx;
+      held: ((tx.in.asset . (lotPol; tokName)) @ ci) >= 1;
+      $[(tx.in.hasdatum @ ci) & held;
+        [ dd: Lot $ tx.in.datum @ ci;
+          ownAddr: tx.in.addr @ ci;
+          consumed: 0 = #& tx.out.addr = ownAddr;
+          unrevealed1: 0 = PlutusV3.len[dd.n1];
+          unrevealed2: 0 = PlutusV3.len[dd.n2];
+          sig1: hasSig[tx;dd.player1];
+          sig2: hasSig[tx;dd.player2];
+          burn: burned[tx];
+          $[act.tag ~ `Reveal1;
+            sig1 & unrevealed1 & (0 < PlutusV3.len[act.r])
+              & (PlutusV3.blake2b256[act.r] ~ dd.commit1) & (consumed = 0b);
+            0b]
+          | $[act.tag ~ `Reveal2;
+            sig2 & (unrevealed1 = 0b) & unrevealed2 & (0 < PlutusV3.len[act.r])
+              & (PlutusV3.blake2b256[act.r] ~ dd.commit2) & (consumed = 0b);
+            0b]
+          | $[act.tag ~ `Timeout1;
+            unrevealed1 & (tx.valid.from > dd.endReveal) & sig2 & consumed & burn;
+            0b]
+          | $[act.tag ~ `Timeout2;
+            (unrevealed1 = 0b) & unrevealed2 & (tx.valid.from > (dd.endReveal + dd.delta))
+              & sig1 & consumed & burn;
+            0b]
+          | $[act.tag ~ `Settle;
+            [ parity: (lastDig[dd.n1] + lastDig[dd.n2]);
+              odd: (parity - (2 * (parity % 2))) = 1;
+              winner: $[odd; dd.player1; dd.player2];
+              numeral[dd.n1] & numeral[dd.n2] & hasSig[tx;winner] & consumed & burn ];
+            0b] ];
+        0b]];
+    0b]
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type, and owns the raw context decode including the spent
-/ output reference the source recovers via find_input. The source's
-/ non-spend else(_) { fail } rejection is the same boundary's purpose
-/ pinning.
-compiledValidator:PlutusV3.spendingValidator[
-  LotteryDatumV1.LotteryDatum;
-  lotteryLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+validator: PlutusV3.spending[`data; Act; lottery];
+PlutusV3.export[`validator; validator];

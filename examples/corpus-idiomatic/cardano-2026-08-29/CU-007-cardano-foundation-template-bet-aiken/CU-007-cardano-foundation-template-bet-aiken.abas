@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): JOIN needs bet-token value, output datum + upper-bound legs and ANNOUNCE_WINNER needs payout shape (bet.ak:93-143); the surface refuses the projection below.
 ' unit-id: CU-007-cardano-foundation-template-bet-aiken
 ' corpus-row: CC-0007
 ' source-repo: cardano-foundation/cardano-templates
@@ -12,89 +11,188 @@
 ' lane: w2-cu-007-adabasic
 ' reviewer: queued
 
-' Two-player oracle-resolved bet (Cardano Foundation Aiken
-' template). Lifecycle: mint = CREATE (player1 stakes), JOIN
-' (player2 matches the stake), then ANNOUNCE_WINNER (the oracle
-' picks a side after expiration). The minted token is the bet's
-' identity and must travel with the UTxO until settlement. The
-' datum's player2 field doubles as a flat sentinel: empty bytes
-' mean no opponent has joined yet.
-'
-' The source validator is multipurpose: a mint arm (CREATE;
-' one script output carrying the inline BetDatum, player1's
-' signature, no opponent yet, oracle distinct from player1,
-' creation inside the open window) plus this spending arm
-' (JOIN, ANNOUNCE_WINNER). Only the spending purpose is
-' expressible on this surface; the mint arm is a recorded
-' capability gap. The source catch-all else(_) fail is covered
-' by the SPENDING purpose constraint and by CASE ELSE below.
-
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Two-player oracle-resolved bet, spending arm of the Aiken validator
+' bet (bet.ak:34-152): JOIN (bet.ak:79-119) and ANNOUNCE_WINNER
+' (bet.ak:125-145). The datum and redeemer are user schemas decoded by
+' type; the spent input and the outputs are read through the shared
+' ledger views. The mint arm (CREATE, bet.ak:38-61) belongs to a second
+' purpose of the source validator; one AdaBasic validator carries one
+' purpose, so the mint arm is a disclosed difference.
 CONTRACT FamilyBet
-TARGET PlutusV3
-USES BetDatumV1
+TARGET Cardano.PlutusV3
 
-' Redeemer tags mined from the CABOL translation of this CU (Action:
-' JOIN = Constr 0 fieldless, ANNOUNCE_WINNER = Constr 1); the winner
-' field stays unread — see the arm note. As written both arms end in
-' REJECT (r4 A1); the unit ships no artifact (see the gap note below):
-' the REJECT statements are unreached since check refuses first, so
-' nothing is accepted, rejected, or fail-closed by it.
-TYPE Join AS CONSTR 0 ()
-TYPE AnnounceWinner AS CONSTR 1 ()
+' BetDatum (bet.ak:20-27): VerificationKeyHash is a plain ByteArray in
+' the source, so the key fields are ByteString (no width check). An
+' empty Player2 means no opponent yet (bet.ak:22-24).
+TYPE BetDatum CONSTR 0
+  Player1 AS ByteString
+  Player2 AS ByteString
+  Oracle AS ByteString
+  Expiration AS PosixTime
+END TYPE
 
-VALIDATOR Bet
-    SPENDING CONTEXT Ctx
-    ' The source spend arm requires its typed input datum in
-    ' both redeemers (Aiken: expect Some(input_datum)); as written
-    ' the decode ends in REJECT on a missing or malformed datum
-    ' before any policy statement runs.
-    DIM BetState AS BetDatum = Ctx.Datum
-    DIM BetInputs AS Integer = Ctx.Inputs
-    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
-    ' compile (default and -O1) refuse with [ABAS-E2279] at line 52 above;
-    ' the JOIN/ANNOUNCE_WINNER leg gaps need a source guard per the
-    ' line-1 comment.
+' Action (bet.ak:29-32): JOIN = Constr 0 (spelled PlayerJoins, since
+' JOIN is a refused SQL word), ANNOUNCE_WINNER = Constr 1.
+CHOICE Action
+  CASE PlayerJoins CONSTR 0
+  CASE AnnounceWinner(Winner AS ByteString) CONSTR 1
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE Join
-            ' JOIN owes all of: the current datum still shows no (probe ABA-16-empty-sentinel.abas; CONST-literal sentinel comparison spells, raw literals refuse)
-            ' opponent (empty-bytes sentinel; no bytestring
-            ' literal spelling exists on this surface), the spent
-            ' value carries the bet token whose policy equals the
-            ' owning script address, the joining player (read
-            ' from the continuing output's updated datum, which
-            ' this surface cannot inspect) has signed, oracle,
-            ' player1, and expiration are unchanged in that
-            ' updated datum, the joiner is neither player1 nor
-            ' the oracle, the output lovelace is exactly double
-            ' the input, and the tx upper validity bound is
-            ' before expiration (source valid_before; the
-' validity upper bound fence spells here (probe ABA-21-validity-end-fence.abas), but the value/output co-legs below do not (probe ABA-08-ctx-outputs.abas). Nothing
-            ' of the leg is enforceable, so as written it ends in REJECT.
-            REJECT "join cannot be verified"
-        CASE AnnounceWinner
-            ' Source action ANNOUNCE_WINNER, spelled in this
-            ' surface's PascalCase action-label style. The source
-            ' settles real value (bet.ak:126-143): the oracle has
-            ' signed, settlement is strictly after expiration
-            ' (source valid_after; the pinned vodka 0.1.23 helper
-            ' is strict, hence > and not >=), the bet was joined,
-            ' the winner is one of the players, and the single
-            ' payout output pays the winner's key address carrying
-            ' no datum. Only the oracle signature and the time
-            ' fence are expressible here; the redeemer's winner
-            ' field (no redeemer-field access beyond bare SELECT: the scalar key view spells per probe ABA-08-redeemer-key-view.abas, record-field reads do not)
-            ' CASE), the joined-bet precondition (empty-bytes
-            ' sentinel again), and the payout-shape checks
-            ' (exactly one output, winner key address, NoDatum)
-            ' need transaction output inspection this surface
-            ' does not have. Accepting on signature and time alone
-            ' would authorize unpaid or misrouted settlements the
-            ' source rejects, so as written the arm ends in REJECT
-            ' (ABA-22 rung b, r4 A1).
-            REJECT "settlement legs cannot be verified"
+' Ledger shapes the source reads: Address, Output, OutputDatum, and
+' TxInInfo. Cred and OutDatum list the constructors by ledger tag.
+CHOICE Cred
+  CASE KeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Payment AS Cred
+  Stake AS OPTION OF Data
+END TYPE
+
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(DHash AS ByteString) CONSTR 1
+  CASE InlineDatum(Body AS Data) CONSTR 2
+END CHOICE
+
+TYPE ChainOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+TYPE ChainIn CONSTR 0
+  Ref AS Data
+  Resolved AS ChainOut
+END TYPE
+
+' lovelace_of (bet.ak:115): the ada entry of a value, 0 when absent.
+FUNCTION LovelaceOf(V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Integer
+  SELECT CASE LOOKUP(V, ByteString(""))
+    CASE Some(Ada)
+      SELECT CASE LOOKUP(Ada, ByteString(""))
+        CASE Some(L)
+          RETURN L
         CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+          RETURN 0
+      END SELECT
+    CASE ELSE
+      RETURN 0
+  END SELECT
+END FUNCTION
+
+' has_bet_token (bet.ak:82-86): the spent address is the stake-less
+' script address of one of the policies in the spent value.
+FUNCTION HoldsBetToken(A AS Addr, V AS MAP OF ByteString TO MAP OF ByteString TO Integer) AS Boolean
+  SELECT CASE A.Payment
+    CASE ScriptCred(H)
+      SELECT CASE A.Stake
+        CASE None
+          SELECT CASE LOOKUP(V, H)
+            CASE Some(Toks)
+              RETURN TRUE
+            CASE ELSE
+              RETURN FALSE
+          END SELECT
+        CASE ELSE
+          RETURN FALSE
+      END SELECT
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+' The payout output of ANNOUNCE_WINNER (bet.ak:138-139): no datum and
+' exactly the key address of the winner, from_verification_key(winner).
+FUNCTION IsKeyPayout(Out AS TxOut, Who AS ByteString) AS Boolean
+  DIM Rec AS ChainOut = Out
+  DIM A AS Addr = Rec.Address
+  SELECT CASE Rec.Datum
+    CASE NoDatum
+      SELECT CASE A.Payment
+        CASE KeyCred(H)
+          SELECT CASE A.Stake
+            CASE None
+              RETURN H = Who
+            CASE ELSE
+              RETURN FALSE
+          END SELECT
+        CASE ELSE
+          RETURN FALSE
+      END SELECT
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+VALIDATOR Bet SPENDING CONTEXT Ctx
+  DIM Cur AS BetDatum = Ctx.Datum
+  DIM Act AS Action = Ctx.Redeemer
+
+  ' find_input (bet.ak:72): the spent input, by its out-ref.
+  DIM Found AS Integer = 0
+  DIM InAddr AS Data = Ctx.OwnRef
+  DIM InLovelace AS Integer = 0
+  DIM InToken AS Boolean = FALSE
+  FOR EACH Spent IN Ctx.Inputs
+    DIM Inp AS ChainIn = Spent
+    IF Inp.Ref = Ctx.OwnRef THEN
+      DIM InA AS Addr = Inp.Resolved.Address
+      Found = Found + 1
+      InAddr = Inp.Resolved.Address
+      InLovelace = LovelaceOf(Inp.Resolved.Value)
+      InToken = HoldsBetToken(InA, Inp.Resolved.Value)
+    END IF
+  NEXT Spent
+  REQUIRE Found >= 1
+
+  SELECT CASE Act
+    CASE PlayerJoins
+      REQUIRE Cur.Player2 = ByteString("")
+      REQUIRE InToken
+
+      ' Exactly one output at the spent address (bet.ak:88-95), which
+      ' carries the updated inline datum and doubles the lovelace.
+      DIM ContCount AS Integer = 0
+      DIM ContOk AS Boolean = FALSE
+      FOR EACH Out IN Ctx.Outputs
+        IF Out.Address = InAddr THEN
+          DIM New AS BetDatum = OUTPUT_INLINE_DATUM(Out, BetDatum)
+          ContCount = ContCount + 1
+          ContOk = (New.Player2 IN Ctx.Signers) _
+               AND (New.Oracle = Cur.Oracle) _
+               AND (New.Player1 = Cur.Player1) _
+               AND (New.Player2 <> Cur.Player1) _
+               AND (New.Player2 <> Cur.Oracle) _
+               AND (Out.Lovelace = 2 * InLovelace) _
+               AND (New.Expiration = Cur.Expiration) _
+               AND VALIDITY_ENDS_BEFORE(Ctx.Validity, New.Expiration)
+        END IF
+      NEXT Out
+      REQUIRE ContCount = 1 AND ContOk
+      ACCEPT
+
+    CASE AnnounceWinner(Winner)
+      ' Winner is a player, the bet was joined, the oracle signs and
+      ' settlement is strictly after expiration (bet.ak:132-143).
+      REQUIRE (Winner = Cur.Player1) OR (Winner = Cur.Player2)
+      REQUIRE Cur.Player2 <> ByteString("")
+      REQUIRE Cur.Oracle IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Expiration)
+
+      ' list.length(outputs) == 1 and its head is the payout
+      ' (bet.ak:130-139).
+      DIM OutCount AS Integer = 0
+      DIM PayOk AS Boolean = FALSE
+      FOR EACH Out IN Ctx.Outputs
+        OutCount = OutCount + 1
+        PayOk = IsKeyPayout(Out, Winner)
+      NEXT Out
+      REQUIRE OutCount = 1 AND PayOk
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

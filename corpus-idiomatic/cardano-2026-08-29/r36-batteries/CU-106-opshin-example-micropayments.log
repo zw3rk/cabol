@@ -1,14 +1,253 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-106-opshin-example-micropayments.log
 unit: CU-106-opshin-example-micropayments  corpus-row: CC-0106
-oracle: {"blob_sha": "6129882ec5e15810ca2c10dfd35ac1d93610aa5f", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "spend Micropayments/TearDown (micropayments.py:85-176); TearDown lets either party close once each party's outputs pay at least its datum balance (karda header); TearDown redeemer is Constr 1 no fields (CU-106 cabol :38); datum in source order (karda header); converted form refuses instead of shipping the reject-all channel", "path": "examples/smart_contracts/micropayments.py", "repo": "OpShin/opshin", "sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 105, column 5-line 105, column 27: unknown function `ChannelTearDownPayouts`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 105, column 5-line 105, column 27: unknown function `ChannelTearDownPayouts`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "6129882ec5e15810ca2c10dfd35ac1d93610aa5f", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/smart_contracts/micropayments.py", "repo": "OpShin/opshin", "sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3"}
+claim: PARTIAL
+compile default exit=0
+  diag: 239 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 390 backend warnings [BE-UPLC-STRUCT-W]
+row teardown-alice-signs  expect=accept artifact=accept
+  why: Alice signs; both parties are paid at least their datum balances; py:85-107
+  arg-sha: 754af9ef841d4ddc46b4a793b445bc1ca54d98dd0d5222b0a3169ce1093f28aa
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-bob-signs  expect=accept artifact=accept
+  why: Bob signs (either party may tear down); py:86-88
+  arg-sha: 3f411f0b0d37d50acc9cde59e0ae6832494bd93e05f12fe857ef8a2877f19a93
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-both-sign  expect=accept artifact=accept
+  why: both parties sign; py:86-88
+  arg-sha: 67c2c0592861bf1448a0d60df798f0f1d6081912da07f9916cbe695773dc8934
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-extra-signers  expect=accept artifact=accept
+  why: a signatory list holding Alice among strangers; py:86-88
+  arg-sha: 2f5c4b4864a84b8482cc8224b90ff3f22c2531709b3a51e880c961afd53fe363
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-overpaid  expect=accept artifact=accept
+  why: both parties paid above their balances; py:100-107
+  arg-sha: 47d0d6859a8762c8830a488f94a8e0a7bf8c1a980c8fa4b471978b1fcd542b94
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-alice-two-outputs-summed  expect=accept artifact=accept
+  why: Alice's two outputs are summed; py:94-99
+  arg-sha: fc780be8e42dfc635b8bae400a39792f8c4bbc5edfd172824b4b95a80a1af785
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-bob-zero-balance  expect=accept artifact=accept
+  why: Bob's balance is 0 and no output pays him: 0 >= 0; py:104-107
+  arg-sha: a0532d6f4c29eedcb9fa7b5763ada77d5131e07b93e84787fcdcf25c26d1e001
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-payees-with-stake  expect=accept artifact=accept
+  why: the payee test reads the payment credential hash only; a stake part is ignored (py note in the source); py:94-99
+  arg-sha: 5f290845e2ab317917876cf6a563da4665e69748482361b57c5a515b7fec6a8e
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-script-credential-pays-alice  expect=accept artifact=accept
+  why: credential_hash counts a script credential whose hash equals Alice's; py:94-99
+  arg-sha: 52d28fe16aac7c12faacc391cb89498c3663e39c908c309f8faec182d05457f2
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-extra-output-to-stranger  expect=accept artifact=accept
+  why: other outputs are not restricted; py:94-107
+  arg-sha: d249b46668ba639612291ed3a48ab518d998f091d5bb30a7f1d8cb48beefae3f
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-same-key-zero-bob  expect=accept artifact=accept
+  why: both datum keys equal: every payment is credited to Alice (elif), Bob's balance is 0; py:94-107
+  arg-sha: 91a71ab399954e180b7667a9325df331cda861d298a60005331d722ae7acc5a7
+  default=accept o1=accept OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-same-key-bob-balance  expect=reject artifact=reject
+  why: both datum keys equal: Bob is credited nothing (elif), so a positive Bob balance fails; py:94-107
+  arg-sha: 30451945622c9ac1c7c1ac8a7cb52df4767a5d2ed16256f1b70af14fa3b5a649
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-stranger-signs  expect=reject artifact=reject
+  why: neither Alice nor Bob signed; py:86-88
+  arg-sha: a10adcf6dc71fab09a622b9df97bd1f0b6067676aedc8e59c727e57db35c897e
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-no-signatures  expect=reject artifact=reject
+  why: no signatories; py:86-88
+  arg-sha: a7e8e4f6d5e0665e693bb22050ea605fcf1ee8dba35c7b89a14aee55c18935da
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-alice-underpaid  expect=reject artifact=reject
+  why: Alice receives 2999999 < balance_alice 3000000; py:100-102
+  arg-sha: 5a0e703b9eccabd329d68d22821e7b43cf2b609b45451b00010ad0e6d843fe23
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-bob-underpaid  expect=reject artifact=reject
+  why: Bob receives 1999999 < balance_bob 2000000; py:103-105
+  arg-sha: 626a45208784a78a9dd170afd7e41d6f32ad418cfe22f4d1986ba10d9e5000ee
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-no-outputs  expect=reject artifact=reject
+  why: no outputs; py:94-107
+  arg-sha: 8bd4450798d1c09b14bb2d2988a190157ef5a9e29f97cf50f502408ac499be19
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-paid-to-wrong-keys  expect=reject artifact=reject
+  why: outputs pay strangers, not the parties; py:94-107
+  arg-sha: c508666bfc5f19466f891c3183c45d896237b56dd865258a7639a9be3973a829
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-two-own-inputs  expect=accept artifact=reject
+  why: a second input at the channel script: the source finds its input by out ref; py:75-76
+  arg-sha: 3fb77dc28cba72bca24f385cfd1a8a88c0df8a15452c122f5c10b0ba1aa1bd55
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-datum-by-hash  expect=accept artifact=reject
+  why: the spent input carries a datum hash resolved through the transaction datums map (resolve_datum_unsafe); py:77
+  arg-sha: e5c42ee01c130ea7454e7e3f512c3727bc4d806a833f2a54404cf480b704dcc4
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-scriptinfo-without-datum  expect=accept artifact=reject
+  why: the source ignores the ScriptInfo datum and reads the input's inline datum; py:76-77
+  arg-sha: 194ef77a68caaf5acf88a7cc105eb48b7d865e117d6e3ff2c85256567eef862a
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row teardown-input-no-datum  expect=reject artifact=reject
+  why: the spent input carries no datum: resolve_datum_unsafe fails; py:77
+  arg-sha: 8f7b1e2f79346cd4ee6c3c5b5dc6b256db0d8e211ea027692d772e1b30b7626f
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-empty-list  expect=accept artifact=reject
+  why: no payments: balances and nonce unchanged, continuation holds the same value with an equal inline datum; py:108-175
+  arg-sha: 4a87ba5167c7a9f1ca02276f187fa72e219c5249a62882f3b395064b93742f59
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-alice-pays  expect=accept artifact=reject
+  why: Alice pays 1000000 at nonce 1 with a valid signature over "10000001"; py:113-132
+  arg-sha: 19f0e14a7cc4c02af4b4af13fb48e6beab074350b871f5f02856f63f4096b48f
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-bob-pays  expect=accept artifact=reject
+  why: Bob pays 500000 at nonce 1 with a valid signature; py:132-139
+  arg-sha: 1c0d13586441e9a27305c17400ce1b5d6dc04b469ba4a01d8da20b1cb63423c2
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-two-payments  expect=accept artifact=reject
+  why: Alice then Bob, nonces 1 and 2, both signed; the state squashes to the final balances; py:111-139
+  arg-sha: fca429418e1793ecb4c6c2c59445c571d98f556209a19f4425e6bdb49eb8c969
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-value-grows  expect=accept artifact=reject
+  why: the continuation holds more lovelace than the input: amount <= cont amount; py:153-157
+  arg-sha: c1581174b640d75674ca5ba4130bb0611d082bfedc7d0f11aaf984a03a82f766
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-bad-signature  expect=reject artifact=reject
+  why: the signature does not verify: Invalid signature of Alice; py:122-130
+  arg-sha: 51b3c4e7a03a455e23bf80cb997b15a94155dcdf95ef0b03c9837fc0e97f5f95
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-alice-payment-signed-by-bob  expect=reject artifact=reject
+  why: an Alice payment signed with Bob's key; py:122-130
+  arg-sha: fa93e675668a050361ba82927110a3cd280c63ea8243601a28312a0521502ac7
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-signature-for-other-amount  expect=reject artifact=reject
+  why: the signature covers a different amount; py:122-130
+  arg-sha: fa5808746b21eb5a4650b37ca5c41f26fd41d3e55e96805819b4ee4d1027d664
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-replayed-nonce  expect=reject artifact=reject
+  why: payment nonce 3 is not above the datum nonce 3: replay; py:114-117
+  arg-sha: 3e1018b87a1f8c6ddae5955477f05cc56aaa0c5b1874514a39af15de6bf0f7c9
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-nonce-not-increasing-in-list  expect=reject artifact=reject
+  why: second payment reuses nonce 1; py:114-117
+  arg-sha: 34dcf99db3265b1478384ef0206174b9d0ade4c034a73d490d78658f95c17609
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-zero-amount  expect=reject artifact=reject
+  why: amount 0 is not positive; py:118-120
+  arg-sha: eb2cbb85528d84e9212d7b5533a86755a03b8d4bae1db0576e9c24330ddf2990
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-negative-amount  expect=reject artifact=reject
+  why: negative amount; py:118-120
+  arg-sha: 64793c4497a314820ba84d1d54f9bc897daba7b56b15c2e543d3728604a19326
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-datum-balance-mismatch  expect=reject artifact=reject
+  why: continuation datum balances differ from the squashed state; py:168-175
+  arg-sha: 0148525d185cbdaf7a7887d380e676b8c4c9fdd8572035f3a7e84dbd663dfc7f
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-datum-nonce-not-updated  expect=reject artifact=reject
+  why: continuation datum keeps the old nonce; py:168-175
+  arg-sha: 59b1bf60df4a367f28786335f8cf68548b77e5a1e9070a17012e6e442cb7779f
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-value-decreased  expect=reject artifact=reject
+  why: the continuation holds less lovelace than the input: Value of token decreased; py:153-157
+  arg-sha: ed9dd811bc35eb001260ce9fe7247eed1ed9ac3617485ae24332adaac5ddab24
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-no-continuation  expect=reject artifact=reject
+  why: no output at the channel address: the [0] lookup fails; py:149-152
+  arg-sha: 9955115e2134760221bb04bf30d4221790888a957a45279d19c253bc25d8cf8e
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-continuation-hash-datum  expect=reject artifact=reject
+  why: continuation carries a datum hash: Must inline attached datum; py:158-162
+  arg-sha: 257b312abfb18410dfad44edb32be48a512971de3d5681140dea379a5f2422e1
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row mp-continuation-stake-differs  expect=reject artifact=reject
+  why: the only output carries a stake part the input lacks: no output at the input address; py:149-152
+  arg-sha: a96ef61b05c6e1a3af051bd8a0cc701a874cf11c91deb21f8f45b4c4306a0f0a
+  default=reject o1=reject OK
+  encode: PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row datum-extra-field  expect=reject artifact=reject
+  why: check_integrity(datum) rejects an additional field (opshin integrity.py:8-18); py:77-78
+  arg-sha: 6614f6ccc526fd1ae7026ee73788eb0690dead028c273be6d4fe4befb0f19040
+  default=reject o1=reject OK
+  encode: this row uses datum {'tag': 0, 'fields': ['I', 'B', 'I', 'B', 'I', 'I']}; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row datum-tag-1  expect=reject artifact=reject
+  why: check_integrity(datum) rejects a constructor id other than 0; py:77-78
+  arg-sha: 746b6f5bd841fe54e4b84b0611af36c33db811bc4f84eca9ee5a630f5624296a
+  default=reject o1=reject OK
+  encode: this row uses datum {'tag': 1, 'fields': ['I', 'B', 'I', 'B', 'I']}; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row datum-fewer-fields  expect=reject artifact=reject
+  why: check_integrity(datum) rejects a missing field; py:77-78
+  arg-sha: f09f516a68037e3cbe4d153b27bda86dc007c5abb2230c19125425e5e9b5b439
+  default=reject o1=reject OK
+  encode: this row uses datum {'tag': 0, 'fields': ['I', 'B', 'I', 'B']}; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row redeemer-teardown-extra-field  expect=reject artifact=reject
+  why: check_integrity(redeemer) rejects an additional field on TearDown; py:65-69
+  arg-sha: 2e0f65509fb7066aae4e608a86c8591f232aa2056df0957f098ac97152029065
+  default=reject o1=reject OK
+  encode: this row uses redeemer Constr 1 [I]; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row datum-bare-int  expect=reject artifact=reject
+  why: a bare Int inline datum is no PaymentChannel: check_integrity fails; py:77-78
+  arg-sha: 704fd33eab178714edd36758511537c644e8a6572f6a92151f7a2407071e8feb
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses datum I 5; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row redeemer-tag-2  expect=reject artifact=reject
+  why: redeemer Constr 2 [] is neither Micropayments nor TearDown; py:65-69,176
+  arg-sha: f75ada5e51824245927d5a91c5d3af5430227d677946e384e8305716f4c64026
+  default=reject o1=reject OK
+  encode: this row uses redeemer Constr 2 []; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row redeemer-bare-int  expect=reject artifact=reject
+  why: bare Int redeemer is no ChannelAction; py:65-69
+  arg-sha: 7084da649dd57337f8eeb0cfe37721b2755bd6b8461b5b2e4463b2af61731fa5
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses redeemer I 1; PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+row minting-purpose  expect=reject artifact=reject
+  why: the validator asserts the Spending purpose; a minting ScriptInfo is rejected; py:70-72
+  arg-sha: a02b6579b50dd8c7c51b93ca2d2caa2ea8dc4c50df342f778aadad2f43fdc9c5
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (spending-only validator); PaymentChannel datum Constr 0 [I balance_alice, B pubkeyhash_alice, I balance_bob, B pubkeyhash_bob, I nonce] and ChannelAction redeemer Micropayments = Constr 0 [List payments] / TearDown = Constr 1 [], micropayments.py:14-65; def: datum type class PaymentChannel(PlutusData): CONSTR_ID = 0 (micropayments.py:14-22); def: class Micropayments(PlutusData): CONSTR_ID = 0 (micropayments.py:49-54); def: class TearDown(PlutusData): CONSTR_ID = 1 (micropayments.py:57-61)
+rows_tested=48 accepts_matched=19 rejects_matched=29
 
 RESULT: CLAIM-VERIFIED

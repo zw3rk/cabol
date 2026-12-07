@@ -46,18 +46,9 @@ Lane uncertainties for the reviewer: vodka helper bodies (only_minted_token, che
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody); 2-arm constr dispatch. Verdict battery pairs-5.json CU-095 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 62 of the .abas. Needs source guard per line-1 comment.
-- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is tx.mint inspection (RMint/RBurn legs) per the header.
-- Minting purpose not rendered: MINTING CONTEXT validators spell and evaluate on this surface (probe ABA-20-minting-own.abas); the file is an unreached record under the spending boundary (check refuses; the unit ships nothing), not deployable as a replacement (CU-201 pattern); nothing is accepted, rejected, or fail-closed by it.
-- Recorded gap: the unit ships no artifact; nothing is accepted, rejected, or fail-closed by it. The source accepts the RMint and RBurn legs under their authorizations.
-- RMint leg wholly inexpressible (no transaction-input scan, no cross-input inline-datum read, no bytestring concat/count rendering, no mint-value inspection): per-leg REJECT, ABA-22 rung (b).
-- RBurn leg wholly inexpressible (mint census beyond the own-policy exact pins that spell per probe ABA-20-minting-own.abas, plus input-scan/datum-decode coupling): per-leg REJECT.
-- Validator parameters collection_name/oracle_nft have no locked spelling (FAM-2/ABA-16); ABA-24(3) datum relocation inapplicable because the policy has no script datum of its own - recorded gap, described in comments only.
-- OracleDatum not decodable here: no USES schema module exists for it on the locked surface; its lovelace_price/fee_address fields are policy-irrelevant to this validator.
-- CASE ELSE 'unsupported redeemer' arm added per the LD-A4 totality form; rejects-only, so no acceptance deviation from the source's exhaustive when.
-- Source's seven Aiken test cases are not translated (no test surface on a locked-surface artifact).
-
-Lane uncertainties for the reviewer: Helper bodies (inputs_with_policy, only_minted_token, check_policy_only_burn, convert_int_to_bytes) live in sidan-lab/vodka 0.1.1-beta per the workspace's own aiken.lock and are not in the corpus checkout; their semantics in the artifact comments are grounded in the pinned validator's call sites and its seven tests' pass/fail behavior. Whether only_minted_token enforces exact quantity (vs at-least) is inferred from the helper name and the oracle.ak:65 burn call (-1), not from helper source. The parse route was not run: the work order forbids running parsers or compilers; every form used is fixture/LD-A4-sanctioned, so accepted-pending-route verification (checklists A5/A6) is the controller's.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-095-mesh-nft-minting-machine.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-095-mesh-nft-minting-machine.abas:20:12 (expected end of line, found 'AS').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-minting-own.abas (ABA-20).
 
 ## karda
 

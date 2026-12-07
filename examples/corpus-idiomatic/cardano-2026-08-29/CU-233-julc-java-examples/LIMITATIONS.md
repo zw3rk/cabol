@@ -26,26 +26,21 @@ Lane uncertainties for the reviewer: 1) Typing seam, disclosed in header: the pi
 
 ## adabasic
 
-- SELECT CASE REDEEMER spells but the source redeemer is an ignored parameter (VestingValidator.java:12) with no variants to select, so none is rendered; no arm dropped.
-- Deadline field is decoded but never read — faithful to the source, whose validate never reads it and whose isPastDeadline helper (:7-9) is dead code; the artifact deliberately adds no deadline REQUIRE (would strengthen the source); no ABA-21 boundary reading applies since no policy time fence exists.
-- Net acceptance relation (stated in artifact): on stand-in-decodable data neither weaker nor stronger than the source; on data whose deadline field fails PosixTime decoding the artifact is stronger (rejects at the DIM).
-- 32-byte beneficiary width (DECIDED ledger-impossible): the source compares raw bytes and accepts a 32-byte beneficiary signed by the same 32 bytes; the locked surface offers no 32-byte signer width beyond the attested 28-byte PaymentKeyHash CONSTs (ABA-20-keyhash-eq.abas) -- the disclosed row rejects here.
-- USES VestingDatumV1 is the campaign datum-module stand-in; no schema products resolve at campaign base 2c2700dcc.
-- Verification route not executed by this lane (prohibited); Reviewer header left 'queued' per ABA-24 for the controller.
-
-Lane uncertainties for the reviewer: The parse route (dune exec adabasic -- parse <file>) was NOT run — the ask prohibits running parsers/builds; the controller verifies. Every form used is cited to the locked fixture (test/family/locked_fc01/family_vesting_claim.abas:1-15) or Phase 8 LD-A3/LD-A4, and the sibling W6 conventions were taken from CU-231/CU-232 adabasic artifacts read this ask; expected route status is accepted-pending-route per HARNESS, but that check is unrun by me. signedBy semantics are grounded by reading the pinned repo's julc-stdlib ContextsLib.java at the same commit (read-only); the entry point's call into it (:15) is unambiguous. Datum field types are stand-in typings by use — the source fields are raw PlutusData; the deadline carrier-typing deviation (DIM rejects non-PosixTime deadline data the source would ignore) is disclosed in the artifact rather than silenced.
+- Wave 3a re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Vesting SPENDING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering. The v0.1.0 stand-in schema (`USES VestingDatumV1`) is retired: the datum record is declared in the file.
+- `TYPE VestingDatum CONSTR 0` mirrors `record VestingDatum(PlutusData beneficiary, PlutusData deadline)` (VestingValidator.java:5). `Beneficiary` is a `ByteString` of any width, because signedBy compares the key as raw bytes (VestingValidator.java:14-15); `Deadline` stays `Data`, because validate never reads it. The old disclosed differences (a non-integer deadline rejecting at the datum decode, and a 32-byte beneficiary rejecting for width) no longer apply: the battery feeds a bytes deadline, a Constr deadline, a Map deadline and 27- and 32-byte beneficiaries, and every verdict matches the source.
+- The sole policy gate is `REQUIRE Datum.Beneficiary IN Ctx.Signers` then `ACCEPT` (signatory membership, VestingValidator.java:15). The redeemer is an ignored parameter (VestingValidator.java:12) and is not read. The helper isPastDeadline (VestingValidator.java:7-9) is never called from validate, so the artifact adds no deadline condition.
+- Datum shape: the declared record decodes only a Constr tag 0 with two fields; a missing datum, a tag-1 datum and a three-field datum reject, as the battery rows record for the source.
+- Every other purpose rejects (a spending validator only; VestingValidator.java:3).
+- Net acceptance relation: FAITHFUL on the 23 battery rows (11 accept/accept, 12 reject/reject, 0 disclosed), default and -O1.
 
 ## karda
 
-- The pinned file's effective policy has NO deadline leg — isPastDeadline (source:7-9) is dead code; translated as dropped with header disclosure, no guard added (adding one would reject spends the source accepts).
-- Datum fields typed by role (PlutusV3.PubKeyHash; PlutusV3.POSIXTime) over the source's raw PlutusData — the locked typed constrType module form is the only sanctioned datum shape (KRD-14); encoding refinement recorded in the header, not silent. Verdict consequence (PARTIAL direction): a non-integer deadline (bytes, Constr, List) is source-accepted (PlutusData fields carry no guard, StrictBoundaryGenerator.java:166) and rejected here (disclosed wrong-reject, fail-closed; 3 r37 battery rows).
-- VestingDatumV1 is the locked campaign stand-in resolved from the installed module set; no schema products exist to machine-verify field typing at this base commit.
-- No time-fence guard exists to spell: had the dead helper been live, its strict currentTime > deadline reading (source:8-9) would map to the KRD-16 strict family (> over the effective validity view).
-- Route/parser check not run per lane law (ask forbids builds/parsers; controller verifies) — locked-form artifact is accepted-pending-route.
-- Off-chain halves of the julc playground (julc-examples tests, e.g. VestingValidatorTest.java's own inline simplified validators) have no on-chain locked-surface representation and are not translated.
+- Wave 3a (open-world re-expression): `PlutusV3.spending[Vesting; `data; vesting]` with `Vesting: PlutusV3.constr[0; `beneficiary`deadline ! (`pkh;`data)]` and the beneficiary membership fold `(tx.sigs ? d.beneficiary) < #tx.sigs`. The deadline is the source's untyped PlutusData field (VestingValidator.java:5), carried by the `data codec and never read, so non-integer deadline datums are admitted exactly as the source admits them (the r37 DIFFs of the retired surface no longer exist). The v0.1.0 `PlutusV3.spendingValidator` route no longer exists; this artifact replaces it.
+- Net acceptance relation: the decision is the source's own beneficiary-signature gate (VestingValidator.java:13-15) with the record's exact tag/arity boundary. 12-row original-shaped battery, 5 original accepts, 7 original rejects, 12 MATCH, 0 wrong-accepts at default and -O1. Claim: FAITHFUL.
+Off-wire datum shapes: tag-1 (Constr 1 [B, I]) is rejected on both sides (verdicts match); the three-field datum Constr 0 [B, I, I] is rejected on both sides (verdicts match, exact record arity).
 
-Lane uncertainties for the reviewer: 1) require message "unauthorized" is adopted from the locked fixture (fixture:4) since the Java source states no failure message; a reviewer may prefer a vesting-specific string. 2) Route check NOT run (ask forbids parsers/builds; controller verifies) — locked-form artifact is accepted-pending-route per the style-guide verification note (base-commit route rejects the locked fixture, evidence 2026-09-22). 3) Raw-PlutusData → PubKeyHash/POSIXTime field typing is the role reading (ContextsLib.java:107-117; README.md:212; authority's own datum example lines 947-953); unverifiable until schema products exist. 4) Source-side behavior on malformed signatory elements is the JuLC runtime's decode concern, not pinned by the example — the artifact's net-relation sentence scopes malformed-input strictness accordingly.
-- Datum probe shapes Constr 1 [bytes, int] (tag-1) and Constr 0 [bytes, int, int] (three-field) reject on both sides (battery rows datum-tag-1, datum-three-fields; fail-closed on the strict decode).
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+
 ## cardalog
 
 - Dead source helper isPastDeadline (src:7-9, never invoked by validate) untranslated as policy; wiring it in would strengthen acceptance (source admits any beneficiary-signed spend regardless of deadline); its strict comparison is recorded in the artifact header only.
@@ -60,6 +55,3 @@ Lane uncertainties for the reviewer: Entry atom vesting_claim/1 is free vocabula
 - Class: FAITHFUL, rows=6 accepts=2/2 rejects=4/4 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-233-julc-java-examples_battery.py.
 - Disclosure: Exact signer policy; deadline helper dead in source; no drops.
-## karda-r37 battery (CU-233-julc-java-examples)
-- The r37 battery carries the ORIGINAL's verdict in `expect` -- 12 rows (11 carried + 1 new deadline-list row), 5 original accepts, 7 original rejects, 9 MATCH + 3 disclosed DIFFs (deadline bytes/Constr/List, all fail-closed), 0 wrong-accepts at default and -O1.
-- Texts corrected: the unit no longer claims identical accept sets -- the non-integer-deadline source-accept drop is stated in the header and here. Claim: PARTIAL.

@@ -1,26 +1,37 @@
-% Lane 94 r31 agent-b6 replacement unit for CU-092-mesh-gift-card (spend leg).
-% Source: MeshJS/mesh @ bb18f61 oneshot.ak, redeem validator (:10-23). The
-% paired-burn check is the whole body: exactly one token-name entry under the
-% deployed policy with amount -1; datum (Option<Data>) and redeemer (Data)
-% ignored (:11); other purposes fail (:20-22). gift_policy/1 +
-% gift_token_name/1 are :- param binders supplied by the
-% CU-092-mesh-gift-card.params.json sidecar (SUB-PARAM-1). Battery
-% CU-092-mesh-gift-card_battery.py: 10/10 rows match, default and -O1.
-% The gift_card mint validator (:30-50) is NOT implemented (no
-% minting-purpose head on the locked surface) — located gap, see
-% LIMITATIONS.md.
-:- module(cu092_rw, [redeem/1]).
+% unit-id: CU-092-mesh-gift-card
+% corpus-row: CC-0092
+% source-repo: MeshJS/mesh
+% source-commit: bb18f6138413b74a575ab71928e32afc2dd334dc
+% source-path: packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
+% source-sha256: 59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9
+% license: Apache-2.0
+% purpose: spending (the `redeem` validator; the `gift_card` mint validator is a separate script)
+% lane: w3a-cardalog (v0.2.0 open-world re-expression)
+%
+% Gift-card redemption (oneshot.ak, `redeem` spend validator :10-23). The
+% validator is parameterised over token_name and policy_id (:10), baked into
+% the script hash per instance; here they are `:- param` deployment values
+% bound from the sidecar (SUB-PARAM-1). The body is the paired-burn check:
+% exactly one (asset_name, amount) pair under the gift policy (the
+% `expect [Pair(asset_name, amount)]` over assets.tokens(policy_id), :13-15),
+% with amount == -1 and asset_name == token_name (:17). The datum
+% (Option<Data>) and redeemer (Data) are ignored (:11). Every other purpose
+% fails (else(_) -> fail, :20-22): the entry head is spending_script only.
+%
+% Not expressed: the `gift_card` mint validator (oneshot.ak:30-50, Mint needs
+% the pinned utxo_ref spent and amount == 1, Burn needs amount == -1). A
+% CardaLog module has exactly one entry predicate with exactly one purpose
+% clause (CLOG-E2007), so the second validator of the source file is a
+% separate script and is not part of this artifact.
+:- module(cu092_gift_redeem, [redeem/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(redeem/1).
-:- param(gift_policy/1).
-:- argument(gift_policy/1, 1, currency_symbol, out).
-:- param(gift_token_name/1).
-:- argument(gift_token_name/1, 1, token_name, in).
-redeem(script_context(_TxInfo, _Redeemer, spending_script(_TxOutRef, _Datum))) :-
+
+:- param(gift_policy, policy_id).
+:- param(gift_token_name, asset_name).
+
+redeem(script_context(Tx, _Redeemer, spending_script(_, _))) :-
     gift_policy(Policy),
-    count(tx_mint_asset(Policy, _, _), N),
-    N = 1,
-    tx_mint_asset(Policy, Name, Qty),
-    Qty = -1,
-    gift_token_name(Name).
+    gift_token_name(Name),
+    count_all(Idx, tx_mint(Tx, Idx, Policy, _, _), 1),
+    tx_mint(Tx, _, Policy, Name, Qty),
+    Qty =:= -1.

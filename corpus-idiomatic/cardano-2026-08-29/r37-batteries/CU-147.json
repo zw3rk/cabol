@@ -1,0 +1,130 @@
+{
+ "unit": "CU-147-plutus-apps-use-case-prism",
+ "corpus_row": "CC-0147",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs",
+  "fetched_blob_sha256": "56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523",
+  "note": "w3a PARTIAL rewrite: UserCredential pieces (authority, credSym, credName) as typed script parameters; verdicts read from the pinned StateMachine.hs transition (SOURCE.md sha256 verified); the constraint semantics of mustMintValue/mustBeSignedBy are those of plutus-apps' constraint resolver (not in the pinned file), taken as exact valueOf equality and signatory membership"
+ },
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-147.params.json",
+ "claim": "PARTIAL",
+ "rows": [
+  {
+   "name": "acc-revoke-signed-burn",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: (Active, RevokeCredential) -> mustBeSignedBy authority <> mustMintValue (inv ucToken); the successor state Revoked is final, so no continuing output is required (StateMachine.hs:71-76,84-85)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "acc-revoke-signed-by-several",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: mustBeSignedBy authority only needs the authority among the signatories (StateMachine.hs:73)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) (B #40404040404040404040404040404040404040404040404040404040)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-revoke-no-burn",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: mustMintValue (inv ucToken) unmet, nothing is minted (StateMachine.hs:74)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-revoke-burn-2",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the mint quantity -2 is not the required -1 of the inverted token (StateMachine.hs:74)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I -2))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-revoke-mint-plus-1",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: minting +1 instead of burning (StateMachine.hs:74)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-revoke-wrong-token-name",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: burning another token name does not satisfy mustMintValue (inv ucToken) (StateMachine.hs:74)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #6f74686572), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-revoke-wrong-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: burning the token name under another policy does not satisfy mustMintValue (inv ucToken) (StateMachine.hs:74)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #637265646e616d65), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-revoke-wrong-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the holder is not the credential authority, mustBeSignedBy (unCredentialAuthority ...) fails (StateMachine.hs:73)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #40404040404040404040404040404040404040404040404040404040)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-revoke-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: no signature, mustBeSignedBy authority fails (StateMachine.hs:73)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-revoke-from-revoked",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the case over (state, input) has arms only for Active, a Revoked state yields Nothing (StateMachine.hs:65-77)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 1 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 1 [])])])]))"
+  },
+  {
+   "name": "rej-unknown-redeemer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: IDAction has two constructors (StateMachine.hs:42-46); constructor 2 does not decode",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 2 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  },
+  {
+   "name": "rej-datum-absent",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the spent state is read from the datum (StateMachine.hs:64), an absent datum does not decode",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-mint-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a spending validator only (StateMachine.hs:87-94); a minting-purpose context",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 9000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #637265646e616d65), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])]))"
+  },
+  {
+   "name": "FAILCLOSED-present-holder-signed-continued",
+   "original_verdict": "accept",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source accepts: (Active, PresentCredential) -> mustBeSignedBy ucAddress, state Active kept with a continuing output (StateMachine.hs:66-69); the arm is not rendered and rejects",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 10000000))]))]) (Constr 2 [(Constr 0 [])]) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #40404040404040404040404040404040404040404040404040404040)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
+  }
+ ],
+ "disclosure": "PARTIAL: only the (Active, RevokeCredential) arm is rendered, exact on every source leg; disclosed fail-closed difference F1 (PresentCredential, StateMachine.hs:66-69, is not rendered and rejects); see unit header + LIMITATIONS.md ## pascard (lane w3a); live battery r37-batteries/CU-147.json",
+ "reason": "Wave 3A re-expression over the compositional surface (Tx.Mint fold) with the credential parameters from a deployment sidecar: every row where the source rejects is rejected by the artifact (no fail-open row); 1 disclosed fail-closed row where the source accepts and the artifact rejects"
+}

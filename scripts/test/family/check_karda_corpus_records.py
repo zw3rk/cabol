@@ -406,7 +406,14 @@ def check_row(root, row, fetch, batteries):
                          "cu039_vault_datum_v1.clog",
                          "cu041_vesting_datum_v1.clog",
                          "trade_datum_v1.clog",
-                         "cancel_datum_v1.clog"):
+                         "cancel_datum_v1.clog",
+                         # Wave 3a: CU-013/CU-014 CardaLog siblings resolve
+                         # their datum modules the same way (use_module).
+                         "identity_datum_v1.clog",
+                         "attribute_datum_v1.clog",
+                         "delegation_datum_v1.clog",
+                         # Wave 3a: CU-024 CardaLog sibling datum module.
+                         "cu024_lottery_state_v1.clog"):
                     continue
                 # The recorded deployment descriptor (<unit>.deployment.json,
                 # e.g. CU-039) is owned data, not source: byte-copies are
@@ -601,7 +608,7 @@ AK_TYPE_KIND = {
     # fields: hashes and key-hashes are bytes, times are ints,
     # credentials/addresses/output references are Constr nodes.
     "PubKeyHash": "B", "PaymentPubKeyHash": "B",
-    "VerificationKeyHash": "B", "CurrencySymbol": "B", "TokenName": "B",
+    "VerificationKeyHash": "B", "ScriptHash": "B", "CurrencySymbol": "B", "TokenName": "B",
     "PolicyId": "B", "AssetName": "B", "POSIXTime": "I", "PosixTime": "I",
     "Credential": "Constr", "Address": "Constr",
     "OutputReference": "Constr", "Transaction": "Constr",
@@ -615,6 +622,12 @@ HS_TYPE_KIND = {
 }
 SCALA_TYPE_KIND = {
     "ByteString": "B", "PubKeyHash": "B", "PosixTime": "I", "BigInt": "I",
+    # scalus.cardano.onchain.plutus: `type Lovelace = BigInt` (an Integer
+    # on the wire, not a Constr node); CU-018 Config amounts.
+    "Lovelace": "I",
+    # scalus PolicyId is an alias of ByteString (a currency symbol is bytes
+    # on the wire, not a Constr node); CU-012 CampaignDatum.donationPolicyId.
+    "PolicyId": "B",
 }
 PY_TYPE_KIND = {
     "bytes": "B", "int": "I", "POSIXTime": "I", "str": "B",
@@ -717,7 +730,44 @@ def _brace_match(text, i):
     return None
 
 
-def derive_datum_shapes(cited, ext):
+def _ak_record_variants(body, aliases=None):
+    """Aiken enum body made of record-style constructors,
+    `Name { f: T, ... }` (also bare `Name`), without separators. Returns
+    [(name, [field kinds])], None when the body is not of that form (a
+    single record `pub type T { f: T }` or tuple-style variants), or a
+    reason string when a field type cannot be resolved (fails closed)."""
+    if not re.match(r"^\s*[A-Z]\w*\s*\{", body):
+        return None
+    out, pos = [], 0
+    while True:
+        m = re.compile(r"\s*([A-Z]\w*)\s*").match(body, pos)
+        if not m:
+            break
+        name, pos = m.group(1), m.end()
+        kinds = []
+        if pos < len(body) and body[pos] == "{":
+            end = _brace_match(body, pos)
+            if end is None:
+                return "unbalanced aiken constructor %r" % name
+            for f in _split_top(body[pos + 1:end - 1], ","):
+                fm = re.match(r"^(\w+)\s*:\s*(.+)$", f, re.S)
+                if not fm:
+                    return "bad aiken field %r" % f
+                fty = fm.group(2).strip()
+                # `pub type MValue = Pairs<..>` declared in the cited
+                # lines resolves to the aliased type's kind.
+                k = _ak_field_kind((aliases or {}).get(fty, fty))
+                if k is None:
+                    return ("unresolvable aiken type %r" % fty)
+                kinds.append(k)
+            pos = end
+        out.append((name, kinds))
+    if body[pos:].strip():
+        return "unparsed aiken enum tail %r" % body[pos:].strip()[:40]
+    return out
+
+
+def derive_datum_shapes(cited, ext, context=None):
     """Derive the unit wire shapes from the wire-cited ORIGINAL lines.
 
     Returns (True, [{tag, fields}]) or (False, reason). `tag` is an int
@@ -741,6 +791,21 @@ def derive_datum_shapes(cited, ext):
             end = _brace_match(text, m.end() - 1)
             body = text[m.end():end - 1] if end is not None \
                 else text[m.end():]
+            # `context` is the whole original file: a field type may be
+            # an alias declared outside the wire declaration.
+            aliases = {n: t.strip() for n, t in re.findall(
+                r"pub\s+type\s+(\w+)\s*=\s*(\w+(?:\s*<[^\n]*>)?)",
+                _strip_comments(context if context is not None else text,
+                                ext))}
+            rec_variants = _ak_record_variants(body, aliases)
+            if rec_variants is not None:
+                # Several record-style constructors
+                # (`Initiation { a: T, .. } ActiveEscrow { .. }`): one
+                # tag per constructor, in declaration order.
+                if isinstance(rec_variants, str):
+                    return (False, rec_variants)
+                return (True, [{"tag": n, "fields": kinds}
+                               for n, (_, kinds) in enumerate(rec_variants)])
             if ":" in body:
                 fields = []
                 for f in _split_top(body, ","):
@@ -1146,10 +1211,19 @@ def wire_shapes_anchored(wfile, frag, ext):
             full = f.read()
     except OSError as e:
         return (False, "cannot read cited file: %s" % e)
+    # Wave 3a: a Scalus validator whose `datum: Option[Data]` parameter is
+    # never read (the identifier occurs once in the comment-stripped source,
+    # at the parameter itself) has an empty wire, as the Aiken
+    # `_x: Option<Data>` ignored datum does.
+    if ext == ".scala" and re.search(
+            r"\bdatum\s*:\s*(?:[\w.]+\.)?Option\[Data\]",
+            _strip_comments(frag, ext)) and \
+            len(re.findall(r"\bdatum\b", _strip_comments(full, ext))) == 1:
+        return (True, [])
     exp = wire_decl_span(full, frag, ext)
     if exp is None:
-        return derive_datum_shapes(frag, ext)
-    return derive_datum_shapes(exp, ext)
+        return derive_datum_shapes(frag, ext, full)
+    return derive_datum_shapes(exp, ext, full)
 
 
 NON_WIRE_REASONS = ("tag-variant", "extra-field", "fewer-field",
@@ -2698,8 +2772,17 @@ def check_failopen_content(root, do_reverify):
                                 "-o", out],
                                capture_output=True, timeout=300)
             if p.returncode != 0 or not os.path.isfile(out):
+                # Wave 3a: the open-world compiler retired the v0.1.0 route
+                # these fail-open sources compiled through. A located
+                # refusal (rc != 0 with a file:line:col error, no output)
+                # cannot be a fail-open artifact, so it is a safe outcome;
+                # a silent failure (no diagnostic) still fails loudly.
+                err = p.stderr.decode("utf-8", "replace")
+                if (p.returncode != 0 and not os.path.isfile(out)
+                        and re.search(r":\d+:\d+: error: \[KARD-", err)):
+                    continue
                 fail("-", "failopen-content",
-                     "probe source %s no longer compiles" % rel)
+                     "probe source %s fails without a located refusal" % rel)
                 continue
             with open(out, "rb") as f:
                 got = hashlib.sha256(f.read()).hexdigest()
@@ -3031,7 +3114,12 @@ def reverify(root, rows, batteries):
                 if code == 0 or shipped:
                     fail(u, "reverify-refusal", "%s compiles (rc=%s artifact=%s)"
                          % (lvl, code, shipped))
-                elif not re.search(r"KARD-E[0-9A-Z-]+.*line \d+", diag1):
+                # Wave 3a: the open-world compiler prints one-line located
+                # diagnostics `FILE:LINE:COL: error: [KARD-Exxxx] msg`; the
+                # v0.1.0 `KARD-Exxxx line N, column M` form is still accepted.
+                elif not (re.search(r"KARD-E[0-9A-Z-]+.*line \d+", diag1) or
+                          re.search(r"\.karda:\d+:\d+: error: "
+                                    r"\[KARD-E[0-9A-Z-]+\]", diag1)):
                     fail(u, "reverify-refusal", "%s refusal not located: %r"
                          % (lvl, diag1[:160]))
         else:

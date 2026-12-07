@@ -1,0 +1,8 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Control twin of ABA-21-bound-value.abas: compiles; the refused construct is replaced.
+CONTRACT BoundProbeControl
+TARGET Cardano.PlutusV3
+VALIDATOR V SPENDING CONTEXT Ctx
+  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, 0)
+  ACCEPT
+END VALIDATOR
+END CONTRACT

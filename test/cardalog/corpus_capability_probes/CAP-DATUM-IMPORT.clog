@@ -1,6 +1,5 @@
-:- module(cap_datum_import, [main/1]).
+% CAP-DATUM-IMPORT: a datum schema module that resolves to no file cannot be imported.
+:- module(cap_datum_import, [probe/1]).
 :- use_module(cardano_plutus_v3).
 :- use_module(nonexistent_datum_v9).
-:- plutus(v3).
-:- export_validator(main/1).
-main(script_context(_, _, spending_script(_, _))).
+probe(script_context(_, _, spending_script(_, _))).

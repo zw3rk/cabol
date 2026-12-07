@@ -37,18 +37,9 @@ Lane uncertainties for the reviewer: Parse gate NOT run — the ask forbids pars
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-229-scalus-merkle-patricia-forestry agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 130 ("initialized DIM has no checked lowering for this shape").
-- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM TrieInputs AS Integer = Ctx.Inputs); the gap is the proof walks (hash/bytestring ops, equality, recursion) per the line-1 header guard.
-- Bounded loops and named FUNCTIONs spell (probes ABA-13-foreach-ok.abas, ABA-20-function-ok.abas) but cannot carry the proof walk (doIncluding :119-148, doCombined :201-268); general iteration and recursion refuse (refusing probes ABA-13-foreach.abas, ABA-20-recursion.abas); trip count is data-derived so no bounded unrolling applies.
-- No hash or bytestring builtin spelling: blake2b_256, lengthOfByteString, sliceByteString, appendByteString, consByteString unspellable (ABA-20; the CU-086 record).
-- No constant-literal spelling for bytestrings: NullHash, roots, and neighbor hashes cannot be carried (FAM-2, ABA-16).
-- No in-file types: Neighbor record, ProofStep enum, and List.Nil/List.Cons destructuring unspellable (ABA-20; SELECT CASE covers only the bare REDEEMER, ABA-12).
-- No equality/inequality or integer arithmetic attested on the surface (fixture attests >= and IN only; CU-085 record): root equalities (:52,:57,:66,:77,:89,:101), nibble-collision requires (:182,:303), and cursor math (:131,:136,:141) unspellable.
-- Caller parameters recorded, not relocated to a datum — would be a trust-model change (ABA-24); no placeholder-const alternative exists on this surface.
-- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 130; no artifact ships (see RECORDED GAP above).
-- SOURCE.md/LIMITATIONS.md/VERIFICATION.md not written (lane one-file mandate; VERIFICATION.md is controller-owned per template §6).
-
-Lane uncertainties for the reviewer: (1) Validator name VerifyProof is my choice to cover the membership/non-membership/insert/delete/update umbrella; sibling CU-228 used VerifyMembership — reviewer may prefer that. (2) Header purpose is annotated 'spending (source: library object, no script purpose of its own)' following the CU-228 precedent, since the units.jsonl row carries no purpose field. (3) Merkling.scala is cited in the comments as dependency context (I read it at the same commit) though only MerklePatriciaForestry.scala is the pinned unit source. (4) This lane's one-artifact-file mandate means SOURCE.md/LIMITATIONS.md were not written; the gap disclosure lives in the artifact comments, as in the CU-228 sibling — the controller may want the template §6 companion files.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-229-scalus-merkle-patricia-forestry.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-229-scalus-merkle-patricia-forestry.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-function-ctx.abas (ABA-20), ABA-20-function-ok.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
 
 ## karda
 

@@ -38,10 +38,10 @@ Round-2 binaries, used for every command in the round-2 section:
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: HydraOnChainScripts | target: PlutusV3 | validators: 1 | validator 1: Deposit (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-125-hydra-on-chain-scripts.abas:18:12: error: [ABAS-E2103]
 
 ## karda
 

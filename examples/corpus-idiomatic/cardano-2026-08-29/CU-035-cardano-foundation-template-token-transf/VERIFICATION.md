@@ -15,21 +15,18 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateTokenTransfer | params: [Context] | body: [require; accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-035-cardano-foundation-template-token-transf: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
-
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-035.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted receiver claim and dust escape; the zero-key receiver admits no witness); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E005] (60:47), no artifact. R27 battery CU-035.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: CardanoFoundationTemplateTokenTransfer | uses: [PlutusV3]
+- lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-035.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-035.json: CLAIM-VERIFIED PARTIAL, 15 rows through the pinned pluc at both levels (4 accepts matched, 10 rejects matched; row FAILCLOSED-second-script-input-asset-unsigned is the one disclosed fail-closed difference, the source accepts and the artifact rejects).
+- (retired form, superseded w3a) lane l88 r27 (RECORDED GAP): r27 battery CU-035.json refused and r27 battery CU-035.prefail.json keeps the retired-form proof against r27-batteries/CU-035.prefail.pascard.
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-035, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyTokenTransfer | target: PlutusV3 | validators: 1 | validator 1: TokenTransfer (purpose: SPENDING, body items: 3)
+- mechanical state: compiled at default and -O1; 22-row wire battery PASS with the approved pluc (12 accept/accept, 10 reject/reject, 0 disclosed)
 
 ## karda
 

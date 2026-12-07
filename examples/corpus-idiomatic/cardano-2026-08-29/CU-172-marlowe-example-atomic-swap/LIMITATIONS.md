@@ -35,18 +35,9 @@ Lane uncertainties for the reviewer: Parse gate NOT run: lane law forbids runnin
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(adaProvider), SignedBy(otherProvider); 2-arm constr dispatch. Verdict battery pairs-6.json CU-172 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 17 contexts.
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 128 ("initialized DIM has no checked lowering for this shape").
-- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM SwapInputs AS Integer = Ctx.Inputs); the gap is 30/25 ADA deposits + both swap payouts (role/value legs) per the line-1 header guard.
-- Leg record (ABA-22 rung b): the deposit/pay legs below are REJECT records; each is unverifiable on this surface (see provenance notes). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
-- Role-token authorization has no surface construct; no signer gate rendered (CU-146 rule; FAM-2/ABA-16 forbid inventing a key).
-- Deposit exact-match, stage continuation advance, and both cross-payments unverifiable (no value/output access, ABA-08/ABA-20).
-- Timeout fences documented, not rendered as dead REQUIREs (CU-169 rule; constant literals open, ABA-16/FAM-2).
-- Redeemer payload binding (account/party/token/amount) beyond bare REDEEMER unattested (ABA-20/LD-A4).
-- No USES: Marlowe state plus continuation contract not carriable by any schema (CU-142 precedent); the file's only DIM (line 128) is the refused Ctx.Inputs projection.
-- Role-token mint is the one minting-purpose gap; the role-payout redemption is a spending boundary on a second script (the role-payout validator: role token required in valueSpent, (CurrencySymbol, TokenName) pair datum, payout UTxO spent per Run.hs withdrawFunds) whose legs are inexpressible here (ABA-08/ABA-20).
-- VERIFICATION.md/LIMITATIONS.md not written: ask restricts this lane to the single artifact file; limitations live here and in the provenance block.
-
-Lane uncertainties for the reviewer: CASE-label scheme: same-wave Marlowe siblings diverge (CU-170/CU-171 use constructor names IDeposit/IChoice/INotify; CU-169 uses deposit-class names for a deposit-only contract). I followed CU-169 as the closest shape; both schemes are precedented in-wave, controller reconciles. CU-169/170/171 are same-wave (reviewer queued), used as direct templates for the shared Marlowe shell after confirming their cited precedents (CU-142 no-USES/no-DIM, CU-146 no-invented-signer-gate) in the accepted W4 artifacts. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 128; no artifact ships. Artifact sha256 495d7b90b9e76a7721fa95b4a5d058d1e197bbbef02bd94d4fb15c7bd9cee6c2 (updated by the W6 r1 revise lane after the F-1 purpose-label corrections; round-1 dossier hash 7edc3a410be578d9e5940712aab55d1fe48eb1253639096cbc66cdce1ae56060).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-172-marlowe-example-atomic-swap.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-172-marlowe-example-atomic-swap.abas:20:17 (expected end of line, found 'AS').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-infile-type.abas (ABA-20), ABA-20-or-and.abas (ABA-20).
 
 ## karda
 

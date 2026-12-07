@@ -56,36 +56,9 @@ Lane uncertainties for the reviewer: License recorded exactly `unknown` per the 
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(nobody), StartsAfter(market_open); 2-arm constr dispatch. Verdict battery pairs-3.json CU-043 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 15 contexts.
 ## adabasic
 
-- MINTING branch (pool.ak:337-556, CreatePool/MintLP/BurnPool) not rendered:
-SPENDING is the chosen vehicle (MINTING CONTEXT spells, probe
-ABA-20-minting-own.abas, but the branch legs stay unreadable); dual-purpose gap,
-artifact built as spending (CU-165 posture)
-- manage stake validator (pool.ak:703-871, WithdrawFees/UpdatePoolFees, withdraw-0
-trick) not rendered: the endpoint's legs (withdrawal lookup, credential equality)
-are a recorded gap (REWARDING CONTEXT itself spells, probe ABA-20-rewarding.abas;
-ABA-20)
-- Net relation (unreached -- refuses at :189:22, no artifact ships): the text
-would accept nothing, strictly stronger vs the source spend arm (would accept
-strictly fewer transactions); mint and manage endpoints not exercised; must not
-be deployed in the source's place (ABA-22)
-- All PoolScoop conjuncts inexpressible: context projections beyond Ctx.Signers/Ctx.ValidityStart (outputs, reference inputs, mint, withdrawals, datums, extra signatories, input-by-outref) unspellable (ABA-08, pinned by ABA-08-ctx-outputs.abas which refuses [ABAS-E2218] naming the absent TxOutputs field)
-- count_orders and the process_orders batch recursion inexpressible (probe ABA-13-foreach.abas refuses general scans): no general per-output scan on the locked surface (bounded sanctioned-body loops
-spell, probe ABA-13-foreach-ok.abas; ABA-13, pinned by ABA-13-foreach.abas which refuses [ABAS-A4G-UNSUPPORTED-BODY] on an otherwise-sanctioned body)
-- Fee/reserve/count legs need named intermediates, value flattening and address/credential equality: LET-bound intermediates, named FUNCTIONs and asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) exist
-(probes ABA-20-let-arith.abas, ABA-20-function-ok.abas,
-ABA-20-value-predicate.abas), but no flattening or address/credential-equality
-operands are sanctioned (ABA-20, arm restriction pinned by ABA-20-let.abas which refuses [ABAS-CTX-CORE]); the legs need predicates+flattening
-- Authorized-scooper check (pool.ak:243-255) has no expressible operand: identity indexes extra_signatories and the settings list by redeemer fields, not a decoded-datum field (ABA-15; CU-128 posture)
-- Market-open check (pool.ak:261 interval.is_entirely_after) not rendered: sole expressible conjunct of a conjunction, rendering it alone would accept unverified scoops; no ABA-21 helper pin for the aiken helper, so no boundary reading spelled (ABA-22 rung b)
-- Output-datum pins (identifier/assets/fees/market_open unchanged, stake credential, pool.ak:295-303) unspellable: output-datum access is a context-projection gap (ABA-08)
-- Parameters manage_stake_script_hash/settings_policy_id recorded, not relocated to the datum: all consumer legs already inexpressible, relocation would only distort datum shape and trust model (ABA-24(3), CU-010/CU-113/CU-128 posture)
-- USES PoolDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema product resolves at base 2c2700dcc); DIM mirrors the source decode (CU-128 schema-note convention)
-- Source else(_) { fail } default arm (pool.ak:558-560) subsumed by CASE ELSE explicit totality (LD-A4, ABA-12)
-- Parse route not run per the ask (no builds/parsers/compilers); verification is controller-owned accepted-pending-route (A5/A6)
-
-Lane uncertainties for the reviewer: License recorded exactly as the row gives it ('unknown') -- a W7 user-ruling promotion whose corpus license record is empty; disclosed here, never invented or upgraded. Aiken stdlib v2 (repo aiken.lock pin) interval.is_entirely_after has no ABA-21 pinned mapping (only vodka/cocktail and opshin helpers are pinned); the market-open leg does not render, so no strict/inclusive reading is spelled anywhere. Same-wave siblings CU-128/CU-165 (W7, review pending) shaped the dual-purpose disclosure and fail-closed ladder; accepted CU-017/CU-083 postures corroborate. process_orders internals (lib/calculation/process.ak) described at interface level from the call site only -- the row pins pool.ak. Parse route NOT run (forbidden by the ask); locked-surface verification is controller-owned accepted-pending-route (A5/A6).
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-043-sundaeswap-v3-contracts.abas:189:22 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-043-sundaeswap-v3-contracts.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-043-sundaeswap-v3-contracts.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-helper.abas (ABA-20), ABA-20-function-ok.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-rewarding.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21).
 
 ## karda
 

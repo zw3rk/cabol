@@ -27,10 +27,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyMarloweGuaranteedCouponBond | target: PlutusV3 | validators: 1 | validator 1: GuaranteedCouponBond (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-175-marlowe-example-guaranteed-coupon-bond.abas:20:16: error: [ABAS-E2103]
 
 ## karda
 

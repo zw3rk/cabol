@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact> --params <sidecar>` (battery CU-148, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: PlutusAppsPubKey | target: PlutusV3 | validators: 1 | validator 1: Spend (purpose: SPENDING, body items: 3)
+- mechanical state: compiled clean at default and -O1; 16-row wire battery PASS with the approved pluc (2 accept/accept, 12 reject/reject, 2 disclosed stricter-artifact rows)
 
 ## cabol
 
@@ -29,10 +28,9 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.karda
+- Wave 3a battery: 20-row, 8 original accepts, 12 original rejects, 15 MATCH + 5 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-148-plutus-apps-use-case-pubkey.log).
 
 ## pascard
 

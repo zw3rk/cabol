@@ -47,22 +47,9 @@ Lane uncertainties for the reviewer: Parser conclusions come from reading src/pa
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-124-plinth-faucet-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 90 of the .abas. Needs source guard per line-1 comment.
-- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is spent-value currency-symbol scan (Ctx.Inputs) per the header.
-- Recorded gap (ABA-22 rung b): whole policy inexpressible; the unit ships no artifact (refuses at line 90), so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it. The source accepts well-formed five-leg withdrawals.
-- Spent-value currency-symbol scan (symbols/valueSpent, :122-126) unenforceable: no value access, no list iteration (ABA-13, ABA-08).
-- Access-token return payment to redeemer's sender (valuePaidTo/valueOf >= 1, :128-132) unenforceable: no value/payment predicates (ABA-20).
-- Faucet-token payout >= withdrawalAmount (:134-135) unenforceable: same value-predicate gap; withdrawalAmount is decoded but unreadable in policy.
-- Remaining-balance leg (input faucet tokens - withdrawalAmount == continuing output's, :154-157) unenforceable: no own-input/continuing-output access, no value arithmetic. (probe ABA-08-ctx-outputs.abas)
-- Exactly-one continuing output and findOwnInput legs, traceError "faucet input missing" / "expected exactly one faucet output" (:137-146), unenforceable: no context input/output fields (ABA-08).
-- Datum-immutability leg "Cannot change datum" (:159-169) unenforceable: no datum-of-output access, no datum equality. (probe ABA-08-ctx-outputs.abas)
-- Redeemer payload (senderPkh, accessTokenName) unreadable: bare SELECT CASE selection is the only sanctioned redeemer access (ABA-20), so the recipient is unverifiable.
-- Lifted params accessTokenSymbol/faucetTokenSymbol relocate nowhere (consumed only by inexpressible legs; no currency-symbol literal spelling exists, ABA-16/FAM-2) — they remain compile-time lifted as in source (trust model unchanged).
-- CASE ELSE covers redeemer decode failure (:188-190); unreachable for the source's own constructor.
-- USES FaucetDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at base), per CU-123/CU-207.
-- Parse route (dune exec adabasic -- parse) not run — forbidden by the ask; controller verifies per checklist A5/A6 (accepted-pending-route path).
-
-Lane uncertainties for the reviewer: CASE FaucetRedeemer names the source's single record constructor (type and constructor share the name in Haskell, :105); sanction rests on the CU-207 precedent (CASE Withdraw for a single record redeemer), not on fixture/authority text — reviewer should confirm. The DIM decode leg is kept although no datum field is readable afterward; CU-123/CU-207 set that precedent. Parse route not run: the ask forbids parser/build execution, so locked-surface acceptance is review-gated (A5/A6); per the style guide the route at base 2c2700dcc rejects locked fixtures anyway.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-124-plinth-faucet-validator.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-124-plinth-faucet-validator.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-16-const-bytes.abas (ABA-16), ABA-20-function-helper.abas (ABA-20).
 
 ## karda
 

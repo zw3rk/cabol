@@ -37,22 +37,9 @@ Lane uncertainties for the reviewer: License recorded exactly as pinned ('unknow
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27 B2): this unit ships no artifact; check and compile (default and -O1) refuse with [ABAS-E2279] at line 80 (`DIM ProvidedHash AS Integer = REDEEMER.provided_owner_hash`); the gap needs a source guard per the line-1 comment. Typed datum DIMs exist on this base (the line-79 `DIM SpendDatum AS BridgeDatum = Ctx.Datum` checks clean; the refusal names the typed datum DIM as the sanctioned form) — the missing piece is the redeemer-field projection, not DIMs.
-- Diagnostic-vs-capability note: the diagnostic names the unsanctioned redeemer-field projection (no checked lowering for the `REDEEMER.provided_owner_hash` shape); the gap is the provided_owner_hash == owner binding per the line-1 comment.
-- Redeemer leg `provided_owner_hash == owner` dropped: record-field MATCH WHEN spells (probe ABA-20-sha2-ok.abas reads the preimage that way; also probe ABA-08-redeemer-field.abas) and SpendRedeemer is a single-constructor struct with no variants to select (CU-063 accepted posture), but the as-written DIM projection refuses ([ABAS-E2279] at line 80), so the arm below the refusing DIM is intended record only (unshipped): as written it checks only the signer gate, a weaker relation than the source.
-- The provided_owner_hash == owner binding stays unspellable: scalar = over
-key hashes spells (probe ABA-20-keyhash-eq.abas) but the redeemer-side operand has
-no projection (gap above); the CU-141 grounding sanctions IN membership and
-PosixTime comparisons — the leg would be unspellable even with redeemer access.
-- Redeemer shape class: the source's typed SpendRedeemer decode rejects non-SpendRedeemer redeemers before the body; the arm examines no redeemer — as written (unreached; the unit refuses with [ABAS-E2279] at CU-058-adasouls-cardano-evm-bridge.abas:80:5 and ships no artifact) it would accept owner-signed spends with malformed redeemers. Intended record, unshipped; no acceptance is claimed.
-- Helper function must_be_signed_by inlined into the REQUIRE (named FUNCTIONs exist on this base; the single-use helper inlines with no coverage change) — no semantic change, disclosed.
-- USES BridgeDatumV1 is a datum-module stand-in following the CU-148 naming convention; no real schema module for BridgeDatum resolves at this base (in-file TYPEs spell,
-probe ABA-20-infile-type.abas, but the datum DIM resolves only against USES
-modules, ABA-20).
-- Parse route not run: `dune exec adabasic -- parse <file>` is forbidden to this lane by the work order; verification is checklist inspection only (header token order, locked token whitelist, foreign-syntax absence, skeleton pairing all checked by grep/awk this session).
-- License unknown — recorded exactly as given; W7 user-ruling promotion disclosed in uncertainties.
-
-Lane uncertainties for the reviewer: License recorded verbatim as `unknown`: CU-058 is a W7 makeup row promoted by the 2026-09-30 user license rulings whose corpus license record is empty; disclosed here per the caveat, never upgraded or invented. The parse route (`dune exec adabasic -- parse`) was NOT run — the ask forbids parsers/builds; locked-surface conformance was asserted by checklist inspection against the fixture, the Phase 8 authority text, and the style guide only; accepted-pending-route adjudication belongs to the reviewer/controller. The rung (a) over rung (b) choice rests on reading the redeemer leg as a restatement of a public datum value rather than a second authorization factor; a reviewer may weigh the rung choice differently — the REJECT statements sit below the check refusal (unreached), and the unit ships no artifact, so nothing is accepted, rejected, or fail-closed by it. Source hash verified this session via shasum -a 256 (matches 866dd6…a0d80).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-058-adasouls-cardano-evm-bridge.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-058-adasouls-cardano-evm-bridge.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-field.abas (ABA-08), ABA-08-redeemer-key-view.abas (ABA-08), ABA-20-infile-type.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
 
 ## karda
 

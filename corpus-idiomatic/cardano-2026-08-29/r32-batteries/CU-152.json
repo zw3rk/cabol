@@ -95,5 +95,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "PARTIAL: SpendsAssetAtLeast exact; token name is a per-instance literal (no Data param slot); redeemer unread.",
- "reason": "value gate exact on original-shaped rows; token literal per instance"
+ "reason": "value gate exact on original-shaped rows; token literal per instance",
+ "superseded_by": "r37-batteries/CU-152.json (Wave 3A (lane w3a): Wave 2 retired the verb this PARTIAL battery depended on; the unit is a located RECORDED-GAP refusal now)"
 }

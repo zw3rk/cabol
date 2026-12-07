@@ -1,7 +1,7 @@
 {
  "unit": "CU-011-cardano-foundation-template-crowdfund-ai",
  "corpus_row": "CC-0011",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-011.prefail.pascard",
  "artifact_sha256": "2cc634b6c9aedd92f1cf056261fbce4c85ffa8e3a483a1b8823a5f4bb4fea5b0",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",

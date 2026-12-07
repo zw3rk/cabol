@@ -30,10 +30,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyCrowdfund | target: PlutusV3 | validators: 1 | validator 1: Crowdfund (purpose: SPENDING, body items: 2)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-163-plinth-plutarch-comparison-crowdfund-spe.abas:18:1: error: [ABAS-E2109]
 
 ## karda
 

@@ -6,21 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Swap arm fails closed: exactly-one-script-input check (inputs_at singleton match, the source's double-satisfaction guard, swap.ak:41-46) - no transaction input access on the locked surface (ABA-08).
-- Swap arm fails closed: script-input value >= datum.to_provide (get_all_value_from + value_geq, swap.ak:51-53) - no value predicates/algebra (ABA-20).
-- Swap arm fails closed: outputs-to-initiator value >= datum.to_receive (get_all_value_to + value_geq, swap.ak:48-50) - no output/value access (ABA-08/ABA-20).
-- Cancel leg datum field narrowed from Address to PaymentKeyHash (swap.ak:21,57) - matches the source's address_pub_key expect-Some restriction; script-address initiators reject at datum decode instead of at the expect (documented deviation, not silent).
-- MValue = Pairs<PolicyId, Pairs<AssetName, Int>> (swap.ak:17-18) exceeds the manifested in-file TYPE pin (flat types spell per probe ABA-20-infile-type.abas); bundle fields are carried by the presumed SwapDatumV1 schema module and never inspected here.
-- Redeemer selection is bare-name SELECT CASE per LD-A4; constructor indices (Cancel=0, Swap=1, declaration order swap.ak:24-27) are pinned only in the presumed schema module.
-- Non-spend else(_) { fail } (swap.ak:63-65) is realized by the SPENDING purpose constraint plus CASE ELSE (CU-005 precedent).
-- Aiken use imports (swap.ak:1-15) and pub type declarations (swap.ak:17-27) not translated; datum type comes from USES SwapDatumV1 (A3 single-surface law).
-- Aiken mocktail test block (swap.ak:68-184) not translated - off-chain test harness, not on-chain policy.
-- Net acceptance relation: strictly stronger than the source - Cancel identical for pub-key-initiator datums, every source-acceptable Swap rejected (ABA-22 fail-closed rung b).
-- Parse route NOT run (work order forbids lane builds/parsers; controller verifies) - expected accepted-pending-route at campaign base 2c2700dcc per style guide A5/A6.
-
-Lane uncertainties for the reviewer: 1) USES SwapDatumV1 follows the fixture's VestingDatumV1 schema-module convention (CU-017/CU-047 precedent); no in-repo schema exists, so the exported type/variant spellings are presumed resolvable by the target interface. 2) The Address->PaymentKeyHash narrowing's decode behavior for script-address initiators (reject at DIM vs source reject at the address_pub_key expect) depends on that presumed schema; net acceptance is unchanged (both paths reject) but the reviewer should confirm. 3) CASE labels select by name per LD-A4; constructor indices (Cancel=0, Swap=1 by declaration order, swap.ak:24-27) live only in the presumed schema module. 4) Parse route not run - the work order forbids lane builds/parsers; controller verifies; locked-surface artifact expected accepted-pending-route at campaign base per style guide A5/A6.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-097-mesh-swap.abas:60:22 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-097-mesh-swap.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-097-mesh-swap.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-function-helper.abas (ABA-20), ABA-20-infile-type.abas (ABA-20).
 
 ## cabol
 

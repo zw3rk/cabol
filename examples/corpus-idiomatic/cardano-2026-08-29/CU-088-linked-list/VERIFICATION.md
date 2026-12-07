@@ -26,10 +26,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyLinkedList | target: PlutusV3 | validators: 1 | validator 1: ElementSpend (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-088-linked-list.abas:21:5: error: [ABAS-E2107]
 
 ## karda
 

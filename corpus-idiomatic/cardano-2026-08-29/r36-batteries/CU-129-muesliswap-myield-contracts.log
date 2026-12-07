@@ -3,9 +3,9 @@ unit: CU-129-muesliswap-myield-contracts  corpus-row: CC-0129
 oracle: {"blob_sha": "999fcc0df621db66a1b625f9941c2028963d4013", "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "src/MuesliSwapMYield/Minting.hs", "repo": "MuesliSwapTeam/muesliswap-myield-contracts", "sha256": "0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616", "source_lines": {"Minting.hs": 105}}
 claim: FAITHFUL
 compile default exit=0
-  diag: 88 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 70 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 236 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 130 backend warnings [BE-UPLC-STRUCT-W]
 row burn-owner-post-deadline  expect=accept artifact=accept
   why: n<0 and owner signed; Minting.hs:86
   arg-sha: 7bc23f9fc6bb585ad9c64584394cc7f0378c8bf97c7d0026cc987ccea44d1cc4

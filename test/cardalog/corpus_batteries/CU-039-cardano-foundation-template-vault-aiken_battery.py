@@ -4,13 +4,11 @@
 #   fetched blob sha: f6196f0754dd960649ca0aa02e22da7ac3192cd3 (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT (disclosed): the source validator is parameterised over owner/waitTime
-# (vault.ak:30, applied per deployment in vault.py:244-249). The battery binds
-# waitTime 3600 (rewrite-CU-039/...deployment.json sidecar, copied from the repo
-# unit) and the LD-D4 placeholder owner pkh('000...0') (CU-029 precedent; key
-# hashes stay out of source AND sidecars per SUB-PARAM-1).
-# SOURCE COPY: repo artifact (r31: WITHDRAW/CANCEL/FINALIZE gain B1 arity gates
-# `not(redeemer_field_value(Redeemer, 0, _))`; WITHDRAW/CANCEL split into
-# `nothing` | `just(vault_datum(_))` heads matching Option<WithdrawDatum>)
+# (vault.ak:30, applied per deployment in vault.py:244-249). The artifact carries both as
+# `:- param` deployment values bound from the sidecar (CU-039-...vault-aiken.deployment.json):
+# waitTime 3600 and owner = 28 zero bytes (the battery's owner key OW).
+# SOURCE COPY: v0.2.0 open-world artifact (decode_data casts over `:- data` Action and
+# WithdrawDatum; only the FINALIZE leg has a clause, WITHDRAW/CANCEL always reject)
 # WIRE SHAPE (verified row-by-row against the fetched original vault.ak):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: withdrawn state ignored on WITHDRAW/CANCEL; Some WithdrawDatum{lock_time} on FINALIZE (vault.ak:75)
@@ -50,16 +48,18 @@
 #   row 26: vault.ak:20-24 strict cast (vault.ak: F redeemer Constr 1 [I 5] (r30 row 24; r31 arity gate))
 #   row 27: vault.ak:20-24 3 ctors (vault.ak: redeemer Constr 3 [])
 #   row 28: vault.ak:101-103 else fail (vault.ak: minting purpose FINALIZE redeemer)
-"""Battery CU-039-cardano-foundation-template-vault-aiken (PARTIAL: WITHDRAW/CANCEL legs dropped fail-closed, disclosed).
+"""Battery CU-039-cardano-foundation-template-vault-aiken (PARTIAL: WITHDRAW/CANCEL legs fail-closed, disclosed).
 
 Oracle: pinned original vault/onchain/aiken/validators/vault.ak @ cbc86fc5.
 WITHDRAW/CANCEL require owner + conservation; FINALIZE requires owner +
-strict cool-down. The r31 WITHDRAW/CANCEL clauses are dropped (CU-214
-precedent): their conservation/continuing-output conjuncts are
-inexpressible (CLG-15) and the clauses accepted spends the source rejects
-(five over-accept rows). The artifact keeps FINALIZE exact; the four
-honest WITHDRAW/CANCEL accepts are DISCLOSED under-accepts and every
-source reject rejects on both sides.
+strict cool-down. The open-world artifact expresses FINALIZE exactly (strict
+decode_data casts, owner and waitTime as `:- param`, validity_starts_after on
+waitTime + lock_time). WITHDRAW and CANCEL have no clause: the conservation
+equality needs the spent input's resolved value, which the live surface does
+not expose (inputs are (tx_id, index) pairs only), and accepting on the owner
+signature alone would accept spends the source rejects. The four honest
+WITHDRAW/CANCEL accepts (rows 1, 2, 3, 12) are DISCLOSED under-accepts
+(fail-closed); every source reject rejects on both sides; nothing is fail-open.
 28 rows, dflt/-O1 agree.
 """
 import os

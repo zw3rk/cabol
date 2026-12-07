@@ -30,10 +30,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyProgrammableLogicBase | target: PlutusV3 | validators: 1 | validator 1: BaseSpend (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-160-wsc-programmable-token-proof-of-concept.abas:20:21: error: [ABAS-E2103]
 
 ## karda
 

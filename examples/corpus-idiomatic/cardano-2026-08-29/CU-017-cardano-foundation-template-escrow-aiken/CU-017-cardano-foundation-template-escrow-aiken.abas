@@ -11,58 +11,333 @@
 ' lane: pilot-cu-017-adabasic
 ' reviewer: queued
 
-' Two-party asset swap escrow (Cardano Foundation Aiken template,
-' validator escrow/spend). Lifecycle: Initiation (the initiator
-' locks their side) -> ActiveEscrow (the recipient deposits their
-' side and is named in the datum) -> CompleteTrade (atomic crossed
-' swap to both addresses) or CancelTrade (return of funds). No
-' third-party arbitration.
-'
-' The locked AdaBasic surface exposes no transaction input/output
-' or value inspection, no address-to-key resolution, and no
-' datum-variant discrimination, so every redeemer path that cannot
-' be fully enforced fails closed (REJECT). The source policy each
-' arm owes is stated in its comments and in the lane limitations.
-
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Two-party asset swap escrow (escrow.ak:35-169). The source ignores
+' its spending datum and re-reads the inline datum of the own input
+' (:42-44, :53-62, :98-99, :141-147); this artifact does the same
+' through a TYPE view of the transaction inputs. The datum is
+' Initiation { initiator, initiator_assets } or ActiveEscrow
+' { initiator, initiator_assets, recipient, recipient_assets }
+' (:19-27) over Address and MValue = Pairs<PolicyId, Pairs<AssetName,
+' Int>> (:16-17); the redeemer is RecipientDeposit | CancelTrade |
+' CompleteTrade (:29-33).
+'   RecipientDeposit (:50-87): one input and one output at the own
+'     address, an Initiation input datum, an ActiveEscrow output datum
+'     keeping both parties and both bundles, and an output value that
+'     covers the input value plus the recipient bundle.
+'   CancelTrade (:95-134): one input and no output at the own address;
+'     an Initiation datum needs the initiator's key signature, an
+'     ActiveEscrow datum needs either party's signature and both
+'     parties repaid their bundles.
+'   CompleteTrade (:138-162): one input and no output at the own
+'     address, an ActiveEscrow datum, both parties sign and each
+'     receives the other's bundle.
+' Bundles compare asset by asset (quantity_of semantics of
+' from_asset_list and value_geq); a bundle is taken to list each
+' policy and asset name once. The source's else handler (:166-168) is
+' the SPENDING purpose of this validator.
 CONTRACT FamilyEscrowSwap
-TARGET PlutusV3
-USES EscrowDatumV1
+TARGET Cardano.PlutusV3
 
-VALIDATOR Escrow
-    SPENDING CONTEXT Ctx
-    ' Requiring and decoding the escrow datum mirrors the source's
-    ' typed decode: a missing or malformed datum rejects here.
-    DIM EscrowState AS EscrowDatum = Ctx.Datum
+CHOICE Cred
+  CASE PubKey(H AS ByteString) CONSTR 0
+  CASE Script(H AS ByteString) CONSTR 1
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE RecipientDeposit
-            ' Initiation -> ActiveEscrow transition. The redeemer
-            ' names the recipient; the continuation output must sit
-            ' at this script address carrying an inline ActiveEscrow
-            ' datum that keeps the initiator and both asset bundles
-            ' unchanged, and its value must cover the locked input
-            ' value plus the recipient's deposit (extra ada riding
-            ' along is allowed). Transaction output, inline-datum,
-            ' and value-comparison access is not exposed on the
-            ' locked surface, so the deposit cannot be verified.
-            REJECT "recipient deposit cannot be verified"
-        CASE CancelTrade
-            ' Unwind. On an Initiation datum the initiator's
-            ' signature alone reclaims; on an ActiveEscrow datum
-            ' either party may trigger the unwind, but the
-            ' transaction must repay both parties their original
-            ' deposits. Needs datum-variant discrimination,
-            ' address-to-key resolution, signer-set disjunction,
-            ' and output value access.
-            REJECT "cancel trade cannot be verified"
-        CASE CompleteTrade
-            ' Atomic swap. Both parties must sign; the initiator
-            ' receives the recipient's bundle and the recipient
-            ' receives the initiator's bundle. Needs datum-variant
-            ' discrimination and output value access.
-            REJECT "complete trade cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
+' StakeCredential = StakeHash Credential | StakePointer (3 integers).
+CHOICE StakeCred
+  CASE StakeHash(C AS Cred) CONSTR 0
+  CASE StakePointer(Slot AS Integer, TxIx AS Integer, CertIx AS Integer) CONSTR 1
+END CHOICE
+
+' Address = Constr 0 [payment credential, Maybe staking credential].
+TYPE Addr CONSTR 0
+  Pay AS Cred
+  Stake AS OPTION OF StakeCred
+END TYPE
+
+CHOICE EscrowDatum
+  CASE Initiation(Initiator AS Addr, InitiatorAssets AS MAP OF Data TO MAP OF Data TO Integer) CONSTR 0
+  CASE ActiveEscrow(Initiator AS Addr, InitiatorAssets AS MAP OF Data TO MAP OF Data TO Integer, _
+                    Recipient AS Addr, RecipientAssets AS MAP OF Data TO MAP OF Data TO Integer) CONSTR 1
+END CHOICE
+
+CHOICE Act
+  CASE RecipientDeposit(Recipient AS Addr, RecipientAssets AS MAP OF Data TO MAP OF Data TO Integer) CONSTR 0
+  CASE CancelTrade CONSTR 1
+  CASE CompleteTrade CONSTR 2
+END CHOICE
+
+' OutputDatum = NoOutputDatum | OutputDatumHash | InlineDatum.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(H AS ByteString) CONSTR 1
+  CASE Inline(D AS EscrowDatum) CONSTR 2
+END CHOICE
+
+' TxInInfo: the resolved output is the second field.
+TYPE InInfo CONSTR 0
+  Ref AS Data
+  Resolved AS TxOut
+END TYPE
+
+' TxOut with its value map and typed output datum.
+TYPE LedgerOut CONSTR 0
+  Address AS Data
+  Value AS MAP OF Data TO MAP OF Data TO Integer
+  Datum AS OutDatum
+  Script AS Data
+END TYPE
+
+' Quantity of (Pol, Tok) in a bundle; 0 when absent.
+FUNCTION BundleQty(B AS MAP OF Data TO MAP OF Data TO Integer, Pol AS Data, Tok AS Data) AS Integer
+  DIM Qty AS Integer = 0
+  DIM Inner AS OPTION OF MAP OF Data TO Integer = LOOKUP(B, Pol)
+  SELECT CASE Inner
+    CASE Some(Im)
+      DIM Hit AS OPTION OF Integer = LOOKUP(Im, Tok)
+      SELECT CASE Hit
+        CASE Some(N)
+          Qty = N
+      END SELECT
+  END SELECT
+  RETURN Qty
+END FUNCTION
+
+' Every asset of B is held in A at least as much (value_geq A B).
+FUNCTION BundleGeq(A AS MAP OF Data TO MAP OF Data TO Integer, B AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN B
+    DIM Inner AS OPTION OF MAP OF Data TO Integer = LOOKUP(B, P.Credential)
+    SELECT CASE Inner
+      CASE Some(Im)
+        FOR EACH Q IN Im
+          Ok = Ok AND (BundleQty(A, P.Credential, Q.Credential) >= Q.Amount)
+        NEXT Q
     END SELECT
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' Equality of from_asset_list results: both directions of value_geq.
+FUNCTION BundleEqu(A AS MAP OF Data TO MAP OF Data TO Integer, B AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  RETURN BundleGeq(A, B) AND BundleGeq(B, A)
+END FUNCTION
+
+' Quantity of (Pol, Tok) paid in all outputs at the full address Who.
+FUNCTION ReceivedQty(Outs AS TxOutList, Who AS Addr, Pol AS Data, Tok AS Data) AS Integer
+  DIM PolB AS ByteString = Pol
+  DIM TokB AS ByteString = Tok
+  DIM Total AS Integer = 0
+  FOR EACH O IN Outs
+    IF O.Address = Who THEN
+      Total = Total + OUTPUT_ASSET(O, PolB, TokB)
+    END IF
+  NEXT O
+  RETURN Total
+END FUNCTION
+
+' value_geq(get_all_value_to(outputs, Who), B).
+FUNCTION ReceivedGeq(Outs AS TxOutList, Who AS Addr, B AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN B
+    DIM Inner AS OPTION OF MAP OF Data TO Integer = LOOKUP(B, P.Credential)
+    SELECT CASE Inner
+      CASE Some(Im)
+        FOR EACH Q IN Im
+          Ok = Ok AND (ReceivedQty(Outs, Who, P.Credential, Q.Credential) >= Q.Amount)
+        NEXT Q
+    END SELECT
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' For every asset of Assets: OutTx holds at least InTx plus Extra.
+FUNCTION CoversAll(Assets AS MAP OF Data TO MAP OF Data TO Integer, OutTx AS TxOut, InTx AS TxOut, Extra AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Assets
+    DIM Inner AS OPTION OF MAP OF Data TO Integer = LOOKUP(Assets, P.Credential)
+    SELECT CASE Inner
+      CASE Some(Im)
+        FOR EACH Q IN Im
+          DIM PolB AS ByteString = P.Credential
+          DIM TokB AS ByteString = Q.Credential
+          Ok = Ok AND (OUTPUT_ASSET(OutTx, PolB, TokB) >= OUTPUT_ASSET(InTx, PolB, TokB) + BundleQty(Extra, P.Credential, Q.Credential))
+        NEXT Q
+    END SELECT
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+' The address is well formed down to its staking part (Aiken's
+' expect over the Address type validates every field).
+FUNCTION StakeFine(Who AS Addr) AS Boolean
+  DIM R AS Boolean = FALSE
+  SELECT CASE Who.Stake
+    CASE Some(Sc)
+      SELECT CASE Sc
+        CASE StakeHash(Cr)
+          SELECT CASE Cr
+            CASE PubKey(Kh)
+              R = LENGTH(Kh) >= 0
+            CASE Script(Sh)
+              R = LENGTH(Sh) >= 0
+          END SELECT
+        CASE StakePointer(Sl, Tx, Ce)
+          R = (Sl >= 0) OR (Sl < 0)
+      END SELECT
+    CASE None
+      R = TRUE
+  END SELECT
+  RETURN R
+END FUNCTION
+
+' address_pub_key(Who) is Some(key) and key signed.
+FUNCTION KeySigned(Who AS Addr, Sigs AS SignerList) AS Boolean
+  DIM R AS Boolean = FALSE
+  SELECT CASE Who.Pay
+    CASE PubKey(K)
+      R = (K IN Sigs) AND StakeFine(Who)
+  END SELECT
+  RETURN R
+END FUNCTION
+
+FUNCTION HasPayKey(Who AS Addr) AS Boolean
+  DIM R AS Boolean = FALSE
+  SELECT CASE Who.Pay
+    CASE PubKey(K)
+      R = StakeFine(Who)
+  END SELECT
+  RETURN R
+END FUNCTION
+
+' RecipientDeposit checks on the single own input and output (:53-86).
+FUNCTION DepositOk(InRec AS LedgerOut, OutRec AS LedgerOut, InTx AS TxOut, OutTx AS TxOut, Rcp AS Addr, RcpAssets AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  DIM R AS Boolean = FALSE
+  SELECT CASE InRec.Datum
+    CASE Inline(InD)
+      SELECT CASE InD
+        CASE Initiation(Ini, IniAssets)
+          SELECT CASE OutRec.Datum
+            CASE Inline(OutD)
+              SELECT CASE OutD
+                CASE ActiveEscrow(OIni, OIniAssets, ORcp, ORcpAssets)
+                  R = (OIni = Ini) AND (ORcp = Rcp) _
+                      AND BundleEqu(OIniAssets, IniAssets) _
+                      AND BundleEqu(ORcpAssets, RcpAssets) _
+                      AND CoversAll(InRec.Value, OutTx, InTx, RcpAssets) _
+                      AND CoversAll(RcpAssets, OutTx, InTx, RcpAssets)
+              END SELECT
+          END SELECT
+      END SELECT
+  END SELECT
+  RETURN R
+END FUNCTION
+
+' CancelTrade checks on the single own input (:98-133).
+FUNCTION CancelAllowed(InRec AS LedgerOut, Outs AS TxOutList, Sigs AS SignerList) AS Boolean
+  DIM R AS Boolean = FALSE
+  SELECT CASE InRec.Datum
+    CASE Inline(InD)
+      SELECT CASE InD
+        CASE Initiation(Ini, IniAssets)
+          R = KeySigned(Ini, Sigs)
+        CASE ActiveEscrow(Ini, IniAssets, Rcp, RcpAssets)
+          R = ReceivedGeq(Outs, Ini, IniAssets) _
+              AND ReceivedGeq(Outs, Rcp, RcpAssets) _
+              AND HasPayKey(Ini) AND HasPayKey(Rcp) _
+              AND (KeySigned(Ini, Sigs) OR KeySigned(Rcp, Sigs))
+      END SELECT
+  END SELECT
+  RETURN R
+END FUNCTION
+
+' CompleteTrade checks on the single own input (:141-161).
+FUNCTION CompleteAllowed(InRec AS LedgerOut, Outs AS TxOutList, Sigs AS SignerList) AS Boolean
+  DIM R AS Boolean = FALSE
+  SELECT CASE InRec.Datum
+    CASE Inline(InD)
+      SELECT CASE InD
+        CASE ActiveEscrow(Ini, IniAssets, Rcp, RcpAssets)
+          R = ReceivedGeq(Outs, Ini, RcpAssets) _
+              AND ReceivedGeq(Outs, Rcp, IniAssets) _
+              AND HasPayKey(Ini) AND HasPayKey(Rcp) _
+              AND KeySigned(Ini, Sigs) AND KeySigned(Rcp, Sigs)
+      END SELECT
+  END SELECT
+  RETURN R
+END FUNCTION
+
+VALIDATOR Escrow SPENDING CONTEXT Ctx
+  DIM Action AS Act = Ctx.Redeemer
+
+  ' The own input (find_input, :43) and its full address (:44).
+  DIM OwnAddr AS Data = Ctx.OwnRef
+  DIM Found AS Boolean = FALSE
+  FOR EACH Inp IN Ctx.Inputs
+    DIM Info AS InInfo = Inp
+    IF Info.Ref = Ctx.OwnRef THEN
+      DIM Src AS TxOut = Info.Resolved
+      Found = TRUE
+      OwnAddr = Src.Address
+    END IF
+  NEXT Inp
+  REQUIRE Found
+
+  ' inputs_at / outputs_at: counts at the own address (:51-52, :96-97, :139-140).
+  DIM OutCount AS Integer = 0
+  FOR EACH Out IN Ctx.Outputs
+    IF Out.Address = OwnAddr THEN
+      OutCount = OutCount + 1
+    END IF
+  NEXT Out
+
+  DIM InCount AS Integer = 0
+  DIM Ok AS Boolean = TRUE
+  SELECT CASE Action
+    CASE RecipientDeposit(Rcp, RcpAssets)
+      FOR EACH Inp IN Ctx.Inputs
+        DIM Info AS InInfo = Inp
+        DIM InTx AS TxOut = Info.Resolved
+        IF InTx.Address = OwnAddr THEN
+          InCount = InCount + 1
+          DIM InRec AS LedgerOut = Info.Resolved
+          FOR EACH Out IN Ctx.Outputs
+            IF Out.Address = OwnAddr THEN
+              DIM OutRec AS LedgerOut = Out
+              Ok = Ok AND DepositOk(InRec, OutRec, InTx, Out, Rcp, RcpAssets)
+            END IF
+          NEXT Out
+        END IF
+      NEXT Inp
+      REQUIRE (InCount = 1) AND (OutCount = 1) AND Ok
+      ACCEPT
+
+    CASE CancelTrade
+      FOR EACH Inp IN Ctx.Inputs
+        DIM Info AS InInfo = Inp
+        DIM InTx AS TxOut = Info.Resolved
+        IF InTx.Address = OwnAddr THEN
+          InCount = InCount + 1
+          DIM InRec AS LedgerOut = Info.Resolved
+          Ok = Ok AND CancelAllowed(InRec, Ctx.Outputs, Ctx.Signers)
+        END IF
+      NEXT Inp
+      REQUIRE (InCount = 1) AND (OutCount = 0) AND Ok
+      ACCEPT
+
+    CASE CompleteTrade
+      FOR EACH Inp IN Ctx.Inputs
+        DIM Info AS InInfo = Inp
+        DIM InTx AS TxOut = Info.Resolved
+        IF InTx.Address = OwnAddr THEN
+          InCount = InCount + 1
+          DIM InRec AS LedgerOut = Info.Resolved
+          Ok = Ok AND CompleteAllowed(InRec, Ctx.Outputs, Ctx.Signers)
+        END IF
+      NEXT Inp
+      REQUIRE (InCount = 1) AND (OutCount = 0) AND Ok
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

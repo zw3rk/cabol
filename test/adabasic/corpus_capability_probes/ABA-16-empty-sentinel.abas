@@ -1,0 +1,13 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A datum ByteString field compared with an empty ByteString CONST in a REQUIRE compiles.
+CONTRACT EmptySentinel
+TARGET Cardano.PlutusV3
+CONST Empty AS ByteString = ByteString("")
+TYPE Slot CONSTR 0
+  Tag AS ByteString
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Slot = Ctx.Datum
+  REQUIRE D.Tag = Empty
+  ACCEPT
+END VALIDATOR
+END CONTRACT

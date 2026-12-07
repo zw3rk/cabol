@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact>` (battery CU-006, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyAuction | target: PlutusV3 | validators: 1 | validator 1: Auction (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 87-row original-shaped wire battery PASS with the approved pluc (16 accept/accept, 69 reject/reject, 2 disclosed: the START and burn mint handlers, Auction.scala:367-466); every row is cited to Auction.scala lines and carries the original's verdict.
 
 ## cabol
 
@@ -29,10 +28,12 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 142, column 5-line 142, column 41: unknown function `BidContinuingOutputReflectsHigherBid`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- Wave 3a (open-world re-expression): the unit is `PlutusV3.spending[`data; Act; logic]` over the source's Datum and Action records; the v0.1.0 `PlutusV3.anyValidator` route and its KARD-E2905 refusal no longer exist, and this artifact replaces them.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 76-row, 18 original accepts, 58 original rejects, 63 MATCH + 13 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-006-cardano-foundation-template-auction-scal.log). Rows cover every Bid, End (no bidder and winner), Start-in-spend, mint and burn path of the source.
+- The 13 disclosed DIFFs: 11 fail-closed (winner settlements x3, ScriptInfo datum absent x2, second candidate for one indexed element x4, mint purpose x2) and 2 wrong-accepts (the no-bid End with a second token of the auction policy in the seller output or the spent input). See LIMITATIONS.md for each.
 
 ## pascard
 

@@ -1,7 +1,7 @@
 {
  "unit": "CU-007-cardano-foundation-template-bet-aiken",
  "corpus_row": "CC-0007",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-007.prefail.pascard",
  "artifact_sha256": "79153431805c5ae22fa9a5f52f45a0f6bfb20d066d72c37b49cfa110a7d22a12",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",

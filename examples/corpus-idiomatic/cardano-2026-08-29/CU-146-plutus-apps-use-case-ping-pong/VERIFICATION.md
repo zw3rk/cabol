@@ -31,10 +31,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact>` (battery CU-146, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPlutusAppsPingPong | target: PlutusV3 | validators: 1 | validator 1: PingPong (purpose: SPENDING, body items: 1)
+- mechanical state: compiled clean at default and -O1; 35-row wire battery PASS with the approved pluc (13 accept/accept, 19 reject/reject, 3 disclosed stricter-artifact rows)
 
 ## karda
 

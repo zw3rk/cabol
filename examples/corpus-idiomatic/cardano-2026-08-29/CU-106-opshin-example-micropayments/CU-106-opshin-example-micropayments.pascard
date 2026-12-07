@@ -9,8 +9,9 @@
     rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field,
     rej-datum-wrong-arity, rej-mint-purpose-twin, rej-teardown-datum-nonce-bytes,
     rej-teardown-datum-nonce-bytes-neginf;
-    FAILCLOSED-teardown-negative-bob-balance and
-    FAILCLOSED-teardown-script-cred-output fail closed) with the source's
+    FAILCLOSED-teardown-script-cred-output fail closed; w3a: the
+    negative-balance row now matches the source exactly
+    (acc-teardown-negative-bob-balance)) with the source's
     if/elif per-key crediting: alice != bob -> both payout floors,
     alice = bob -> every output credits alice and bob receives 0, so
     balance_bob <= 0 is required — spelled `if D.alice = D.bob then
@@ -49,8 +50,8 @@
     acc-teardown-bob-signed-split-outputs, rej-teardown-bob-underpaid,
     rej-teardown-neither-signed, rej-teardown-samekey-bob-positive,
     rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field
-    agree; FAILCLOSED-teardown-negative-bob-balance,
-    FAILCLOSED-teardown-script-cred-output fail closed);
+    agree; acc-teardown-negative-bob-balance now exact,
+    FAILCLOSED-teardown-script-cred-output still fail closed);
     Micropayments arm dropped fail-closed (row
     FAILCLOSED-micropayments-empty-list)
     (r32-batteries/CU-106.json, pinned pluc, default and -O1).
@@ -88,7 +89,7 @@ begin
       require(D.nonce = D.nonce);
       require(SignedBy(ctx.TxInfo, D.alice) or SignedBy(ctx.TxInfo, D.bob));
       if D.alice = D.bob then
-        require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and (D.balanceBob <= 0));
+        require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and (D.balanceBob <= 0))
       else
         require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and ValuePaidToAtLeast(ctx.TxInfo, D.bob, D.balanceBob));
       accept;

@@ -42,6 +42,14 @@ CITE_RX = re.compile(
     r"|yml|json|toml|lock|sh|plutus|uplc):\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*")
 
 
+def _is_pascard_battery(j: dict) -> bool:
+    """Wave 3A: the r*-batteries dirs are shared with the other frontends
+    (r31 carries Karda batteries beside PasCard ones); only batteries whose
+    artifact is a .pascard file are PasCard evidence."""
+    art = j.get("artifact") or ""
+    return not art or art.endswith(".pascard")
+
+
 def extract_cites(root: Path) -> list[str]:
     cites: set[str] = set()
     for f in sorted((root / UNITS).glob("*/*.pascard")):
@@ -63,6 +71,8 @@ def extract_cites(root: Path) -> list[str]:
             j = json.loads(b.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             continue
+        if not _is_pascard_battery(j):
+            continue
         for r in j.get("rows", []):
             cites.update(CITE_RX.findall(r.get("why", "") or ""))
     return sorted(cites)
@@ -73,6 +83,8 @@ def pin_prefails(root: Path, write: bool) -> list[str]:
     for b in sorted((root / CORPUS).glob("r*-batteries/*.prefail.json")):
         s = b.read_text(encoding="utf-8")
         j = json.loads(s)
+        if not _is_pascard_battery(j):
+            continue
         art = root / (j.get("artifact") or "")
         if not art.is_file():
             changed.append("%s: artifact missing %s" % (b.name, j.get("artifact")))

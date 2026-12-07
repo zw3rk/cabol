@@ -11,125 +11,222 @@
 ' lane: w5-cu-027-adabasic
 ' reviewer: queued
 
-' Oracle-resolved price bet (Cardano Foundation Aiken template).
-' The pinned entry-point pricebet/onchain/aiken/validators/bet.ak
-' (:8-17) is a thin spend wrapper - a missing datum is rejected
-' there (:15) - and the policy lives in lib/price_bet.ak, with the
-' oracle datum type in lib/oracle_datum.ak (both at the same pinned
-' commit). The owner stakes bet_amount lovelace against a target
-' rate before a deadline; a player joins by matching the stake
-' (redeemer Join); at settlement the transaction carries the pinned
-' oracle UTxO as a reference input (redeemer Win: if the oracle
-' price clears target_rate the player takes the pot), or the owner
-' reclaims once the deadline strictly passes (redeemer Timeout).
-' The oracle is pinned per bet by its script hash in the datum.
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Oracle-resolved price bet. bet.ak:8-18 is a thin spend entry that
+' rejects a missing datum (bet.ak:15) and calls validate_bet
+' (bet.ak:16), whose body lives in lib/price_bet.ak (same pinned
+' commit): the datum is PriceBetDatum (price_bet.ak:19-26), the
+' redeemer is Join | Win | Timeout (price_bet.ak:28-32; the artifact
+' spells them JoinBet | WinBet | TimeoutBet, since JOIN is a refused word). The own input
+' is located by output reference in every arm.
+'  Join (price_bet.ak:53-84): the datum has no player yet; exactly one
+'   output sits at the spent address; its inline datum is a
+'   PriceBetDatum with a player who signs, all other fields unchanged;
+'   it holds at least twice the bet amount in lovelace; the validity
+'   upper bound ends by the deadline.
+'  Win (price_bet.ak:91-138): the player signs; the first reference
+'   input at the script credential named by the datum carries an inline
+'   OracleDatum (oracle_datum.ak:9-20) whose price (key 0) reaches the
+'   target and whose expiry (key 2) covers the upper bound; some output
+'   pays the player's key address at least the pot; the upper bound
+'   ends by the deadline.
+'  Timeout (price_bet.ak:143-165): the lower bound is past the deadline,
+'   the owner signs, and some output pays the owner's key address at
+'   least the pot.
+' A missing datum or any other purpose rejects (bet.ak:15, no else).
 '
-' The datum (lib/price_bet.ak:19-26) carries owner, player
-' (Option<VerificationKeyHash>), oracle_vkh (ScriptHash),
-' target_rate, deadline, bet_amount. The schema stand-in flattens
-' player to a plain key hash: no Option spelling exists on this (probe ABA-03-option-field.abas)
-' surface, so the None "not yet joined" state is unrepresentable
-' and Join's player == None precondition (:54) is a recorded gap.
-' Key-hash members are spelled with the campaign's evidenced
-' PaymentKeyHash type; the oracle_vkh member is never read by an
-' expressible leg. The Win signature leg reads the consumed
-' datum's player field, which at a source-valid win is Some
-' (lib/price_bet.ak:92), so the flattened member carries exactly
-' the signing key the source checks (:94).
-'
-' Surface posture (ABA-20/ABA-22): the locked surface exposes no
-' reference-input enumeration, no transaction-output or value
-' inspection, no address-to-key resolution, no Option operations,
-' and no output/reference-input views (the validity upper-bound
-' fence itself is a sanctioned spelling since, ABA-46, but the
-' Join/Win deadline legs needing it stay unverifiable with their
-' output/reference co-legs). Therefore:
-' - Join owes its entire leg to the continuing output's updated
-'   inline datum, the doubled pot, and the tx upper bound
-'   (lib/price_bet.ak:53-84); zero legs are expressible and the
-'   arm fails closed (CU-007 JOIN posture).
-' - Win's core condition - the oracle price clearing target_rate -
-'   needs the reference-input search by script credential
-'   (:96-106), the referenced output's inline datum decode
-'   (:108-110; no USES schema provides the oracle datum -- in-file TYPE declarations spell per probe ABA-20-infile-type.abas, but no schema module carries the price map), the price-map read
-'   (lib/oracle_datum.ak:32-41), and the price >= target check
-'   (:130). Accepting a win without it would pay the whole pot on
-'   an unverified price, so Win renders its one expressible leg
-'   (the player signature, :94) and then rejects (CU-117
-'   claim-arm posture, ABA-22(b)).
-' - Timeout keeps its two expressible legs: the strict lower-bound
-'   deadline (tx_lower > deadline, :144-148) and the owner
-'   signature (:150). The source reads the interval bound
-'   directly - this template uses no valid_after/valid_before
-'   helper - so the strict > is the source's own comparison, and
-'   a closed lower bound t yields t under LD-A3. Its payout
-'   routing leg (full pot back to the owner's key address,
-'   :155-158) needs output scanning, address resolution, and
-'   lovelace accounting; following the accepted CU-005 Settle /
-'   CU-007 AnnounceWinner posture (ABA-22(a)) the payout leg is dropped and
-'   the arm keeps its two expressible legs.
-' Source constructor labels Join/Win/Timeout carry over unchanged;
-' the Aiken when-match is statically exhaustive, so CASE ELSE is
-' defensive totality only (LD-A4).
-' Net acceptance relation: Join and Win accept nothing where the
-' source conditionally accepts (strictly stronger arms); Timeout
-' keeps its timing and signature legs exact on closed lower
-' bounds and one tick (1 ms) wider on open lower bounds - where
-' the effective view (t+1 > deadline) accepts what the source's
-' raw bound (t > deadline, price_bet.ak:146) rejects; non-finite
-' bounds reject on both (_ -> False vs LD-A3 evaluation reject).
-' In short: for a finite open lower bound, which the ledger does
-' not produce, this translation reads t+1 per LD-A3 where the
-' source reads t; for every ledger-built (closed) lower bound the
-' fences agree. Timeout also drops payout routing, so it accepts
-' owner-signed post-deadline spends the source rejects (weaker
-' arm); overall the artifact is neither weaker nor stronger than
-' the source spend validator.
-
+' Fences: price_bet.ak compares the RAW bound (tx_upper <= limit,
+' tx_lower > deadline). VALIDITY_ENDS_BEFORE reads the effective upper
+' bound (open U is U-1), which equals the raw comparison for the
+' ledger's open upper bounds; VALIDITY_STARTS_AFTER reads the effective
+' lower bound (closed L is L), equal for the ledger's closed lower
+' bounds. Closed upper or open lower bounds differ by one tick and are
+' measured as disclosed rows.
 CONTRACT FamilyPriceBet
-TARGET PlutusV3
-USES PriceBetDatumV1
+TARGET Cardano.PlutusV3
 
-VALIDATOR Bet
-    SPENDING CONTEXT Ctx
-    ' The source wrapper rejects a missing datum before any policy
-    ' runs (bet.ak:15); the typed DIM rejects a missing or
-    ' malformed PriceBetDatum here the same way.
-    DIM PriceBetState AS PriceBetDatum = Ctx.Datum
+TYPE PriceBetDatum CONSTR 0
+  Owner AS ByteString
+  Player AS OPTION OF ByteString
+  OracleVkh AS ByteString
+  TargetRate AS Integer
+  Deadline AS Integer
+  BetAmount AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Join
-            ' lib/price_bet.ak:53-84: the joiner matches the stake
-            ' and the script rebuilds its single UTxO with player
-            ' set in an updated inline datum, every other field
-            ' unchanged, the joining player's own signature, pot at
-            ' least double bet_amount, and the tx upper bound at or
-            ' before the deadline. Output, inline-datum, Option,
-            ' value, and upper-bound access is not exposed on this
-            ' surface, so the join cannot be verified.
-            REJECT "join cannot be verified"
-        CASE Win
-            ' The player signs (lib/price_bet.ak:92-94).
-            REQUIRE PriceBetState.Player IN Ctx.Signers
-            ' The price-vs-target leg (lib/price_bet.ak:96-137)
-            ' cannot be verified here; a win pays the whole pot, so
-            ' the arm rejects rather than pay out on an unverified
-            ' price.
-            REJECT "win cannot be verified"
-        CASE Timeout
-            ' Owner reclaim strictly past the deadline
-            ' (lib/price_bet.ak:144-148) and the owner's signature
-            ' (lib/price_bet.ak:150).
-            REQUIRE Ctx.ValidityStart > PriceBetState.Deadline
-            REQUIRE PriceBetState.Owner IN Ctx.Signers
-            ' Payout routing (pot to the owner's key address,
-            ' lib/price_bet.ak:155-158) is a recorded gap; as written
-            ' (unreached — the E2288 refusal at line 98 ships
-            ' nothing) this arm is weaker than the source;
-            ' intended record, unshipped.
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CHOICE Action
+  CASE JoinBet CONSTR 0
+  CASE WinBet CONSTR 1
+  CASE TimeoutBet CONSTR 2
+END CHOICE
+
+CHOICE Cred
+  CASE PubKeyCred(KeyHash AS ByteString) CONSTR 0
+  CASE ScriptCred(ScriptHash AS ByteString) CONSTR 1
+END CHOICE
+
+CHOICE Stake
+  CASE SomeStake(Staking AS Data) CONSTR 0
+  CASE NoStake CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Payment AS Cred
+  Staking AS Stake
+END TYPE
+
+CHOICE PriceData
+  CASE SharedData CONSTR 0
+  CASE ExtendedData CONSTR 1
+  CASE GenericData(Prices AS MAP OF Integer TO Integer) CONSTR 2
+END CHOICE
+
+TYPE OracleDatum CONSTR 0
+  Body AS PriceData
+END TYPE
+
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE HashDatum(Digest AS ByteString) CONSTR 1
+  CASE InlineDatum(Oracle AS OracleDatum) CONSTR 2
+END CHOICE
+
+TYPE SpentIn CONSTR 0
+  Ref AS Data
+  Output AS TxOut
+END TYPE
+
+TYPE RefOut CONSTR 0
+  Address AS Addr
+  Value AS Data
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE RefIn CONSTR 0
+  Ref AS Data
+  Output AS RefOut
+END TYPE
+
+' Some output pays the key address of Who (no staking part) at least Pot
+' lovelace (price_bet.ak:119-122, :155-158).
+FUNCTION PaysAtLeast(Outs AS TxOutList, Who AS ByteString, Pot AS Integer) AS Boolean
+  DIM Paid AS Boolean = FALSE
+  FOR EACH Out IN Outs
+    DIM A AS Addr = Out.Address
+    IF (A = Addr(PubKeyCred(Who), NoStake)) AND (Out.Lovelace >= Pot) THEN
+      Paid = TRUE
+    END IF
+  NEXT Out
+  RETURN Paid
+END FUNCTION
+
+VALIDATOR Bet SPENDING CONTEXT Ctx
+  DIM Datum AS PriceBetDatum = Ctx.Datum
+  DIM Act AS Action = Ctx.Redeemer
+  DIM Located AS Boolean = FALSE
+  DIM OwnAddr AS Data = Ctx.OwnRef
+  DIM Pot AS Integer = 0
+  FOR EACH I IN Ctx.Inputs
+    DIM E AS SpentIn = I
+    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+      DIM Spent AS TxOut = E.Output
+      Located = TRUE
+      OwnAddr = Spent.Address
+      Pot = Spent.Lovelace
+    END IF
+  NEXT I
+  REQUIRE Located
+  SELECT CASE Act
+    CASE JoinBet
+      DIM Vacant AS Boolean = FALSE
+      SELECT CASE Datum.Player
+        CASE Some(Prev)
+          Vacant = FALSE
+        CASE None
+          Vacant = TRUE
+      END SELECT
+      REQUIRE Vacant
+      DIM Conts AS Integer = 0
+      DIM JoinOk AS Boolean = FALSE
+      FOR EACH O IN Ctx.Outputs
+        IF O.Address = OwnAddr THEN
+          Conts = Conts + 1
+          JoinOk = FALSE
+          IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+            DIM Upd AS PriceBetDatum = OUTPUT_INLINE_DATUM(O, PriceBetDatum)
+            SELECT CASE Upd.Player
+              CASE Some(Who)
+                JoinOk = (Who IN Ctx.Signers) AND (Upd.Owner = Datum.Owner) AND (Upd.OracleVkh = Datum.OracleVkh) AND (Upd.TargetRate = Datum.TargetRate) AND (Upd.Deadline = Datum.Deadline) AND (Upd.BetAmount = Datum.BetAmount) AND (O.Lovelace >= 2 * Datum.BetAmount)
+              CASE None
+                JoinOk = FALSE
+            END SELECT
+          END IF
+        END IF
+      NEXT O
+      REQUIRE Conts = 1
+      REQUIRE JoinOk
+      REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Datum.Deadline)
+      ACCEPT
+    CASE WinBet
+      SELECT CASE Datum.Player
+        CASE None
+          REJECT "no player has joined"
+        CASE Some(Player)
+          REQUIRE Player IN Ctx.Signers
+          DIM Seen AS Boolean = FALSE
+          DIM OracleDat AS Data = Ctx.OwnRef
+          FOR EACH R IN Ctx.RefInputs
+            DIM RI AS RefIn = R
+            IF NOT Seen THEN
+              SELECT CASE RI.Output.Address.Payment
+                CASE ScriptCred(Hash)
+                  IF Hash = Datum.OracleVkh THEN
+                    Seen = TRUE
+                    OracleDat = RI.Output.Datum
+                  END IF
+                CASE PubKeyCred(Key)
+                  Seen = Seen
+              END SELECT
+            END IF
+          NEXT R
+          REQUIRE Seen
+          DIM Found AS OutDatum = OracleDat
+          SELECT CASE Found
+            CASE InlineDatum(Oracle)
+              SELECT CASE Oracle.Body
+                CASE GenericData(Prices)
+                  SELECT CASE LOOKUP(Prices, 0)
+                    CASE Some(Price)
+                      SELECT CASE LOOKUP(Prices, 2)
+                        CASE Some(Expiry)
+                          REQUIRE Price >= Datum.TargetRate
+                          REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Expiry)
+                          REQUIRE PaysAtLeast(Ctx.Outputs, Player, Pot)
+                          REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Datum.Deadline)
+                          ACCEPT
+                        CASE None
+                          REJECT "Expiry not found"
+                      END SELECT
+                    CASE None
+                      REJECT "Price not found"
+                  END SELECT
+                CASE SharedData
+                  REJECT "Invalid PriceData variant"
+                CASE ExtendedData
+                  REJECT "Invalid PriceData variant"
+              END SELECT
+            CASE NoDatum
+              REJECT "oracle datum is not inline"
+            CASE HashDatum(Digest)
+              REJECT "oracle datum is not inline"
+          END SELECT
+      END SELECT
+    CASE TimeoutBet
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.Deadline)
+      REQUIRE Datum.Owner IN Ctx.Signers
+      REQUIRE PaysAtLeast(Ctx.Outputs, Datum.Owner, Pot)
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

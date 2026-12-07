@@ -1,14 +1,161 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-026-cardano-foundation-template-payment-spli.log
 unit: CU-026-cardano-foundation-template-payment-spli  corpus-row: CC-0026
 oracle: {"blob_sha": "3aee74295ca8e59ebb0db301decec7965372d13f", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "pool payout legs of NaivePaymentSplitterValidator (PaymentSplitterValidator.scala:56-126); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path", "path": "payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 82, column 114-line 82, column 135: unknown function `EqualSplitPayoutHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 82, column 114-line 82, column 135: unknown function `EqualSplitPayoutHolds`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: PARTIAL
+compile default exit=0
+  diag: 350 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 520 backend warnings [BE-UPLC-STRUCT-W]
+row SRC/accept-equal-split  expect=accept artifact=accept
+  why: fee payer pa pays the fee and takes change; pb and pc receive the exact third; remainder 0; PaymentSplitterValidator.scala:79-119
+  arg-sha: 8469802a91f0a9de1caa87f285f3a3bd6fd19d7604ad288574365e9d90b1d479
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-fee-payer-two-outputs  expect=accept artifact=accept
+  why: the fee payer's share and change as two separate outputs sum per payee; PaymentSplitterValidator.scala:79-92
+  arg-sha: 5a5510bff810e4f9e7001f4c2c6981517f6196266740e3e78017ff89c7bd118f
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-fee-payer-is-pb  expect=accept artifact=accept
+  why: any payee may be the fee payer; the split compares the other two payees; PaymentSplitterValidator.scala:59-62; PaymentSplitterValidator.scala:99-106
+  arg-sha: 5a20b7d0841fe991049025a90300fa08ea8ed0cde060b4cd6f678eacfe4fdad4
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-fee-payer-is-pc  expect=accept artifact=accept
+  why: the third payee as fee payer; PaymentSplitterValidator.scala:99-106
+  arg-sha: 55e16f5d1eb2411c73e31818eb93d6c0309944743530b98209308a5e73e10b96
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-remainder-2  expect=accept artifact=accept
+  why: contract inputs 2 lovelace above 3*split: remainder 2 < nPayed 3 accepts; PaymentSplitterValidator.scala:114-119
+  arg-sha: 19e4f6dc26d4a3f1bf230ad8f80a81b84005bb9817342ec35ae9636e53a38fb6
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-remainder-3  expect=reject artifact=reject
+  why: remainder 3 is not below nPayed 3: rejects; PaymentSplitterValidator.scala:116-119
+  arg-sha: 8c0aaee9a23fe64b4ac80c8c95c191635134434f07473426ac0a5e04e5d351b3
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-overpay  expect=reject artifact=reject
+  why: split one lovelace above a third: remainder negative; PaymentSplitterValidator.scala:116-119
+  arg-sha: 3c1206acf2de902d2a6fa844ed8c92f284853d84716ec4ed068a63ad041f5150
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-underpay  expect=reject artifact=reject
+  why: split one lovelace below a third: remainder 3 = nPayed; PaymentSplitterValidator.scala:116-119
+  arg-sha: 349d985d1cb2dbd861a00023996d4eb01af3aaa51a92bedcdc2bc5f695e6625d
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-uniform-split-below-a-third  expect=accept artifact=accept
+  why: split 9999999 each and contract 3 lovelace below 30M: remainder 0 accepts; PaymentSplitterValidator.scala:114-119
+  arg-sha: 881decc8d7ac1c0b2123b54c9249fb76386dfc5f77e59a216a5885ee17f3cc92
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-unequal-non-fee-payers  expect=reject artifact=reject
+  why: pb and pc receive different amounts: Payee must receive exact split; PaymentSplitterValidator.scala:102-106
+  arg-sha: bd8c3f3068e544f0460c8e14501c4de1acf992c6f5ea3da895f757ec855d78d7
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-payee-unpaid  expect=reject artifact=reject
+  why: only pa and pb are paid: Not all payees were paid; PaymentSplitterValidator.scala:109-109
+  arg-sha: 21f31f2018919e2b8b924b258ff672d98a9d4f74ddcf5ceda673ccf1c54ccaff
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-fee-payer-unpaid  expect=reject artifact=reject
+  why: the fee payer has no output; only pb and pc are paid: Not all payees were paid; PaymentSplitterValidator.scala:109-109
+  arg-sha: 5feb9d31528a0a62e4b99808e06e129b709622fbac45821361f2cf2fcd773eae
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-outsider-output  expect=reject artifact=reject
+  why: an output to a non-payee key: Output must be to a payee; PaymentSplitterValidator.scala:98-98
+  arg-sha: 47d95bd972e9aa9b6f4348057e7ccda7d818e22499b06efebcbc10b3980ec6b8
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-script-output  expect=reject artifact=reject
+  why: an output to a script credential: Output to script is not allowed; PaymentSplitterValidator.scala:85-87
+  arg-sha: 53584384444d920ddf602382c888f2441bb43d49905628dbd6a7a658c1b377e5
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-script-output-own  expect=reject artifact=reject
+  why: an output back to the splitter script: Output to script is not allowed; PaymentSplitterValidator.scala:85-87
+  arg-sha: 08f8390bbdc2030f626366e14cc2dc078619c1fa26b8fc8a885b87e98f0ae470
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-two-payee-inputs  expect=reject artifact=reject
+  why: pa and pb both spend wallet inputs: Already found a fee payer; PaymentSplitterValidator.scala:59-62
+  arg-sha: 84503ad84f0492cf619ff0289281ace78497aa9445d802c52fb2652ccd7a9067
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-no-fee-payer  expect=reject artifact=reject
+  why: no payee input: Fee payer not found in inputs; PaymentSplitterValidator.scala:75-77
+  arg-sha: 55daa79e97fa45c53d7e68e63cb90f034e8d1ec858e27012cf048945e9932838
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-stranger-input  expect=reject artifact=reject
+  why: a wallet input of a non-payee: Input not from the contract or payer; PaymentSplitterValidator.scala:72-72
+  arg-sha: 55c23476297478e09fbe406af7aa59b214eff6565a6a2c8c3671d287892f98fd
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-foreign-script-input  expect=reject artifact=reject
+  why: an input of another script: Input not from the contract or payer; PaymentSplitterValidator.scala:63-72
+  arg-sha: 48cb581c216203b0bdba3d83cf06d9ee08b037ada98c6a39f45767c1487b18a3
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-two-contract-inputs  expect=accept artifact=accept
+  why: two contract UTxOs in one payout: the contract sum is accumulated; accepts; PaymentSplitterValidator.scala:56-73
+  arg-sha: 00522082c5a5aaf9f78cc83bba1e46f85e430991aa1f53ba0c10c024149b8509
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-second-contract-input-spent  expect=accept artifact=accept
+  why: the spent reference is the second contract input; the source reads the whole transaction either way; PaymentSplitterValidator.scala:51-52
+  arg-sha: c2d8e41adead43379f185fa9c9dbf62bc3c0869b0b6b8582ad043448c5450760
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-contract-input-with-token  expect=reject artifact=accept
+  why: a contract input holding a native token: Contract input must contain only ADA; PaymentSplitterValidator.scala:64-70
+  arg-sha: 4eeb095551cfca480799c31a0b7afe61ee3ace7a8c7ce8fb63f75c4a89b6bc7e
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-payee-output-with-stake-part  expect=accept artifact=accept
+  why: payee addresses compare by payment credential only: a stake part on pb's output does not matter; PaymentSplitterValidator.scala:85-91
+  arg-sha: c029529bcdb3f784e4558ad1f35ba30c8ee5160bee55c8ce6f0169794f489d36
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-reference-input-ignored  expect=accept artifact=accept
+  why: reference inputs are not tx.inputs; a foreign reference input is not an Input; PaymentSplitterValidator.scala:56-73
+  arg-sha: 7d216e5c32f083ba293e55a7769b6c81bdcd360be172ec1132b837f59ee1e5b0
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-no-outputs  expect=reject artifact=reject
+  why: no outputs at all: payees.length 3 != nPayed 0; PaymentSplitterValidator.scala:109-109
+  arg-sha: 0852e546326c275bf373f5f60de98a08530d19d1fcb39263a89c3982efcb9013
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-fee-payer-input-with-token  expect=accept artifact=accept
+  why: a payee wallet input carrying a native token is not inspected (only contract inputs are); PaymentSplitterValidator.scala:59-62
+  arg-sha: 47b536c037099d4f9139698ed1732ee68d777824b6da0628d32a269de0fda3dd
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-fee-payer-output-below-share  expect=accept artifact=accept
+  why: the fee payer's own output is unconstrained: it cancels out of the equal-split sum; PaymentSplitterValidator.scala:99-100; PaymentSplitterValidator.scala:114-115
+  arg-sha: 7e7c9dba0baefd4c0ffca63f2054d7c9020f0d96731ca26b548d587784223095
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-datum-less-spend  expect=accept artifact=reject
+  why: a datum-less spend: the validator takes Option[Data] and never reads it, so None accepts; PaymentSplitterValidator.scala:39-45
+  arg-sha: 6a04663fb8d79545a638aa67fec23dc1dcee28f291e19748e7344ebd17ae9156
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/accept-bare-int-datum  expect=accept artifact=accept
+  why: any Data datum is ignored: a bare integer datum accepts; PaymentSplitterValidator.scala:39-45
+  arg-sha: aeaa0401219bcdb5864e551de601e59ebdec21e871d526ed18357cb7a894bea9
+  default=accept o1=accept OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+row SRC/reject-minting-purpose  expect=reject artifact=reject
+  why: the validator implements spend only; a minting ScriptInfo hits the default fail; PaymentSplitterValidator.scala:37-45
+  arg-sha: 2212e64bdf81a3d8e93b697572caca602dfd2dfdaad0f53b2e13cfc36987e29e
+  default=reject o1=reject OK
+  encode: datum Option[Data] and redeemer Data are unread, PaymentSplitterValidator.scala:39-45; def: spend(payeesData: Data, datum: Option[Data], redeemer: Data, tx: TxInfo, ownRef: TxOutRef) (PaymentSplitterValidator.scala:39-45); payees script parameter PaymentSplitterValidator.scala:47-49
+rows_tested=30 accepts_matched=14 rejects_matched=16
 
 RESULT: CLAIM-VERIFIED

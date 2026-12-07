@@ -1,18 +1,302 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0001",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "d1eeb83398c6327f2880228ddeebf0fa4b265791",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "standing refusal at check/compile; commit-reveal mint checks the minted marker token name (blake2b_256(pkh||nonce) token in tx mint); the locked TxInfo views expose mint.asset/count but not the raw mint field the policy reads (anonymous-data.ak:17-37, karda :90)",
-  "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09"
- },
- "reason": "standing refusal, no overlay change; no artifact ships",
- "refusal_re": "KARD-E2827.*unknown TxInfo view `tx`mint`",
- "rows": [],
- "unit": "CU-001-cardano-foundation-template-anonymous-da"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0001",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "d1eeb83398c6327f2880228ddeebf0fa4b265791",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
+    "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09"
+  },
+  "purpose": "minting",
+  "reason": "Wave 3a open-world route: commit (mint) handler decided; reveal (spend) handler not rendered, every spending context rejects",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "accept",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "mint-valid",
+      "purpose": "minting",
+      "why": "exactly one token of name id minted under the own policy, one output holds it (quantity 1) with an inline datum; ak:20-34"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "accept",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "mint-valid-no-signatures",
+      "purpose": "minting",
+      "why": "the commit has no signature check; ak:14-16"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "accept",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "mint-valid-extra-outputs",
+      "purpose": "minting",
+      "why": "other outputs are not inspected; ak:22-34"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1), (B #6f74686572, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "accept",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "mint-valid-other-token-also-minted",
+      "purpose": "minting",
+      "why": "another token name under the policy is minted too: only quantity_of(id) counts; ak:20"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #78, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "accept",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "mint-valid-foreign-policy-also-minted",
+      "purpose": "minting",
+      "why": "a foreign policy is minted too; ak:20"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #78, I 5)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "accept",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "mint-valid-output-carries-more",
+      "purpose": "minting",
+      "why": "the marker output also carries other tokens; ak:26"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "accept",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "mint-valid-empty-id",
+      "purpose": "minting",
+      "why": "an empty asset name is a legal id; ak:20,26"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "mint-marker-first-has-datum",
+      "purpose": "minting",
+      "why": "two outputs hold the marker, list.find takes the first, which has an inline datum; ak:22-34"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-marker-first-lacks-datum",
+      "purpose": "minting",
+      "why": "two outputs hold the marker, list.find takes the first, which has no datum: expect InlineDatum fails; ak:22-34"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-quantity-2",
+      "purpose": "minting",
+      "why": "two tokens of name id minted: token_minted needs exactly 1; ak:20"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-nothing-minted",
+      "purpose": "minting",
+      "why": "nothing minted; ak:20"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-burn",
+      "purpose": "minting",
+      "why": "quantity -1; ak:20"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #6f746865722d6964, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-other-name",
+      "purpose": "minting",
+      "why": "the minted token name differs from the redeemer id; ak:20"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-foreign-policy-token",
+      "purpose": "minting",
+      "why": "a token of name id is minted under a foreign policy only; ak:20"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-no-marker-output",
+      "purpose": "minting",
+      "why": "no output holds the marker: list.find yields None; ak:22-34"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-no-outputs",
+      "purpose": "minting",
+      "why": "no outputs at all; ak:22-34"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-marker-no-datum",
+      "purpose": "minting",
+      "why": "the marker output carries no datum; ak:30"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-marker-datum-hash",
+      "purpose": "minting",
+      "why": "the marker output carries a datum hash, not an inline datum; ak:30"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 2)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-marker-quantity-2",
+      "purpose": "minting",
+      "why": "the output holds the token with quantity 2: quantity_of == 1 fails, no marker found; ak:26"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], I 5, Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the redeemer I 5; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-redeemer-bare-int",
+      "purpose": "minting",
+      "why": "a bare Int redeemer is no ByteArray id; ak:17"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [(B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo and the redeemer Constr 0 []; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "mint-redeemer-constr",
+      "purpose": "minting",
+      "why": "a Constr redeemer is no ByteArray id; ak:17"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "reveal-valid",
+      "purpose": "spending",
+      "why": "the spent value holds one non-ADA token (name = blake2b_256(S1 || nonce), quantity 1) and a signatory reproduces that hash; ak:49-59"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "reveal-valid-second-signer",
+      "purpose": "spending",
+      "why": "the matching signatory is the second of three; ak:56-59"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "accept",
+      "name": "reveal-valid-any-policy",
+      "purpose": "spending",
+      "why": "the marker policy is not checked (_policy_id); ak:53"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d32, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "reveal-wrong-nonce",
+      "purpose": "spending",
+      "why": "the redeemer nonce does not reproduce the committed id; ak:56-59"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "reveal-no-matching-signer",
+      "purpose": "spending",
+      "why": "no signatory reproduces the committed id; ak:56-59"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "reveal-no-signers",
+      "purpose": "spending",
+      "why": "no signatories; ak:56-59"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #7365636f6e64, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "reveal-two-tokens",
+      "purpose": "spending",
+      "why": "the spent value holds two non-ADA tokens: the single-token pattern fails; ak:53-54"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 2)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "reveal-token-quantity-2",
+      "purpose": "spending",
+      "why": "the marker token has quantity 2: the pattern needs 1; ak:53-54"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], B #6e6f6e63652d31, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "reveal-ada-only",
+      "purpose": "spending",
+      "why": "the spent value holds no non-ADA token; ak:53-54"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7b7], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4, Map [(B #e1602a0c9ee0d81ffd8330db4536d197c8c173284806eb4a4b15808eca356e40, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], I 5, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)",
+      "expect": "reject",
+      "name": "reveal-redeemer-bare-int",
+      "purpose": "spending",
+      "why": "a bare Int redeemer is no ByteArray nonce: concat fails; ak:43-59"
+    }
+  ],
+  "unit": "CU-001-cardano-foundation-template-anonymous-da",
+  "wire": {
+    "cite": "anonymous-data.ak:44",
+    "shapes": []
+  }
 }

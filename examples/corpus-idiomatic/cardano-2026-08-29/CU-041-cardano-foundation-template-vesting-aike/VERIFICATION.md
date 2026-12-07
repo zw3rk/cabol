@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-041, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: VestingSlice | target: PlutusV3 | validators: 1 | validator 1: Spend (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 45-row wire battery PASS with the approved pluc (19 accept/accept, 26 reject/reject, 0 disclosed)
 
 ## cabol
 
@@ -29,18 +28,10 @@
 
 ## karda
 
-- command: `karda compile <artifact> -o <artifact>.uplc` (executed via _build/install/default/bin/karda) and
-  `karda compile <artifact> -O 1 -o <artifact>.o1.uplc`
-- exit: 0 at default and -O 1
-- mechanical state: parsed-clean
-- diagnostic: stamp=[RESIDUAL-SC] ok (warnings: BE-UPLC-STRUCT-W informational only)
-- lane 90 r36: full 10-row original-wire battery run through the pinned pluc at both levels (spec.json +
-  verdict.md in T/l90-karda/r36/CU-041-cardano-foundation-template-vesting-aike/): 10/10 MATCH, 0 wrong-accepts.
-- lane 90 r36: the 10-row original-wire battery covered only the 28-byte-key, well-formed-datum subset
-  (10/10 MATCH) — superseded by the r37 battery below.
-- lane 90 r37 (review r36 B4): reclassified PARTIAL. The r37 battery carries 19 rows (spec.json in
-  T/l90-karda/r37/CU-041-cardano-foundation-template-vesting-aike/): 11 original accepts, 8 original rejects,
-  8 disclosed DIFFs (ByteArray length strictness + listed datum-shape strictness), 0 wrong-accepts at both levels.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 19-row, 11 original accepts, 8 original rejects, 16 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-041-cardano-foundation-template-vesting-aike.log).
+
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)

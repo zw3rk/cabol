@@ -11,56 +11,140 @@
 ' lane: pilot-cu-019-adabasic
 ' reviewer: queued
 
-' Stateful product factory (Cardano Foundation Aiken template,
-' validator factory/spend with parameters owner and
-' factory_marker_policy). The factory UTxO carries the
-' FACTORY_MARKER NFT; its FactoryDatum tracks the set of authorised
-' product policy ids. CreateProduct is the only transition: the
-' owner signs, the marker carries over to exactly one continuing
-' output at the same address, the new product token is minted, and
-' the continuing output carries an inline FactoryDatum whose
-' products list grows by one entry. The marker's continuity is what
-' makes an authorised product verifiable downstream.
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Stateful factory (factory.ak:10-15). The source validator
+' factory(owner, factory_marker_policy) (factory.ak:21) is applied per
+' deployment: Owner and MarkerPolicy are typed PARAMETERs delivered in
+' the --params sidecar (SUB-PARAM-1), never source literals. The datum
+' is not read (factory.ak:23 _datum_opt). The redeemer is the single
+' CreateProduct record (factory.ak:17-19, :30). The spent input is
+' located by output reference (factory.ak:32) and must hold exactly the
+' marker NFT besides Ada (has_nft_strict, factory.ak:37-42). Exactly one
+' output at the same address must carry the marker (factory.ak:46-49);
+' exactly the product token is minted with quantity one (factory.ak:
+' 51-52, only_minted_token flattens the whole mint); the continuing
+' inline datum lists the product policy (factory.ak:54-60) and the owner
+' signs (factory.ak:62). Other purposes reject (factory.ak:65-67).
 '
-' The locked AdaBasic surface exposes no transaction input, output,
-' value or mint inspection, no validator parameters or identity
-' constant spelling, and no redeemer field access, so none of the (probe ABA-08-redeemer-key-view.abas)
-' CreateProduct policy can be enforced and the arm fails closed
-' (REJECT). The source policy each path owes is stated in its
-' comments and in the lane limitations.
+' ValueOut/SpentIn are the TxOut/TxInInfo wire shapes: an input or
+' output that is not of that shape rejects here (the source reads them
+' lazily).
+CONTRACT FamilyFactory
+TARGET Cardano.PlutusV3
 
-CONTRACT FamilyProductFactory
-TARGET PlutusV3
-USES FactoryDatumV1
+TYPE FactoryDatum CONSTR 0
+  Products AS LIST OF ByteString
+END TYPE
 
-VALIDATOR Factory
-    SPENDING CONTEXT Ctx
-    ' The source receives the spent factory UTxO's datum typed
-    ' Option<FactoryDatum> but deliberately ignores it (_datum_opt);
-    ' the decode here pins the factory datum shape and fails closed
-    ' where the source would tolerate a missing or malformed datum.
-    DIM FactoryState AS FactoryDatum = Ctx.Datum
+TYPE FactoryRedeemer CONSTR 0
+  ProductPolicyId AS ByteString
+  ProductId AS ByteString
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE CreateProduct
-            ' CreateProduct (fields product_policy_id and
-            ' product_id) owes all of:
-            ' - the parameterised owner has signed;
-            ' - the spent UTxO carries the FACTORY_MARKER NFT under
-            '   factory_marker_policy (blocks look-alike spoofs);
-            ' - exactly one output at the factory address carries
-            '   the marker (continuity, no fork or loss);
-            ' - exactly one (product_policy_id, product_id) token
-            '   is minted;
-            ' - the continuing output carries an inline FactoryDatum
-            '   whose products list contains product_policy_id.
-            ' No value, output, mint, redeemer-field, or owner-key
-            ' access exists on the locked surface, so the transition
-            ' cannot be verified and fails closed.
-            REJECT "create product cannot be verified"
-        CASE ELSE
-            ' Mirrors the source validator's else(_) fail arm.
-            REJECT "unsupported redeemer"
-    END SELECT
+TYPE ValueOut CONSTR 0
+  Address AS Data
+  Assets AS MAP OF ByteString TO MAP OF ByteString TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
+
+TYPE SpentIn CONSTR 0
+  Ref AS Data
+  Output AS ValueOut
+END TYPE
+
+' has_nft_strict: besides the Ada entry, the value holds exactly one
+' policy with exactly one asset name, that policy/name, quantity one.
+FUNCTION HoldsOnlyMarker(Assets AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS PolicyId) AS Boolean
+  DIM Policies AS Integer = 0
+  FOR EACH P IN Assets
+    Policies = Policies + 1
+  NEXT P
+  DIM AdaKnown AS Integer = 0
+  SELECT CASE LOOKUP(Assets, ByteString(""))
+    CASE Some(Lovelace)
+      AdaKnown = 1
+    CASE None
+      AdaKnown = 0
+  END SELECT
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE LOOKUP(Assets, Pol)
+    CASE Some(Tokens)
+      DIM Names AS Integer = 0
+      FOR EACH T IN Tokens
+        Names = Names + 1
+      NEXT T
+      SELECT CASE LOOKUP(Tokens, TextBytes("FACTORY_MARKER"))
+        CASE Some(Qty)
+          Ok = (Names = 1) AND (Qty = 1) AND (Policies - AdaKnown = 1)
+        CASE None
+          Ok = FALSE
+      END SELECT
+    CASE None
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+' quantity_of(value, marker policy, "FACTORY_MARKER") == 1 (vodka o_with).
+FUNCTION CarriesMarker(Assets AS MAP OF ByteString TO MAP OF ByteString TO Integer, Pol AS PolicyId) AS Boolean
+  DIM Ok AS Boolean = FALSE
+  SELECT CASE LOOKUP(Assets, Pol)
+    CASE Some(Tokens)
+      SELECT CASE LOOKUP(Tokens, TextBytes("FACTORY_MARKER"))
+        CASE Some(Qty)
+          Ok = (Qty = 1)
+        CASE None
+          Ok = FALSE
+      END SELECT
+    CASE None
+      Ok = FALSE
+  END SELECT
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Factory SPENDING CONTEXT Ctx
+  PARAMETER Owner AS PaymentKeyHash
+  PARAMETER MarkerPolicy AS PolicyId
+  DIM Act AS FactoryRedeemer = Ctx.Redeemer
+  DIM Located AS Boolean = FALSE
+  DIM MarkerHeld AS Boolean = FALSE
+  DIM SpentAddr AS Data = Ctx.OwnRef
+  FOR EACH I IN Ctx.Inputs
+    DIM E AS SpentIn = I
+    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+      Located = TRUE
+      SpentAddr = E.Output.Address
+      MarkerHeld = HoldsOnlyMarker(E.Output.Assets, MarkerPolicy)
+    END IF
+  NEXT I
+  REQUIRE Located
+  REQUIRE MarkerHeld
+  DIM Conts AS Integer = 0
+  DIM DatumOk AS Boolean = FALSE
+  FOR EACH O IN Ctx.Outputs
+    DIM X AS ValueOut = O
+    IF (X.Address = SpentAddr) AND CarriesMarker(X.Assets, MarkerPolicy) THEN
+      Conts = Conts + 1
+      IF OUTPUT_HAS_INLINE_DATUM(O) THEN
+        DIM Upd AS FactoryDatum = OUTPUT_INLINE_DATUM(O, FactoryDatum)
+        DatumOk = Act.ProductPolicyId IN Upd.Products
+      ELSE
+        DatumOk = FALSE
+      END IF
+    END IF
+  NEXT O
+  REQUIRE Conts = 1
+  DIM Entries AS Integer = 0
+  DIM Minted AS Boolean = FALSE
+  FOR EACH M IN Ctx.Mint
+    DIM Entry AS MintEntry = M
+    Entries = Entries + 1
+    Minted = (Entry.Policy = Act.ProductPolicyId) AND (Entry.Token = Act.ProductId) AND (Entry.Quantity = 1)
+  NEXT M
+  REQUIRE (Entries = 1) AND Minted
+  REQUIRE DatumOk
+  REQUIRE Owner IN Ctx.Signers
+  ACCEPT
 END VALIDATOR
 END CONTRACT

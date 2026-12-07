@@ -6,28 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Buy redeemer leg fails closed: REJECT "buy cannot be verified" — every check it owes is inexpressible on the locked surface (probe ABA-08-ctx-outputs.abas); net relation strictly stronger than source on Buy (source accepts correctly-paying buys, artifact rejects all).
-- blake2b_256(serialise_data(out_ref)) inline datum-tag construction: no blake2b_256-predicate spelling on the locked surface (SHA2_256_EQ spells, probe ABA-20-sha2-ok.abas; blake2b_256 has none, gap).
-- find_payout_outputs offset-drop and its skip-10 budget heuristic: no general iteration on the locked surface (bounded sanctioned-body scans spell, probe ABA-13-foreach-ok.abas; general loop bodies refused, probe ABA-13-foreach.abas).
-- Per-payout output checks (datum order, address equality, first-output inline datum tag, NoDatum on the rest, ada-only single-asset value, quantity >= amount, amount > 0): no per-output address/value decomposition or exact pins (asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min)
-spell, probe ABA-20-value-predicate.abas, but not these pins;
-ABA-08/gap table).
-- Hardcoded marketplace address (payment ScriptCredential 84cc25ea.., inline stake ScriptCredential 2c967f4b..): no script-credential address literal spelling (key-hash CONSTs spell per probe ABA-20-keyhash-eq.abas, but these are script hashes;
-ABA-16/FAM-2 open decision) — recorded, not spelled.
-- Authorizer key hashes (15df89fe.., 53391eba..) and the can_have_discount OR-membership discount branch: no key-hash literals (CONSTs spell, probe ABA-20-keyhash-eq.abas) and no
-boolean AND/OR combinations over readable operands (AND/OR spell, probe
-ABA-20-or-and.abas, but the fee legs stay unreadable); branch dropped, and with it the non-discount fee path.
-- Marketplace fee approximation payouts_sum*50/49/50 and the quantity >= fee check: Int arithmetic spells (probes
-ABA-20-let-arith.abas, ABA-20-int-mod.abas) but the fee pins over decomposed
-outputs do not (unsanctioned construct, ABA-20).
-- Redeemer payload payout_outputs_offset: record fields bind only under MATCH Ctx.REDEEMER WHEN AS (probe ABA-20-sha2-ok.abas reads preimage that way), which this SPENDING CONTEXT + SELECT CASE arm cannot use — no redeemer-field access beyond bare SELECT CASE here (the scalar key view spells per probe ABA-08-redeemer-key-view.abas, record-field reads do not); moot under the fail-closed Buy arm.
-- CASE ELSE REJECT "unsupported redeemer" is a defensive totality arm; the source's two-variant match is total with no else arm — unreachable in the source.
-- Datum type rendered as USES AskDatumV1 schema stub; List<Payout> (nested address+amount struct) not declarable in-file (gap); only Owner is read — the payouts list is never consulted because Buy rejects.
-- Source expect Spend(out_ref) = purpose is covered by construction by SPENDING CONTEXT (purpose preserved: spending, never swapped).
-
-Lane uncertainties for the reviewer: CASE arms kept in source order (Buy first), mirroring the Aiken match. Names (FamilyJpgStoreAsk / VALIDATOR Ask / AskDatumV1 / local Listing) follow ABA-17 and accepted siblings CU-007/CU-017/CU-041; a reviewer may rephrase. No validity-range or time-fence helper exists in this source, so ABA-21's pinned mappings are not exercised. Parse route NOT run: lane law forbids running parsers/builds; the artifact uses only fixture/authority-sanctioned forms, so a pre-lock-route rejection would be expected and handled as accepted-pending-route by the controller (A5/A6). The AskDatumV1 schema stub cannot express the nested List<Payout> datum (in-file TYPE declarations exist on this base, but no list-of-records spelling exists for the nested payouts); only Owner is load-bearing here.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2287] at CU-047-jpg-store-contracts-v3.abas:71:20 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-047-jpg-store-contracts-v3.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-047-jpg-store-contracts-v3.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-helper.abas (ABA-20), ABA-20-int-mod.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-or-and.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20).
 
 ## cabol
 

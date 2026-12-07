@@ -29,10 +29,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyTeddySwapUAda | target: PlutusV3 | validators: 1 | validator 1: UAda (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-115-teddyswap-uada.abas:19:34: error: [ABAS-E2103]
 
 ## karda
 

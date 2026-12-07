@@ -1,0 +1,62 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-057.json
+unit: CU-057-fluidswaps  corpus-row: CC-0057
+oracle: {"repo": "FluidTokens/ft-cardano-fluidswaps-sc", "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56", "path": "validators/swap.ak", "fetched_blob_sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02", "note": "w3a PARTIAL rewrite: hashed_password, owner, deadline and external_user_chain_pubkey as typed script parameters (swap.ak:12-18); the accepting Claim row replays the source's own test vector (swap.ak:103-129); verdicts read from the pinned swap.ak (SOURCE.md sha256 verified)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Fluidswaps
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-057.params.json
+params sha256: 07375103a3a85173aa206c75860d9d241287604a42a445d3b8240f1870b332f4
+params body: {"params": [{"name": "HashedPassword", "data": "582015e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225"}, {"name": "Owner", "data": "581c50505050505050505050505050505050505050505050505050505050"}, {"name": "Deadline", "data": "1903e8"}, {"name": "ExtPubKey", "data": "582103b965b721e56c9cb4148fd25476484c43a94efbba97a8ab70df37b6f6ac7f5be2"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x52 (post-opt x6, pre-opt x46); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 23 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-claim-source-test-vector               expect=accept default=accept o1=accept OK
+  why: source accepts: sha2_256(preimage) == hashed_password and the signature verifies over the Bitcoin-framed hash, the source's own test validation() (swap.ak:103-129); Claim needs no validity range and no signature of the transaction
+row rej-claim-wrong-preimage                   expect=reject default=reject o1=reject OK
+  why: source rejects: sha2_256(preimage) differs from hashed_password (swap.ak:29)
+row rej-claim-tampered-signature               expect=reject default=reject o1=reject OK
+  why: source rejects: the signature verifies under neither framing, expect or fails (swap.ak:30-41)
+row rej-claim-signature-by-other-key           expect=reject default=reject o1=reject OK
+  why: source rejects: a valid signature over the framed preimage hash by a key other than external_user_chain_pubkey (swap.ak:30-41)
+row rej-claim-short-signature                  expect=reject default=reject o1=reject OK
+  why: source rejects: a 63-byte signature is not a valid signature, the verifier fails (swap.ak:99-101)
+row rej-claim-empty-signature                  expect=reject default=reject o1=reject OK
+  why: source rejects: an empty signature is not a valid signature, the verifier fails (swap.ak:99-101)
+row acc-cancel-after-deadline-signed           expect=accept default=accept o1=accept OK
+  why: source accepts: the closed lower bound lies after the deadline, begin > deadline (swap.ak:60), and the owner is among the signatories (swap.ak:47)
+row acc-cancel-owner-among-signers             expect=accept default=accept o1=accept OK
+  why: source accepts: list.has finds the owner among several signatories (swap.ak:47)
+row acc-cancel-open-lower-bound-above-deadline expect=accept default=accept o1=accept OK
+  why: source accepts: the open lower bound 1001 is above the deadline, begin > deadline (swap.ak:60); the ledger builds only closed lower bounds (LD-A3)
+row rej-cancel-at-deadline                     expect=reject default=reject o1=reject OK
+  why: source rejects: a lower bound equal to the deadline is not after it, begin > deadline fails (swap.ak:60)
+row rej-cancel-before-deadline                 expect=reject default=reject o1=reject OK
+  why: source rejects: the lower bound lies before the deadline, begin > deadline fails (swap.ak:60)
+row rej-cancel-no-lower-bound                  expect=reject default=reject o1=reject OK
+  why: source rejects: an unbounded lower bound is not Finite, the default arm is False (swap.ak:59-62)
+row rej-cancel-posinf-lower-bound              expect=reject default=reject o1=reject OK
+  why: source rejects: a positive-infinite lower bound is not Finite, the default arm is False (swap.ak:59-62)
+row rej-cancel-unsigned                        expect=reject default=reject o1=reject OK
+  why: source rejects: the owner is not among the signatories, list.has fails (swap.ak:47)
+row rej-cancel-wrong-signer                    expect=reject default=reject o1=reject OK
+  why: source rejects: a signature by a key other than owner_ada_pubkey_hash, list.has fails (swap.ak:47)
+row rej-unknown-redeemer-constructor           expect=reject default=reject o1=reject OK
+  why: source rejects: SwapRedeemer has the two constructors Claim and Cancel (swap.ak:25-49); constructor 2 matches neither
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: source rejects: the else handler is fail for every other purpose (swap.ak:52-54), a minting-purpose context
+row DIFF-LD-A3-cancel-open-lower-bound-at-deadline expect=accept default=accept o1=accept OK
+  why: source rejects: the open lower bound 1000 equals the deadline, the raw bound is tested, begin > deadline fails (swap.ak:60); the ledger builds only closed lower bounds (LD-A3), the artifact reads the open bound as 1001 and accepts
+rows_tested=18 accepts_matched=4 rejects_matched=13
+
+RESULT: CLAIM-VERIFIED PARTIAL

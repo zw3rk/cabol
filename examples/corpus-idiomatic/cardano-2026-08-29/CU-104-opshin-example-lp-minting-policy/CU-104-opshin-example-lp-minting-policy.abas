@@ -11,6 +11,9 @@
 ' date: 2026-09-27
 ' lane: w3-cu-0104-adabasic
 ' reviewer: queued
+' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
+' closed-world spelling, kept as the recorded artifact. The open-world frontend
+' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
 CONTRACT FamilyOpshinLpMinting
 TARGET PlutusV3
 
@@ -18,48 +21,6 @@ VALIDATOR MintLp
     SPENDING CONTEXT Ctx
     DIM LpMintValue AS Integer = Ctx.Mint
 
-    ' LP minting policy (OpShin example lp_minting_policy.py). The
-    ' redeemer (pool_nft_cs_raw, bound as a PolicyId) is the minting
-    ' policy id of the pool NFT. The source asserts a Minting purpose
-    ' and takes own_symbol from it, failing the transaction with
-    ' "Invalid purpose" otherwise. It then enumerates the token names
-    ' present in the mint under its own symbol
-    ' (tx.mint[own_symbol].keys(); burns included) and requires, for
-    ' every such LP token name, that the per-input has_nft probe pass:
-    ' has_nft checks value[pool_nft_cs][minted_lp_name] == 1; a
-    ' missing value entry raises (opshin compiles dict indexing to a
-    ' KeyError trace error -- opshin/compiler.py:1083-1106 at the
-    ' pinned commit), so the scan demands the entry on every input
-    ' probed before the first exact-one match: the pool NFT must be
-    ' carried from the first scanned input (inputs after the ==1
-    ' match are never probed).
-    '
-    ' None of that policy is expressible on this surface. Only the
-    ' SPENDING CONTEXT boundary exists here; the minting purpose is
-    ' the first gap, so this validator is an unreached record of the
-    ' owed policy, not a rewrite of it, and must not be deployed as a
-    ' spending validator in its place. There is no mint-value or
-    ' transaction-input access, no policy-id projection from the
-    ' script purpose, no resolved-output or value lookup, no quantity
-    ' comparison, and no iteration over minted names or inputs. The (probe ABA-13-foreach.abas)
-    ' redeemer cannot be bound either: only a variant SELECT CASE
-    ' REDEEMER is sanctioned, the redeemer here is a raw policy id,
-    ' and no policy-id literal spelling exists to compare it against. (probe ABA-16-const-bytes.abas)
-    ' The source carries no datum schema, so there is no USES and no
-    ' DIM; the redeemer is not relocated into a datum because using it
-    ' would still need the missing mint, input, and value machinery.
-    '
-    ' The source accepts a mint only if every token name under its own
-    ' symbol is backed by an input holding exactly one pool NFT of that
-    ' name (recorded source policy, not shipped behavior).
-    '
-    ' RECORDED GAP (lane 99 r27): ships no artifact; refuses at check
-    ' and compile (default, -O 1) with [ABAS-E2279] at line 19. Needs
-    ' source guard per line-1 comment: tx.mint enumeration and input scan
-    ' remain unproven here, so no mint is authorized. The REJECT below
-    ' is unreached; check refuses first. Earlier drafts described a
-    ' compiled artifact that no longer ships; those descriptions are
-    ' withdrawn.
     REJECT "lp mint policy cannot be verified on this surface"
 END VALIDATOR
 END CONTRACT

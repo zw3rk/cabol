@@ -49,22 +49,9 @@ Lane uncertainties for the reviewer: Redeemer wire shape: the source redeemer is
 
 ## adabasic
 
-- All five action legs fail closed (ABA-22(b)); net relation: this validator accepts nothing -- strictly stronger than the source, which accepts verified pool transitions; it must not be deployed in the source's place.
-- selfIx redeemer field and pelemAt self-input selection (PPool.hs:188-206) dropped: no redeemer field access beyond variant selection (ABA-20), no transaction-input access (ABA-08); SPENDING CONTEXT binds the actually-spent UTxO instead.
-- Source's total action pmatch (any int outside 0..3 dispatches to ChangeStakingPool, PPool.hs:77-89) rendered as CASE ELSE REJECT -- same net acceptance since every leg rejects, but branch/message mapping differs; disclosed in-file.
-- readPoolState negative-LQ decode (liquidity = maxLqCap 0x7fffffffffffffff minus poolLq amount, PPool.hs:153-156; Contracts/Pool.hs:68) unexpressible: no value lookup on this surface (at-least predicates spell per probe ABA-20-value-predicate.abas) and no exact-amount arithmetic over value reads.
-- Destroy threshold lq0 <= burnLqInitial = 1000 (PPool.hs:214-215; Contracts/Pool.hs:72) unenforceable: operand is a value read, and no constant-literal spelling exists (ABA-16, FAM-2).
-- Successor continuity unexpressible: findPoolOutput NFT==1 output scan (:165-175), config-datum equality (:235-246), script-address equality (:258-261), value token-count equality (:249-256), swapAllowed lqBound <= reservesX*2 (:247) -- no output scan (ABA-13), no datum/address/value comparison. The config-datum/script-address/token-count equalities bind Swap and Deposit/Redeem (:246, :256, :261, :274, :279); ChangeStakingPool's conjunct is only the mint check (:275) with the preamble's forced NFT scan and datum matches.
-- Swap fee'd constant-product invariant (feeNum from config, feeDen=1000 per PApi.hs:42, dlq==0; PPool.hs:263-274) unexpressible: integer arithmetic spells (probe ABA-20-arith-mul.abas) and AND/OR spell (probe ABA-20-or-and.abas), but the invariant's value/config operands are unreadable here.
-- ChangeStakingPool mint check (exactly one token under head(stakeAdminPolicy), token name 746e; PPool.hs:177-184, :275; PConstants.hs:32-39) unexpressible: MINTING CONTEXT spells only own-policy inspection (ABA-20-minting-own.abas), with no foreign-policy mint access and no list-head access.
-- Deposit/Redeem proportional-share inequalities dlq*rx0 <= dx*lq0 and dlq*ry0 <= dy*lq0 (PPool.hs:276-279) unexpressible: reserve operands unreadable (no value reads, ABA-08-ctx-outputs.abas); Int arithmetic spells (ABA-20-let-arith.abas) but has no readable operands.
-- USES PoolConfigDatumV1 is a campaign datum-module stand-in (no schema products resolve at this base); PoolConfig maps directly to the spent datum slot, so no ABA-24(3) parameter relocation was needed.
-- VERIFICATION.md/LIMITATIONS.md/SOURCE.md not written by this lane (controller-owned per the ask); parse route not run by the lane (forbidden by the ask) -- reported as not run.
-
-Lane uncertainties for the reviewer: Datum-slot assumption: I map the source's first argument (PoolConfig) to the spent UTxO's datum per the Plutarch three-argument spending-validator signature; this is corroborated by the source structure (PTryFrom PData, PPool.hs:58) but not by a deployment document in the pinned repo. The parse route was not run by this lane (ask forbids running parsers/builds; controller verifies per checklist A5/A6) -- only fixture/authority-form conformance was checked by hand against ABA-01..ABA-24. Reviewer is queued; the CASE ELSE vs source-fall-through branch mapping (limitation 3) and the direct config-datum decode are the two points most worth senior-review attention. A sibling CU-130 .pascard exists in the unit directory from another lane; this lane wrote only the .abas.
-
-
-- Check and compile (default and -O1) refuse with [ABAS-E2286] at CU-130-spectrum-finance-cardano-dex.abas:105:6 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-130-spectrum-finance-cardano-dex.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-130-spectrum-finance-cardano-dex.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-20-arith-mul.abas (ABA-20), ABA-20-function-helper.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-or-and.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20).
 
 ## karda
 

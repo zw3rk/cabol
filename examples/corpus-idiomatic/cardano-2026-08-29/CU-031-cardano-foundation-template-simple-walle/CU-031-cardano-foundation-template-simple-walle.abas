@@ -1,15 +1,3 @@
-' PARTIAL (lane 99 r34 N4, CONST-owner rewrite): the source is a
-' wallet validator parameterized by the owner key (funds.ak:20) over
-' an ignored datum (spend ignores _datum_opt, funds.ak:22) and an
-' Action redeemer (ExecuteTx Constr 0, Withdraw Constr 1,
-' funds.ak:15-18). This file renders the applied instance for the
-' battery key as a CONST (the applied script argument, mirroring the
-' source's applied instance), keeps the strict Action dispatch, runs
-' the Withdraw owner sweep (funds.ak:73-75), and fails the ExecuteTx
-' arm closed (its intent-input/marker/burn mechanics need
-' input/output/mint inspection inexpressible here). The source's
-' Withdraw-with-fields rejection (Aiken arity check) is the one
-' decided allowance: SELECT matches the tag and reads no fields.
 ' unit-id: CU-031-cardano-foundation-template-simple-walle
 ' corpus-row: CC-0031
 ' source-repo: cardano-foundation/cardano-templates
@@ -22,32 +10,47 @@
 ' date: 2026-09-22
 ' lane: w1-cc-0031-adabasic
 ' reviewer: queued
+
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Funds vault of the Cardano Foundation simple-wallet template
+' (funds.ak:20-82). Two paths: ExecuteTx pays out exactly what a pending
+' PaymentIntent specifies and burns the intent marker (funds.ak:34-71);
+' Withdraw is the owner-only sweep (funds.ak:75).
 '
-' Battery: test/adabasic/corpus_batteries/CU-031-cardano-foundation-template-simple-walle_battery.py
-' (17 original-shaped rows; 15 agree, 2 disclosed differences: the
-' ExecuteTx intent arm fails closed and the Withdraw-with-fields
-' redeemer is accepted).
+' The source validator funds(owner, wallet_script_hash) (funds.ak:20)
+' bakes both values into the script; PARAMETER Owner and WalletScriptHash
+' are the typed deployment values (SUB-PARAM-1; the wallet hash is unread
+' because ExecuteTx fails closed): they travel in the --params sidecar,
+' never in source text and never in the datum. The source ignores its
+' datum (funds.ak:22 _datum_opt), so the validator never reads
+' Ctx.Datum.
+'
+' ExecuteTx fails closed (family fail-open ruling). The source finds the
+' marker with list.find over the flattened input value (funds.ak:35-38),
+' so a same-named token under a foreign policy listed before the wallet's
+' own marker rejects. The surface reads an asset only by an exact
+' (policy, name) lookup and cannot enumerate a value, so it cannot
+' reproduce that order-dependent find; the artifact rejects every
+' ExecuteTx instead of accepting some transactions the source rejects.
 CONTRACT Funds
-TARGET PlutusV3
-TYPE ExecuteTx AS CONSTR 0 ()
-TYPE Withdraw AS CONSTR 1 ()
-VALIDATOR Spend
-    SPENDING CONTEXT Ctx
-    CONST Owner AS PaymentKeyHash = PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")
-    SELECT CASE REDEEMER
-        CASE ExecuteTx
-            ' Intent mechanics (exactly-one intent input, inline
-            ' PaymentIntent decode, marker re-check, exact payment,
-            ' marker burn; funds.ak:35-63) need input/output/mint
-            ' inspection: fail closed (disclosed).
-            REJECT "intent mechanics cannot be verified"
-        CASE Withdraw
-            ' Owner sweep (funds.ak:73-75).
-            REQUIRE Owner IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            ' Not the source's Action (funds.ak:15-18).
-            REJECT "unsupported redeemer"
-    END SELECT
+TARGET Cardano.PlutusV3
+
+CHOICE Action
+  CASE ExecuteTx CONSTR 0
+  CASE Withdraw CONSTR 1
+END CHOICE
+
+VALIDATOR Spend SPENDING CONTEXT Ctx
+  PARAMETER Owner AS PaymentKeyHash
+  PARAMETER WalletScriptHash AS ScriptHash
+  DIM Act AS Action = Ctx.Redeemer
+  SELECT CASE Act
+    CASE ExecuteTx
+      REJECT "ExecuteTx: the order-dependent marker find over a flattened value is not expressible"
+    CASE Withdraw
+      ' funds.ak:75: unconditional owner-only sweep.
+      REQUIRE Owner IN Ctx.Signers
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

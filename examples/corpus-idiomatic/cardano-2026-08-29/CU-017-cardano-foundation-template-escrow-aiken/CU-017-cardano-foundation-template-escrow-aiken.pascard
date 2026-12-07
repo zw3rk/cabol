@@ -1,79 +1,149 @@
-(** Family CU-017 escrow: two-party asset swap with explicit recipient
-    opt-in (Cardano Foundation Aiken template, spend validator). One
-    artifact over the route-register PasCard surface (the attested
-    FC05-vault/FC06-port header arrangement). The source datum is a
-    two-constructor variant (Initiation / ActiveEscrow) carrying
-    multi-asset bundles; this artifact models the two-party escrow
-    state as one flat record [initiator, initiatorMinimum, recipient,
-    recipientMinimum] over PaymentKeyHash and Integer, so the variant
-    collapse, the bundle reduction, and the dropped RecipientDeposit
-    transition are recorded capability gaps, not silent drops.
-    Cancel and Complete dispatch on the redeemer; both parties must
-    sign. Cancel pays each party back at least its own bundle (the
-    source accepts either signature alone; disjunction ships as the
-    require-or idiom, and this artifact is translated fail-closed as
-    both parties SignedBy - a deliberate tightening). Complete crosses the
-    bundles: initiator receives at least recipientMinimum, recipient at
-    least initiatorMinimum. AtLeast keeps the source value_geq
-    looseness (extra ada may ride along). The source has no
-    validity-interval constraint; none is added.
+(**
+   unit-id: CU-017-cardano-foundation-template-escrow-aiken
+   corpus-row: CC-0017
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: escrow/onchain/aiken/validators/escrow.ak
+   source-sha256: b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-22
+   lane: pilot-cu-017-pascard
+   reviewer: queued
 
-    unit-id: CU-017-cardano-foundation-template-escrow-aiken
-    corpus-row: CC-0017
-    source-repo: cardano-foundation/cardano-templates
-    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
-    source-path: escrow/onchain/aiken/validators/escrow.ak
-    source-sha256: b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36
-    license: MIT
-    purpose: spending
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: pilot-cu-017-pascard
-    reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
+   Wave 3A re-expression (lane w3a, 2026-12-07): the locked-surface form
+   refused with [PASC-EP-E008] (RECORDED-GAP, r27: flat record, dropped
+   transitions). The Wave 2 compositional surface renders the Aiken spend
+   handler's CancelTrade arm over an Initiation datum exactly, in the
+   original wire shape, and fails every other arm closed:
 
-    RECORDED GAP (lane 88 r27 batch B2): both flat arms accept on signatures and lovelace minimums alone, dropping the continuing-output, datum-rewrite, and asset-bundle checks; value-proven fail-open at default and -O1 (r27 battery CU-017.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-017.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-017.json (refusal, CLAIM-VERIFIED).
+   - EscrowDatum constr 0 Initiation [initiator, initiator_assets] |
+     constr 1 ActiveEscrow [initiator, initiator_assets, recipient,
+     recipient_assets] (escrow.ak:19-27) with the Address and the asset
+     bundles carried as Data; redeemer constr 0 RecipientDeposit |
+     constr 1 CancelTrade | constr 2 CompleteTrade (escrow.ak:29-33).
+   - CancelTrade (escrow.ak:95-104): exactly one input and no output at
+     the own address (escrow.ak:96), the own input datum inline
+     (escrow.ak:98-99), the initiator's payment credential a key
+     (escrow.ak:102) and signed (escrow.ak:103). Accepting rows
+     acc-cancel-initiation-signed, acc-cancel-initiation-other-signers-too,
+     acc-cancel-output-other-staking-part; the leg rejects are rows
+     rej-cancel-initiation-unsigned, rej-cancel-initiation-wrong-signer,
+     rej-cancel-continuing-output, rej-cancel-two-inputs-same-address,
+     rej-cancel-initiator-script-address and rej-cancel-datum-hash.
+   - The cocktail/vodka helpers (inputs_at, outputs_at, address_pub_key,
+     key_signed) are not in the pinned file; their semantics are taken
+     from their names (filter by full address, key of a
+     verification-key credential, membership in the signatories).
+   - Disclosed PARTIAL differences (value-proven, r37-batteries
+     CU-017.json, all fail-closed, no fail-open row): (F1) RecipientDeposit,
+     CompleteTrade and the ActiveEscrow cancel need multi-asset value
+     algebra (value_geq, merge, get_all_value_to) and are unrendered, they
+     reject (rows FAILCLOSED-cancel-active-unrendered,
+     FAILCLOSED-complete-trade-unrendered); (F2) the surface cannot name
+     the spent TxOutRef, so a transaction with a second UTxO of the same
+     script rejects (row FAILCLOSED-cancel-second-script-input). The
+     datum of the ScriptInfo is not read, as in the source.
 *)
-program CardanoFoundationTemplateEscrowAiken;
+program CardanoFoundationTemplateEscrow;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
 
 type
-  EscrowDatum = record
-    initiator: PaymentKeyHash;
-    initiatorMinimum: Integer;
-    recipient: PaymentKeyHash;
-    recipientMinimum: Integer;
+  { escrow.ak:16-27: MValue is Pairs<PolicyId, Pairs<AssetName, Int>>, kept as Data. }
+  TEscrowDatum = (
+    Initiation   [constr 0] (Initiator : Data; InitiatorAssets : Data),
+    ActiveEscrow [constr 1] (Initiator : Data; InitiatorAssets : Data;
+                             Recipient : Data; RecipientAssets : Data)
+  );
+
+  { escrow.ak:29-33 }
+  TEscrowAction = (
+    RecipientDeposit [constr 0] (Recipient : Data; RecipientAssets : Data),
+    CancelTrade      [constr 1],
+    CompleteTrade    [constr 2]
+  );
+
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
   end;
+  TOutRec = record [constr 0]
+    Address : Data;
+    Value   : map of Bytes to Data;
+    Datum   : Data;
+    RefScr  : Data;
+  end;
+  TAddress = record [constr 0]
+    Payment : Data;
+    Stake   : Data;
+  end;
+  TKeyCred = record [constr 0]
+    Hash : Bytes;
+  end;
+  TNoStake = record [constr 1]
+  end;
+
+params Ctx: TScriptContext;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: EscrowDatum;
+  Spend    : TSpendingScript;
+  OwnHash  : TScriptHash;
+  Action   : TEscrowAction;
+  In       : Data;
+  OwnIn    : Data;
+  OwnRec   : TOutRec;
+  OwnOut   : TTxOut;
+  OwnCount : Integer;
+  Out      : TTxOut;
+  AtOwn    : Integer;
+  Datum    : TEscrowDatum;
+  Addr     : TAddress;
+  Key      : TKeyCred;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as EscrowDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.initiator));
-      require(SignedBy(ctx.TxInfo, D.recipient));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.initiator, D.initiatorMinimum));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.recipient, D.recipientMinimum));
-      require(DepositContinuesSingleScriptOutputWithActiveEscrow(ctx.TxInfo, D.initiator));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.initiator));
-      require(SignedBy(ctx.TxInfo, D.recipient));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.initiator, D.recipientMinimum));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.recipient, D.initiatorMinimum));
-      require(TradeClosesScriptUtxoAndCrossesBundles(ctx.TxInfo, D.initiator));
-      accept;
-  end;
+  Spend   := Ctx.ScriptInfo as TSpendingScript;
+  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+  Action  := Ctx.Redeemer as TEscrowAction;
+
+  case Action of
+    CancelTrade:
+      begin
+        { The own input is the one UTxO at the own script hash (the surface
+          cannot name the spent TxOutRef); a second one rejects (fail-closed). }
+        OwnCount := 0;
+        OwnIn    := TNoStake();
+        for In in Ctx.TxInfo.Inputs do
+          if ((In as TTxIn).Resolved as TTxOut).ScriptHash = SomeScript(OwnHash) then
+          begin
+            OwnCount := OwnCount + 1;
+            OwnIn    := (In as TTxIn).Resolved
+          end;
+        require(OwnCount = 1);
+        OwnRec := OwnIn as TOutRec;
+        OwnOut := OwnIn as TTxOut;
+        AtOwn := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.Address = OwnRec.Address then
+            AtOwn := AtOwn + 1;
+        require(AtOwn = 0);
+        Datum := OwnOut.InlineDatum as TEscrowDatum;
+        case Datum of
+          Initiation(I, IA):
+            begin
+              Addr := I as TAddress;
+              Key  := Addr.Payment as TKeyCred;
+              require(SignedBy(Ctx.TxInfo, Key.Hash));
+              accept
+            end;
+          ActiveEscrow(I, IA, R, RA):
+            reject
+        end
+      end;
+    RecipientDeposit(R, RA):
+      reject;
+    CompleteTrade:
+      reject
+  end
 end.

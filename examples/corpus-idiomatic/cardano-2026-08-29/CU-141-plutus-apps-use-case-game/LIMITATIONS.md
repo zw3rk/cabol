@@ -45,19 +45,9 @@ Lane uncertainties for the reviewer: GameParam dropped rather than PAS-21(3) dat
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no adabasic artifact. `adabasic check` and `adabasic compile` (default and -O 1) refuse `CU-141-plutus-apps-use-case-game.abas` with [ABAS-E2279] at line 72 (the `DIM ClearSecret AS Integer = Ctx.RedeemerBytes` projection); the refusal line is kept (ledger pins it).
-- Diagnostic vs capability: [ABAS-E2279] is a shape refusal ("initialized DIM has no checked lowering for this shape"); the gap is the clear-redeemer-bytes projection feeding the sha2_256 equality per the line-1 header guard, which the DIM line itself names.
-- sha2_256 hashing is a recorded gap (ABA-20: crypto predicates pre-lock only) - the game's acceptance leg cannot be verified
-- digest == sha2_256(guess) inexpressible on these operands: the datum digest is a bare bytestring with no DIM carrier (ABA-03-bare-datum.abas) and the clear-redeemer-bytes projection is refused ([ABAS-E2279] at .abas:72); byte-string equality and SHA2_256_EQ spell only over readable operands (ABA-20-sha2-ok.abas).
-- Redeemer payload inaccessible: constructor selection (SELECT CASE REDEEMER) and record-field MATCH WHEN both spell (probes ABA-08-redeemer-key-view.abas, ABA-08-redeemer-field.abas), but the ClearString bare-bytestring redeemer has no decodable shape, so no payload read is rendered.
-- Datum (HashedString bare digest, not a record) has no typed DIM/USES carrier (bare-bytes DIM refused, ABA-03-bare-datum.abas); in-file LIST types spell (ABA-20-infile-type.abas) but no record twin is attempted here.
-- Source acceptance (record, not a claim; this unit ships no artifact): the source's accepted set is exactly spends whose redeemer hashes to the datum digest (recorded gap)
-- Off-chain lock/guess endpoints, findSecretWordValue/secretWordValue, and the selectList loop are not rendered (no on-chain counterpart on this surface)
-- GameParam (payeePkh, startTime) not relocated: unused by source validation, so no policy content lost; no PARAMETER is bound here (PARAMETERs spell in legacy shells per ABA-13-foreach-ok.abas) since the script address needs no on-chain witness.
-- No USES datum-module stand-in written (CU-137 precedent) - datum decode is a gap, not a schema deviation
-- Route evidence (lane 99 r27, prebuilt checker): check and compile (default, -O 1) all refuse with [ABAS-E2279] at line 72; no artifact is produced. The earlier "parse route not run / accepted-pending-route" expectation is superseded.
-
-Lane uncertainties for the reviewer: Parse route (dune exec adabasic -- parse) NOT run: the ask forbids parsers/builds for this lane; the controller owns verification. Conformance rests on static checks I ran (header token order, forbidden-form grep scan, statement inventory) against the fixture, LD-A3/LD-A4, and the accepted precedents CU-137/CU-148/CU-139/CU-021. One judgment call flagged for the reviewer: extending CU-148's 'unit redeemer needs no CASE' precedent to a bare-bytestring redeemer (no constructors either). Naming follows convention (CONTRACT FamilyPlutusAppsGame per CU-137/139; VALIDATOR Guess per ABA-17 role/action); names carry no ABI effect (LD-A3).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-141-plutus-apps-use-case-game.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-141-plutus-apps-use-case-game.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-field.abas (ABA-08), ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-20-infile-type.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
 
 ## karda
 

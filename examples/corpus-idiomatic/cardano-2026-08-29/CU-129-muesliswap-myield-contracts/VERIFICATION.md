@@ -30,17 +30,16 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyMuesliSwapMYield | target: PlutusV3 | validators: 1 | validator 1: Mint (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-129-muesliswap-myield-contracts.abas:21:5: error: [ABAS-E2107]
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: karda vector: empty
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 21-row, 10 original accepts, 11 original rejects, 21 MATCH, default and -O1 agree under the pinned pluc (r36-batteries/CU-129-muesliswap-myield-contracts.log).
 
 ## cardalog
 

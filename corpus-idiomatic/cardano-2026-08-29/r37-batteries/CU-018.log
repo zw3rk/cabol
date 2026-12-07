@@ -1,0 +1,101 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-018.json
+unit: CU-018-cardano-foundation-template-escrow-scalu  corpus-row: CC-0018
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/fullstack/scalus/EscrowValidator.scala", "fetched_blob_sha256": "0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a", "note": "w3a FAITHFUL rewrite; verdicts read from the pinned EscrowValidator.scala (SOURCE.md sha256 verified); the helpers findOwnInputsByCredential, findOwnOutputsByCredential, getAdaFromInputs and getAdaFromOutputs are not in the pinned file and are read as credential-matched lovelace sums"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateEscrowScalu
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-018-cardano-foundation-template-escrow-scalu/CU-018-cardano-foundation-template-escrow-scalu.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x384 (post-opt x56, pre-opt x328); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 98 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-deposit-buyer-funds                    expect=accept default=accept o1=accept OK
+  why: source accepts: the buyer signs; isSignedBy(escrowDatum.buyer) (EscrowValidator.scala:76-79); one contract output and one buyer output; contractOutputs.length and buyerOutputs.length (EscrowValidator.scala:85-88); the balance is the initialization amount; contractBalance === escrowDatum.initializationAmount (EscrowValidator.scala:90-93); the contract output holds escrow plus initialization; getAdaFromOutputs(contractOutputs) (EscrowValidator.scala:95-100); and keeps the inline datum; inlineData === receivedData (EscrowValidator.scala:102-109);
+row acc-deposit-balance-split-over-two-inputs  expect=accept default=accept o1=accept OK
+  why: source accepts: the contract balance sums every input at the own credential, 1000000 + 1000000 equals the initialization amount; contractBalance, findOwnInputsByCredential and getAdaFromInputs (EscrowValidator.scala:54-57);
+row acc-deposit-outputs-with-staking-part      expect=accept default=accept o1=accept OK
+  why: source accepts: outputs are matched by credential, a staking part does not matter; findOwnOutputsByCredential (EscrowValidator.scala:81-83);
+row rej-deposit-unsigned                       expect=reject default=reject o1=reject OK
+  why: source rejects: the buyer did not sign, isSignedBy; isSignedBy(escrowDatum.buyer) (EscrowValidator.scala:76-79);
+row rej-deposit-seller-signed-only             expect=reject default=reject o1=reject OK
+  why: source rejects: only the seller signed, the buyer must sign; isSignedBy(escrowDatum.buyer) (EscrowValidator.scala:76-79);
+row rej-deposit-two-contract-outputs           expect=reject default=reject o1=reject OK
+  why: source rejects: exactly one contract output is expected; contractOutputs.length (EscrowValidator.scala:85);
+row rej-deposit-no-contract-output             expect=reject default=reject o1=reject OK
+  why: source rejects: exactly one contract output is expected; contractOutputs.length (EscrowValidator.scala:85);
+row rej-deposit-no-buyer-output                expect=reject default=reject o1=reject OK
+  why: source rejects: exactly one buyer output is expected; buyerOutputs.length (EscrowValidator.scala:88);
+row rej-deposit-two-buyer-outputs              expect=reject default=reject o1=reject OK
+  why: source rejects: exactly one buyer output is expected; buyerOutputs.length (EscrowValidator.scala:88);
+row rej-deposit-balance-not-initialization     expect=reject default=reject o1=reject OK
+  why: source rejects: the contract must hold only the initialization amount before the deposit; contractBalance === escrowDatum.initializationAmount (EscrowValidator.scala:90-93);
+row rej-deposit-underfunded-output             expect=reject default=reject o1=reject OK
+  why: source rejects: the contract output must hold exactly escrow plus initialization; getAdaFromOutputs(contractOutputs) (EscrowValidator.scala:95-100);
+row rej-deposit-overfunded-output              expect=reject default=reject o1=reject OK
+  why: source rejects: the contract output must hold exactly escrow plus initialization; getAdaFromOutputs(contractOutputs) (EscrowValidator.scala:95-100);
+row rej-deposit-datum-changed                  expect=reject default=reject o1=reject OK
+  why: source rejects: the continuing datum must be the spent datum; inlineData === receivedData (EscrowValidator.scala:102-109);
+row rej-deposit-datum-hash-output              expect=reject default=reject o1=reject OK
+  why: source rejects: the continuing output must carry an inline datum; fail Expected inline datum (EscrowValidator.scala:108);
+row rej-deposit-no-datum-output                expect=reject default=reject o1=reject OK
+  why: source rejects: the continuing output must carry an inline datum; fail Expected inline datum (EscrowValidator.scala:108);
+row acc-pay-funded-buyer-signed                expect=accept default=accept o1=accept OK
+  why: source accepts: the contract is fully funded; contractBalance === escrowDatum.escrowAmount (EscrowValidator.scala:117-120); seller and buyer outputs exist; sellerOutputs.nonEmpty and buyerOutputs.nonEmpty (EscrowValidator.scala:127-135); the buyer signed; isSignedBy(escrowDatum.buyer) (EscrowValidator.scala:137-140); and the seller receives escrow plus initialization; getAdaFromOutputs(sellerOutputs) (EscrowValidator.scala:142-147);
+row acc-pay-seller-outputs-summing             expect=accept default=accept o1=accept OK
+  why: source accepts: the seller outputs are summed, 7000000 + 5000000 equals escrow plus initialization; getAdaFromOutputs(sellerOutputs) (EscrowValidator.scala:142-147);
+row acc-pay-funding-over-two-inputs            expect=accept default=accept o1=accept OK
+  why: source accepts: the contract balance sums every input at the own credential; contractBalance, findOwnInputsByCredential and getAdaFromInputs (EscrowValidator.scala:54-57);
+row rej-pay-unsigned                           expect=reject default=reject o1=reject OK
+  why: source rejects: only the buyer can release the payment; isSignedBy(escrowDatum.buyer) (EscrowValidator.scala:137-140);
+row rej-pay-seller-signed-only                 expect=reject default=reject o1=reject OK
+  why: source rejects: only the buyer can release the payment; isSignedBy(escrowDatum.buyer) (EscrowValidator.scala:137-140);
+row rej-pay-underfunded-contract               expect=reject default=reject o1=reject OK
+  why: source rejects: the contract must be fully funded before the payment; contractBalance === escrowDatum.escrowAmount (EscrowValidator.scala:117-120);
+row rej-pay-overfunded-contract                expect=reject default=reject o1=reject OK
+  why: source rejects: the contract balance must equal escrow plus initialization; contractBalance === escrowDatum.escrowAmount (EscrowValidator.scala:117-120);
+row rej-pay-seller-short                       expect=reject default=reject o1=reject OK
+  why: source rejects: the seller must receive exactly escrow plus initialization; getAdaFromOutputs(sellerOutputs) (EscrowValidator.scala:142-147);
+row rej-pay-seller-excess                      expect=reject default=reject o1=reject OK
+  why: source rejects: the seller must receive exactly escrow plus initialization; getAdaFromOutputs(sellerOutputs) (EscrowValidator.scala:142-147);
+row rej-pay-no-seller-output                   expect=reject default=reject o1=reject OK
+  why: source rejects: the seller outputs must not be empty; sellerOutputs.nonEmpty (EscrowValidator.scala:127-130);
+row rej-pay-no-buyer-output                    expect=reject default=reject o1=reject OK
+  why: source rejects: the buyer outputs must not be empty; buyerOutputs.nonEmpty (EscrowValidator.scala:132-135);
+row acc-refund-seller-signed                   expect=accept default=accept o1=accept OK
+  why: source accepts: the contract is fully funded; contractBalance === escrowDatum.escrowAmount (EscrowValidator.scala:155-158); seller and buyer outputs exist; sellerOutputs.nonEmpty and buyerOutputs.nonEmpty (EscrowValidator.scala:165-173); the seller signed; isSignedBy(escrowDatum.seller) (EscrowValidator.scala:175-178); and the buyer receives exactly the escrow amount; getAdaFromOutputs(buyerOutputs) (EscrowValidator.scala:180-183);
+row acc-refund-buyer-outputs-summing           expect=accept default=accept o1=accept OK
+  why: source accepts: the buyer outputs are summed, 4000000 + 6000000 equals the escrow amount; getAdaFromOutputs(buyerOutputs) (EscrowValidator.scala:180-183);
+row rej-refund-unsigned                        expect=reject default=reject o1=reject OK
+  why: source rejects: only the seller can issue the refund; isSignedBy(escrowDatum.seller) (EscrowValidator.scala:175-178);
+row rej-refund-buyer-signed-only               expect=reject default=reject o1=reject OK
+  why: source rejects: only the seller can issue the refund; isSignedBy(escrowDatum.seller) (EscrowValidator.scala:175-178);
+row rej-refund-underfunded-contract            expect=reject default=reject o1=reject OK
+  why: source rejects: the contract must be fully funded before the refund; contractBalance === escrowDatum.escrowAmount (EscrowValidator.scala:155-158);
+row rej-refund-buyer-short                     expect=reject default=reject o1=reject OK
+  why: source rejects: the buyer must receive exactly the escrow amount back; getAdaFromOutputs(buyerOutputs) (EscrowValidator.scala:180-183);
+row rej-refund-buyer-excess                    expect=reject default=reject o1=reject OK
+  why: source rejects: the buyer must receive exactly the escrow amount back; getAdaFromOutputs(buyerOutputs) (EscrowValidator.scala:180-183);
+row rej-refund-no-seller-output                expect=reject default=reject o1=reject OK
+  why: source rejects: the seller outputs must not be empty; sellerOutputs.nonEmpty (EscrowValidator.scala:165-168);
+row rej-refund-no-buyer-output                 expect=reject default=reject o1=reject OK
+  why: source rejects: the buyer outputs must not be empty; buyerOutputs.nonEmpty (EscrowValidator.scala:170-173);
+row rej-unknown-redeemer                       expect=reject default=reject o1=reject OK
+  why: source rejects: the Action enum has three cases; enum Action (EscrowValidator.scala:28-31); constructor 3 does not decode
+row rej-datum-absent                           expect=reject default=reject o1=reject OK
+  why: source rejects: the datum must be present, getOrFail; datum.getOrFail (EscrowValidator.scala:51);
+row rej-datum-three-fields                     expect=reject default=reject o1=reject OK
+  why: source rejects: the datum must decode as the Config record; receivedData.to[Config] (EscrowValidator.scala:52); a three-field record does not
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: source rejects: the Validator object implements only the spend handler; EscrowValidator spend (EscrowValidator.scala:44-67); a minting-purpose context
+rows_tested=39 accepts_matched=8 rejects_matched=31
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -8,10 +8,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyOpshinSimpleScript | target: PlutusV3 | validators: 1 | validator 1: SimpleScript (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-111-opshin-example-simple-script.abas:20:5: error: [ABAS-E2107]
 
 ## cabol
 
@@ -29,16 +29,10 @@
 
 ## karda
 
-## karda
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 21-row, 14 original accepts, 7 original rejects, 8 MATCH + 13 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-111-opshin-example-simple-script.log).
 
-- command: `karda compile <artifact> -o <artifact>.uplc` (executed via _build/install/default/bin/karda) and
-  `karda compile <artifact> -O 1 -o <artifact>.o1.uplc`
-- exit: 0 at default and -O 1
-- mechanical state: parsed-clean
-- diagnostic: stamp=[RESIDUAL-SC] ok (warnings: BE-UPLC-STRUCT-W informational only)
-- lane 90 r36: full 16-row original-wire battery run through the pinned pluc at both levels (spec.json +
-  verdict.md in T/l90-karda/r36/CU-111-opshin-example-simple-script/): all rows hold as specified; 0
-  undisclosed wrong-accepts (RELOC relocation disclosed; after-open-at confined to the ledger-unreachable shape).
 ## pascard
 
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)

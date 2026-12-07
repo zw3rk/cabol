@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'DepositKeepsSingleContractOutputWithDatum'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (sig-only Deposit/Pay, AtLeast Refund accept source-rejects); located refusal, no artifact ships"
+ "reason": "fail-open (sig-only Deposit/Pay, AtLeast Refund accept source-rejects); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-018.json (Wave 3A (lane w3a): CU-018 re-expressed on the open-world surface; the FAITHFUL battery is the live claim)"
 }

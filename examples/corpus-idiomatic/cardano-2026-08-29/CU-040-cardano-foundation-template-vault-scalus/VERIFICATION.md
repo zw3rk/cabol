@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-040, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyVault | target: PlutusV3 | validators: 1 | validator 1: Vault (purpose: SPENDING, body items: 2)
+- mechanical state: compiled at default and -O1; 37-row wire battery PASS with the approved pluc (7 accept/accept, 29 reject/reject, 1 disclosed)
 
 ## cabol
 
@@ -29,10 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 108, column 5-line 108, column 37: unknown function `VaultDepositKeepsFullVaultOutput`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
+- exit: 0
+- Wave 3a battery: 74-row, 23 original accepts, 51 original rejects, 68 MATCH + 6 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-040-cardano-foundation-template-vault-scalus.log).
 
 ## pascard
 

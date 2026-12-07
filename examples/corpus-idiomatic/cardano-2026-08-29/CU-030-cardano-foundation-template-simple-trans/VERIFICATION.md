@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-030, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilySimpleTransfer | target: PlutusV3 | validators: 1 | validator 1: SimpleTransfer (purpose: SPENDING, body items: 2)
+- mechanical state: compiled at default and -O1; 51-row wire battery PASS with the approved pluc (13 accept/accept, 38 reject/reject, 0 disclosed)
 
 ## cabol
 
@@ -29,10 +28,10 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), built exe _build/default/src/karda/karda_main.exe (Wave 3a, run this session)
 - exit: 1 (check), 1 (compile default), 1 (compile -O1)
 - mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 94, column 5-line 94, column 37: unknown function `ContinuingOutputConservesBalance`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- diagnostic: KARD-E1011 unbound name `ContinuingOutputConservesBalance` (located at the honest guard in the artifact; the amount legs over the redeemer Value are inexpressible on the open-world surface); no artifact is written
 
 ## pascard
 

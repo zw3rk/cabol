@@ -1,10 +1,8 @@
-% probe-cap-int-sqrt.clog -- lane 94 r29 batch 5.
-% Minimal locked module attempting exactly the claimed feature.
-
-:- module(probe_cap_int_sqrt, [probe_spend/1]).
+% CAP-INT-SQRT: integer square root is not an arithmetic function of `is`.
+:- module(probe_int_sqrt, [probe/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(probe_spend/1).
-probe_spend(script_context(_TxInfo, _Redeemer, spending_script(_Ref, _Datum))) :-
-    int_sqrt(16, R),
-    R <= 4.
+probe(script_context(Tx, _, spending_script(_, _))) :-
+    tx_output(Tx, _, Out),
+    out_lovelace(Out, A),
+    X is sqrt(A),
+    X >= 4.

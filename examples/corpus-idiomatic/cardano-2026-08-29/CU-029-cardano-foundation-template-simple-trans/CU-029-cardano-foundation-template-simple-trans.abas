@@ -11,32 +11,21 @@
 ' lane: pilot-cu-029-adabasic
 ' reviewer: queued
 
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' The source validator simpleTransfer(receiver) (simple-transfer.ak:8)
+' bakes the receiver key hash into the script by applying it as the
+' leading script argument; PARAMETER Receiver is that typed deployment
+' value (SUB-PARAM-1): the instance key travels in the --params
+' sidecar, never in source text and never in the datum. The source
+' ignores its datum and redeemer (simple-transfer.ak:10), so the
+' validator reads neither; its sole gate is key_signed(receiver)
+' (simple-transfer.ak:11).
 CONTRACT FamilySimpleTransfer
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-' The source bakes the receiver's payment key hash into the script
-' hash as a validator parameter (simple-transfer.ak:8, applied with
-' uplc_apply: one script address per receiver). PARAMETER
-' Receiver below is the typed-parameter spelling (lane 99 r30 B3):
-' no key hash is invented in source text; the 18-row battery applies
-' the instance key as the leading script argument. The per-receiver
-' distinct-address property is preserved: each applied argument
-' yields a distinct applied instance.
-' The source ignores its datum and redeemer (simple-transfer.ak:10:
-' spend _datum_opt _redeemer ...); the validator reads neither, so
-' datum-less spends and any redeemer keep the source's verdicts.
-
-VALIDATOR SimpleTransfer SPENDING
-    PARAMETER Receiver AS PaymentKeyHash
-
-    ' The source's sole policy gate (simple-transfer.ak:11):
-    ' key_signed(receiver). No datum is read (see above): datum-less
-    ' spends and any redeemer keep the source's verdicts. The
-    ' PARAMETER declares the instance key; the battery compiles the
-    ' unapplied template and applies the instance key as the leading
-    ' script argument at evaluation (this route's parameter ABI).
-    REQUIRE TRANSACTION_SIGNED_BY(Receiver)
-
-    ACCEPT
+VALIDATOR SimpleTransfer SPENDING CONTEXT Ctx
+  PARAMETER Receiver AS PaymentKeyHash
+  REQUIRE Receiver IN Ctx.Signers
+  ACCEPT
 END VALIDATOR
 END CONTRACT

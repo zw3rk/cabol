@@ -1,18 +1,488 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0010",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:97-208); redeemer/output/value legs inexpressible, policy fails closed (0b); minting endpoint has no locked statement; converted form refuses instead of shipping the reject-all policy",
-  "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"
- },
- "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .AmmDepositRatioAndContinuationHold.",
- "rows": [],
- "unit": "CU-010-cardano-foundation-template-constant-pro"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0010",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:97-208); redeemer/output/value legs inexpressible, policy fails closed (0b); minting endpoint has no locked statement; converted form refuses instead of shipping the reject-all policy",
+    "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"
+  },
+  "reason": "Wave 3a open-world route: spending endpoint stated (unique pool input/output, strict datum+redeemer, Deposit/Redeem/Swap arithmetic via mulDiv, first-deposit floor sqrt by its defining inequality, reserve binding); LP minting endpoint not stated; 28/31 rows MATCH, 3 disclosed fail-closed DIFFs, default and -O1 agree",
+  "rows": [
+    {
+      "name": "SRC/swap-t0-in",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "t0-in swap: constant-product output after the fee, datum updated, reserves held by the pool output; accepts; AmmValidator.scala:191-208,116-123",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-t1-in",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "t1-in swap on the mirrored branch accepts; AmmValidator.scala:199-207",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 987691)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2025000)])], Constr 2 [Constr 0 [I 987691, I 2025000, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 0 [], I 25000, I 12309], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-slippage-exceeded",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "minAmountOut above the computed output rejects; AmmValidator.scala:203",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 19744], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-min-out-exact",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "minAmountOut equal to the computed output accepts (>=); AmmValidator.scala:203",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 19743], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-amount-zero",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "amountIn 0 rejects; AmmValidator.scala:191",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 0, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-datum-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuation datum that differs from the computed transition rejects; AmmValidator.scala:206-207",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980258)])], Constr 2 [Constr 0 [I 1010000, I 1980258, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-reserve-t0-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "pool output holding fewer t0 tokens than the datum says rejects; AmmValidator.scala:116-119",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1009999)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); reserve binding, AmmValidator.scala:116-123",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-reserve-t1-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "pool output holding more t1 tokens than the datum says rejects (quantityOf equality); AmmValidator.scala:120-123",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980262)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); reserve binding, AmmValidator.scala:116-123",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-no-continuing-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no output at the pool address: findPoolOutput fails; AmmValidator.scala:57-63",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-two-pool-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "two outputs at the pool address: `Multiple pool outputs found`; AmmValidator.scala:62",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-continuation-no-inline-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "pool output without an inline datum: readPoolDatum fails; AmmValidator.scala:50-54",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-datum-less-pool-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "pool input without a datum: d.getOrFail(`Pool datum missing`); AmmValidator.scala:100",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 1 []]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208"
+    },
+    {
+      "name": "SRC/swap-two-pool-inputs",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "a second input at the pool script does not matter: the source finds its own input by out ref (findOwnInputOrFail, AmmValidator.scala:97); accepts",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]], Constr 0 [Constr 0 [B #7676767676767676767676767676767676767676767676767676767676767676, I 3], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 4000000)])], Constr 2 [Constr 0 [I 10, I 10, I 10]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/swap-with-wallet-input",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "an extra input at a wallet address is irrelevant: findOwnInputOrFail picks the pool input by out ref; accepts",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]], Constr 0 [Constr 0 [B #7777777777777777777777777777777777777777777777777777777777777777, I 2], Constr 0 [Constr 0 [Constr 0 [B #75757575757575757575757575757575757575757575757575757575], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1010000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1980257)])], Constr 2 [Constr 0 [I 1010000, I 1980257, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10000, I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/deposit-proportional",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "ratio-holding deposit mints min(lp0,lp1) LP and the datum moves accordingly; accepts; AmmValidator.scala:133-151",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1100000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2200000)])], Constr 2 [Constr 0 [I 1100000, I 2200000, I 1100000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100000, I 200000], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1000000]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/deposit-ratio-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "x0*r1 != x1*r0 rejects; AmmValidator.scala:138",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1100000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2250000)])], Constr 2 [Constr 0 [I 1100000, I 2250000, I 1100000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100000, I 250000], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1000000]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/deposit-nonpositive",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "x0 = 0 rejects; AmmValidator.scala:133",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000005)])], Constr 2 [Constr 0 [I 1000000, I 2000005, I 1000000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 5], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1000000]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/deposit-datum-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "output datum LP supply off by one rejects; AmmValidator.scala:149-151",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1100000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2200000)])], Constr 2 [Constr 0 [I 1100000, I 2200000, I 1100001]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100000, I 200000], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1000000]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/deposit-zero-lp-minted",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "a deposit so small that floor(x*lp/r) = 0 mints nothing and rejects; AmmValidator.scala:144",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1000000)])], Constr 2 [Constr 0 [I 1000000, I 1000000, I 1000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000001)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1000001)])], Constr 2 [Constr 0 [I 1000001, I 1000001, I 1000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 1], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 1000000, I 1000]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/deposit-first-liquidity",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "empty pool (lpSupply 0): LP minted is Math.sqrt(x0*x1) (floor integer square root); accepts; AmmValidator.scala:135-136",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 0)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 0)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 400)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 900)])], Constr 2 [Constr 0 [I 400, I 900, I 600]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 400, I 900], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 0, I 0, I 0]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/deposit-first-liquidity-lp-off-by-one",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "empty pool with an LP supply one above floor sqrt rejects; AmmValidator.scala:135-151",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 0)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 0)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 400)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 900)])], Constr 2 [Constr 0 [I 400, I 900, I 601]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 400, I 900], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 0, I 0, I 0]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/deposit-first-liquidity-non-square",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "empty pool, non-square product: LP = floor sqrt(x0*x1); accepts; AmmValidator.scala:135-136",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 0)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 0)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 10)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 15)])], Constr 2 [Constr 0 [I 10, I 15, I 12]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 15], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 0, I 0, I 0]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/redeem-partial",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "burning lp redeems the proportional reserves and the datum moves; accepts; AmmValidator.scala:164-175",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 858579)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1717158)])], Constr 2 [Constr 0 [I 858579, I 1717158, I 1214213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 200000], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/redeem-exceeds-supply",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lp above lpSupply rejects; AmmValidator.scala:165",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1414214], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/redeem-nonpositive",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "lp = 0 rejects; AmmValidator.scala:164",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/redeem-datum-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "redeemed reserves not subtracted correctly rejects; AmmValidator.scala:170-175",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 858580)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1717158)])], Constr 2 [Constr 0 [I 858580, I 1717158, I 1214213]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 200000], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/redeem-all",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "redeeming the full supply drains both reserves; accepts; AmmValidator.scala:164-175",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1414213], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [I 1000000, I 2000000, I 1414213]]]]))",
+      "encoder": "AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    },
+    {
+      "name": "SRC/mint-lp-delta-match",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "LP mint endpoint: minted delta must equal the datum lpSupply transition; AmmValidator.scala:80-85",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1100000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2200000)])], Constr 2 [Constr 0 [I 1100000, I 2200000, I 1100000]], Constr 1 []]], I 0, Map [(B #73737373737373737373737373737373737373737373737373737373, Map [(B #4c50, I 100000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #73737373737373737373737373737373737373737373737373737373]]))",
+      "encoder": "LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)"
+    },
+    {
+      "name": "SRC/mint-lp-delta-mismatch",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "LP mint endpoint: minted delta must equal the datum lpSupply transition; AmmValidator.scala:80-85",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1100000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2200000)])], Constr 2 [Constr 0 [I 1100000, I 2200000, I 1100000]], Constr 1 []]], I 0, Map [(B #73737373737373737373737373737373737373737373737373737373, Map [(B #4c50, I 100001)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #73737373737373737373737373737373737373737373737373737373]]))",
+      "encoder": "LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)"
+    },
+    {
+      "name": "SRC/mint-lp-burn-delta-match",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "LP burn: the negative minted delta equals the datum lpSupply decrease; AmmValidator.scala:80-85",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1414213]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 858579)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 1717158)])], Constr 2 [Constr 0 [I 858579, I 1717158, I 1214213]], Constr 1 []]], I 0, Map [(B #73737373737373737373737373737373737373737373737373737373, Map [(B #4c50, I -200000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #73737373737373737373737373737373737373737373737373737373]]))",
+      "encoder": "LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)"
+    },
+    {
+      "name": "SRC/mint-two-continuations",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "two outputs at the pool address: findPoolOutput fails on the mint endpoint too; AmmValidator.scala:57-63,77",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 5000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1000000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2000000)])], Constr 2 [Constr 0 [I 1000000, I 2000000, I 1000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1100000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2200000)])], Constr 2 [Constr 0 [I 1100000, I 2200000, I 1100000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #73737373737373737373737373737373737373737373737373737373], Constr 0 [Constr 0 [Constr 0 [B #6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b]]]], Map [(B #, Map [(B #, I 2000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #414141, I 1100000)]), (B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, Map [(B #424242, I 2200000)])], Constr 2 [Constr 0 [I 1100000, I 2200000, I 1100000]], Constr 1 []]], I 0, Map [(B #73737373737373737373737373737373737373737373737373737373, Map [(B #4c50, I 100000)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7878787878787878787878787878787878787878787878787878787878787878, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #73737373737373737373737373737373737373737373737373737373]]))",
+      "encoder": "LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)"
+    }
+  ],
+  "unit": "CU-010-cardano-foundation-template-constant-pro",
+  "purpose": "spending",
+  "wire": {
+    "cite": "AmmValidator.scala:22-27",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "I",
+          "I",
+          "I"
+        ]
+      }
+    ]
+  }
 }

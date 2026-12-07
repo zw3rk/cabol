@@ -1,18 +1,1139 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0005",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "3ebda981da467679191e6cd00028670f13f3906f",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "spend BID/WITHDRAW/END; END settles only with expiry passed, no continuing output and seller-payment checks (auction.ak:184-237); WITHDRAW always fails (auction.ak:179); PRE-GAP form battery (authentic-Aiken-context rows)",
-  "path": "auction/onchain/aiken/validators/auction.ak",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da"
- },
- "reason": "fail-open settlement path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function `SettlementPaysSellerAtLeastBid`",
- "rows": [],
- "unit": "CU-005-cardano-foundation-template-auction-aike"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0005",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "3ebda981da467679191e6cd00028670f13f3906f",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "spend BID/WITHDRAW/END and mint START over AuctionDatum; auction.ak:43-247; Wave 3a open-world re-expression, original-shaped ScriptContext rows",
+    "path": "auction/onchain/aiken/validators/auction.ak",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da"
+  },
+  "reason": "Wave 3a open-world route: spending[Datum;Action] over the source's AuctionDatum with exact-address continuing/refund/settlement checks; 55/61 rows MATCH the source, 6 disclosed fail-closed DIFFs (two own-script inputs x2, asset token name pinned, first-of-many seller outputs, non-28-byte policy, START mint purpose), default and -O1 agree",
+  "rows": [
+    {
+      "name": "bid-first-bid-valid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "first bid (sentinel \"\" bidder): one continuing output with the NFT, new datum, new bidder signed, valid_before; no refund needed; auction.ak:114-173",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-outbid-with-refund",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "outbid the standing 5 ada bid: previous bidder refunded exactly 5 ada at its key address; auction.ak:145-157",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 7000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-refund-missing",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "standing bidder not refunded: check_refund fails; auction.ak:145-157",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 7000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-refund-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "refund of 4999999 != highest_bid (== required); auction.ak:152-154",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 7000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-refund-excess",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "refund of 5000001 != highest_bid (lovelace_of == highest_bid is exact); auction.ak:152-154",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 7000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 5000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-refund-to-stake-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "refund output address carries a stake credential: != from_verification_key(highest_bidder); auction.ak:152",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 7000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-refund-among-extra-outputs",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "refund is found by list.any over all outputs, among unrelated outputs; auction.ak:149-156",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 7000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-not-higher",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "new_bid == highest_bid is not strictly higher; auction.ak:161",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "new_bid below the standing bid; auction.ak:161",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 4000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-first-equal-start-price",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "first bid equal to the start price highest_bid is not > highest_bid; auction.ak:161",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-new-bidder-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "new highest bidder did not sign (only the seller did); auction.ak:162",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-signed-among-many",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "new bidder among several signatories; key_signed is membership; auction.ak:162",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151, B #64646464646464646464646464646464646464646464646464646464, B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-seller-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuing datum names another seller; auction.ak:163",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-policy-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuing datum names another asset policy; auction.ak:164",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #71717171717171717171717171717171717171717171717171717171, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-asset-name-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuing datum names another asset name; auction.ak:165",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #6f746865725f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-expiration-changed",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuing datum moves the expiration; auction.ak:169",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 3000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-asset-missing-from-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuing output lacks the auction asset policy; auction.ak:137-141,167",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-asset-missing-from-input",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "spent input lacks the auction asset policy; auction.ak:131-135,166",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-output-lovelace-drains",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuing output holds less lovelace than the spent input; auction.ak:172",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4999999)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 7000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-output-lovelace-equal",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "continuing output lovelace == input lovelace satisfies non-decreasing; auction.ak:172",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-after-expiration",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "validity upper bound above the expiration: valid_before fails; auction.ak:160",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 3000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-unbounded-upper",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no finite validity upper bound: valid_before is False; auction.ak:160",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-two-continuing-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "two outputs at the script address: length(continuing_outputs) == 1 fails; auction.ak:121",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-no-continuing-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no output at the script address: length == 1 fails; auction.ak:121",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-continuing-without-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuing output has no inline datum: expect InlineDatum fails; auction.ak:126",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-continuing-datum-hash",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "continuing output carries a datum hash, not an inline datum; auction.ak:126",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 1 [B #abababababababababababababababababababababababababababababababab], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-continuing-at-staked-script-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "the only script-credential output has a stake credential so its address differs from the spent input's: no continuing output; auction.ak:116-121",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-with-two-own-inputs",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "a second UTxO at the same script is spent in the tx: the source finds its own input by out-ref and is unaffected; auction.ak:94-96",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #1212121212121212121212121212121212121212121212121212121212121212, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "bid-asset-other-token-name",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "the source tests only the policy (policies(value)); another token name under the same policy in input and output passes; auction.ak:131-141",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #6f746865725f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #6f746865725f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "withdraw-always-fails",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "WITHDRAW is fail; auction.ak:179",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-item-back-to-seller",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "no bids: item returns to the seller key address after expiration, seller signed; auction.ak:203-215",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no bids: seller signature required; auction.ak:214",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-signed-by-other",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no bids: a different signer is not the seller; auction.ak:214",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #64646464646464646464646464646464646464646464646464646464], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-item-elsewhere",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no bids: item sent to another key address, not the seller; auction.ak:205",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-item-to-staked-seller-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no bids: seller address with a stake credential != from_verification_key(seller); auction.ak:205",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-before-expiration",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no bids: validity lower bound before the expiration; valid_after fails; auction.ak:210",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-unbounded-lower",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no bids: no finite lower bound; valid_after is False; auction.ak:210",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-continuing-output-left",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no bids: an output remains at the script address; check_no_continuing fails; auction.ak:200",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-two-asset-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no bids: two outputs carry the asset policy; check_asset_count fails; auction.ak:201",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-no-asset-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no bids: no output carries the asset policy: expect Some(item_out) fails; auction.ak:198",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-nobid-item-and-change",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "no bids: item to seller plus an unrelated change output; auction.ak:203-215",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-settles-unsigned",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "winner settlement: item to the winner, seller paid >= highest_bid, no signature required; auction.ak:216-237",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-seller-overpaid",
+      "expect": "accept",
+      "artifact": "accept",
+      "why": "seller output pays more than highest_bid; auction.ak:228",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-seller-underpaid",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "seller output pays 4999999 < highest_bid; auction.ak:227-228",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-no-seller-output",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "no output at the seller key address: expect Some(seller_out) fails; auction.ak:222",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-item-to-seller-not-winner",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "item goes to the seller instead of the winner; auction.ak:225-226",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-item-to-other",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "item goes to a third key address; auction.ak:225-226",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-item-to-staked-winner-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "winner address with a stake credential != from_verification_key(highest_bidder); auction.ak:226",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-seller-payment-to-staked-address",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "seller output at a staked address does not count as the seller's key address; auction.ak:217-222",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 0 [Constr 0 [Constr 0 [B #77777777777777777777777777777777777777777777777777777777]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-before-expiration",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "validity lower bound before the expiration; valid_after fails; auction.ak:231",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-continuing-output-left",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "an output remains at the script address; auction.ak:200,232",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-two-asset-outputs",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "two outputs carry the asset policy; auction.ak:201,233",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #64646464646464646464646464646464646464646464646464646464], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-first-seller-output-pays",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "two seller outputs: the FIRST (head) pays >= highest_bid; the source only reads head(seller_outputs); auction.ak:217-228",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-first-seller-output-short",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "two seller outputs: the first pays 1 ada < highest_bid although the second pays enough; the source reads only the head; auction.ak:222,228",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "end-win-two-own-inputs",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "a second UTxO at the same script is spent in the tx: the source finds its own input by out-ref and is unaffected; auction.ak:94-96",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #1212121212121212121212121212121212121212121212121212121212121212, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #62626262626262626262626262626262626262626262626262626262], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 5000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "spend-without-datum",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "spend without a datum: expect Some(datum_data) = input_datum fails; auction.ak:98",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)"
+    },
+    {
+      "name": "bid-short-policy-bytes",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "the source's asset_policy is an unconstrained ByteArray: a 4-byte policy that the value really holds is accepted; auction.ak:27,131-141",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #706f6c34, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #706f6c34, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #63636363636363636363636363636363636363636363636363636363, I 5000000, I 2000000, B #706f6c34, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #63636363636363636363636363636363636363636363636363636363], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #706f6c34, B #61756374696f6e5f6e6674]]]]))",
+      "encoder": "AuctionDatum record seller/highest_bidder/highest_bid/expiration/asset_policy/asset_name, auction.ak:21-30; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); Action BID/WITHDRAW/END = Constr 0/1/2, def: pub type Action { BID WITHDRAW END } (auction.ak:32-36)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "start-mint-valid",
+      "expect": "accept",
+      "artifact": "reject",
+      "why": "START: one script output with the inline datum, seller signed, sentinel bidder, bid >= 0, valid_before expiration, asset present; auction.ak:43-82",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "encoder": "START mint purpose over the same AuctionDatum record, auction.ak:21-30,43-82; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); mint(_redeemer: Data, policy_id, transaction) (auction.ak:43)"
+    },
+    {
+      "name": "start-mint-unsigned",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "START: seller did not sign; auction.ak:74",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "encoder": "START mint purpose over the same AuctionDatum record, auction.ak:21-30,43-82; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); mint(_redeemer: Data, policy_id, transaction) (auction.ak:43)"
+    },
+    {
+      "name": "start-mint-bidder-set",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "START: highest_bidder must be the empty sentinel; auction.ak:75",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #70707070707070707070707070707070707070707070707070707070, Map [(B #61756374696f6e5f6e6674, I 1)])], Constr 2 [Constr 0 [B #51515151515151515151515151515151515151515151515151515151, B #62626262626262626262626262626262626262626262626262626262, I 3000000, I 2000000, B #70707070707070707070707070707070707070707070707070707070, B #61756374696f6e5f6e6674]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "encoder": "START mint purpose over the same AuctionDatum record, auction.ak:21-30,43-82; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); mint(_redeemer: Data, policy_id, transaction) (auction.ak:43)"
+    },
+    {
+      "name": "rewarding-purpose",
+      "expect": "reject",
+      "artifact": "reject",
+      "why": "else(_) fail rejects every purpose except mint and spend; auction.ak:245-247",
+      "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000000], Constr 1 []]], List [B #51515151515151515151515151515151515151515151515151515151], Map [], Map [], B #9999999999999999999999999999999999999999999999999999999999999999, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272]]]))",
+      "encoder": "START mint purpose over the same AuctionDatum record, auction.ak:21-30,43-82; def: pub type AuctionDatum { seller, highest_bidder, highest_bid, expiration, asset_policy, asset_name } (auction.ak:21-30); mint(_redeemer: Data, policy_id, transaction) (auction.ak:43)"
+    }
+  ],
+  "unit": "CU-005-cardano-foundation-template-auction-aike",
+  "purpose": "spending",
+  "wire": {
+    "cite": "auction.ak:21-30",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "I",
+          "I",
+          "B",
+          "B"
+        ]
+      }
+    ]
+  }
 }

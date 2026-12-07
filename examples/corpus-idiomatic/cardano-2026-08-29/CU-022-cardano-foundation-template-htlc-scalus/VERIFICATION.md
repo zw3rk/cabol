@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-022, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyHtlcSwap | target: PlutusV3 | validators: 1 | validator 1: Htlc (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 47-row wire battery PASS with the approved pluc (12 accept/accept, 28 reject/reject, 7 disclosed)
 
 ## cabol
 
@@ -29,10 +28,12 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- Wave 3a (open-world re-expression): `PlutusV3.spending[Config; Action; htlc]`: the Timeout arm (inclusive lower fence plus committer signature, HtlcValidator.scala:57-60) and the Reveal arm (exclusive-upper fence, receiver signature and sha3_256 preimage, HtlcValidator.scala:62-66) dispatched on the Action variant tag.
+- Net acceptance relation: the decision is the source's own, arm by arm. 34-row original-shaped battery, 14 original accepts, 20 original rejects, 31 MATCH, 3 disclosed DIFFs (timeout 0 with no lower bound, and read 27-byte committer/receiver keys; all fail-closed), 0 wrong-accepts at default and -O1. Claim: PARTIAL.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.karda
+- Wave 3a battery: 34-row, 14 original accepts, 20 original rejects, 31 MATCH, 3 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-022-cardano-foundation-template-htlc-scalus.log).
 
 ## pascard
 

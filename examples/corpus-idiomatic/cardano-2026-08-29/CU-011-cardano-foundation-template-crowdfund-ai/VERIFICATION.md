@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-011, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyCrowdfund | target: PlutusV3 | validators: 1 | validator 1: Crowdfund (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 48-row wire battery PASS with the approved pluc (12 accept/accept, 33 reject/reject, 3 disclosed: datum-less spends)
 
 ## cabol
 
@@ -29,22 +28,20 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r39, verified this session)
+- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`) via `_build/default/src/karda/karda_main.exe`
 - exit: 0 (check), 0 (compile default), 0 (compile -O1)
 - mechanical state: compiled-clean
-- diagnostic: clean (dust-route translation decides; prior PotMeetsGoal gap refusal superseded)
-- battery: 12 original-shaped rows via pluc, 4 original accepts, 8 original rejects, 11 MATCH + 1 disclosed DIFF (SRC/withdraw-goal-met-ben-signs), 0 wrong-accepts at default and -O1
+- diagnostic: clean (the open-world route replaces the v0.1.0 dust probe)
+- battery: 26-row original-shaped battery via the pinned pluc, 10 original accepts, 16 original rejects, 19 MATCH + 7 disclosed DIFFs (withdraw-two-script-inputs, reclaim-partial-donor-signs, reclaim-last-donor-drains, donate-grows-pot, three datum-less dust rescues), 0 wrong-accepts, default and -O1 agree (r36-batteries/CU-011-cardano-foundation-template-crowdfund-ai.log)
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateCrowdfund | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-011: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
-
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-011.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted donate and withdraw flows; every arm required an invented key); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (99:15), no artifact. R27 battery CU-011.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: CardanoFoundationTemplateCrowdfund | uses: [PlutusV3]
+- lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-011.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-011.json: CLAIM-VERIFIED PARTIAL, 13 rows through the pinned pluc at both levels (2 accepts matched, e.g. row acc-withdraw-goal-met; 6 rejects matched, e.g. row rej-withdraw-early; rows FAILCLOSED-donate-unrendered, FAILCLOSED-reclaim-unrendered, FAILCLOSED-datumless-unlock, FAILCLOSED-datumless-withdraw-unsigned and FAILCLOSED-withdraw-two-script-inputs are the disclosed fail-closed differences, the source accepts and the artifact rejects).
+- (retired form, superseded w3a) lane l88 r27 (RECORDED GAP): r27 battery CU-011.json refused and r27 battery CU-011.prefail.json keeps the retired-form proof against r27-batteries/CU-011.prefail.pascard.
 
 ## R1 C2 provenance
 

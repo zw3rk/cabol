@@ -1,0 +1,9 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A CERTIFYING validator with a CONST owner signer leg compiles.
+CONTRACT Certifying
+TARGET Cardano.PlutusV3
+CONST Owner AS PaymentKeyHash = PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")
+VALIDATOR V CERTIFYING CONTEXT Ctx
+  REQUIRE Owner IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

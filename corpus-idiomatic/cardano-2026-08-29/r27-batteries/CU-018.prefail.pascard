@@ -1,0 +1,103 @@
+(** Family CU-018 escrow: buyer/seller ADA escrow (Cardano Foundation Scalus
+    template, spend validator) under the locked PasCard surface, route
+    register shell 2 (params-before-purpose, no era clause; the CU-040
+    vault-scalus precedent) with FC05 case dispatch and the CU-040 Finalize
+    payout form. The source datum Config is Constr 0 [seller, buyer,
+    escrowAmount, initializationAmount] and the field order is preserved;
+    PubKeyHash is typed PaymentKeyHash and Lovelace Integer (no nominal
+    ledger types on this surface). The redeemer enum keeps the source
+    constructor order Deposit = Constr 0, Pay = Constr 1, Refund = Constr 2.
+    The source's datum.getOrFail and findOwnInputOrFail are absorbed into
+    the typed Datum binding and the spending purpose clause. Arm policies:
+    Deposit keeps the buyer signature; Pay keeps the buyer signature;
+    Refund keeps the seller signature and the buyer payout, mapped from
+    getAdaFromOutputs(buyerOutputs) === escrowAmount to ValuePaidToAtLeast
+    with its AtLeast semantics preserved (not tightened to equality; the
+    CU-040 Finalize precedent). Dropped legs, all balance-, count- or
+    datum-preservation conditions this surface cannot reach (no input or
+    output scanning [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN], no arithmetic
+    [CAP:ARITH] — gaps PAS-15(6)/(8)/(11)/(12); equality itself spells
+    with = but its operands here are unaddressable counts and sums):
+    Deposit's exactly-one-contract-output and
+    exactly-one-buyer-output counts, its contractBalance ===
+    initializationAmount precondition, its contract-output sum
+    escrowAmount + initializationAmount (a computed balance —
+    ValuePaidToAtLeast is not used for a computed balance, the CU-042
+    precedent), and its inline-OutputDatum-preserved check (no
+    continuing-output datum read, no Data equality); Pay's contractBalance
+    === escrowAmount + initializationAmount fully-funded precondition, its
+    seller-outputs-nonEmpty leg (EscrowValidator.scala:127-130), its
+    buyer-outputs-nonEmpty leg, and its seller payout of exactly
+    escrowAmount + initializationAmount; Refund's fully-funded precondition
+    and its seller-outputs-nonEmpty leg (the paid buyer's nonEmpty is
+    subsumed by the AtLeast payout except at escrowAmount = 0). The
+    source's Utils.getAdaFromInputs/getAdaFromOutputs helpers (Scalus
+    prelude; not defined in the pinned repo — usage-only there, see the
+    twin vesting validator) sum lovelace over own-credential inputs and
+    outputs and have no surface counterpart. The 18 inline error strings
+    have no channel (no reject statement on this surface — a failed
+    require aborts). The source has no validity-interval constraint and
+    none is added. Net acceptance relation against the source: strictly
+    weaker — every arm accepts a superset of its source arm relation, and
+    no source-accepted transaction is rejected; every accepting path still
+    requires a datum-party signature (buyer for Deposit and Pay, seller
+    for Refund), so unauthenticated parties cannot move funds.
+
+    unit-id: CU-018-cardano-foundation-template-escrow-scalu
+    corpus-row: CC-0018
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: escrow/fullstack/scalus/EscrowValidator.scala
+    source-sha256: 0f01f2ac3e639e613358d014a935a594b116d748376edb8d837932c27f66ca1a
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-24
+    lane: w2-cu-018-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-4.json agrees (pinned pluc, default and -O1).
+
+    RECORDED GAP (lane 88 r27 batch B2): Deposit and Pay check the buyer signature alone and Refund adds only a lovelace floor, dropping the contract-output, funding, exact-amount, and datum-preservation checks; value-proven fail-open at default and -O1 (r27 battery CU-018.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-018.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-018.json (refusal, CLAIM-VERIFIED).
+*)
+program CardanoFoundationTemplateEscrowScalu;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+type
+  EscrowDatum = record
+    seller: PaymentKeyHash;
+    buyer: PaymentKeyHash;
+    escrowAmount: Integer;
+    initializationAmount: Integer;
+  end;
+
+var
+  Spend: PlutusV3.SpendingScript;
+  D: EscrowDatum;
+
+begin
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as EscrowDatum;
+  case ctx.Redeemer of
+    constr 0:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(DepositKeepsSingleContractOutputWithDatum(ctx.TxInfo, D.escrowAmount));
+      accept;
+    constr 1:
+      require(SignedBy(ctx.TxInfo, D.buyer));
+      require(PayFullyFundsAndPaysSellerExact(ctx.TxInfo, D.seller));
+      accept;
+    constr 2:
+      require(SignedBy(ctx.TxInfo, D.seller));
+      require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, D.escrowAmount));
+      require(RefundFullyFundsAndPaysBuyerExact(ctx.TxInfo, D.buyer));
+      accept;
+  end;
+end.

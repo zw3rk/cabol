@@ -1,18 +1,1099 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0028",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "fd50ae26d565171ae56af23bfd56fb81b8effea0",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "converted form refuses instead of shipping the gapped policy (Join/Win/Timeout dispatch, PricebetValidator.scala:39-42); pre-gap bytes saved as CU-028-cardano-foundation-template-price-bet-sc.prefail.karda",
-  "path": "pricebet/fullstack/scalus/PricebetValidator.scala",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329"
- },
- "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .PricebetJoinLocksDoubledPot.",
- "rows": [],
- "unit": "CU-028-cardano-foundation-template-price-bet-sc"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0028",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "fd50ae26d565171ae56af23bfd56fb81b8effea0",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
+    "path": "pricebet/fullstack/scalus/PricebetValidator.scala",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329"
+  },
+  "purpose": "spending",
+  "reason": "Wave 3a open-world route: Join, Win and Timeout decided on the PricebetState datum with the oracle read from a reference input",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "join-valid",
+      "why": "no player yet, one continuation output at the input address with exactly twice the lovelace, new datum sets the signing player and keeps owner/deadline/rate; scala:60-99"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "join-valid-extra-signers",
+      "why": "player among several signatories; scala:90"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 2, I 2]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "join-valid-rate-by-value",
+      "why": "the exchange rate is compared by cross-multiplication: 2/2 equals 1/1; scala:95-99"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6e6674, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "join-valid-extra-token-output",
+      "why": "the value check is lovelace only; extra tokens on the continuation do not matter; scala:76-80"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "join-valid-with-stake",
+      "why": "input and continuation share the same stake credential: the full address matches; scala:64-66"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "join-two-own-inputs",
+      "why": "a second input at the same script: the source finds its input by out ref and doubles only that one; scala:61,67-82"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-player-already-set",
+      "why": "input datum already has a player: Player already joined; scala:61-62"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-no-continuation",
+      "why": "no output at the input address: length != 1; scala:64-70"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-two-continuations",
+      "why": "two outputs at the input address; scala:64-70"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-continuation-stake-differs",
+      "why": "continuation address carries a stake part the input lacks: not the same address; scala:64-66"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-lovelace-not-doubled",
+      "why": "continuation lovelace 9000000 is not twice 5000000; scala:76-80"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 11000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-lovelace-over-doubled",
+      "why": "continuation lovelace 11000000: equality, not >=; scala:76-80"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-new-player-none",
+      "why": "new datum leaves the player unset: Player must be set; scala:88"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-player-unsigned",
+      "why": "the new player did not sign; scala:89-90"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-no-signatures",
+      "why": "no signatories; scala:89-90"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-owner-changed",
+      "why": "new datum changes the owner; scala:93"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5001, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-deadline-changed",
+      "why": "new datum changes the deadline; scala:94"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 3, I 4]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-rate-changed",
+      "why": "new datum changes the exchange rate (3/4 vs 1/1); scala:95-99"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-output-hash-datum",
+      "why": "continuation carries a datum hash: Continuation must have inline datum; scala:83-86"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "join-output-no-datum",
+      "why": "continuation carries no datum; scala:83-86"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "win-valid",
+      "why": "player signs, validity before the deadline, indexed reference input at the oracle script with the beacon token and inline state: fresh timestamp 900, rate 3/2 beats 1/1; scala:101-145"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4545454545454545454545454545454545454545454545454545454545454545, I 1], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "win-valid-second-index",
+      "why": "the oracle sits at reference-input index 1; the redeemer names it; scala:111"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 7, I 4]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 3, I 2]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "win-valid-cross-multiplied-rate",
+      "why": "7/4 beats 3/2 by cross-multiplication (14 > 12); scala:135-139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 1000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "win-valid-lower-eq-deadline",
+      "why": "validity starts exactly at the deadline: not entirely after it; scala:108"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 1000, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "win-valid-open-lower-above-ts",
+      "why": "open lower bound at the oracle timestamp: isEntirelyAfter is time <= lower; scala:129-133"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4545454545454545454545454545454545454545454545454545454545454545, I 1], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]], Constr 0 [Constr 0 [B #4545454545454545454545454545454545454545454545454545454545454545, I 1], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "win-valid-extra-reference-input",
+      "why": "other reference inputs are ignored; scala:111"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]], Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "win-valid-beaconless-twin-indexed",
+      "why": "two reference inputs at the oracle script, only the second holds the beacon, the redeemer names the second; scala:111-124"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]], Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 8], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "win-valid-two-beacon-oracles",
+      "why": "two genuine oracle reference inputs: the redeemer index picks the first; scala:111-124"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]], Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-beaconless-twin-index-wrong",
+      "why": "the redeemer names the beaconless twin at index 0; scala:122-125"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4545454545454545454545454545454545454545454545454545454545454545, I 1], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-index-names-decoy",
+      "why": "the redeemer names a key-address reference input: OracleInputMustBeOracleScript; scala:111-117"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 3], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-index-out-of-range",
+      "why": "reference index 3 beyond the list; scala:111"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-no-reference-inputs",
+      "why": "no reference inputs at all; scala:111"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 1, I 1]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-rate-equal",
+      "why": "oracle rate 1/1 equals the bet rate: must exceed; scala:135-139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 4, I 4]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-rate-equal-by-value",
+      "why": "oracle rate 4/4 equals 1/1 by value; scala:135-139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 1, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-rate-lower",
+      "why": "oracle rate 1/2 below 1/1; scala:135-139"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-no-player",
+      "why": "no player joined: No player joined yet; scala:102-103"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-player-unsigned",
+      "why": "only the owner signs; the player must; scala:104-105"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-no-signatures",
+      "why": "no signatories; scala:104-105"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 700, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 800, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-after-deadline",
+      "why": "validity starts strictly after the deadline: Deadline passed; scala:107-108"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-oracle-wrong-script",
+      "why": "reference input at another script address; scala:111-117"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 0 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-oracle-key-address",
+      "why": "reference input at a pubkey address: fail(OracleInputMustBeOracleScript); scala:113"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-oracle-no-beacon",
+      "why": "oracle-script reference input without the beacon token: OracleInputMustHaveBeacon; scala:122-125"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f54484552, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-oracle-beacon-other-name",
+      "why": "beacon policy but a different token name; scala:122-125"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 2)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-oracle-beacon-quantity-2",
+      "why": "beacon quantity 2: equality with 1; scala:122-125"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 1 [B #9898989898989898989898989898989898989898989898989898989898989898], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-oracle-hash-datum",
+      "why": "oracle input carries a datum hash: Oracle must have inline datum; scala:127-130"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 0 [], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-oracle-no-datum",
+      "why": "oracle input carries no datum; scala:127-130"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 1200, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-oracle-timestamp-in-future",
+      "why": "oracle timestamp 1200 is not before the validity start 1000; scala:131-134"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 1000, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-oracle-timestamp-eq-lower",
+      "why": "closed lower bound equal to the oracle timestamp is not entirely after it; scala:131-134"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "win-lower-neginf",
+      "why": "NegInf lower bound is not entirely after the oracle timestamp; scala:131-134"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "timeout-valid",
+      "why": "owner signs, validity starts after the deadline 5000; scala:147-153"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 1 [], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "timeout-valid-no-player",
+      "why": "an unjoined bet times out the same way; scala:147-153"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "timeout-valid-extra-signers",
+      "why": "owner among several signatories; scala:149"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 0 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "accept",
+      "name": "timeout-valid-open-lower-at-deadline",
+      "why": "open lower bound at the deadline: isEntirelyAfter is time <= lower; scala:152"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5000], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "timeout-lower-eq-deadline",
+      "why": "closed lower bound at the deadline is not entirely after it; scala:152"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "timeout-before-deadline",
+      "why": "validity before the deadline: Deadline not reached; scala:152"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "timeout-lower-neginf",
+      "why": "NegInf lower bound; scala:152"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "timeout-owner-unsigned",
+      "why": "only the player signs; scala:149"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "timeout-no-signatures",
+      "why": "no signatories; scala:149"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses no datum (Nothing); PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "no-datum",
+      "why": "no datum on the spent input: Datum must be present; scala:47-55"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [I 5]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [],
+        "tag": "I"
+      },
+      "encoder": "this row uses datum I 5; PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "datum-bare-int",
+      "non_wire": "bare-instead-of-constr; PricebetValidator.scala:30-36",
+      "why": "a bare Int is no PricebetState; scala:30-36,54"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer Constr 3 []; PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "redeemer-tag-3",
+      "why": "redeemer Constr 3 [] is no Action constructor; scala:39-42,55"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [Constr 0 [Constr 0 [B #4444444444444444444444444444444444444444444444444444444444444444, I 7], Constr 0 [Constr 0 [Constr 1 [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, Map [(B #4f5241434c45, I 1)])], Constr 2 [Constr 0 [I 900, Constr 0 [I 3, I 2]]], Constr 1 []]]], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer Constr 1 []; PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "redeemer-win-without-index",
+      "why": "Win without its oracleOut field cannot decode; scala:41,55"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], I 2, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], I 5000, Constr 0 [I 1, I 1]]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer I 2; PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "redeemer-bare-int",
+      "why": "bare Int redeemer is no Action; scala:39-42,55"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5001], Constr 1 []], Constr 0 [Constr 1 [I 6000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (spending-only validator); PricebetState datum Constr 0 [B owner, Constr player (Some = Constr 0 [B], None = Constr 1 []), I deadline, Constr exchangeRate (Rational = Constr 0 [I, I])] and Action redeemer Join = Constr 0 [], Win(oracleOut) = Constr 1 [I], Timeout = Constr 2 [], PricebetValidator.scala:30-42; def: case class PricebetState( owner: PubKeyHash (PricebetValidator.scala:30-36); def: enum Action derives FromData, ToData (PricebetValidator.scala:39-42)",
+      "expect": "reject",
+      "name": "minting-purpose",
+      "why": "the validator implements spend only; a minting ScriptInfo hits the failing default handler"
+    }
+  ],
+  "unit": "CU-028-cardano-foundation-template-price-bet-sc",
+  "wire": {
+    "cite": "PricebetValidator.scala:30-35",
+    "shapes": [
+      {
+        "fields": [
+          "B",
+          "Constr",
+          "I",
+          "Constr"
+        ],
+        "tag": 0
+      }
+    ]
+  }
 }

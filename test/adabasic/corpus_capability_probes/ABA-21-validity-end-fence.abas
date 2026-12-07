@@ -1,0 +1,13 @@
+' Capability probe (Wave 3a, open-world AdaBasic). VALIDITY_ENDS_BEFORE and VALIDITY_ENDS_AT_OR_BEFORE fences over a datum deadline compile.
+CONTRACT EndFence
+TARGET Cardano.PlutusV3
+TYPE Dl CONSTR 0
+  Deadline AS PosixTime
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Dl = Ctx.Datum
+  REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, D.Deadline)
+  REQUIRE VALIDITY_ENDS_AT_OR_BEFORE(Ctx.Validity, D.Deadline + 10)
+  ACCEPT
+END VALIDATOR
+END CONTRACT

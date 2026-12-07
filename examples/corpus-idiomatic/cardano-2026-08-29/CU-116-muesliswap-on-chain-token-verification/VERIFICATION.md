@@ -25,10 +25,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyMuesliSwapTokenTrust | target: PlutusV3 | validators: 1 | validator 1: TokenTrust (purpose: SPENDING, body items: 3)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-116-muesliswap-on-chain-token-verification.abas:18:1: error: [ABAS-E2109]
 
 ## karda
 

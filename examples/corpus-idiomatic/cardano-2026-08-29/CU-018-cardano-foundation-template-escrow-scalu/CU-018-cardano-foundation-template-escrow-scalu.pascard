@@ -1,47 +1,30 @@
 (** Family CU-018 escrow: buyer/seller ADA escrow (Cardano Foundation Scalus
-    template, spend validator) under the locked PasCard surface, route
-    register shell 2 (params-before-purpose, no era clause; the CU-040
-    vault-scalus precedent) with FC05 case dispatch and the CU-040 Finalize
-    payout form. The source datum Config is Constr 0 [seller, buyer,
-    escrowAmount, initializationAmount] and the field order is preserved;
-    PubKeyHash is typed PaymentKeyHash and Lovelace Integer (no nominal
-    ledger types on this surface). The redeemer enum keeps the source
-    constructor order Deposit = Constr 0, Pay = Constr 1, Refund = Constr 2.
-    The source's datum.getOrFail and findOwnInputOrFail are absorbed into
-    the typed Datum binding and the spending purpose clause. Arm policies:
-    Deposit keeps the buyer signature; Pay keeps the buyer signature;
-    Refund keeps the seller signature and the buyer payout, mapped from
-    getAdaFromOutputs(buyerOutputs) === escrowAmount to ValuePaidToAtLeast
-    with its AtLeast semantics preserved (not tightened to equality; the
-    CU-040 Finalize precedent). Dropped legs, all balance-, count- or
-    datum-preservation conditions this surface cannot reach (no input or
-    output scanning [CAP:INPUT-ENUM] [CAP:OUTPUT-SCAN], no arithmetic
-    [CAP:ARITH] — gaps PAS-15(6)/(8)/(11)/(12); equality itself spells
-    with = but its operands here are unaddressable counts and sums):
-    Deposit's exactly-one-contract-output and
-    exactly-one-buyer-output counts, its contractBalance ===
-    initializationAmount precondition, its contract-output sum
-    escrowAmount + initializationAmount (a computed balance —
-    ValuePaidToAtLeast is not used for a computed balance, the CU-042
-    precedent), and its inline-OutputDatum-preserved check (no
-    continuing-output datum read, no Data equality); Pay's contractBalance
-    === escrowAmount + initializationAmount fully-funded precondition, its
-    seller-outputs-nonEmpty leg (EscrowValidator.scala:127-130), its
-    buyer-outputs-nonEmpty leg, and its seller payout of exactly
-    escrowAmount + initializationAmount; Refund's fully-funded precondition
-    and its seller-outputs-nonEmpty leg (the paid buyer's nonEmpty is
-    subsumed by the AtLeast payout except at escrowAmount = 0). The
-    source's Utils.getAdaFromInputs/getAdaFromOutputs helpers (Scalus
-    prelude; not defined in the pinned repo — usage-only there, see the
-    twin vesting validator) sum lovelace over own-credential inputs and
-    outputs and have no surface counterpart. The 18 inline error strings
-    have no channel (no reject statement on this surface — a failed
-    require aborts). The source has no validity-interval constraint and
-    none is added. Net acceptance relation against the source: strictly
-    weaker — every arm accepts a superset of its source arm relation, and
-    no source-accepted transaction is rejected; every accepting path still
-    requires a datum-party signature (buyer for Deposit and Pay, seller
-    for Refund), so unauthenticated parties cannot move funds.
+    template, spend validator, EscrowValidator.scala). The datum is the
+    Config record (seller, buyer, escrowAmount, initializationAmount) and
+    the redeemer the Action enum Deposit = constr 0, Pay = constr 1,
+    Refund = constr 2; enum Action (EscrowValidator.scala:28-31); both are
+    decoded strictly; datum.getOrFail (EscrowValidator.scala:51);
+    receivedData.to[Config] (EscrowValidator.scala:52). The contract balance
+    is the lovelace sum over the inputs at the own script credential;
+    findOwnInputsByCredential and getAdaFromInputs
+    (EscrowValidator.scala:54-57); the own input is found by the spent
+    reference, which OwnScriptHash resolves. Each arm renders the source
+    checks. Deposit needs the buyer signature, exactly one contract output
+    and exactly one buyer output, the balance equal to
+    initializationAmount, the contract output holding escrowAmount +
+    initializationAmount and its inline datum equal to the spent datum;
+    handleDeposit (EscrowValidator.scala:69-110). Pay needs the balance to
+    be escrowAmount + initializationAmount, a seller output and a buyer
+    output, the buyer signature and the seller outputs summing to
+    escrowAmount + initializationAmount; handlePay
+    (EscrowValidator.scala:112-148). Refund needs the same balance, a
+    seller output and a buyer output, the seller signature and the buyer
+    outputs summing to escrowAmount; handleRefund
+    (EscrowValidator.scala:150-184). Credential matches ignore the staking
+    part, like the findOwn*ByCredential helpers (not in the pinned file;
+    their meaning is taken from their names). The seller and buyer keys are
+    carried as plain byte strings, as in the source (PubKeyHash is a byte
+    string there).
 
     unit-id: CU-018-cardano-foundation-template-escrow-scalu
     corpus-row: CC-0018
@@ -55,49 +38,133 @@
     date: 2026-09-24
     lane: w2-cu-018-pascard
     reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
-
-    RECORDED GAP (lane 88 r27 batch B2): Deposit and Pay check the buyer signature alone and Refund adds only a lovelace floor, dropping the contract-output, funding, exact-amount, and datum-preservation checks; value-proven fail-open at default and -O1 (r27 battery CU-018.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-018.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-018.json (refusal, CLAIM-VERIFIED).
+    Wave 3A re-expression (lane w3a, 2026-12-07): the earlier locked
+    forms dropped the balance, count, sum and datum-preservation legs;
+    the compositional surface scans the inputs and outputs, so every leg
+    of the source is rendered. Battery r37-batteries/CU-018.json (pinned
+    pluc, default and -O1).
 *)
 program CardanoFoundationTemplateEscrowScalu;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext;
 
 type
-  EscrowDatum = record
-    seller: PaymentKeyHash;
-    buyer: PaymentKeyHash;
-    escrowAmount: Integer;
-    initializationAmount: Integer;
+  { EscrowValidator.scala:11-19 }
+  TConfig = record [constr 0]
+    Seller               : Bytes;
+    Buyer                : Bytes;
+    EscrowAmount         : Integer;
+    InitializationAmount : Integer;
   end;
+
+  { EscrowValidator.scala:28-31 }
+  TAction = (
+    Deposit [constr 0],
+    Pay     [constr 1],
+    Refund  [constr 2]
+  );
+
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
+  end;
+
+{ The lovelace sum of the inputs at the own script credential. }
+function ContractBalance(const Tx: TTxInfo; const OwnHash: TScriptHash): Integer;
+var
+  In    : Data;
+  Total : Integer;
+begin
+  Total := 0;
+  for In in Tx.Inputs do
+    if ((In as TTxIn).Resolved as TTxOut).ScriptHash = SomeScript(OwnHash) then
+      Total := Total + ((In as TTxIn).Resolved as TTxOut).Lovelace;
+  ContractBalance := Total
+end;
+
+{ The number of outputs paid to a key credential. }
+function CountPaidTo(const Tx: TTxInfo; const Who: Bytes): Integer;
+var
+  Out : TTxOut;
+  N   : Integer;
+begin
+  N := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      N := N + 1;
+  CountPaidTo := N
+end;
+
+{ The lovelace sum of the outputs paid to a key credential. }
+function SumPaidTo(const Tx: TTxInfo; const Who: Bytes): Integer;
+var
+  Out   : TTxOut;
+  Total : Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + Out.Lovelace;
+  SumPaidTo := Total
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: EscrowDatum;
+  Spend    : TSpendingScript;
+  OwnHash  : TScriptHash;
+  Cfg      : TConfig;
+  Action   : TAction;
+  Balance  : Integer;
+  Out      : TTxOut;
+  ContCnt  : Integer;
+  ContSum  : Integer;
+  ContData : TConfig;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as EscrowDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.buyer));
-      require(DepositKeepsSingleContractOutputWithDatum(ctx.TxInfo, D.escrowAmount));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.buyer));
-      require(PayFullyFundsAndPaysSellerExact(ctx.TxInfo, D.seller));
-      accept;
-    constr 2:
-      require(SignedBy(ctx.TxInfo, D.seller));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.buyer, D.escrowAmount));
-      require(RefundFullyFundsAndPaysBuyerExact(ctx.TxInfo, D.buyer));
-      accept;
-  end;
+  Spend   := Ctx.ScriptInfo as TSpendingScript;
+  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+  Cfg     := Spend.Datum as TConfig;
+  Action  := Ctx.Redeemer as TAction;
+  Balance := ContractBalance(Ctx.TxInfo, OwnHash);
+
+  case Action of
+    Deposit:
+      begin
+        require(SignedBy(Ctx.TxInfo, Cfg.Buyer));
+        ContCnt  := 0;
+        ContSum  := 0;
+        ContData := Cfg;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(OwnHash) then
+          begin
+            ContCnt  := ContCnt + 1;
+            ContSum  := ContSum + Out.Lovelace;
+            ContData := Out.InlineDatum as TConfig
+          end;
+        require(ContCnt = 1);
+        require(CountPaidTo(Ctx.TxInfo, Cfg.Buyer) = 1);
+        require(Balance = Cfg.InitializationAmount);
+        require(ContSum = Cfg.EscrowAmount + Cfg.InitializationAmount);
+        require(ContData = Cfg);
+        accept
+      end;
+    Pay:
+      begin
+        require(Balance = Cfg.EscrowAmount + Cfg.InitializationAmount);
+        require(CountPaidTo(Ctx.TxInfo, Cfg.Seller) >= 1);
+        require(CountPaidTo(Ctx.TxInfo, Cfg.Buyer) >= 1);
+        require(SignedBy(Ctx.TxInfo, Cfg.Buyer));
+        require(SumPaidTo(Ctx.TxInfo, Cfg.Seller) = Cfg.EscrowAmount + Cfg.InitializationAmount);
+        accept
+      end;
+    Refund:
+      begin
+        require(Balance = Cfg.EscrowAmount + Cfg.InitializationAmount);
+        require(CountPaidTo(Ctx.TxInfo, Cfg.Seller) >= 1);
+        require(CountPaidTo(Ctx.TxInfo, Cfg.Buyer) >= 1);
+        require(SignedBy(Ctx.TxInfo, Cfg.Seller));
+        require(SumPaidTo(Ctx.TxInfo, Cfg.Buyer) = Cfg.EscrowAmount);
+        accept
+      end
+  end
 end.

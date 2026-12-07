@@ -1,0 +1,13 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A CONST Integer in a REQUIRE arithmetic leg over a datum Integer field compiles.
+CONTRACT ConstInt
+TARGET Cardano.PlutusV3
+CONST Floor AS Integer = 100
+TYPE Amt CONSTR 0
+  N AS Integer
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Amt = Ctx.Datum
+  REQUIRE D.N >= Floor
+  ACCEPT
+END VALIDATOR
+END CONTRACT

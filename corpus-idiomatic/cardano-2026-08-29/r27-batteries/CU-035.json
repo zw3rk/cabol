@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "zero-placeholder receiver gate accepts nothing while the source accepts receiver-signed claims and dust escapes (validator parameters and asset-conditionality inexpressible); located refusal, no artifact ships"
+ "reason": "zero-placeholder receiver gate accepts nothing while the source accepts receiver-signed claims and dust escapes (validator parameters and asset-conditionality inexpressible); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-035.json (Wave 3A (lane w3a): CU-035 re-expressed on the open-world surface; the PARTIAL battery is the live claim)"
 }

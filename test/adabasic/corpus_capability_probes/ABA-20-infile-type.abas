@@ -1,0 +1,23 @@
+' Capability probe (Wave 3a, open-world AdaBasic). In-file TYPE, CHOICE, ENUM and LIST OF declarations compile and feed Ctx.Datum.
+CONTRACT InfileType
+TARGET Cardano.PlutusV3
+ENUM Mode
+  Open
+  Closed
+END ENUM
+CHOICE Gate
+  CASE Locked CONSTR 0
+  CASE Unlocked CONSTR 1
+END CHOICE
+TYPE LockDatum CONSTR 0
+  Beneficiary AS PaymentKeyHash
+  Coins AS LIST OF Integer
+  State AS Mode
+  Gate AS Gate
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS LockDatum = Ctx.Datum
+  REQUIRE D.Beneficiary IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

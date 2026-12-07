@@ -1,0 +1,9 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A scalar PaymentKeyHash redeemer is read with Ctx.Redeemer and tested with IN Ctx.Signers.
+CONTRACT RedeemerKey
+TARGET Cardano.PlutusV3
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM K AS PaymentKeyHash = Ctx.Redeemer
+  REQUIRE K IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

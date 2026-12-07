@@ -1,0 +1,81 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-007.json
+unit: CU-007-cardano-foundation-template-bet-aiken  corpus-row: CC-0007
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "bet/onchain/aiken/validators/bet.ak", "fetched_blob_sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998", "note": "w3a PARTIAL rewrite in the ORIGINAL wire shape: BetDatum constr 0 (bet.ak:20-27), Action JOIN constr 0 / ANNOUNCE_WINNER constr 1 [winner] (bet.ak:29-32); verdicts read from the pinned bet.ak (SOURCE.md sha256 verified)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateBet
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-007-cardano-foundation-template-bet-aiken/CU-007-cardano-foundation-template-bet-aiken.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x287 (post-opt x32, pre-opt x255); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 85 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-join-valid                             expect=accept default=accept o1=accept OK
+  why: source accepts: JOIN of an unjoined bet (bet.ak:106) whose input holds the bet token under its own script policy (bet.ak:82-86,107), one continuing output with the doubled lovelace (bet.ak:88-95,115) and inline datum rewritten with the joiner (bet.ak:99-103) keeping oracle/player1/expiration (bet.ak:109-110,116), joiner signed (bet.ak:108), joiner is neither player1 nor oracle (bet.ak:112-113), valid_before(expiration) (bet.ak:117)
+row acc-announce-winner-player1                expect=accept default=accept o1=accept OK
+  why: source accepts: joined bet (bet.ak:137), winner is player1 (bet.ak:133-134), single payout output with NoDatum at from_verification_key(winner) (bet.ak:130-131,138-139), oracle signed (bet.ak:140), range lower bound strictly after expiration (bet.ak:143)
+row acc-announce-winner-player2                expect=accept default=accept o1=accept OK
+  why: source accepts: winner is player2 (bet.ak:135), all other legs as acc-announce-winner-player1 (bet.ak:130-143)
+row rej-join-already-joined                    expect=reject default=reject o1=reject OK
+  why: source rejects: current_datum.player2 must be empty (bet.ak:106)
+row rej-join-no-bet-token                      expect=reject default=reject o1=reject OK
+  why: source rejects: input value carries no policy equal to the own script (bet.ak:82-86,107)
+row rej-join-staked-script-address             expect=reject default=reject o1=reject OK
+  why: source rejects: the input address is compared with from_script(policy), which has no staking part (bet.ak:84-85), so has_bet_token is false. The input and its continuing output sit at a staked script address
+row rej-join-unsigned                          expect=reject default=reject o1=reject OK
+  why: source rejects: key_signed(extra_signatories, joining_player) fails (bet.ak:108)
+row rej-join-oracle-changed                    expect=reject default=reject o1=reject OK
+  why: source rejects: new_datum.oracle == current_datum.oracle fails (bet.ak:109)
+row rej-join-player1-changed                   expect=reject default=reject o1=reject OK
+  why: source rejects: new_datum.player1 == current_datum.player1 fails (bet.ak:110)
+row rej-join-self-bet                          expect=reject default=reject o1=reject OK
+  why: source rejects: joining_player != current_datum.player1 fails when player1 joins (bet.ak:112)
+row rej-join-oracle-joins                      expect=reject default=reject o1=reject OK
+  why: source rejects: joining_player != current_datum.oracle fails when the oracle joins (bet.ak:113)
+row rej-join-not-doubled                       expect=reject default=reject o1=reject OK
+  why: source rejects: lovelace_of(output_value) == 2 * lovelace_of(input_value) fails at 150 vs 100 (bet.ak:115)
+row rej-join-expiration-changed                expect=reject default=reject o1=reject OK
+  why: source rejects: new_datum.expiration == current_datum.expiration fails (bet.ak:116)
+row rej-join-late                              expect=reject default=reject o1=reject OK
+  why: source rejects: valid_before(validity_range, expiration) fails for an upper bound past the expiration (bet.ak:117)
+row rej-join-two-continuing                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect list.length(continuing_outputs) == 1 fails with two outputs at the input address (bet.ak:94)
+row rej-join-no-continuing                     expect=reject default=reject o1=reject OK
+  why: source rejects: expect list.length(continuing_outputs) == 1 fails with none (bet.ak:94)
+row rej-join-continuing-hash-datum             expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum(updated_datum) fails for a datum-hash continuing output (bet.ak:101)
+row rej-join-no-spent-datum                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(current_datum) = input_datum fails for a datum-less spend (bet.ak:99)
+row rej-announce-unjoined                      expect=reject default=reject o1=reject OK
+  why: source rejects: player2 != "" fails on an unjoined bet (bet.ak:137)
+row rej-announce-early                         expect=reject default=reject o1=reject OK
+  why: source rejects: valid_after(validity_range, expiration) fails for a lower bound not after the expiration (bet.ak:143)
+row rej-announce-winner-not-player             expect=reject default=reject o1=reject OK
+  why: source rejects: winner must be player1 or player2 (bet.ak:133-136)
+row rej-announce-oracle-unsigned               expect=reject default=reject o1=reject OK
+  why: source rejects: key_signed(extra_signatories, oracle) fails (bet.ak:140)
+row rej-announce-wrong-payee                   expect=reject default=reject o1=reject OK
+  why: source rejects: payout address is not from_verification_key(winner) (bet.ak:139)
+row rej-announce-payout-staked                 expect=reject default=reject o1=reject OK
+  why: source rejects: from_verification_key(winner) has no staking part, so a staked payout address differs (bet.ak:139)
+row rej-announce-payout-datum                  expect=reject default=reject o1=reject OK
+  why: source rejects: payout_output.datum == NoDatum fails for an inline datum (bet.ak:138)
+row rej-announce-two-outputs                   expect=reject default=reject o1=reject OK
+  why: source rejects: expect list.length(outputs) == 1 fails with two outputs (bet.ak:130)
+row rej-announce-no-outputs                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect list.length(outputs) == 1 fails with no outputs (bet.ak:130)
+row FAILCLOSED-join-two-script-inputs          expect=reject default=reject o1=reject OK
+  why: source accepts: JOIN looks only at the spent input (bet.ak:72,82-86,115); a second UTxO of the same script in the transaction does not matter. The artifact cannot name the spent input (no TxOutRef decomposition on the surface), so it requires exactly one own-script input and rejects (fail-closed, disclosed)
+row FAILCLOSED-create-mint-unrendered          expect=reject default=reject o1=reject OK
+  why: source accepts: the mint handler (CREATE) accepts exactly one script output with an inline unjoined datum, player1 signed, oracle != player1, valid_before (bet.ak:38-60); the spending-only artifact rejects every mint invocation at the SpendingScript cast
+rows_tested=29 accepts_matched=3 rejects_matched=24
+
+RESULT: CLAIM-VERIFIED PARTIAL

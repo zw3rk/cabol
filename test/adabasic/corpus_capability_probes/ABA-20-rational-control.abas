@@ -1,0 +1,11 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Control twin of ABA-20-rational.abas: compiles; the refused construct is replaced.
+CONTRACT RatProbeControl
+TARGET Cardano.PlutusV3
+TYPE Price CONSTR 0
+  Ratio AS Integer
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Price = Ctx.Datum
+  ACCEPT
+END VALIDATOR
+END CONTRACT

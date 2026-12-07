@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): spend needs pool-output scan, value quantityOf + reserve arithmetic (AmmValidator.scala:87-208); the surface refuses the projection below.
 ' unit-id: CU-010-cardano-foundation-template-constant-pro
 ' corpus-row: CC-0010
 ' source-repo: cardano-foundation/cardano-templates
@@ -12,111 +11,145 @@
 ' lane: w4-cu-0010-adabasic
 ' reviewer: queued
 
-' Constant-product AMM pool as one dual-purpose script (Cardano
-' Foundation Scalus template, AmmValidator.scala: the script hash is
-' the LP token policy id, :41-46). The minting endpoint (:66-86) only
-' binds the minted/burned LP delta to the continuation pool datum's
-' lpSupply change; the spending endpoint (:87-124) owns every
-' invariant. Validator parameter AmmParams (:14-20) fixes the traded
-' pair t0/t1 and the fee fraction feeNumerator/feeDenominator; the
-' pool datum AmmDatum (:22-27) carries reserves r0, r1 and LP supply
-' lpSupply; the redeemer AmmRedeemer (:36-39) discriminates
-' Deposit(x0, x1), Redeem(lp) and Swap(t0In, amountIn, minAmountOut).
-'
-' Spending is not the only purpose shell on this surface (MINTING CONTEXT shells spell, probe ABA-20-minting-own.abas),
-' but the minting endpoint exceeds those pins, so the artifact renders spend alone; the minting endpoint is a
-' recorded capability gap: it needs the minting boundary, its own
-' policy-id projection, an input scanned by script credential
-' (:68-73), the minted value under that policy (:82-84) and the
-' continuation output lookup -- none sanctioned here.
-'
-' The spending endpoint keeps its expressible shell: the pool datum
-' decode and the redeemer dispatch. Every policy leg is inexpressible. (probe ABA-08-ctx-outputs.abas)
-' The redeemer payloads (x0/x1, lp, t0In/amountIn/minAmountOut) are
-' unreadable beyond constructor selection (ABA-20). The continuing
-' pool output is the unique output at the pool address, found by
-' filtering all outputs (:57-63, :101); no output access or iteration (probe ABA-13-foreach.abas)
-' exists (ABA-13), and neither does a second datum decode from that
-' output (:51-54) or a value quantityOf(t0/t1) probe on it (:116-123).
-' The three handlers (:126-208) are integer arithmetic over payloads
-' and reserves -- multiplication, division, min, sqrt -- closed by
-' datum equality against the continuation datum; neither arithmetic
-' nor datum equality is spellable on the locked surface.
-'
-' The source accepts a spending execution exactly when the chosen
-' action's datum transition holds and the continuing pool output holds
-' exactly the new reserves, and a minting execution exactly when the
-' LP delta matches the datum's supply change. This unit ships no
-' artifact — check refuses first (see the gap note) — so no fail-closed
-' posture is deployed and nothing is accepted, rejected, or
-' fail-closed by it; nothing here may be deployed in the source's place.
-'
-' AmmParams is not relocated into the datum (ABA-24(3) default set
-' aside, CU-113 posture): no leg could consume the pair or the fee (probe ABA-08-ctx-outputs.abas)
-' fraction even if bound -- every consuming leg already needs the
-' output, value and arithmetic machinery above -- so relocation would
-' only distort the datum shape and the trust model.
-'
-' Schema note: USES AmmDatumV1 is a campaign datum-module stand-in
-' (fixture VestingDatumV1 pattern; no schema products resolve at this
-' base), named for the source case class AmmDatum -- fields R0, R1,
-' LpSupply (source r0, r1, lpSupply).
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Constant-product AMM pool, SPENDING leg (AmmValidator.spend,
+' AmmValidator.scala:87-124 with handleDeposit/handleRedeem/handleSwap,
+' :126-208). The pool is one UTxO whose inline AmmDatum(r0, r1, lpSupply)
+' (:22-27) is replaced by exactly one continuing output at the pool
+' address (findPoolOutput, :57-63). The validator parameter AmmParams
+' (t0, t1, feeNumerator, feeDenominator, :14-20) is six typed PARAMETERs
+' in the --params sidecar. The redeemer is AmmRedeemer: Deposit(x0, x1),
+' Redeem(lp), Swap(t0In, amountIn, minAmountOut) (:36-39).
+' The continuing output must hold r0 of token 0 and r1 of token 1
+' (:116-123), then the leg's datum transition must hold exactly.
+' The first-deposit LP amount is Math.sqrt(x0 * x1) (:136); the artifact
+' checks it as the floor square root of the product by the two bounds
+' lp*lp <= x0*x1 < (lp+1)*(lp+1) on the output datum's lpSupply.
+' The LP minting leg (:66-86) is not part of this spending script.
+CONTRACT FamilyAmm
+TARGET Cardano.PlutusV3
 
-CONTRACT FamilyConstantProductAmm
-TARGET PlutusV3
-USES AmmDatumV1
+TYPE PoolDatum CONSTR 0
+  R0 AS Integer
+  R1 AS Integer
+  LpSupply AS Integer
+END TYPE
 
-' Redeemer tags mined from the CABOL translation of this CU
-' (AmmRedeemer = Constr 0 Deposit | Constr 1 Redeem | Constr 2 Swap).
-' Arm bodies unchanged.
-TYPE Deposit AS CONSTR 0 ()
-TYPE Redeem AS CONSTR 1 ()
-TYPE Swap AS CONSTR 2 ()
+CHOICE PoolAction
+  CASE Deposit(X0 AS Integer, X1 AS Integer) CONSTR 0
+  CASE Redeem(Lp AS Integer) CONSTR 1
+  CASE Swap(ZeroIn AS Boolean, AmountIn AS Integer, MinOut AS Integer) CONSTR 2
+END CHOICE
 
-VALIDATOR AmmPool
-    SPENDING CONTEXT Ctx
-    ' Decode the spent pool datum once; as written a missing or malformed
-    ' datum ends in REJECT here, as the source's d.getOrFail(...).to[AmmDatum]
-    ' decode does (:100).
-    DIM PoolState AS AmmDatum = Ctx.Datum
-    DIM PoolInputs AS Integer = Ctx.Inputs
-    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
-    ' compile (default and -O1) refuse with [ABAS-E2279] at line 82 above;
-    ' the pool-output-scan and reserve-arithmetic gaps need a source guard
-    ' per the line-1 comment.
+TYPE PoolIn CONSTR 0
+  Ref AS Data
+  Output AS TxOut
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Deposit
-            ' Source Deposit(x0, x1): amounts must be positive
-            ' (:133); a fresh pool mints sqrt(x0*x1) LP, otherwise
-            ' the ratio x0*r1 = x1*r0 must hold and the minted LP is
-            ' min(x0*lp/r0, x1*lp/r1) (:135-144); the continuation
-            ' datum must be exactly (r0+x0, r1+x1, lp+lpMinted)
-            ' (:146-151). Payloads, arithmetic and the continuation
-            ' datum are unreadable here (see above).
-            REJECT "deposit cannot be verified"
-        CASE Redeem
-            ' Source Redeem(lp): 0 < lp <= lpSupply, payouts
-            ' lp*r0/lpSupply and lp*r1/lpSupply, continuation datum
-            ' (r0-out0, r1-out1, lpSupply-lp) (:164-175). Payload
-            ' binding, quotient arithmetic and the continuation
-            ' datum are unreadable here.
-            REJECT "redeem cannot be verified"
-        CASE Swap
-            ' Source Swap(t0In, amountIn, minAmountOut): the
-            ' fee-adjusted constant-product quote
-            ' out = rOther*dx*feeN / (rIn*feeD + dx*feeN), the
-            ' slippage floor out >= minAmountOut and the invariant
-            ' newR0*newR1 >= r0*r1 (:191-204); the spend epilogue
-            ' then pins quantityOf(t0/t1) on the pool output to the
-            ' new reserves (:116-123). Payloads, fee arithmetic,
-            ' value lookup and the continuation datum are unreadable
-            ' here.
-            REJECT "swap cannot be verified"
-        CASE ELSE
-            ' Covers the redeemer decode failure of
-            ' redeemer.to[AmmRedeemer] (:95).
-            REJECT "unsupported redeemer"
-    END SELECT
+VALIDATOR Amm SPENDING CONTEXT Ctx
+  PARAMETER T0Policy AS ByteString
+  PARAMETER T0Name AS ByteString
+  PARAMETER T1Policy AS ByteString
+  PARAMETER T1Name AS ByteString
+  PARAMETER FeeNumerator AS Integer
+  PARAMETER FeeDenominator AS Integer
+  DIM Action AS PoolAction = Ctx.Redeemer
+  DIM Pool AS PoolDatum = Ctx.Datum
+
+  ' Own input address (AmmValidator.scala:97-98).
+  DIM Located AS Boolean = FALSE
+  DIM PoolAddr AS Data = Ctx.OwnRef
+  FOR EACH I IN Ctx.Inputs
+    DIM E AS PoolIn = I
+    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+      DIM Resolved AS TxOut = E.Output
+      Located = TRUE
+      PoolAddr = Resolved.Address
+    END IF
+  NEXT I
+  REQUIRE Located
+
+  ' The unique pool output, its new datum and the reserves it holds
+  ' (AmmValidator.scala:57-63, :101-102, :116-123).
+  DIM Count AS Integer = 0
+  DIM Inline AS Boolean = FALSE
+  DIM NewR0 AS Integer = 0
+  DIM NewR1 AS Integer = 0
+  DIM NewLp AS Integer = 0
+  DIM Held0 AS Integer = 0
+  DIM Held1 AS Integer = 0
+  FOR EACH O IN Ctx.Outputs
+    IF O.Address = PoolAddr THEN
+      Count = Count + 1
+      Inline = OUTPUT_HAS_INLINE_DATUM(O)
+      Held0 = OUTPUT_ASSET(O, T0Policy, T0Name)
+      Held1 = OUTPUT_ASSET(O, T1Policy, T1Name)
+      IF Inline THEN
+        DIM N AS PoolDatum = OUTPUT_INLINE_DATUM(O, PoolDatum)
+        NewR0 = N.R0
+        NewR1 = N.R1
+        NewLp = N.LpSupply
+      END IF
+    END IF
+  NEXT O
+  REQUIRE Count = 1 AND Inline
+  REQUIRE Held0 = NewR0
+  REQUIRE Held1 = NewR1
+
+  SELECT CASE Action
+    CASE Deposit(X0, X1)
+      REQUIRE X0 > 0 AND X1 > 0
+      DIM Minted AS Integer = 0
+      IF Pool.LpSupply = 0 THEN
+        Minted = NewLp
+        REQUIRE (Minted * Minted <= X0 * X1) AND ((Minted + 1) * (Minted + 1) > X0 * X1)
+      ELSE
+        REQUIRE X0 * Pool.R1 = X1 * Pool.R0
+        DIM Lp0 AS Integer = (X0 * Pool.LpSupply) \ Pool.R0
+        DIM Lp1 AS Integer = (X1 * Pool.LpSupply) \ Pool.R1
+        IF Lp0 < Lp1 THEN
+          Minted = Lp0
+        ELSE
+          Minted = Lp1
+        END IF
+      END IF
+      REQUIRE Minted > 0
+      REQUIRE NewR0 = Pool.R0 + X0
+      REQUIRE NewR1 = Pool.R1 + X1
+      REQUIRE NewLp = Pool.LpSupply + Minted
+      ACCEPT
+
+    CASE Redeem(Lp)
+      REQUIRE Lp > 0
+      REQUIRE Lp <= Pool.LpSupply
+      DIM Out0 AS Integer = (Lp * Pool.R0) \ Pool.LpSupply
+      DIM Out1 AS Integer = (Lp * Pool.R1) \ Pool.LpSupply
+      REQUIRE NewR0 = Pool.R0 - Out0
+      REQUIRE NewR1 = Pool.R1 - Out1
+      REQUIRE NewLp = Pool.LpSupply - Lp
+      ACCEPT
+
+    CASE Swap(ZeroIn, AmountIn, MinOut)
+      REQUIRE AmountIn > 0
+      DIM Dx AS Integer = AmountIn * FeeNumerator
+      DIM AmountOut AS Integer = 0
+      DIM SwapR0 AS Integer = 0
+      DIM SwapR1 AS Integer = 0
+      IF ZeroIn THEN
+        AmountOut = (Pool.R1 * Dx) \ (Pool.R0 * FeeDenominator + Dx)
+        SwapR0 = Pool.R0 + AmountIn
+        SwapR1 = Pool.R1 - AmountOut
+      ELSE
+        AmountOut = (Pool.R0 * Dx) \ (Pool.R1 * FeeDenominator + Dx)
+        SwapR0 = Pool.R0 - AmountOut
+        SwapR1 = Pool.R1 + AmountIn
+      END IF
+      REQUIRE AmountOut >= MinOut
+      REQUIRE SwapR0 * SwapR1 >= Pool.R0 * Pool.R1
+      REQUIRE NewR0 = SwapR0
+      REQUIRE NewR1 = SwapR1
+      REQUIRE NewLp = Pool.LpSupply
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

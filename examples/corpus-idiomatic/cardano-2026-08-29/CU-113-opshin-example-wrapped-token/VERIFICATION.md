@@ -25,10 +25,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyOpshinWrappedToken | target: PlutusV3 | validators: 1 | validator 1: WrappedToken (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-113-opshin-example-wrapped-token.abas:20:5: error: [ABAS-E2107]
 
 ## karda
 

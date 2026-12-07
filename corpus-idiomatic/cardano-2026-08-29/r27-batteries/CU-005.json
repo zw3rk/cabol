@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'BidRebuildsContinuingDatumWithHigherBid'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (guard-free Bid/Withdraw accept source-rejects; END narrows seller-unsigned); located refusal, no artifact ships"
+ "reason": "fail-open (guard-free Bid/Withdraw accept source-rejects; END narrows seller-unsigned); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-005.json (Wave 3A (lane w3a): CU-005 re-expressed on the open-world surface; the PARTIAL battery is the live claim)"
 }

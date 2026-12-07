@@ -1,9 +1,5 @@
-% probe-cap-bytes-concat.clog -- lane 94 r29 batch 5.
-% Minimal locked module attempting exactly the claimed feature.
-
-:- module(probe_cap_bytes_concat, [probe_spend/1]).
+% CAP-BYTES-CONCAT: bytes_concat/3 byte concatenation has no relation.
+:- module(probe_bytes_concat, [probe/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(probe_spend/1).
-probe_spend(script_context(_TxInfo, _Redeemer, spending_script(_Ref, _Datum))) :-
-    bytes_concat(A, B, C).
+probe(script_context(Tx, _, spending_script(_, _))) :-
+    bytes_concat(bytes('6162'), bytes('6364'), _).

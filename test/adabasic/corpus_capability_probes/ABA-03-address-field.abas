@@ -1,0 +1,11 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Refusing probe: unknown type 'Address'
+CONTRACT AddrProbe
+TARGET Cardano.PlutusV3
+TYPE Pay CONSTR 0
+  Dest AS Address
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Pay = Ctx.Datum
+  ACCEPT
+END VALIDATOR
+END CONTRACT

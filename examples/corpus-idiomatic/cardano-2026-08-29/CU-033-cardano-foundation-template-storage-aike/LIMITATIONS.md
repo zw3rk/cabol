@@ -6,12 +6,11 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Source else(_) arm ("Invalid purpose for storage validator", storage.ak:15-17) is not expressible as a separate branch: the locked surface has no multi-purpose dispatch (ABA-20 row 1); behavior is preserved — non-spend invocations reject at the SPENDING CONTEXT boundary (ABA-07) — but the distinct else-arm message is dropped.
-- Source datum type Option<RegistryDatum> and `use storage/types.{RegistryDatum}` are not rendered: no USES schema module for RegistryDatum exists and the locked surface has no Option spelling (ABA-20); since the source discards the datum (_datum), no decode is emitted — no behavioral effect.
-- Net acceptance relation vs the source (ABA-22 statement): identical — the acceptance set is empty for spending on both sides, and no non-spend invocation can accept on either side.
-- Parse route not run by this lane (work order forbids parsers/builds; controller verifies) — reported as not run, not passed.
-
-Lane uncertainties for the reviewer: Names `FamilyStorageRegistry`/`Storage` are this lane's PascalCase renderings per ABA-17; LD-A3 says the validator name has no ABI effect, but the reviewer may prefer other phrasing. The parse route (`dune exec adabasic -- parse`) was NOT run by this lane — the work order forbids parsers/builds and the controller verifies; the artifact uses only fixture/authority forms, but since the campaign-base route rejects even the locked fixture (style guide, Parse route note), acceptance should follow the A5/A6 accepted-pending-route protocol. Reviewer left `queued` — never self-accepted.
+- Wave 3a re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Storage SPENDING CONTEXT Ctx`), compiled through the shared `Cardano_ir` lowering. The v0.1.0 closed-world spelling is retired.
+- The source's spend handler is a hard-coded fail (storage.ak:11-13): UTxOs created at mint time can never be spent, so every published snapshot is a permanent record (storage.ak:1-4, :9-10). The artifact body is the single statement `REJECT "Storage UTxOs are immutable and cannot be spent"`.
+- The source discards its datum and redeemer (storage.ak:11: `_datum: Option<RegistryDatum>`, `_redeemer: Data`), so the artifact declares and reads neither; spends with any datum shape (RegistryDatum, bytes, none) and any redeemer reject on both sides.
+- The source's else(_) handler fails every non-spend purpose (storage.ak:15-17). The artifact is a SPENDING validator, and its only path rejects, so minting, rewarding, certifying, voting and proposing invocations reject on both sides; only the distinct failure message ("Invalid purpose for storage validator") differs, which is not part of the accept/reject relation.
+- Net acceptance relation: FAITHFUL. All 11 battery rows (0 accepts, 11 rejects, approved pluc, default and -O1) match the original verdict, 0 disclosed. The original accepts nothing, so the battery carries ORIGINAL-NO-ACCEPT. RegistryDatum comes from lib/storage/types.ak, pinned at the same commit but outside the fetched row bytes; the validator never decodes it.
 
 ## cabol
 

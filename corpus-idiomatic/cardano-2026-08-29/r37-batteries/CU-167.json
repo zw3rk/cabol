@@ -1,0 +1,162 @@
+{
+ "unit": "CU-167-plinth-plutarch-comparison-voting-hot-co",
+ "corpus_row": "CC-0167",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.pascard",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Voting/Contracts/Voting.hs",
+  "fetched_blob_sha256": "ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed",
+  "note": "w3a FAITHFUL rewrite: csData/tnData as typed script parameters (Voting.hs:89-90); verdicts read from the pinned Voting.hs (SOURCE.md sha256 verified)"
+ },
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-167.params.json",
+ "claim": "FAITHFUL",
+ "rows": [
+  {
+   "name": "acc-input-holds-nft",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: an input value holds the (cs, tn) entry with quantity 1, pfindTNEntry (Voting.hs:46-56) over panyInputHasNFT (Voting.hs:64-74)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "acc-nft-second-input",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: panyInputHasNFT tries the next input when the first has none (Voting.hs:64-74)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "acc-two-inputs-1-and-5",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the first input holds exactly 1, which is enough for panyInputHasNFT (Voting.hs:64-74); a later input with 5 is not consulted",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 5))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "acc-nft-with-other-assets",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: other assets in the same value do not matter to pfindCSEntry and pfindTNEntry (Voting.hs:34-56)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #4e4654), (I 3))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #7a7a), (I 9)) ((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "acc-voter-drep-kind",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: any PVotingScript matches, the voter payload is not read (Voting.hs:93-94)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 1 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-no-nft",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: no input holds the NFT, panyInputHasNFT is False (Voting.hs:81-83)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-qty-2",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: pfindTNEntry demands the quantity == 1 (Voting.hs:52), 2 fails",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 2))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "acc-qty-1-in-two-inputs",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: two inputs hold 1 each, the first already satisfies panyInputHasNFT (Voting.hs:64-74)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-qty-5-only",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the only holding input has quantity 5, not == 1 (Voting.hs:52)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 5))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-wrong-token-name",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the token name differs, pfindTNEntry (Voting.hs:46-56) never matches",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #6f74686572), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-wrong-currency",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the currency symbol differs, pfindCSEntry (Voting.hs:34-44) never matches",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-nft-only-in-reference-input",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: only the transaction inputs are searched, a reference input does not count (Voting.hs:82-83)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 7)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-nft-only-in-output",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the check reads the inputs, an output carrying the NFT does not count (Voting.hs:82-83)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-nft-only-minted",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the check reads the inputs, a mint of the NFT does not count (Voting.hs:82-83)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-spend-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the perror arm (Voting.hs:95), a spending-purpose context",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-mint-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the perror arm (Voting.hs:95), a minting-purpose context",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc)])]))"
+  },
+  {
+   "name": "acc-duplicate-currency-first-entry-holds-1",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: pfindCSEntry takes the first (cs) entry, whose token quantity is 1 (Voting.hs:34-44); a later duplicate currency entry is not consulted",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 2))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  },
+  {
+   "name": "rej-duplicate-currency-first-entry-holds-2",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: pfindCSEntry takes the first (cs) entry, whose token quantity is 2 (Voting.hs:34-44); the later entry with 1 is not consulted",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 2))])) ((B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc), (Map [((B #4e4654), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 4 [(Constr 0 [(Constr 0 [(B #44444444444444444444444444444444444444444444444444444444)])])])]))"
+  }
+ ],
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the (cs, tn) credential NFT is the sidecar-valued parameters Cs/Tn and the per-input exactly-1 quantity is read from every resolved input; see unit header + LIMITATIONS.md ## pascard (lane w3a); live battery r37-batteries/CU-167.json",
+ "reason": "Wave 3A re-expression over the compositional surface (per-input quantity read from the resolved inputs): all source accepts accepted and all source rejects rejected, no disclosed difference"
+}

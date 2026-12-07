@@ -1,0 +1,18 @@
+' Capability probe (Wave 3a, open-world AdaBasic). SHA2_256 over a redeemer preimage compared with a datum digest compiles; SHA3_256 and BLAKE2B_256 compile too.
+CONTRACT Sha2Ok
+TARGET Cardano.PlutusV3
+TYPE Dig CONSTR 0
+  Digest AS ByteString
+END TYPE
+TYPE Rev CONSTR 0
+  Pre AS ByteString
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Dig = Ctx.Datum
+  DIM R AS Rev = Ctx.Redeemer
+  REQUIRE SHA2_256(R.Pre) = D.Digest
+  REQUIRE SHA3_256(R.Pre) = SHA3_256(R.Pre)
+  REQUIRE BLAKE2B_256(R.Pre) = BLAKE2B_256(R.Pre)
+  ACCEPT
+END VALIDATOR
+END CONTRACT

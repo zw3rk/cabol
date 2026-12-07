@@ -30,23 +30,17 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-235-imperator-proof-of-concept-contracts.abas:19:1: error: [ABAS-E2109]
+
+## karda
+
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyImperatorSigCheck | target: PlutusV3 | validators: 1 | validator 1: SigCheck (purpose: SPENDING, body items: 3)
+- Wave 3a battery: 7-row, 2 original accepts, 5 original rejects, 7 MATCH, default and -O1 agree under the pinned pluc (r36-batteries/CU-235-imperator-proof-of-concept-contracts.log).
 
-## karda
-
-## karda
-
-- command: `karda compile <artifact> -o <artifact>.uplc` (executed via _build/install/default/bin/karda) and
-  `karda compile <artifact> -O 1 -o <artifact>.o1.uplc`
-- exit: 0 at default and -O 1
-- mechanical state: parsed-clean
-- diagnostic: stamp=[RESIDUAL-SC] ok (warnings: BE-UPLC-STRUCT-W informational only)
-- lane 90 r36: full 7-row original-wire battery run through the pinned pluc at both levels (spec.json +
-  verdict.md in T/l90-karda/r36/CU-235-imperator-proof-of-concept-contracts/): 7/7 MATCH; every source verdict
-  independently corroborated by the original PlutusScriptV1 program under pluc.
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)

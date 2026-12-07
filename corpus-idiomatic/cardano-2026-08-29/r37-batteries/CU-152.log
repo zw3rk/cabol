@@ -1,0 +1,56 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-152.json
+unit: CU-152-plutus-apps-use-case-token-account  corpus-row: CC-0152
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/TokenAccount.hs", "fetched_blob_sha256": "36e2fd34bfd34a5a481e10390d750b3222e8ea0f14634069a85e76b47dc222c2", "note": "w3a FAITHFUL rewrite: Account asset class as typed script parameters (TokenAccount.hs:69); verdicts read from the pinned TokenAccount.hs validate (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseTokenAccount
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-152-plutus-apps-use-case-token-account/CU-152-plutus-apps-use-case-token-account.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-152.params.json
+params sha256: 3e5fefdecef016bfcfcc6b06350625902cb78aeb82c7ea01706bed4cfb69574c
+params body: {"params": [{"data": "581c77777777777777777777777777777777777777777777777777777777", "name": "Cur"}, {"data": "476163636f756e74", "name": "Tok"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x42 (post-opt x8, pre-opt x34); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 19 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-token-in-own-input                     expect=accept default=accept o1=accept OK
+  why: source accepts: valueSpent holds the account token, geq accountToken (TokenAccount.hs:129,125)
+row acc-token-in-second-input                  expect=accept default=accept o1=accept OK
+  why: source accepts: valueSpent sums every transaction input, the token sits in a wallet input (TokenAccount.hs:129)
+row acc-token-qty-3                            expect=accept default=accept o1=accept OK
+  why: source accepts: geq holds for 3 >= 1 (TokenAccount.hs:129)
+row acc-token-split-over-inputs                expect=accept default=accept o1=accept OK
+  why: source accepts: valueSpent adds the token over two inputs, 1 + 1 >= 1 (TokenAccount.hs:129)
+row acc-token-with-other-assets                expect=accept default=accept o1=accept OK
+  why: source accepts: other assets in valueSpent do not matter to geq (TokenAccount.hs:129)
+row rej-no-token                               expect=reject default=reject o1=reject OK
+  why: source rejects: valueSpent lacks the account token (TokenAccount.hs:129)
+row rej-wrong-token-name                       expect=reject default=reject o1=reject OK
+  why: source rejects: the valueSpent holds the other name, geq fails (TokenAccount.hs:129)
+row rej-wrong-currency                         expect=reject default=reject o1=reject OK
+  why: source rejects: the valueSpent holds the same name under another currency, geq fails (TokenAccount.hs:129)
+row rej-token-only-minted                      expect=reject default=reject o1=reject OK
+  why: source rejects: valueSpent counts the inputs only, a mint of the token does not count (TokenAccount.hs:129)
+row rej-token-only-in-reference-input          expect=reject default=reject o1=reject OK
+  why: source rejects: valueSpent folds the spent inputs only, a reference input holding the token does not count (TokenAccount.hs:129)
+row rej-token-only-in-output                   expect=reject default=reject o1=reject OK
+  why: source rejects: valueSpent is read from the inputs, an output carrying the token does not count (TokenAccount.hs:129)
+row rej-nonunit-datum                          expect=reject default=reject o1=reject OK
+  why: source rejects: the datum is not the DatumType TokenAccount (TokenAccount.hs:77-78), an integer datum
+row rej-nonunit-redeemer                       expect=reject default=reject o1=reject OK
+  why: source rejects: the redeemer is not the RedeemerType TokenAccount (TokenAccount.hs:77-78), an integer redeemer
+row rej-redeemer-constr-with-field             expect=reject default=reject o1=reject OK
+  why: source rejects: the redeemer is not the RedeemerType TokenAccount (TokenAccount.hs:77-78), a constructor with a field
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: source rejects: typedValidator is a spending validator only, mkTypedValidatorParam over validate (TokenAccount.hs:131-136); a minting-purpose context
+rows_tested=15 accepts_matched=5 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED FAITHFUL

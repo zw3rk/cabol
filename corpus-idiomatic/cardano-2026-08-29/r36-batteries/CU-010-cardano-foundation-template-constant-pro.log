@@ -1,14 +1,166 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-010-cardano-foundation-template-constant-pro.log
 unit: CU-010-cardano-foundation-template-constant-pro  corpus-row: CC-0010
 oracle: {"blob_sha": "93b22f48bcba20f9636cbe3a1e5e8ccb5a4199ea", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spending Deposit/Redeem/Swap (AmmValidator.scala:97-208); redeemer/output/value legs inexpressible, policy fails closed (0b); minting endpoint has no locked statement; converted form refuses instead of shipping the reject-all policy", "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 134, column 5-line 134, column 39: unknown function `AmmDepositRatioAndContinuationHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 134, column 5-line 134, column 39: unknown function `AmmDepositRatioAndContinuationHold`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: PARTIAL
+compile default exit=0
+  diag: 428 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 762 backend warnings [BE-UPLC-STRUCT-W]
+row SRC/swap-t0-in  expect=accept artifact=accept
+  why: t0-in swap: constant-product output after the fee, datum updated, reserves held by the pool output; accepts; AmmValidator.scala:191-208,116-123
+  arg-sha: c3d04097c15fb2193b2964da330bc652c8e21dd7abe78ede1cbc706462c96c18
+  default=accept o1=accept OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-t1-in  expect=accept artifact=accept
+  why: t1-in swap on the mirrored branch accepts; AmmValidator.scala:199-207
+  arg-sha: 82e7ff02227a666ee81a96dad6b33851784bd5e8ef7691f611b9f144de90d117
+  default=accept o1=accept OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-slippage-exceeded  expect=reject artifact=reject
+  why: minAmountOut above the computed output rejects; AmmValidator.scala:203
+  arg-sha: ba4770775a4146dd6cb4a2b6b5e56b9709c7fe37b0464a17d4e1502f7c8513fc
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-min-out-exact  expect=accept artifact=accept
+  why: minAmountOut equal to the computed output accepts (>=); AmmValidator.scala:203
+  arg-sha: 9b179ac81a653cd5d4aeeac14ef3a8d671be801d55eae26ec7d13c1ac6c33bd5
+  default=accept o1=accept OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-amount-zero  expect=reject artifact=reject
+  why: amountIn 0 rejects; AmmValidator.scala:191
+  arg-sha: a1910c952b2ae47362141eab253806ab88c329c9c90d8f508744a59baa325f4a
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-datum-mismatch  expect=reject artifact=reject
+  why: continuation datum that differs from the computed transition rejects; AmmValidator.scala:206-207
+  arg-sha: 2bfcb0e583dcaf5925375ad14ede307a043fc1946d20d67be43c630261ea35f1
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-reserve-t0-mismatch  expect=reject artifact=reject
+  why: pool output holding fewer t0 tokens than the datum says rejects; AmmValidator.scala:116-119
+  arg-sha: 176e2b7aee2921b9017edbad481f934f1962c3444d0b043e72817fa416529f58
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); reserve binding, AmmValidator.scala:116-123
+row SRC/swap-reserve-t1-mismatch  expect=reject artifact=reject
+  why: pool output holding more t1 tokens than the datum says rejects (quantityOf equality); AmmValidator.scala:120-123
+  arg-sha: 290d16e712e482e9e25a309451d8ba4f4e11a28289ff73842a6c1466bd888428
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); reserve binding, AmmValidator.scala:116-123
+row SRC/swap-no-continuing-output  expect=reject artifact=reject
+  why: no output at the pool address: findPoolOutput fails; AmmValidator.scala:57-63
+  arg-sha: f2535f5ecbfd48e5af5a636470a931373332dc66a27c1e0efb221a5fb927fb79
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-two-pool-outputs  expect=reject artifact=reject
+  why: two outputs at the pool address: `Multiple pool outputs found`; AmmValidator.scala:62
+  arg-sha: 306baf735301779df7fbfec30b35a6e27c71a365c371522985a50e5776b2d13d
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-continuation-no-inline-datum  expect=reject artifact=reject
+  why: pool output without an inline datum: readPoolDatum fails; AmmValidator.scala:50-54
+  arg-sha: 886970e04d5a0f273e6ebb68984a3ba4861f2e94362833e5a110a4168cd04a02
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-datum-less-pool-input  expect=reject artifact=reject
+  why: pool input without a datum: d.getOrFail(`Pool datum missing`); AmmValidator.scala:100
+  arg-sha: af32a916f7fe40167f15dbe097fde7cd373b2153e3288634ee3c47265be2bf8f
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-two-pool-inputs  expect=accept artifact=reject
+  why: a second input at the pool script does not matter: the source finds its own input by out ref (findOwnInputOrFail, AmmValidator.scala:97); accepts
+  arg-sha: 5216a50ce5c01ea939699e35b35c2bbdefd4cb464df5333d474c3683e76954ec
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/swap-with-wallet-input  expect=accept artifact=accept
+  why: an extra input at a wallet address is irrelevant: findOwnInputOrFail picks the pool input by out ref; accepts
+  arg-sha: 64debe95ab14ea3f5d61dbbbddb4697460900172418e9aa4a785046b69f12123
+  default=accept o1=accept OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Swap path, AmmValidator.scala:178-208
+row SRC/deposit-proportional  expect=accept artifact=accept
+  why: ratio-holding deposit mints min(lp0,lp1) LP and the datum moves accordingly; accepts; AmmValidator.scala:133-151
+  arg-sha: be5aff2b57f3a7eb4bc708eefd2fdc55b3dac09c96cbb12af32ac0d32610d392
+  default=accept o1=accept OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152
+row SRC/deposit-ratio-mismatch  expect=reject artifact=reject
+  why: x0*r1 != x1*r0 rejects; AmmValidator.scala:138
+  arg-sha: 254fd70beb1b6234a3e2683f6d9ffbea06d7e4ccf30349c3af4dd90585197260
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152
+row SRC/deposit-nonpositive  expect=reject artifact=reject
+  why: x0 = 0 rejects; AmmValidator.scala:133
+  arg-sha: e7f6323c1f020aefca8f23ae038cab3350ae2f77a311429478f8ff9cf3204860
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152
+row SRC/deposit-datum-mismatch  expect=reject artifact=reject
+  why: output datum LP supply off by one rejects; AmmValidator.scala:149-151
+  arg-sha: e8a821a65937ac5d700da67668c580b14c185650a74eee266944c7c676b9250c
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152
+row SRC/deposit-zero-lp-minted  expect=reject artifact=reject
+  why: a deposit so small that floor(x*lp/r) = 0 mints nothing and rejects; AmmValidator.scala:144
+  arg-sha: dc72367f3fd3f13c33d22fd6806344971065251f777ceee1cd556498048667b3
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152
+row SRC/deposit-first-liquidity  expect=accept artifact=accept
+  why: empty pool (lpSupply 0): LP minted is Math.sqrt(x0*x1) (floor integer square root); accepts; AmmValidator.scala:135-136
+  arg-sha: b5f08f501fdb38c9db85d41a43d0087ca20ed079a59b4ff15f91d3d7144a22d6
+  default=accept o1=accept OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152
+row SRC/deposit-first-liquidity-lp-off-by-one  expect=reject artifact=reject
+  why: empty pool with an LP supply one above floor sqrt rejects; AmmValidator.scala:135-151
+  arg-sha: 33c19e5733b7bb9d97df30bada358da39f60d412c6eba100ab4a3a2069206876
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152
+row SRC/deposit-first-liquidity-non-square  expect=accept artifact=accept
+  why: empty pool, non-square product: LP = floor sqrt(x0*x1); accepts; AmmValidator.scala:135-136
+  arg-sha: 4a1d5759ee3ca5d2ba55596cae9dc5202e058d7d8c87ad28356bb7eef876e23a
+  default=accept o1=accept OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Deposit path, AmmValidator.scala:126-152
+row SRC/redeem-partial  expect=accept artifact=accept
+  why: burning lp redeems the proportional reserves and the datum moves; accepts; AmmValidator.scala:164-175
+  arg-sha: 5d0d08a3de306387ad4e145843931cb8f1b3c34cdd7e6348da253f47b02f9a19
+  default=accept o1=accept OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176
+row SRC/redeem-exceeds-supply  expect=reject artifact=reject
+  why: lp above lpSupply rejects; AmmValidator.scala:165
+  arg-sha: 3880637f2a37a774188ff4ee341b8cc549749e5096e0b34ef659cfc754af4c51
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176
+row SRC/redeem-nonpositive  expect=reject artifact=reject
+  why: lp = 0 rejects; AmmValidator.scala:164
+  arg-sha: c5f6490e1ab047910b6db8f6954c4744c1151231339ed632b85a7d61adf0a945
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176
+row SRC/redeem-datum-mismatch  expect=reject artifact=reject
+  why: redeemed reserves not subtracted correctly rejects; AmmValidator.scala:170-175
+  arg-sha: e23b00f2655e515f3eeec0ba96a9fa07035c727f5dece09e872476376d7a0e95
+  default=reject o1=reject OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176
+row SRC/redeem-all  expect=accept artifact=accept
+  why: redeeming the full supply drains both reserves; accepts; AmmValidator.scala:164-175
+  arg-sha: cfdb792201565f720fcd9e4eb08566c85f5293751de900624597767dcc48368b
+  default=accept o1=accept OK
+  encode: AmmDatum reserves and LP supply, AmmValidator.scala:22-27; def: case class AmmDatum( (AmmValidator.scala:22-27); AmmRedeemer Deposit/Redeem/Swap, AmmValidator.scala:36-39; def: enum AmmRedeemer derives FromData, ToData: (AmmValidator.scala:36-39); AmmParams token pair and fee (validator parameter), AmmValidator.scala:14-20; def: case class AmmParams( (AmmValidator.scala:14-20); Redeem path, AmmValidator.scala:154-176
+row SRC/mint-lp-delta-match  expect=accept artifact=reject
+  why: LP mint endpoint: minted delta must equal the datum lpSupply transition; AmmValidator.scala:80-85
+  arg-sha: 0ed4a98559603ba537b7e0f00a6d641c658f95e84a1d5c5a3d5bfe2f55c979c1
+  default=reject o1=reject OK
+  encode: LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)
+row SRC/mint-lp-delta-mismatch  expect=reject artifact=reject
+  why: LP mint endpoint: minted delta must equal the datum lpSupply transition; AmmValidator.scala:80-85
+  arg-sha: e29e76ceb104ae974d6f064a25ae23bf49339db804711d3d5521e68db4c1a44a
+  default=reject o1=reject OK
+  encode: LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)
+row SRC/mint-lp-burn-delta-match  expect=accept artifact=reject
+  why: LP burn: the negative minted delta equals the datum lpSupply decrease; AmmValidator.scala:80-85
+  arg-sha: e8960cb5d27bf2eb34c98580500a786d28f3252001056894062a54be4fe8539d
+  default=reject o1=reject OK
+  encode: LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)
+row SRC/mint-two-continuations  expect=reject artifact=reject
+  why: two outputs at the pool address: findPoolOutput fails on the mint endpoint too; AmmValidator.scala:57-63,77
+  arg-sha: 2bae23a5bc1553f2dbe605e08320ed3991c1009ac693850d6d0fbc2a10f90b0d
+  default=reject o1=reject OK
+  encode: LP mint endpoint (policy = pool script hash), AmmValidator.scala:65-86; def: inline def mint(param: Data, redeemer: Data, policyId: PolicyId, tx: TxInfo): Unit (AmmValidator.scala:66)
+rows_tested=31 accepts_matched=12 rejects_matched=19
 
 RESULT: CLAIM-VERIFIED

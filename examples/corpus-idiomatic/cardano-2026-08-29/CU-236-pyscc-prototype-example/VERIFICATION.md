@@ -30,17 +30,15 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-236, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPysccCancel | target: PlutusV3 | validators: 1 | validator 1: Cancel (purpose: SPENDING, body items: 3)
+- mechanical state: compiled clean at default and -O1; 16-row wire battery PASS with the approved pluc (6 accept/accept, 8 reject/reject, 2 disclosed: datum tag-1 and two-field datum probes)
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-236-pyscc-prototype-example/CU-236-pyscc-prototype-example.karda
+- Wave 3a battery: 6-row, 2 original accepts, 4 original rejects, 6 MATCH + 0 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-236-pyscc-prototype-example.log).
 
 ## cardalog
 

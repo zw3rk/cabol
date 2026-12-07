@@ -45,19 +45,9 @@ Lane uncertainties for the reviewer: License GPL-3.0-only recorded exactly as th
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: zero kept (accept-all); 3-arm constr dispatch. Verdict battery pairs-3.json CU-044 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 12 contexts.
 ## adabasic
 
-- purpose gap: the source's second validator validate_pool_batching is a WithdrawFrom (rewarding) script; REWARDING CONTEXT validators spell and evaluate on this surface (probe ABA-20-rewarding.abas) but this file renders no rewarding arm, so the entire order-application policy (batcher authorization, get_batching_pool continuity, apply_orders, SwapMultiRouting) is unrendered
-- Batching spending leg: the withdrawals-key membership of datum pool_batching_stake_credential (pool_validator.ak:34-38) is inexpressible (no withdrawals projection) - fail-closed REJECT (probe ABA-08-ctx-withdrawals.abas)
-- UpdatePoolParameters leg: GlobalSetting reference-input read, action->authorizer selection, authorize_pool_license, has_only_pool_and_author, zero-mint, and validate_update_pool_parameters datum/value pins all inexpressible - fail-closed REJECT (probe ABA-08-ctx-withdrawals.abas)
-- redeemer payload binding: UpdatePoolParameters.action cannot be read (bare SELECT CASE only, ABA-12/ABA-20); the three action variants and their datum pins are described in comments, not enforced
-- WithdrawFeeSharing leg: fee_sharing_taker authorization and validate_withdraw_fee_sharing exact earned-fee payout (pool_validation.ak:349-422) inexpressible - fail-closed REJECT (probe ABA-08-ctx-outputs.abas)
-- signer arm of authorize_pool_license also fail-closed: every authorizer identity comes from a GlobalSetting reference input, never the datum, so Ctx.Signers has no expressible operand (ABA-15)
-- validator parameters authen_policy_id and pool_payment_cred cannot be carried: no sanctioned constant-literal spelling (ABA-16/ABA-24); datum relocation set aside per the CU-128 posture (no expressible consumer)
-- USES PoolDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema product resolves at base 2c2700dcc
-- net acceptance relation: this validator accepts nothing - strictly stronger than the source (accepts strictly fewer transactions); must not be deployed in the source's place
-
-Lane uncertainties for the reviewer: License recorded exactly as the work order directs (GPL-3.0-only) under the W7 user-ruling promotion; the pinned repo carries a LICENSE.md but the ask's value governs - the promotion is disclosed here for the controller's record, not re-derived. Purpose header says spending/rewarding: the second validator's Aiken purpose is WithdrawFrom(stake), which campaign vocabulary (CU-115) calls rewarding; a reviewer may prefer 'withdrawing'. DIM local named PoolState follows CU-128; source types.ak:325 also defines a PoolState 5-tuple - cosmetic, metadata-level only. Every line citation was verified against the pinned source during this lane; sha256 verified via `shasum -a 256` (match). Reviewer queued; no self-acceptance. Parse route not run (lane law: controller verifies; artifact is locked-surface, expected accepted-pending-route).
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-044-minswap-dex-v2.abas:154:22 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-044-minswap-dex-v2.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-044-minswap-dex-v2.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-function-helper.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-rewarding.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20).
 
 ## karda
 

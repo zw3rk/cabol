@@ -3,9 +3,9 @@ unit: CU-212-pebble-two-party-escrow  corpus-row: CC-0212
 oracle: {"blob_sha": "00b80153a11b517f35549c78f89f3bbf409e65e6", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/two-party-escrow/src/index.pebble", "repo": "HarmonicLabs/pebble", "sha256": "01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff", "source_lines": {"index.pebble": 96}}
 claim: PARTIAL
 compile default exit=0
-  diag: 57 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 26 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 292 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 38 backend warnings [BE-UPLC-STRUCT-W]
 row reject-settle-buyer-only  expect=reject artifact=reject
   why: seller leg fails (index.pebble:88)
   arg-sha: 6b44cba060b0e354d92f38a1b96f5d331d7ea9530848debab22653c9cfc17da2

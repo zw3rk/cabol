@@ -79,7 +79,7 @@ begin
 
   case ctx.Redeemer of
     constr 0 (answer: Bytes):
-      require(Sha256Of(ctx.TxInfo, answer, 'd7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7'));
+      require(Sha256Of(ctx.TxInfo, answer, Hex('d7ecdf25eaf3deba0f2628771dbdd22d4138ab6cf38f91ed02a2ca0dec7c8ab7')));
       accept;
     constr 1:
       require(StartsAfter(ctx.TxInfo.Validity, expiration));

@@ -1,8 +1,8 @@
 {
  "unit": "CU-005-cardano-foundation-template-auction-aike",
  "corpus_row": "CC-0005",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard",
- "artifact_sha256": "b9a3288352635204905329fb344fd133ef7fd09233ec6ad70ddbf4e425cd7b9b",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-005.head.pascard",
+ "artifact_sha256": "4fbfe58186fa4b5956744461478cadde83d10631b0aabaf088a768e5196a22b1",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

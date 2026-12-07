@@ -7,41 +7,57 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ lane: r39
+/ lane: w3a
 / reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ ROUTE (dust route, ADDENDUM 16): the one crowdfund.ak arm the locked
-/ surface can state exactly is the datum-less dust rescue -- None -> True
-/ (crowdfund.ak:119-121). Every datum-bearing spend (DONATE/WITHDRAW/
-/ RECLAIM, crowdfund.ak:41-117) fail-closes (no value/output traversal on
-/ this surface), and non-spend purposes are rejected (else(_) fail,
-/ crowdfund.ak:125-127). The redeemer must be a field-less Action
-/ constructor tag (0..2 with no fields, crowdfund.ak:17-21) -- the probe
-/ checks the arity on-chain (&(0=count constrFields ctx`redeemer)),
-/ and a field-carrying Action redeemer rejects exactly as the executed
-/ original does.
-/ CLAIM: PARTIAL. Battery (12 rows): probe matches the source on 11/12 at
-/ both default and -O1 -- accepts the 3 datum-less dust rescues
-/ (crowdfund.ak:119-121) and rejects the rest; the 1 DIFF is
-/ SRC/withdraw-goal-met-ben-signs (source accepts per crowdfund.ak:46-50
-/ with params beneficiary/goal/deadline; probe fail-closes -- script params
-/ unavailable on the locked surface), disclosed in the battery and notes.
-/ Reviewer battery: review-r38 corpus/E/CU-011 (battery.py, args/).
-/ Reviewer: queued.
-/ Reviewer probe (review r36 group E, ADDENDUM 16): the one crowdfund.ak arm
-/ the shipped surface can state exactly -- the datum-less dust rescue
-/ "None -> True" (crowdfund.ak:119-121) -- with every datum-bearing spend
-/ (DONATE/WITHDRAW/RECLAIM, crowdfund.ak:41-117) fail-closed, and non-spend
-/ purposes rejected (else(_) fail, crowdfund.ak:125-127). The redeemer must be
-/ a field-less Action constructor tag (0..2 with no fields,
-/ crowdfund.ak:17-21), checked on-chain (0=count constrFields ctx`redeemer).
+/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[Wallets; Action; crowdfund]
+/ with the three campaign parameters the source takes at script-hash time
+/ (beneficiary, goal, deadline, crowdfund.ak:27-31) as instance literals, one
+/ artifact per campaign. Datum is Constr 0 [Map pkh->int] (crowdfund.ak:23-25),
+/ redeemer the field-less Action DONATE|WITHDRAW|RECLAIM (crowdfund.ak:17-21),
+/ both decoded strictly (FAM-2).
+/ DECIDED EXACTLY: the WITHDRAW arm (crowdfund.ak:46-50): the validity lower
+/ bound at or after the deadline (valid_after), the spent UTxO's lovelace at
+/ or above the goal, and the beneficiary among the signers. The spent UTxO is
+/ the unique input at the own script hash (tx.in.script = own; the guarded
+/ unique-index form fails the script when that is not one input). Every
+/ other redeemer arm rejects, as does a non-spending purpose (else(_) fail,
+/ crowdfund.ak:125-127).
+/ FAIL-CLOSED LEGS (disclosed DIFFs, never wrong-accepts): RECLAIM and
+/ DONATE (crowdfund.ak:53-116) need a sum over the datum's wallets map
+/ (dict.from_pairs/filter/values/reduce, crowdfund.ak:56-60,106-109); the
+/ open-world surface decodes a Map field but offers no fold over it, so both
+/ arms reject. The datum-less dust rescue (None -> True, crowdfund.ak:119-121)
+/ is not stateable: the Karda spending prelude binds the datum before the
+/ logic runs, so a datum-less spend rejects (the source accepts). Spending
+/ with two inputs at the own script rejects (the source finds its input by
+/ out ref, crowdfund.ak:42).
+/ Claim: PARTIAL (26-row battery: 10 original accepts, 16 original rejects,
+/ 19 MATCH + 7 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ The 7 DIFFs are all fail-closed: reclaim-partial-donor-signs,
+/ reclaim-last-donor-drains, donate-grows-pot, three datum-less dust rescues
+/ and withdraw-two-script-inputs. The cocktail helpers valid_after and
+/ key_signed are an external package and are read as the vodka definitions
+/ (lower bound <= earliest finite lower bound; membership in the signatories).
 imports:`PlutusV3;
-p:{[ctx]
-  s: Spending $ ctx`scriptInfo;
-  md: s`datum;
-  rt: constrTag[ctx`redeemer];
-  require["datum-bearing arms fail closed; redeemer must be a field-less Action";(constrTag[md]=1)&(rt<3)&(0=count constrFields ctx`redeemer)];
-  1b
+beneficiary: 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+goal:        5000000;
+deadline:    100000;
+Wallets: PlutusV3.constr[0; `wallets ! ,PlutusV3.map[`pkh;`int]];
+Action:  PlutusV3.variant[`DONATE`WITHDRAW`RECLAIM ! (
+           PlutusV3.constr[0; ()!()];
+           PlutusV3.constr[1; ()!()];
+           PlutusV3.constr[2; ()!()])];
+crowdfund: {[tx;d;r;own]
+  cidx: & tx.in.script = own;
+  $[r.tag ~ `WITHDRAW;
+    $[1 = #cidx;
+      [ ci: *cidx;
+        (tx.valid.from >= deadline)
+          & ((tx.in.lovelace @ ci) >= goal)
+          & ((tx.sigs ? beneficiary) < #tx.sigs) ];
+      0b];
+    0b]
  };
-compiledValidator:PlutusV3.anyValidator[p];
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+validator: PlutusV3.spending[Wallets; Action; crowdfund];
+PlutusV3.export[`validator; validator];

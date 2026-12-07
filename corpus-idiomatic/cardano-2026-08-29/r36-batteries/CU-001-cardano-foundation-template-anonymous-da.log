@@ -1,14 +1,166 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-001-cardano-foundation-template-anonymous-da.log
 unit: CU-001-cardano-foundation-template-anonymous-da  corpus-row: CC-0001
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak", "blob_sha": "d1eeb83398c6327f2880228ddeebf0fa4b265791", "sha256": "289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09", "note": "standing refusal at check/compile; commit-reveal mint checks the minted marker token name (blake2b_256(pkh||nonce) token in tx mint); the locked TxInfo views expose mint.asset/count but not the raw mint field the policy reads (anonymous-data.ak:17-37, karda :90)"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2827 line 90, column 20-line 90, column 25: unknown TxInfo view `tx`mint`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.index, Tx
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2827 line 90, column 20-line 90, column 25: unknown TxInfo view `tx`mint`: the declared TxInfo views are TxInfo.signatories, TxInfo.validity.from, TxInfo.validity.to, TxInfo.mint.asset, TxInfo.mint.count_at, TxInfo.mint.count, TxInfo.outputs.paid_to, TxInfo.inputs.txid, TxInfo.inputs.index, Tx
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "d1eeb83398c6327f2880228ddeebf0fa4b265791", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09"}
+claim: PARTIAL
+compile default exit=0
+  diag: 77 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 139 backend warnings [BE-UPLC-STRUCT-W]
+row mint-valid  expect=accept artifact=accept
+  why: exactly one token of name id minted under the own policy, one output holds it (quantity 1) with an inline datum; ak:20-34
+  arg-sha: 9f09e8fef3361b794204d6b03466a3aa42233c863261eeef32ba694e5bd84ff2
+  default=accept o1=accept OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-valid-no-signatures  expect=accept artifact=accept
+  why: the commit has no signature check; ak:14-16
+  arg-sha: 9f09e8fef3361b794204d6b03466a3aa42233c863261eeef32ba694e5bd84ff2
+  default=accept o1=accept OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-valid-extra-outputs  expect=accept artifact=accept
+  why: other outputs are not inspected; ak:22-34
+  arg-sha: e38c87b98a4c473e845f46bc4635eeeb9c8eb938c1e6ea75a6bc79b510126c4d
+  default=accept o1=accept OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-valid-other-token-also-minted  expect=accept artifact=accept
+  why: another token name under the policy is minted too: only quantity_of(id) counts; ak:20
+  arg-sha: 6e6d9f060fd643a267e515c1cb7b2cc4a7e1edfce50a65583701a4b8f897397c
+  default=accept o1=accept OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-valid-foreign-policy-also-minted  expect=accept artifact=accept
+  why: a foreign policy is minted too; ak:20
+  arg-sha: 064a96a34639071cfde416b40040f241590b63929c144cb88cfc546234b164a0
+  default=accept o1=accept OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-valid-output-carries-more  expect=accept artifact=accept
+  why: the marker output also carries other tokens; ak:26
+  arg-sha: 11f773bca4ad298c7f6c8fc94f6a6324b5edb3584a7f62aa34e6cfe2998b4dde
+  default=accept o1=accept OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-valid-empty-id  expect=accept artifact=accept
+  why: an empty asset name is a legal id; ak:20,26
+  arg-sha: d7a6c715a1d6793a5ada4d60b586f67e3e6b6f6c481868ae12d933ae19505072
+  default=accept o1=accept OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-marker-first-has-datum  expect=accept artifact=reject
+  why: two outputs hold the marker, list.find takes the first, which has an inline datum; ak:22-34
+  arg-sha: 3751e5edfe96e47715468634126d9e4422cd54f15e63cf407b281dba17c5f541
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-marker-first-lacks-datum  expect=reject artifact=reject
+  why: two outputs hold the marker, list.find takes the first, which has no datum: expect InlineDatum fails; ak:22-34
+  arg-sha: 8559fee98bf0ea1cdba6734bd8d562eb5a15f36e6bbea9c491b4d12eefa5e19a
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-quantity-2  expect=reject artifact=reject
+  why: two tokens of name id minted: token_minted needs exactly 1; ak:20
+  arg-sha: 7a7b7e5a8deaaf8fb7c25516630f44e55634b93d5d0b2d9fd4569db757d5342a
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-nothing-minted  expect=reject artifact=reject
+  why: nothing minted; ak:20
+  arg-sha: fb1ea8a9aba589f182d68c83f3ec85c467c14e59ac6ac96d0590ce5a006f1f0a
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-burn  expect=reject artifact=reject
+  why: quantity -1; ak:20
+  arg-sha: 1137011fa03263b96cd9adb3703b6648fcf6579c458fcf88e876d1f486a80cc1
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-other-name  expect=reject artifact=reject
+  why: the minted token name differs from the redeemer id; ak:20
+  arg-sha: 1f9ddaea0c16f6aeb1c9a2d7120cef411d5ec057b4153607976c3e7db8bfba97
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-foreign-policy-token  expect=reject artifact=reject
+  why: a token of name id is minted under a foreign policy only; ak:20
+  arg-sha: 44e44d21ae15fbc78e24632fc291abcc5a248bdf3dd1d5a3cbf76f96ba6929e6
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-no-marker-output  expect=reject artifact=reject
+  why: no output holds the marker: list.find yields None; ak:22-34
+  arg-sha: bf43c4d24eebca9676f13b5463b9e98fb1afc9086eda58785c3ba84fd88462ae
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-no-outputs  expect=reject artifact=reject
+  why: no outputs at all; ak:22-34
+  arg-sha: 6e598aa05d7d03452115f1bd29681f5eb67e4b8005c8815b730554dd081f26fa
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-marker-no-datum  expect=reject artifact=reject
+  why: the marker output carries no datum; ak:30
+  arg-sha: c27ea03a20132c07555ebe4c0a85f62369bfc295034e3dc1848f54ab63e01e51
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-marker-datum-hash  expect=reject artifact=reject
+  why: the marker output carries a datum hash, not an inline datum; ak:30
+  arg-sha: eba80790748d802b67a823b11d44d4b3d64d580747597d4f868f2d8c49561c80
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-marker-quantity-2  expect=reject artifact=reject
+  why: the output holds the token with quantity 2: quantity_of == 1 fails, no marker found; ak:26
+  arg-sha: bc447be91a1c845c2b2e32b409ab6bbd0e89e8355fe55d3d522025241730bf36
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the bare ByteArray redeemer id; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-redeemer-bare-int  expect=reject artifact=reject
+  why: a bare Int redeemer is no ByteArray id; ak:17
+  arg-sha: 91b3d1ebf61cca61a9827d76bcaae94e226641725f5327b231dcdd8306ccc146
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the redeemer I 5; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row mint-redeemer-constr  expect=reject artifact=reject
+  why: a Constr redeemer is no ByteArray id; ak:17
+  arg-sha: 5c148adb5c44874c9909d08e965a5352ab399307f7f0cc3b9638ee45f8cd75ff
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo and the redeemer Constr 0 []; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-valid  expect=accept artifact=reject
+  why: the spent value holds one non-ADA token (name = blake2b_256(S1 || nonce), quantity 1) and a signatory reproduces that hash; ak:49-59
+  arg-sha: 5ec0a6aba83795b39bdb80d3f3a8eede94ffe8b10aeb9707427ecfe96d7ed449
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-valid-second-signer  expect=accept artifact=reject
+  why: the matching signatory is the second of three; ak:56-59
+  arg-sha: 218ef2711fdf761e870cc6acca497cbb949d571778d4e10a7511e8a963144e8e
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-valid-any-policy  expect=accept artifact=reject
+  why: the marker policy is not checked (_policy_id); ak:53
+  arg-sha: f42e4c17bdcf877df0d90337da017da8f1afa6c60dcfb05f37c38a9daf6c2b5c
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-wrong-nonce  expect=reject artifact=reject
+  why: the redeemer nonce does not reproduce the committed id; ak:56-59
+  arg-sha: 9573387468e5d6c4419653d0efaa6251932b5c279bd42d6faa0c186381706f13
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-no-matching-signer  expect=reject artifact=reject
+  why: no signatory reproduces the committed id; ak:56-59
+  arg-sha: cc4e86235644cd07af3fb27ffd880a5750d4c1704eae8958be80c6d579fc697c
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-no-signers  expect=reject artifact=reject
+  why: no signatories; ak:56-59
+  arg-sha: 6034fadfa31c0ce87fe963a2d47dcf810532d3679789638f590d927b4366b0f9
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-two-tokens  expect=reject artifact=reject
+  why: the spent value holds two non-ADA tokens: the single-token pattern fails; ak:53-54
+  arg-sha: f6e7ca0ee5cd23b91cf0dadde0ae3432cc3883aae618f47442174084c0681fbe
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-token-quantity-2  expect=reject artifact=reject
+  why: the marker token has quantity 2: the pattern needs 1; ak:53-54
+  arg-sha: 94f891184fc68e3405f7bce980a88357cbc71e0436e12aad30b0b3d2bc8042bf
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-ada-only  expect=reject artifact=reject
+  why: the spent value holds no non-ADA token; ak:53-54
+  arg-sha: 180b5ccbc545ac2f9f0d2fdfda3ef3eb169a471e91a40eea5917124f8dfc3998
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+row reveal-redeemer-bare-int  expect=reject artifact=reject
+  why: a bare Int redeemer is no ByteArray nonce: concat fails; ak:43-59
+  arg-sha: 590e5c39569cbfc09c64f399444db212974974dbf6c36c6f5376affaa56cbc93
+  default=reject o1=reject OK
+  encode: this row uses a spending ScriptInfo without datum (the datum is ignored) and the bare ByteArray redeemer nonce; mint redeemer id: ByteArray (a bare ByteArray, the commitment hash) and spend redeemer nonce: ByteArray, anonymous-data.ak:17-20,43-48; def: validator anonymous_data { mint(id: ByteArray, policy_id: PolicyId, tx: Transaction) (anonymous-data.ak:13-17); def: spend(_datum_opt: Option<Data>, nonce: ByteArray, oref: OutputReference, tx: Transaction) (anonymous-data.ak:43-47)
+rows_tested=31 accepts_matched=11 rejects_matched=20
 
 RESULT: CLAIM-VERIFIED

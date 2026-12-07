@@ -1,18 +1,1413 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0040",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "9cd229d29f142c362dcc7449667fc844b5851896",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "converted form refuses instead of shipping the gapped policy (Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel dispatch, VaultValidator.scala:73-77); pre-gap bytes saved as CU-040-cardano-foundation-template-vault-scalus.prefail.karda",
-  "path": "vault/fullstack/VaultValidator.scala",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc"
- },
- "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .VaultDepositKeepsFullVaultOutput.",
- "rows": [],
- "unit": "CU-040-cardano-foundation-template-vault-scalus"
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.karda",
+  "claim": "PARTIAL",
+  "corpus_row": "CC-0040",
+  "expect_compiles": true,
+  "oracle": {
+    "blob_sha": "9cd229d29f142c362dcc7449667fc844b5851896",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "SOURCE.md pin + karda-r34-fetch.jsonl row",
+    "path": "vault/fullstack/VaultValidator.scala",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc"
+  },
+  "purpose": "spending",
+  "reason": "Wave 3a open-world route: Initiate/Finalize/Cancel decided on the State datum; Deposit arm fails closed (ADA-only output check not statable)",
+  "rows": [
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "init-valid",
+      "why": "Idle vault, owner signs, one output at the vault credential with Pending datum and deadline = upper bound 2000 + waitTime; scala:105-143"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "init-valid-lovelace-increase",
+      "why": "continuing output holds more lovelace than the input (>=); scala:126-129"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "init-valid-extra-signers",
+      "why": "owner among several signatories (isSignedBy); scala:112-115"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6e6674, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "init-valid-extra-token-output",
+      "why": "initiate does not forbid extra tokens on the continuing output (only deposit does); scala:105-143"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "init-valid-continuing-with-stake",
+      "why": "the vault output is matched by payment credential only, a stake part does not matter; scala:197-202"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 1, I 7, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "init-valid-datum-amount-free",
+      "why": "the new datum's amount and waitTime are not checked on initiate; scala:130-143"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12001]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2001], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "init-valid-open-upper",
+      "why": "open upper bound 2001: the raw bound value 2001 gives deadline 2001 + waitTime (finiteOrFail reads the value, not its closure); scala:136-141"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2001], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-open-upper-closed-reading",
+      "why": "open upper bound 2001 with deadline 2000 + waitTime: the source reads the raw value 2001, so it rejects; scala:136-141"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12001]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-wrong-finalization-deadline",
+      "why": "deadline off by one from upper bound + waitTime; scala:141-143"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 11000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-deadline-from-lower-bound",
+      "why": "deadline derived from the validity LOWER bound instead of the upper; scala:132-143"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-already-pending",
+      "why": "input status Pending: WithdrawalAlreadyPending; scala:106-109"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-owner-unsigned",
+      "why": "only the recovery key signs; owner signature required; scala:111-115"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-no-signatures",
+      "why": "no signatories; scala:111-115"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-new-status-idle",
+      "why": "output datum stays Idle: MustBePending; scala:142"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-owner-changed",
+      "why": "output datum changes the owner: requireSameOwner; scala:209-217"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-recovery-changed",
+      "why": "output datum changes the recovery key: requireSameOwner; scala:209-217"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-lovelace-decreased",
+      "why": "continuing output holds less lovelace than the input: ValueNotConserved; scala:126-129"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-no-vault-output",
+      "why": "no output at the vault credential: NotExactlyOneVaultOutput; scala:197-202"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-two-vault-outputs",
+      "why": "two outputs at the vault credential; scala:197-202"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-output-hash-datum",
+      "why": "continuing output carries a datum hash: NoInlineDatum; scala:209-217"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-output-no-datum",
+      "why": "continuing output carries no datum: NoInlineDatum; scala:209-217"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "init-upper-bound-infinite",
+      "why": "validity upper bound PosInf: finiteOrFail fails; scala:136"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "init-two-own-inputs",
+      "why": "a second input at the vault script: the source locates its input by out ref and counts outputs only; scala:117-125,197-202"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "fin-valid",
+      "why": "Pending, validity starts after the deadline 3000, whole vault spent, no output to the vault, owner paid >= amount; scala:146-160"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "fin-valid-unsigned",
+      "why": "finalize needs no signature at all; scala:146-160"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "fin-valid-owner-two-outputs",
+      "why": "owner outputs are summed (foldLeft getLovelace); scala:156-160"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "fin-valid-owner-overpaid",
+      "why": "owner paid more than the amount; scala:159-160"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "fin-valid-other-output-too",
+      "why": "outputs to other keys are not restricted; scala:154-160"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 0 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "fin-valid-owner-with-stake",
+      "why": "owner output matched by credential, a stake part on the address does not matter; scala:155-157"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 0 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "fin-valid-lower-open-at-deadline",
+      "why": "open lower bound at the deadline 3000: isEntirelyAfter is time <= lower for an open bound; scala:148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-lower-closed-at-deadline",
+      "why": "closed lower bound at the deadline 3000 is not entirely after it; scala:148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2999], Constr 0 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-lower-open-below-deadline",
+      "why": "open lower bound 2999 below the deadline; scala:148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-lower-before-deadline",
+      "why": "validity starts before the deadline; scala:148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-lower-neginf",
+      "why": "validity lower bound NegInf is not entirely after anything; scala:148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-lower-posinf",
+      "why": "PosInf lower bound: isEntirelyAfter has a false default arm; scala:148"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-status-idle",
+      "why": "Idle vault cannot be finalized: ContractMustBePending; scala:147"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000001)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-input-not-amount",
+      "why": "input lovelace differs from the datum amount: AdaLeftover; scala:150,188-192"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-sends-back-to-vault",
+      "why": "an output returns to the vault credential: WithdrawalsMustNotSendBackToVault; scala:152-153"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-no-owner-output",
+      "why": "no output pays the owner: WrongAddressWithdrawal; scala:154-157"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-owner-underpaid",
+      "why": "owner paid less than the amount: VaultAmountChanged; scala:158-160"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 2999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "fin-owner-split-underpaid",
+      "why": "owner outputs sum below the amount; scala:158-160"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #2222222222222222222222222222222222222222222222222222222222222222, I 1], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3001], Constr 1 []], Constr 0 [Constr 1 [I 4000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "fin-two-own-inputs",
+      "why": "a second input at the vault script is not inspected; scala:149-150"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "cancel-valid",
+      "why": "recovery key signs, Pending vault, one vault output with Idle datum, same owner/recovery/amount/waitTime, lovelace = amount; scala:163-186"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 999]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "cancel-valid-deadline-free",
+      "why": "cancel does not check the finalizationDeadline in the new datum; scala:176-185"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5700000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "cancel-valid-input-lovelace-free",
+      "why": "the input lovelace is not compared; only the output must equal the datum amount; scala:179-181"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "cancel-valid-extra-signers",
+      "why": "recovery key among several signatories; scala:167-170"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6e6674, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "accept",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "cancel-valid-extra-token-output",
+      "why": "cancel does not forbid extra tokens on the vault output; scala:163-186"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-owner-signs-only",
+      "why": "the owner key cannot cancel; the recovery key must sign: RecoveryKeyMustSign; scala:167-170"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-no-signatures",
+      "why": "no signatories; scala:167-170"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-status-idle",
+      "why": "Idle vault: NothingToCancel; scala:172"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-output-still-pending",
+      "why": "output datum stays Pending: StateNotIdle; scala:182"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000001, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-amount-changed",
+      "why": "output datum amount differs: VaultAmountChanged; scala:178"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000001)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-output-lovelace-differs",
+      "why": "output lovelace differs from the datum amount: WrongOutputAmount; scala:179-181"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10001, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-waittime-changed",
+      "why": "output datum waitTime differs: WaitTimeChanged; scala:183"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-owner-changed",
+      "why": "output datum owner differs: requireSameOwner; scala:209-217"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-recovery-changed",
+      "why": "output datum recovery key differs; scala:209-217"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-no-vault-output",
+      "why": "no output at the vault credential; scala:197-202"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-two-vault-outputs",
+      "why": "two outputs at the vault credential; scala:197-202"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "cancel-output-hash-datum",
+      "why": "vault output carries a datum hash: NoInlineDatum; scala:209-217"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 6000000, I 10000, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "deposit-valid",
+      "why": "ADA-only continuing output with more lovelace, entire vault spent, datum amount = new lovelace, same owner/recovery/waitTime/deadline/status; scala:81-103"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 6000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "accept",
+      "name": "deposit-valid-pending",
+      "why": "deposit into a Pending vault keeps the status; scala:101"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 6000000, I 10000, I 3000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 3000]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "deposit-status-flipped",
+      "why": "deposit may not change the status: DepositMustNotChangeStatus; scala:99-101"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #6e6674, I 1)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 6000000, I 10000, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "deposit-with-token",
+      "why": "deposit output carries a native token: CannotAddTokens; scala:88-89"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "deposit-ada-not-increased",
+      "why": "output lovelace not above the input: AdaNotConserved; scala:91"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000005, I 10000, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "deposit-datum-amount-mismatch",
+      "why": "datum amount differs from the output lovelace: VaultAmountChanged; scala:93-94"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 6000000, I 10001, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "deposit-waittime-changed",
+      "why": "waitTime changed: WaitTimeChanged; scala:95"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 6000000, I 10000, I 5]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "deposit-deadline-changed",
+      "why": "finalizationDeadline changed: scala:96-99"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 6000000, I 10000, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "deposit-owner-changed",
+      "why": "owner changed: requireSameOwner; scala:85,209-217"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000005)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 6000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 6000000, I 10000, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "deposit-input-not-amount",
+      "why": "input lovelace differs from the datum amount: AdaLeftover; scala:92,188-192"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 1 []]]))",
+      "artifact": "reject",
+      "encoder": "this row uses no datum (Nothing); State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "no-datum",
+      "why": "no datum on the spent input: getOrFail(NoDatumExists); scala:66-72"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [I 5]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [],
+        "tag": "I"
+      },
+      "encoder": "this row uses datum I 5; State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "datum-bare-int",
+      "non_wire": "bare-instead-of-constr; VaultValidator.scala:14-21",
+      "why": "a bare Int is no State: to[State] fails; scala:14-21,70"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer Constr 4 []; State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "redeemer-tag-4",
+      "why": "redeemer Constr 4 [] is no Action constructor; scala:25-29,71"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 0 [], I 5000000, I 10000, I 0]]]]))",
+      "artifact": "reject",
+      "datum_shape": {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      },
+      "encoder": "this row uses redeemer I 1; State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "redeemer-bare-int",
+      "why": "bare Int redeemer is no Action; scala:25-29,71"
+    },
+    {
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1111111111111111111111111111111111111111111111111111111111111111, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Constr 1 [], I 5000000, I 10000, I 12000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c]]))",
+      "artifact": "reject",
+      "encoder": "this row uses a minting ScriptInfo (spending-only validator); State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)",
+      "expect": "reject",
+      "name": "minting-purpose",
+      "why": "the validator implements spend only; a minting ScriptInfo hits the failing default handler"
+    }
+  ],
+  "unit": "CU-040-cardano-foundation-template-vault-scalus",
+  "wire": {
+    "cite": "VaultValidator.scala:14-21",
+    "shapes": [
+      {
+        "fields": [
+          "B",
+          "B",
+          "Constr",
+          "I",
+          "I",
+          "I"
+        ],
+        "tag": 0
+      }
+    ]
+  }
 }

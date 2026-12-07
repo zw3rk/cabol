@@ -1,0 +1,101 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-005.json
+unit: CU-005-cardano-foundation-template-auction-aike  corpus-row: CC-0005
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/onchain/aiken/validators/auction.ak", "fetched_blob_sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da", "note": "w3a PARTIAL rewrite in the ORIGINAL wire shape: datum AuctionDatum constr 0 (auction.ak:21-30), redeemer BID/WITHDRAW/END constr 0/1/2 in source arm order (auction.ak:32-36); verdicts read from the pinned auction.ak (SOURCE.md sha256 verified)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateAuction
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-005-cardano-foundation-template-auction-aike/CU-005-cardano-foundation-template-auction-aike.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x448 (post-opt x47, pre-opt x401); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 142 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-bid-first-valid                        expect=accept default=accept o1=accept OK
+  why: source accepts: valid_before (auction.ak:160), one continuing output at the input address (auction.ak:115-121), new datum keeps seller/asset/expiration with a higher bid and the bidder signature (auction.ak:161-169), the policy is in input and output value (auction.ak:131-142), sentinel bidder skips the refund (auction.ak:145-148), lovelace not drained (auction.ak:172)
+row acc-bid-outbid-refund                      expect=accept default=accept o1=accept OK
+  why: source accepts: previous bidder refunded exactly highest_bid lovelace at its bare key address (auction.ak:149-156); continuing output carries the new bid (auction.ak:115-141)
+row acc-bid-policy-only-asset-check            expect=accept default=accept o1=accept OK
+  why: source accepts: has_auction_asset_out tests only that the policy occurs in the output value (auction.ak:137-142), so a different token name under the policy passes
+row acc-bid-extra-lovelace                     expect=accept default=accept o1=accept OK
+  why: source accepts: the continuing lovelace may exceed the input (auction.ak:171-172)
+row acc-settle-winner                          expect=accept default=accept o1=accept OK
+  why: source accepts: valid_after (auction.ak:231), exactly one asset-bearing output to the winner (auction.ak:185-201,225-226), no continuing output (auction.ak:200), seller paid at least the highest bid (auction.ak:222,227-228); the winner branch needs no signature
+row acc-settle-no-bids                         expect=accept default=accept o1=accept OK
+  why: source accepts: an unsold lot returns to the seller with the seller's signature (auction.ak:203-215)
+row acc-settle-seller-two-outputs-first-ok     expect=accept default=accept o1=accept OK
+  why: source accepts: only the first output at the seller address is tested against the bid (auction.ak:217-222,227-228), later seller outputs are irrelevant
+row rej-bid-late                               expect=reject default=reject o1=reject OK
+  why: source rejects: validity upper bound past expiration, valid_before fails (auction.ak:160)
+row rej-bid-unsigned                           expect=reject default=reject o1=reject OK
+  why: source rejects: the new bidder did not sign (auction.ak:162)
+row rej-bid-no-increase                        expect=reject default=reject o1=reject OK
+  why: source rejects: the new bid must strictly exceed highest_bid (auction.ak:161)
+row rej-bid-input-no-asset                     expect=reject default=reject o1=reject OK
+  why: The spent auction UTxO holds no auction policy. Source rejects: has_auction_asset_in (auction.ak:131-136)
+row rej-bid-output-no-asset                    expect=reject default=reject o1=reject OK
+  why: The continuing output holds no auction policy. Source rejects: has_auction_asset_out (auction.ak:137-142)
+row rej-bid-refund-missing                     expect=reject default=reject o1=reject OK
+  why: The previous bidder is not refunded. Source rejects: check_refund (auction.ak:145-156)
+row rej-bid-refund-wrong-amount                expect=reject default=reject o1=reject OK
+  why: source rejects: the refund output pays 149 instead of highest_bid (auction.ak:153-155)
+row rej-bid-refund-staked-address              expect=reject default=reject o1=reject OK
+  why: source rejects: from_verification_key(highest_bidder) has no staking part, so a staked refund address differs (auction.ak:152)
+row rej-bid-out-drains-value                   expect=reject default=reject o1=reject OK
+  why: source rejects: continuing lovelace below the input lovelace (auction.ak:172)
+row rej-bid-staked-continuing                  expect=reject default=reject o1=reject OK
+  why: source rejects: no output at the exact input address, the continuing filter compares the full address (auction.ak:115-121)
+row rej-bid-two-continuing                     expect=reject default=reject o1=reject OK
+  why: source rejects: expect list.length(continuing_outputs) == 1 fails with two outputs at the input address (auction.ak:121)
+row rej-bid-no-continuing                      expect=reject default=reject o1=reject OK
+  why: source rejects: expect list.length(continuing_outputs) == 1 fails with none (auction.ak:121)
+row rej-bid-seller-changed                     expect=reject default=reject o1=reject OK
+  why: source rejects: new_datum.seller == seller fails (auction.ak:163)
+row rej-bid-policy-changed                     expect=reject default=reject o1=reject OK
+  why: source rejects: new_datum.asset_policy == asset_policy fails (auction.ak:164)
+row rej-bid-name-changed                       expect=reject default=reject o1=reject OK
+  why: source rejects: new_datum.asset_name == asset_name fails (auction.ak:165)
+row rej-bid-expiration-changed                 expect=reject default=reject o1=reject OK
+  why: source rejects: new_datum.expiration == expiration fails (auction.ak:169)
+row rej-bid-continuing-hash-datum              expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum(out_datum_data) fails for a datum-hash continuing output (auction.ak:126)
+row rej-bid-no-datum                           expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(datum_data) = input_datum fails for a datum-less spend (auction.ak:98)
+row rej-withdraw-always                        expect=reject default=reject o1=reject OK
+  why: source rejects: WITHDRAW is always-fail (auction.ak:179)
+row rej-settle-early                           expect=reject default=reject o1=reject OK
+  why: source rejects: validity lower bound before expiration, valid_after fails (auction.ak:231)
+row rej-settle-seller-underpaid                expect=reject default=reject o1=reject OK
+  why: source rejects: seller paid below highest_bid (auction.ak:228)
+row rej-settle-seller-first-output-small       expect=reject default=reject o1=reject OK
+  why: source rejects: the first seller output pays below highest_bid even though a later one pays enough (auction.ak:222,228)
+row rej-settle-seller-not-paid                 expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(seller_out) fails with no output at the seller address (auction.ak:217-222)
+row rej-settle-wrong-winner                    expect=reject default=reject o1=reject OK
+  why: source rejects: the lot is not paid to the winner (auction.ak:225-226)
+row rej-settle-winner-staked-address           expect=reject default=reject o1=reject OK
+  why: source rejects: from_verification_key(highest_bidder) has no staking part, so a staked winner address differs (auction.ak:226)
+row rej-settle-two-asset-outputs               expect=reject default=reject o1=reject OK
+  why: Two outputs hold the auction policy. Source rejects: check_asset_count (auction.ak:201)
+row rej-settle-no-asset-output                 expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(item_out) fails when no output holds the policy (auction.ak:198)
+row rej-settle-continuing-output               expect=reject default=reject o1=reject OK
+  why: An output remains at the script address. Source rejects: check_no_continuing (auction.ak:200)
+row rej-settle-unsold-unsigned                 expect=reject default=reject o1=reject OK
+  why: source rejects: the unsold branch needs the seller signature (auction.ak:214)
+row rej-settle-unsold-lot-elsewhere            expect=reject default=reject o1=reject OK
+  why: source rejects: the unsold lot must return to the seller (auction.ak:204-205)
+row FAILCLOSED-bid-two-script-inputs           expect=reject default=reject o1=reject OK
+  why: source accepts: BID reads only the spent input (auction.ak:94-96,131-136); a second UTxO of the same script in the transaction is irrelevant. The artifact cannot name the spent TxOutRef, so it requires exactly one own-script input and rejects (fail-closed, disclosed)
+row FAILCLOSED-mint-start-unrendered           expect=reject default=reject o1=reject OK
+  why: source accepts: the START mint handler accepts one script output with an inline unsold datum, seller signed, bid >= 0, valid_before and the auction policy present (auction.ak:43-83); the spending-only artifact rejects every mint invocation at the SpendingScript cast
+rows_tested=39 accepts_matched=7 rejects_matched=30
+
+RESULT: CLAIM-VERIFIED PARTIAL

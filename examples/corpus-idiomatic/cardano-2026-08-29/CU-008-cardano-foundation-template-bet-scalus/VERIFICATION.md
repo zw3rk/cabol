@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-008, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyBet | target: PlutusV3 | validators: 1 | validator 1: Bet (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 81-row wire battery PASS with the approved pluc (18 accept/accept, 61 reject/reject, 2 disclosed: the source's mint-arm CREATE and burn rows, BettingValidator.scala:261-305)
 
 ## cabol
 
@@ -29,10 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 138, column 5-line 138, column 30: unknown function `PayoutPaysWinnerBetAmount`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
+- exit: 0
+- Wave 3a battery: 75-row, 22 original accepts, 53 original rejects, 67 MATCH + 8 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-008-cardano-foundation-template-bet-scalus.log).
 
 ## pascard
 

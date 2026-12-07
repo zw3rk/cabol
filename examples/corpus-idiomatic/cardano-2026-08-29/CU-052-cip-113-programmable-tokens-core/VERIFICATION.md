@@ -26,10 +26,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyIssuanceMint | target: PlutusV3 | validators: 1 | validator 1: IssuanceMint (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-052-cip-113-programmable-tokens-core.abas:20:15: error: [ABAS-E2103]
 
 ## karda
 

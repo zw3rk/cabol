@@ -7,61 +7,43 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: pilot-cu-029-karda
-/ reviewer: queued (a senior review is pending; self-accept barred)
-
+/ lane: w3a
+/ reviewer: queued (a senior review is pending; you never self-accept)
+/
 / Minimal signature-gated transfer (Cardano Foundation Aiken template,
-/ validator simpleTransfer/spend), translated onto the locked Karda
-/ surface. The source bakes the receiver's payment-key hash into the
-/ script as a validator parameter, so each receiver deploys a distinct
-/ script address; a spend is authorised exactly when that receiver is
-/ among the transaction's extra signatories (Aiken key_signed over
-/ self.extra_signatories, the non-vendored sidan-lab/vodka helper).
-/ No datum is required, no time-lock applies, and the redeemer is
-/ ignored.
+/ validator simpleTransfer/spend, simple-transfer.ak:8-14), re-expressed on
+/ the open-world Karda surface (Wave 3a): PlutusV3.spending[`data; `data; l]
+/ with the logic a K membership fold over the transaction signatories.
 /
-/ The locked Karda surface has no validator-parameter form and no
-/ frozen identity-literal spelling (an open decision), while the
-/ spendingValidator combinator always requires a Just datum of a
-/ stated type. The receiver therefore travels as the single PubKeyHash
-/ field of the decoded spending datum instead of a script parameter.
-/ SimpleTransferDatumV1 (the locked module form, resolved from the
-/ installed module set like the fixture's VestingDatumV1) declares
-/ SimpleTransferDatum as constrType tag 0 with the single field
-/ receiver of type PlutusV3.PubKeyHash. A spend here additionally
-/ requires that datum on the spent UTxO, where the source required
-/ none -- a recorded deviation forced by the surface. The per-receiver
-/ distinct-address deployment property does not survive this
-/ relocation.
+/ The source bakes the receiver payment-key hash into the script as a
+/ validator parameter (simple-transfer.ak:8), so each receiver deploys a
+/ distinct script. Here that parameter is the instance literal `receiver`
+/ (a 28-byte 0x literal): one artifact per receiver, the same
+/ per-instance property the source gets from its parameter. The spend
+/ handler ignores both the datum (Option<Data>) and the redeemer (Data)
+/ (simple-transfer.ak:10), so the `data codecs are the identity decode:
+/ any datum shape and any redeemer shape are admitted as the source admits
+/ them. The decision is key_signed over extra_signatories
+/ (simple-transfer.ak:11; the vodka helper is not vendored, its plain
+/ membership semantics are taken from the call site):
+/ (tx.sigs ? receiver) < #tx.sigs. Non-spending purposes are rejected by
+/ the spending combinator, as the source's implicit else fails.
 /
-/ The signature gate itself is preserved exactly: membership over the
-/ checked TxInfo signatory list. The redeemer and the spent output
-/ reference stay at the combinator boundary (the source ignores both),
-/ and no validity view is referenced because the source performs no
-/ time check.
-
-imports:`PlutusV3`SimpleTransferDatumV1;
-
-/ Pure business logic receives checked TxInfo and SimpleTransferDatum
-/ values.
-simpleTransferLogic:{[tx;datum]
-  / Signature gate (Aiken: key_signed over self.extra_signatories):
-  / the receiver's key hash must be among the transaction signatories.
-  require["unauthorized";(datum`receiver) in tx`signatories];
-  1b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence, and
-/ datum type. The source's spend handler ignores the spent datum
-/ (_datum_opt), but the locked combinator always requires a Just datum
-/ of the stated type, so a spend here must carry a decodable
-/ SimpleTransferDatum on the spent UTxO -- a recorded deviation forced
-/ by the surface.
-compiledValidator:PlutusV3.spendingValidator[
-  SimpleTransferDatumV1.SimpleTransferDatum;
-  simpleTransferLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ Net acceptance relation: PARTIAL. 19-row original-shaped battery, 12
+/ original accepts, 7 original rejects, 17 MATCH, 2 disclosed DIFFs, 0
+/ wrong-accepts at default and -O1. The two disclosed DIFFs are the
+/ datum-less spends where the receiver signs: the source ignores its
+/ Option<Data> datum and accepts them (simple-transfer.ak:10), while the
+/ open-world spending combinator always requires a present datum
+/ (CIR missing datum) and the artifact rejects them (fail-closed).
+/
+/ Matching off-wire datum shapes (the source ignores the datum, so no
+/ datum shape is on the wire): Constr 0 [B], I 42, Constr 0 [B, I],
+/ Constr 1 [B] and List [I, I] datums with the receiver signing all match
+/ (accept on both sides), and the Constr 0 [B] datum with a stranger or
+/ no signer or a key one byte off matches (reject on both sides).
+imports:`PlutusV3;
+receiver: 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+isReceiver: {[tx;d;r;own] (tx.sigs ? receiver) < #tx.sigs};
+validator: PlutusV3.spending[`data; `data; isReceiver];
+PlutusV3.export[`validator; validator];

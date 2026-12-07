@@ -1,0 +1,12 @@
+' Capability probe (Wave 3a, open-world AdaBasic). REQUIRE with Integer multiplication and equality over a datum Integer field compiles.
+CONTRACT ArithMul
+TARGET Cardano.PlutusV3
+TYPE Amt CONSTR 0
+  N AS Integer
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Amt = Ctx.Datum
+  REQUIRE D.N * 3 = 21
+  ACCEPT
+END VALIDATOR
+END CONTRACT

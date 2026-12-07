@@ -1,9 +1,6 @@
-% probe-cap-output-hash.clog -- lane 94 r29 batch 5.
-% Minimal locked module attempting exactly the claimed feature.
-
-:- module(probe_cap_output_hash, [probe_spend/1]).
+% CAP-OUTPUT-HASH: serialising or hashing a whole transaction output has no relation.
+:- module(probe_output_hash, [probe/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(probe_spend/1).
-probe_spend(script_context(TxInfo, _Redeemer, spending_script(_Ref, _Datum))) :-
-    output_serialise(TxInfo, Bytes).
+probe(script_context(Tx, _, spending_script(_, _))) :-
+    tx_output(Tx, _, Out),
+    output_serialise(Out, _).

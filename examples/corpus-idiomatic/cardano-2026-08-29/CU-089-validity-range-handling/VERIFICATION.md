@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-089, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyValidityRange | target: PlutusV3 | validators: 1 | validator 1: Normalize (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 33-row wire battery PASS with the approved pluc (23 accept/accept, 8 reject/reject, 2 disclosed: infinite-sign probes unreachable on the ledger)
 
 ## cabol
 

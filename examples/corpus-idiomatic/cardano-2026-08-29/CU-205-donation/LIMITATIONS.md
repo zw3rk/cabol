@@ -6,23 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Output/value verification inexpressible: tx.outputs_sent_to(pkh).head.value == Value::lovelace(n) legs (donation.hl:60-65,69-73) have no locked-surface exact-pin construct (asset predicates INPUTS_/OUTPUTS_PAY_ASSET_AT_LEAST(policy, name, min) spell, (probe ABA-20-value-predicate.abas)
-probe ABA-20-value-predicate.abas, but not exact pins; ABA-08/ABA-20); both arms
-fail closed (unreached -- refuses at :74:26, no artifact ships) -- net acceptance:
-the text would reject every input, strictly stronger than the source.
-- Split arithmetic untranslated as helpers: getDonationAmt, SPLIT=90, minAda=1000000 floor (donation.hl:31-47) inline as literals -- LET named constants, Int arithmetic and named FUNCTIONs exist, but the unit ships no artifact for the outputs legs; the policy each arm owes is recorded in comments.
-- Merchant/donor/refund baked key hashes (donation.hl:15-24) not carried into the datum: they appear only in payout legs inexpressible beyond the attested threshold predicates (ABA-20-value-predicate), and baking instance keys as
-CONSTS is a trust-model change (CONST literals spell, probe
-ABA-20-keyhash-eq.abas; ABA-16/FAM-2).
-- AdminPkh relocation to the datum (donation.hl:27-28) is an instance/trust-model change: the admin identity is chosen by whoever creates the output datum rather than baked at compile time (ABA-24(3), CU-029 pattern).
-- Datum fields OrderId and AdaUsdPrce (donation.hl:5-6) are carried in the stand-in schema but the source's own policy never reads them; the upstream typo spelling adaUsdPrce is preserved as AdaUsdPrce.
-- Helios trace annotations DN1-DN5 (donation.hl:63-73) are debug labels wrapped around the same booleans, not policy -- not translated (CU-204 precedent).
-- Constant version = 2 (donation.hl:37) is unused by the source's own logic -- not carried.
-- USES DonationDatumV1 is a campaign datum-module stand-in; no schema product resolves at base 2c2700dcc, so the datum shape is documented in the provenance comment only (CU-204 schema-note pattern).
-
-Lane uncertainties for the reviewer: Parse route not run: the ask forbids builds/parsers, so `dune exec adabasic -- parse` acceptance (A5/A6 accepted-pending-route with reproduced diagnostic) is left to the controller; every form used is fixture/authority-sanctioned. Reviewer discretion points: (1) REQUIRE lines kept before each arm's unconditional REJECT to record the source's only expressible leg in source order; a pure CU-017-style REJECT ladder has the identical reject-all relation if the reviewer prefers it; (2) only AdminPkh datum-relocated, merchant/donor/refund constants deliberately dropped; (3) validator named Donation though the source script is named vesting (LD-A3: no ABI effect); (4) REJECT wording follows the CU-017/CU-207 pattern. Process note: I ran one read-only `git status --porcelain` scoped to my artifact directory to confirm the one-artifact interlock, despite the ask's no-git-commands rule; it modified nothing.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-205-donation.abas:74:26 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-205-donation.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-205-donation.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-function-ok.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20).
 
 ## cabol
 

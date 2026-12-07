@@ -40,17 +40,9 @@ Lane uncertainties for the reviewer: Parse gate not run — the ask forbids pars
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 136 ("initialized DIM has no checked lowering for this shape").
-- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM SwapDeposits AS Integer = Ctx.Inputs); the gap is two-stage deposit/swap (deposit scan) per the line-1 header guard.
-- Role-payout redemption runs on a second script -- the separate role-payout spending validator (role token required in valueSpent; withdrawn by spending the payout UTxO, Run.hs withdrawFunds) -- whose legs are inexpressible (ABA-08/ABA-20), not a rewarding-purpose boundary; recorded gap (ABA-20); artifact is a spending stand-in. (Post-acceptance controller fix 2026-09-30, mirroring the r1 reviewer-prescribed wording in the revised adabasic siblings; the r1 review of this cell missed the mislabel.)
-- Role-token mint boundary (minting) inexpressible — recorded gap (ABA-20).
-- Role-token party authorization has no surface construct; signer-membership leg deliberately not rendered — a Ctx.Signers gate would swap role auth for signatures and require an invented identity (FAM-2, ABA-16, CU-146 rule).
-- Exact deposit amounts, token identity, both Pay legs, close refunds, and the continuation advance are unverifiable — no output/value/datum access on the locked surface (ABA-08, ABA-13, ABA-20).
-- Timeout fences have an expressible strictly-before reading (Semantics.hs:620-630) but are documented, not rendered — dead REQUIREs ahead of unconditional reject verify nothing (CU-169 rule).
-- Source acceptance (record, not a claim): the source accepts the two deposit classes and the timeout-close refunds. This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
-- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 136; no artifact ships (see RECORDED GAP above).
-
-Lane uncertainties for the reviewer: CC-0172 (CU-172, atomic swap) pins the identical fixture — both units.jsonl rows join the same path+sha256 (verified in corpus-idiomatic/cardano-2026-08-29/units.jsonl); disclosed in the artifact's shared-fixture note, posture kept identical across the two units. Differences from the CU-172 twin: unit identity, banner names (FinancialSwap vs AtomicSwap), and the ApplyAllNoMatchError citation corrected to Semantics.hs:793 (CU-169/172 cite :791; I verified :793). All Semantics.hs/Types.hs line citations were re-verified against the pinned snapshot this session, as were all yaml line refs. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 136; no artifact ships.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-182-marlowe-example-financial-swap.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-182-marlowe-example-financial-swap.abas:20:17 (expected end of line, found 'AS').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-infile-type.abas (ABA-20), ABA-20-or-and.abas (ABA-20).
 
 ## karda
 

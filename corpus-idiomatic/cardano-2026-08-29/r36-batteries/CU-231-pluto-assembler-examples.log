@@ -3,9 +3,9 @@ unit: CU-231-pluto-assembler-examples  corpus-row: CC-0231
 oracle: {"blob_sha": "feec5828e939ebfe2cab935b5b9293cb9d26027e", "commit": "e0b3263702329be09a636a16b64251b15f5e1590", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "examples/contracts/sample/validator.pluto", "repo": "Plutonomicon/pluto", "sha256": "98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74", "source_lines": {"validator.pluto": 62}}
 claim: FAITHFUL
 compile default exit=0
-  diag: 57 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 19 backend warnings [BE-UPLC-STRUCT-W]
 compile o1 exit=0
-  diag: 150 backend warnings [BE-UPLC-STRUCT-W]
+  diag: 34 backend warnings [BE-UPLC-STRUCT-W]
 row accept-beneficiary-signed  expect=accept artifact=accept
   why: datum-carried key among signatories (hasElem, validator.pluto:56; decision validator.pluto:58)
   arg-sha: b48a5fa5a8a9a6dcb7e3b0cb448595b49de8c2f9c602e8c39e7f942a6a2baa91

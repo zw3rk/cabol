@@ -1,0 +1,11 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A FUNCTION taking the Ctx.Signers view as a SignerList parameter compiles.
+CONTRACT FunView
+TARGET Cardano.PlutusV3
+FUNCTION HasKey(Who AS SignerList, K AS PaymentKeyHash) AS Boolean
+  RETURN K IN Who
+END FUNCTION
+VALIDATOR V SPENDING CONTEXT Ctx
+  REQUIRE HasKey(Ctx.Signers, PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"))
+  ACCEPT
+END VALIDATOR
+END CONTRACT

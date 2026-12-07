@@ -1,0 +1,17 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A zero-field CHOICE arm decodes through DIM x AS T = Ctx.Datum and SELECT CASE.
+CONTRACT ZeroField
+TARGET Cardano.PlutusV3
+CHOICE Phase
+  CASE Pinged CONSTR 0
+  CASE Ponged CONSTR 1
+END CHOICE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM S AS Phase = Ctx.Datum
+  SELECT CASE S
+    CASE Pinged
+      ACCEPT
+    CASE Ponged
+      REJECT "ponged"
+  END SELECT
+END VALIDATOR
+END CONTRACT

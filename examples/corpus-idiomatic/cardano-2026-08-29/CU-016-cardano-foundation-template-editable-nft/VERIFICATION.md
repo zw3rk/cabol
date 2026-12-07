@@ -25,17 +25,15 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-016, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyEditableNft | target: PlutusV3 | validators: 1 | validator 1: EditableNft (purpose: SPENDING, body items: 2)
+- mechanical state: compiled at default and -O1; 22-row wire battery PASS with the approved pluc (6 accept/accept, 14 reject/reject, 2 disclosed)
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 139, column 145-line 139, column 166: unknown function `SpendPreservesTokenId`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (built exe _build/default/src/karda/karda_main.exe)
+- exit: 0
+- Wave 3a battery: 24-row, 8 original accepts, 16 original rejects, 22 MATCH + 2 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-016-cardano-foundation-template-editable-nft.log).
 
 ## cardalog
 

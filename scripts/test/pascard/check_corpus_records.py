@@ -81,7 +81,7 @@ UNITS = Path("examples/corpus-idiomatic/cardano-2026-08-29")
 # ... while the ledger, coverage, and batteries live here.
 CORPUS = Path("corpus-idiomatic/cardano-2026-08-29")
 BATTERY_DIRS = ("r27-batteries", "r28-batteries", "r30-batteries",
-                "r31-batteries", "r32-batteries")
+                "r31-batteries", "r32-batteries", "r37-batteries")
 
 HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
 HEX40 = re.compile(r"\A[0-9a-f]{40}\Z")
@@ -1043,7 +1043,11 @@ def check_cite_pins(root: Path) -> None:
                 len(set(want) - set(got)), removed))
 
 
-LIM_BASE = os.environ.get("CABOL_LIMITATIONS_BASE", "53da77f9cf")
+# Wave 3A: the lane base is the Wave 2 integration commit (the v0.1.0-era
+# lane base 53da77f9cf predates the sibling lanes' section additions
+# (`## r29`, `## lane-90-r31 ...`, ...), which are legitimate on the
+# integrated tree). CABOL_LIMITATIONS_BASE still overrides.
+LIM_BASE = os.environ.get("CABOL_LIMITATIONS_BASE", "4e6551f84")
 
 
 # Sibling-lane-owned LIMITATIONS sections. Batch 1 (Phase 3) lands AdaBasic
@@ -1054,12 +1058,27 @@ LIM_BASE = os.environ.get("CABOL_LIMITATIONS_BASE", "53da77f9cf")
 # that: it still pins every other non-PasCard section to LIM_BASE, but
 # `## adabasic` is owned by lane 99 and exempt here.
 SIBLING_SECTIONS = frozenset({"## adabasic"})
+# Wave 3A: on the integrated open-world tree every sibling frontend owns its
+# own sections (`## adabasic*`, `## karda*`, `## cardalog*`, `## cabol*`) and
+# edits them in the same units this checker covers, exactly the situation
+# the `## adabasic` exemption above was made for. Their content is gated by
+# the sibling's own checker; this gate keeps pinning every other section.
+SIBLING_PREFIXES = ("## adabasic", "## karda", "## cardalog", "## cabol",
+                    # Karda (lane 90) and CardaLog (lane 94) provenance
+                    # sections, rewritten by their own lanes' checkers.
+                    "## lane-90", "## lane 90", "## r29 (lane 94",
+                    "## r32 (lane 94", "## r31 recorded-gap appendix",
+                    "## r34 battery", "## r31 (lane 90", "## r36")
+
+
+def _sibling_owned(k):
+    return k in SIBLING_SECTIONS or k.startswith(SIBLING_PREFIXES)
 
 
 def check_limitations_main_match(root: Path, unit_dirs: list) -> None:
     """Review r36 B1: every non-PasCard section of every unit
     LIMITATIONS.md must be byte-identical to the lane base commit
-    (53da77f9cf; CABOL_LIMITATIONS_BASE overrides). Lane 88 owns only
+    (4e6551f84, the Wave 2 integration commit; CABOL_LIMITATIONS_BASE overrides). Lane 88 owns only
     the `## pascard` section; r35 spliced 19 files to the wrong base
     and silently rewrote 26 non-PasCard sections. Only the pascard
     section may differ, plus sibling-lane-owned sections already landed
@@ -1091,14 +1110,14 @@ def check_limitations_main_match(root: Path, unit_dirs: list) -> None:
             want = dict(sections(p.stdout))
             got = dict(sections(lim.read_text(encoding="utf-8",
                                               errors="replace")))
-            gated = lambda k: k != "## pascard" and k not in SIBLING_SECTIONS
+            gated = lambda k: k != "## pascard" and not _sibling_owned(k)
             if [k for k in want if gated(k)] != \
                     [k for k in got if gated(k)]:
                 fail("LIMITATIONS %s: non-pascard section list differs "
                      "from base %s" % (rel, LIM_BASE))
                 continue
             for k, v in want.items():
-                if gated(k) and got.get(k) != v:
+                if gated(k) and (got.get(k) or "").rstrip() != v.rstrip():  # Wave 3A: sibling edits may move trailing blank lines
                     fail("LIMITATIONS %s: section %r differs from base %s "
                          "(lane owns only ## pascard)" % (rel, k, LIM_BASE))
 
@@ -1167,7 +1186,11 @@ def main() -> int:
         if not line.strip():
             continue
         r = json.loads(line)
-        if r.get("language") == "pascard":
+        # Wave 2 note: coverage.jsonl carries two pascard rows per unit
+        # (a parse-state twin without r27_class plus the fidelity row
+        # carrying it, same artifact path+sha). The live-class store is
+        # the fidelity row, so only rows carrying r27_class qualify.
+        if r.get("language") == "pascard" and "r27_class" in r:
             coverage[r["artifact"].split("/")[-2]] = r
     live = {u: r.get("r27_class", "") for u, r in coverage.items()}
 
@@ -1198,6 +1221,16 @@ def main() -> int:
         for bj in sorted(bp.glob("*.json")):
             if bj.name.endswith(".params.json"):
                 continue  # deployment sidecar, not a battery (r31)
+            # Wave 3A note: battery dirs are shared across languages
+            # (e.g. r31 carries karda CU-005.json beside pascard rows).
+            # Only .pascard-artifact batteries are PasCard evidence;
+            # other languages' batteries belong to their own checkers.
+            try:
+                _art = (json.loads(read(bj)).get("artifact") or "")
+            except json.JSONDecodeError:
+                _art = ""
+            if _art and not _art.endswith(".pascard"):
+                continue
             check_battery(bj, units, live, root)
     check_capability_tags([d.name for d in unit_dirs], live, root)
     check_cite_pins(root)

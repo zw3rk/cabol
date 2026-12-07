@@ -6,16 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r32 B5): the source's VestingParams encoder derives Constr tag 1441327542 (vesting.py:5-8; opshin/type_inference.py:1877-1884; pycardano plutus.py:541-555) and reads datum fields tag-blind (vesting.py:31-37), so the original accepts tags 0, 1 and 1441327542 alike — 8 of the original's 14 accepts carry the encoder tag 1441327542 (inline and by-hash datum, open lower bounds), 5 carry tag 0 and 1 carries tag 1. The locked DIM decodes only tag-0 Constr records through USES modules; a source-declared datum type has no checked lowering (probe ABA-03-constr-tag.abas pins the refused shape) and is refused with [ABAS-E2279] (recorded in the ledger diagnostic with the live file:line:col). The r30-r31 PARTIAL twin decoded only tag-0 records and rejected all 8 encoder-shaped original accepts plus the tag-1 row, so the PARTIAL record is withdrawn: no artifact ships and no acceptance is claimed.
-- Source helper predicates signed_by_beneficiary/is_after/deadline_reached (vesting.py:11-28) stay inlined into two REQUIREs in the unreached policy attempt (a FUNCTION can take the ScriptContext — FUNCTION
-SignedBy(C AS ScriptContext, K AS PaymentKeyHash) compiles, pinned by probes
-ABA-20-function-ctx.abas and ABA-20-function-helper.abas — so this is
-style, not a surface limit).
-- contains(make_from(deadline), valid_range) is spelled as Ctx.ValidityStart >= Deadline per ABA-14/FAM-2 in the unreached attempt: exact for finite closed lower bounds; for an open lower bound t, LD-A3 yields t+1ms — a 1 ms boundary slack vs exact Plutus containment; full validity-interval access has no locked spelling (ABA-20).
-- Source datum field beneficiary: bytes is decoded as schema PaymentKeyHash Beneficiary in the unreached attempt (typed decode per LD-A3); comparison semantics unchanged.
-- assert messages 'beneficiary's signature missing'/'deadline not reached' (vesting.py:36-37) are carried as rationale comments; REQUIRE takes no message on the locked surface (ABA-06).
-
-Lane uncertainties for the reviewer: The authoring lane submitted CONTRACT OpShinVesting as its ABA-17 choice; the pilot round-1 review ruled that name outside ABA-17's Family<Unit><Phrase> shape, and it is corrected to CONTRACT FamilyOpshinVesting (reviewer collision-checked). VALIDATOR Claim (fixture's action name; LD-A3: the name carries no ABI meaning; the source validator is anonymous). The r30-r31 twin's USES VestingDatumV1 module is gone with the twin: the current record keeps the source-declared in-file TYPE VestingParams AS CONSTR 1441327542 (no USES import), refused with [ABAS-E2279] at the DIM line (ledger diagnostic :51:5; probe ABA-03-constr-tag.abas pins the refused shape). The ValidityStart comparison is the locked spelling of the source's interval containment; exact for finite closed lower bounds, with the LD-A3 open-bound t+1ms boundary nuance recorded in limitations.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-112-opshin-example-vesting.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-112-opshin-example-vesting.abas:21:20 (expected end of line, found 'AS').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-function-ctx.abas (ABA-20), ABA-20-function-helper.abas (ABA-20), ABA-20-infile-type.abas (ABA-20).
 
 ## cabol
 
@@ -39,11 +32,47 @@ Lane uncertainties for the reviewer: Datum module naming: I followed the sibling
 
 ## karda
 
-- PARTIAL (lane 90 r39 artifact, ADDENDUM 16): the positional route reads the datum fields with no tag/arity check (vesting.py:35), so every tag the source accepts is accepted here: canonical CONSTR_ID 1441327542, tag 0/1/2/121/canonical-minus-1, extra-field and field-kind variants. Dispatched under anyValidator (Spending narrow + Maybe-cell peel + `on[`). Battery r36-batteries/CU-112-opshin-example-vesting.log pins the rows at default and -O1 (pinned pluc).
-- Net acceptance relation: 45 MATCH across 50 rows, 0 ledger-reachable wrong-accepts. 5 disclosed DIFFs: 2 ledger-unreachable open-bound one-tick wrong-accepts (source rejects open lower at deadline-1, artifact accepts; interval.py:71,83) and 3 degenerate +inf-lower fail-closed rejects (source contains() returns True; interval.py:32-44).
-- Non-wire datum shapes are disclosed per row (tag-variant / extra-field / field-kind / bare-datum classes against the original wire Constr 1441327542 [B I], vesting.py:5-8).
-- Source beneficiary: bytes carried as the arm-bound ByteString (equality/membership semantics against signatories preserved); deadline: Integer fence against the Posix_time view.
-- opshin test/usage harness absent from the source file; nothing to translate there.
+- Wave 3a (open-world re-expression): `PlutusV3.spending[Vesting; `data; vesting]` with `Vesting: PlutusV3.constr[1441327542; `beneficiary`deadline ! (`pkh;`int)]` and the decision `(tx.sigs ? d.beneficiary) < #tx.sigs` together with `tx.valid.from >= d.deadline` (vesting.py:36-37). The v0.1.0 `PlutusV3.anyValidator` route no longer exists; this artifact replaces it.
+- Strict decode (FAM-2): the source's positional dataclass cast ignores the Constr tag and any extra fields (type_impls.py:596-611); the artifact decodes exactly the canonical Constr 1441327542 with two fields and rejects everything else (fail-closed DIFFs, never a wrong-accept on those shapes). The `data redeemer codec ignores the redeemer as the source does.
+- Interval corners: `tx.valid.from >= d.deadline` is the exact Plutus V3 fence comparison; the source's contains/compare walk (interval.py:32-83) differs on ledger-unreachable open lower bounds and the degenerate PosInf lower bound; those rows are disclosed DIFFs (one wrong-accept: open lower D-1 with an open bound, ledger-unreachable).
+- Net acceptance relation: 50-row original-shaped battery, 29 original accepts, 21 original rejects, 27 MATCH + 23 disclosed DIFFs at default and -O1. Claim: PARTIAL.
+
+Off-wire datum shape Constr 0 [B, I] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag0-ben-late, own:r38-tag0-posinf-lower, repo:accept-tag0-closed-at, repo:accept-tag0-open-lower-at, repo:reject-tag0-posinf-degenerate, repo:accept-tag0-cosigned, repo:accept-tag0-datum-hash.
+
+Off-wire datum shape Constr 0 [B, I] (tag-0): rejected on both sides (verdicts match); rows own:r38-tag0-posinf-lower-stranger, repo:reject-tag0-closed-early, repo:accept-tag0-open-lower-before, repo:reject-tag0-neginf, repo:reject-tag0-stranger.
+
+Off-wire datum shape Constr 0 [B, I, B] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:r38-tag0-extra-bytes-field.
+
+Off-wire datum shape Constr 0 [B, I, I] (tag-0): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:r38-tag0-extra-field, repo:reject-tag0-extra-field.
+
+Off-wire datum shape Constr 0 [B, I, I] (tag-0): rejected on both sides (verdicts match); rows own:r38-tag0-extra-field-stranger.
+
+Off-wire datum shape Constr 1 [B, I] (tag-1): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag1-ben-late, own:tag1-datum-by-hash, repo:extra-tag1-ben-late.
+
+Off-wire datum shape Constr 1 [B, I] (tag-1): rejected on both sides (verdicts match); rows own:tag1-ben-early, own:tag1-stranger.
+
+Off-wire datum shape Constr 1 [B, I, I] (tag-1): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag1-extra-field.
+
+Off-wire datum shape Constr 2 [B, I] (tag-2): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag2-ben-late.
+
+Off-wire datum shape Constr 121 [B, I] (tag-121): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag121-ben-late, repo:extra-tag121-ben-late.
+
+Off-wire datum shape Constr 1441327541 [B, I] (tag-1441327541): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:tag-can-minus-1-ben-late, repo:extra-tagcanonminus1-ben-late.
+
+Off-wire datum shape Constr 1441327542 [B] (tag-1441327542): rejected on both sides (verdicts match); rows own:can-one-field-ben.
+
+Off-wire datum shape Constr 1441327542 [B, B] (tag-1441327542): rejected on both sides (verdicts match); rows own:can-deadline-bytes-ben.
+
+Off-wire datum shape Constr 1441327542 [B, I, I] (tag-1441327542): the source accepts it and the artifact rejects it (fail-closed DIFF); rows own:can-extra-field, repo:reject-canonical-extra-field.
+
+Off-wire datum shape Constr 1441327542 [B, I, I] (tag-1441327542): rejected on both sides (verdicts match); rows own:r38-can-extra-field-early.
+
+Off-wire datum shape Constr 1441327542 [I, B] (tag-1441327542): rejected on both sides (verdicts match); rows own:can-swapped-fields.
+
+Off-wire datum shape Constr 1441327542 [I, I] (tag-1441327542): rejected on both sides (verdicts match); rows own:can-ben-int.
+
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+
 ## pascard
 
 - Datum wire shape: the source VestingParams serialises as Constr 1441327542 [beneficiary, deadline] (OpShin hash tag; sha256 of the record-type string mod 2^32, value-verified against the pinned compiler in lane l88 r31). The record declares that tag (`record constr 1441327542`), so the typed decode accepts exactly the on-chain shape (lane l88 r31, review r30 B1; the retired r27 form decoded tag 0 only and rejected every source-shaped datum — superseded).
@@ -69,15 +98,3 @@ Lane uncertainties for the reviewer: none open — the hash-tag decode, the off-
 - Class: FAITHFUL, rows=6 accepts=2/2 rejects=4/4 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-112-opshin-example-vesting_battery.py.
 - Disclosure: ADDENDUM 16 rewrite (batch copy): missing vesting_params_v1 swapped for shipped vesting_datum_v1, functor renamed; 6/6 rows agree with the pinned vesting.py.
-## karda-r34 battery (CU-112-opshin-example-vesting)
-- Proven subset: closed-finite-lower-bound subset: beneficiary-signed spends at/after the deadline accept; early and unsigned spends reject.
-- Rows: 3 tested (default and -O1, pinned pluc); all match at both levels (CLAIM-VERIFIED, r34-batteries/CU-112-opshin-example-vesting.log).
-- Unmodeled: open lower bound at exactly deadline-1 is one tick permissive (effective-bound view spells t+1 where the source falls back differently); infinite lower bounds reject on access where the source falls back to time 0.
-## karda-r37 battery (CU-112-opshin-example-vesting)
-- Supersedes the karda-r36 battery record (14 rows): the r37 battery carries the ORIGINAL's verdict in `expect` -- 17 rows (14 carried + 3 new any-tag rows), 9 original accepts, 8 original rejects, 13 MATCH + 3 disclosed DIFFs (tag 1, tag 121, tag canonical-minus-1, all fail-closed) + 1 disclosed ledger-unreachable wrong-accept (open-lower at deadline-1, counted as a reject), 0 ledger-reachable wrong-accepts at default and -O1.
-- Texts corrected per the executed source decoder: the source's positional cast accepts any datum tag (vesting.py:35); the artifact matches only canonical and tag 0.
-## karda-r39 battery (CU-112-opshin-example-vesting)
-- Supersedes the karda-r37 battery record (17 rows, PARTIAL): the r39 translation takes the ADDENDUM-16 positional route. 50 rows (33 own + 17 repo), 29 original accepts, 21 original rejects, 45 MATCH + 5 disclosed DIFFs (2 unreachable one-tick wrong-accepts, 3 degenerate +inf-lower fail-closed), 0 ledger-reachable wrong-accepts at default and -O1 (regenerated r39 battery log).
-- Proven: closed-finite-lower-bound subset on every spelled tag; beneficiary-signed spends at/after the deadline accept; early, unsigned and stranger spends reject (vesting.py:31-37,39).
-# lane-90-r36 addendum for CU-112-opshin-example-vesting
-- PARTIAL (canonical + tag-0 datums; tick/degenerate/arity corners disclosed, 14 rows): karda artifact rewritten (locked surface, no src/ changes); full account in T/l90-karda/r36/CU-112-opshin-example-vesting/verdict.md; the rewritten `## karda` section above supersedes the prior section.

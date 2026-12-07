@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-023, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyLottery | target: PlutusV3 | validators: 1 | validator 1: Lottery (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 68-row wire battery PASS with the approved pluc (13 accept/accept, 54 reject/reject, 1 disclosed: 40-digit numeral bound)
 
 ## cabol
 
@@ -29,10 +28,9 @@
 
 ## karda
 
-- command: `karda check <artifact>` and `karda compile <artifact>` (default and `-O 1`), executed via `_build/install/default/bin/karda` (lane 90 r38, verified this session)
-- exit: 1 (check), 1 (compile default), 1 (compile -O1)
-- mechanical state: refused-located-gap
-- diagnostic: KARD-E2905 line 135, column 5-line 135, column 30: unknown function `Timeout1BurnsLotteryToken`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 56-row, 12 original accepts, 44 original rejects, 53 MATCH + 3 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-023-cardano-foundation-template-lottery-aike.log).
 
 ## pascard
 

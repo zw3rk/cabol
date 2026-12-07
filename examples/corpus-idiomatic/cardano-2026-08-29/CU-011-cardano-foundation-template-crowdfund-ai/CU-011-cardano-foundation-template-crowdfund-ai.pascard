@@ -12,100 +12,97 @@
    lane: w2-cu-011-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   All-or-nothing crowdfund (Cardano Foundation template, Aiken) under the
-   locked PasCard surface, spending purpose, shell 2 of style-guide PAS-17
-   (CU-019 typed const, CU-039 const + case shape). Donors accumulate ada
-   into one script UTxO whose datum is a per-donor ledger
-   (wallets: Pairs<VerificationKeyHash, Int>); the campaign parameters
-   beneficiary, goal and deadline are fixed at script-hash time. The
-   crowdfund validator declares beneficiary, goal, deadline
-   (crowdfund.ak:27-30). Redeemer
-   ABI preserved in source
-   constructor order (Donate, Withdraw, Reclaim) so wire positions 0/1/2
-   keep their own policies (PAS-18).
 
-   Expressed: Withdraw's validity lower bound strictly after the deadline
-   and its beneficiary signature (source valid_after + key_signed,
-   crowdfund.ak:47,49), and Reclaim's shared valid_after(deadline) leg
-   (both source sub-arms carry it, crowdfund.ak:66,90). Strictness follows
-   the pinned sidan-lab/vodka 0.1.23 valid_after (STRICT; the validator
-   imports cocktail/vodka_validity_range, pinned in
-   crowdfund/onchain/aiken/aiken.lock): spelled StartsAfter, not
-   StartsAtOrAfter (PAS-16; CU-005/CU-039/CU-041 precedent).
+   Wave 3A re-expression (lane w3a, 2026-12-07): the locked-surface form
+   was vacuous (RECORDED-GAP, r27). The Wave 2 compositional surface
+   renders the WITHDRAW arm of the Aiken spend handler exactly and fails
+   every other arm closed:
 
-   The three validator parameters have no form on this surface.
-   beneficiary is the typed 56-zero instantiation placeholder const and
-   deadline a typed Integer 0 placeholder const (PAS-21(3); CU-019
-   precedent) — not values taken from the source — and they are
-   deliberately NOT relocated into the datum: the Donate arm authorizes
-   the donating tx to rebuild the continuing output's datum, so
-   datum-resident campaign parameters would become donor-settable,
-   contradicting the source's script-hash-time pinning (CU-039 reasoning).
-   goal is dropped outright: its only use is assets.lovelace_of(value)
-   comparisons, and no lovelace accessor or Value operation exists on this
-   surface (PAS-15(11)/(12); CU-039 waitTime precedent). No datum record
-   is declared: the ledger's map-of-pairs field has no surface type
-   (PAS-15(9)); evidenced field types are PaymentKeyHash and Integer only
-   (PAS-04), and every artifact arm would leave the record unread.
-
-   Dropped as capability gaps: the per-donor ledger datum and every read
-   of it; the continuing-output requirements (get_output_by_address at
-   the script's own address, the InlineDatum ledger rebuild with the
-   reclaiming signers removed, the anti-replay donors_removed check);
-   all lovelace conservation and inequality legs (>= goal, <= goal,
-   < goal, ledger-sum == balance, lovelace_in < lovelace_out); and
-   Reclaim's signer-must-be-a-donor ledger filter. Donate's every source
-   leg lives in the continuing output and its balances, none expressible,
-   so that branch carries an unsatisfiable SignedBy(nobody) require and
-   fails closed (PAS-19(b); the CU-063 precedent) — anyone could otherwise
-   spend the pot with the Donate redeemer. The same unsatisfiable require
-   closes Withdraw (the goal gate assets.lovelace_of(spent) >= goal,
-   crowdfund.ak:48, is inexpressible — no spent-output lovelace view in
-   case arms — so the expressed signer-plus-deadline subset would admit
-   below-goal drains once instantiated) and Reclaim (donor-filtered
-   ledger arithmetic, drain/partial split, anti-replay rebuild all
-   inexpressible). The source arm None -> True (crowdfund.ak:121).
-   Datum-less spents accept unconditionally there; it is subsumed: every
-   arm rejects, so datum-less and datumed spends alike reject
-   (fail-closed direction).
-   nobody is the 56-zero instantiation placeholder const (PAS-21(3);
-   CU-063 precedent), not a source value; no real key satisfies it, so
-   the arms fail closed as written AND as instantiated with real
-   campaign values.
-
-   Net acceptance relation against the source: strictly stronger on
-   every arm — each arm rejects transactions the source accepts, and
-   nothing the artifact accepts does the source reject. The source's
-   else(_) { fail } is implicit here: the purpose clause pins spending
-   and the exhaustive case covers all three declared constructors.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-
-    RECORDED GAP (lane 88 r27 batch B2): every arm requires the invented nobody key, so the unit rejects every source-shaped input (vacuous: valid DONATEs and WITHDRAWs rejected, r27 battery CU-011.prefail). The invented beneficiary/nobody keys are removed with the vacuous arms. The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-011.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-011.json (refusal, CLAIM-VERIFIED).
+   - The validator parameters (beneficiary, goal, deadline,
+     crowdfund.ak:27-31) are typed script parameters valued per instance
+     from a deployment sidecar (--params); the redeemer is constr 0
+     DONATE | constr 1 WITHDRAW | constr 2 RECLAIM in source order
+     (crowdfund.ak:17-21).
+   - WITHDRAW (crowdfund.ak:46-50): the range lower bound is strictly
+     after the deadline (crowdfund.ak:47), the spent UTxO holds at least
+     goal lovelace (crowdfund.ak:48) and the beneficiary signed
+     (crowdfund.ak:49). Accepting rows acc-withdraw-goal-met,
+     acc-withdraw-exactly-goal; the leg rejects are rows
+     rej-withdraw-goal-missed, rej-withdraw-early,
+     rej-withdraw-no-lower-bound, rej-withdraw-unsigned and
+     rej-withdraw-wrong-signer.
+   - Disclosed PARTIAL differences (value-proven, r37-batteries
+     CU-011.json, all fail-closed, no fail-open row): (F1) the DONATE and
+     RECLAIM arms (crowdfund.ak:53-116) are unrendered and reject (rows
+     FAILCLOSED-donate-unrendered, FAILCLOSED-reclaim-unrendered); (F2)
+     the surface cannot test whether a datum is present, so the datum-less
+     unconditional unlock (crowdfund.ak:119-121) is not honoured (rows
+     FAILCLOSED-datumless-unlock, FAILCLOSED-datumless-withdraw-unsigned);
+     (F3) the surface cannot name the spent TxOutRef, so a transaction
+     with a second UTxO of the same script rejects (row
+     FAILCLOSED-withdraw-two-script-inputs). The datum is not read, so a
+     malformed datum is not rejected (disclosed, no row).
+   - else(_) { fail } (crowdfund.ak:125-127): other purposes reject at
+     the SpendingScript cast (row rej-minting-purpose).
 *)
 program CardanoFoundationTemplateCrowdfund;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+
+type
+  TAction = (
+    Donate   [constr 0],
+    Withdraw [constr 1],
+    Reclaim  [constr 2]
+  );
+
+  TNoStake = record [constr 1]
+  end;
+
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
+  end;
+
+params Ctx: TScriptContext; Beneficiary: PaymentKeyHash; Goal: Integer; Deadline: Integer;
 
 var
-  Spend: PlutusV3.SpendingScript;
+  Spend    : TSpendingScript;
+  OwnHash  : TScriptHash;
+  Action   : TAction;
+  In       : Data;
+  OwnIn    : Data;
+  OwnOut   : TTxOut;
+  OwnCount : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(DonateRebuildsScriptOutputWithLedgerSum(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(WithdrawAfterDeadlineWithGoalMet(ctx.TxInfo));
-      accept;
-    constr 2:
-      require(ReclaimReturnsStakesAfterFailedGoal(ctx.TxInfo));
-      accept;
-  end;
+  Spend   := Ctx.ScriptInfo as TSpendingScript;
+  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+  Action  := Ctx.Redeemer as TAction;
+
+  case Action of
+    Withdraw:
+      begin
+        { The spent input is the one UTxO at the own script hash (the surface
+          cannot name the spent TxOutRef); a second one rejects (fail-closed). }
+        OwnCount := 0;
+        OwnIn    := TNoStake();
+        for In in Ctx.TxInfo.Inputs do
+          if ((In as TTxIn).Resolved as TTxOut).ScriptHash = SomeScript(OwnHash) then
+          begin
+            OwnCount := OwnCount + 1;
+            OwnIn    := (In as TTxIn).Resolved
+          end;
+        require(OwnCount = 1);
+        OwnOut := OwnIn as TTxOut;
+        require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
+        require(OwnOut.Lovelace >= Goal);
+        require(SignedBy(Ctx.TxInfo, Beneficiary));
+        accept
+      end;
+    Donate:
+      reject;
+    Reclaim:
+      reject
+  end
 end.

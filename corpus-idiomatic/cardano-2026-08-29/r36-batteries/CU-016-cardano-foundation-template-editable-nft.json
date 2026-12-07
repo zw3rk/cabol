@@ -1,18 +1,397 @@
 {
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.karda",
- "claim": "RECORDED-GAP",
- "corpus_row": "CC-0016",
- "expect_compiles": false,
- "oracle": {
-  "blob_sha": "1bc02c7cd3b543ff68eda24bd6d461d41f57a1fc",
-  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
-  "note": "spend/burn arms of EditableNftValidator (EditableNftValidator.scala); battery covers source-rejected inputs only, no accept path is modeled (KRD-17(b)); converted form refuses instead of shipping the reject-all path",
-  "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala",
-  "repo": "cardano-foundation/cardano-templates",
-  "sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59"
- },
- "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .SpendPreservesTokenId.",
- "rows": [],
- "unit": "CU-016-cardano-foundation-template-editable-nft"
+  "unit": "CU-016-cardano-foundation-template-editable-nft",
+  "corpus_row": "CC-0016",
+  "oracle": {
+    "blob_sha": "1bc02c7cd3b543ff68eda24bd6d461d41f57a1fc",
+    "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+    "note": "Wave 3a open-world: EditableNftValidator spend handler (scala:114-173): edit-until-sealed with user-token and ref-token legs, Burn arm; minting endpoint (scala:51-112) is a separate purpose",
+    "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala",
+    "repo": "cardano-foundation/cardano-templates",
+    "sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59"
+  },
+  "purpose": "spending",
+  "claim": "PARTIAL",
+  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.karda",
+  "expect_compiles": true,
+  "reason": "Wave 3a open-world route: spending[Datum;Action]; redeemer indices tied to the unique token holders by prefix-sum position; 22/24 rows match, 2 disclosed fail-closed DIFFs.",
+  "wire": {
+    "cite": "EditableNftValidator.scala:13-17",
+    "shapes": [
+      {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "name": "edit-unsealed-data",
+      "expect": "accept",
+      "why": "unsealed datum: only the token id must be preserved; data may change (scala:155-160)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "edit-unsealed-and-seal",
+      "expect": "accept",
+      "why": "unsealed datum may be edited and sealed in one step (scala:155-160)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "sealed-identical-continuation",
+      "expect": "accept",
+      "why": "sealed datum carried over bit-identical (scala:151-153)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 1 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 1 []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "edit-refout-index-1",
+      "expect": "accept",
+      "why": "the redeemer picks the output position that holds the ref token (scala:139-141)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7633, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 1], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "burn-both-tokens",
+      "expect": "accept",
+      "why": "ref and user NFT both burned (scala:162-171)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I -1), (B #000de1406e66742d6f6e65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "burn-with-unrelated-mint",
+      "expect": "accept",
+      "why": "other mint entries under the policy do not matter to the Burn arm (scala:164-170)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I -1), (B #000de1406e66742d6f6e65, I -1), (B #6f74686572, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "accept"
+    },
+    {
+      "name": "sealed-data-change",
+      "expect": "reject",
+      "why": "sealed datum must be identical (scala:151-153)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 1 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 1 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "sealed-unseal",
+      "expect": "reject",
+      "why": "an NFT cannot be unsealed: the datum must stay identical (scala:151-153)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 1 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 1 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "unsealed-token-id-change",
+      "expect": "reject",
+      "why": "token id is immutable (scala:158-160)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d74776f, B #7631, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "missing-user-token",
+      "expect": "reject",
+      "why": "no input holds the user NFT (scala:136-137)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "wrong-user-index",
+      "expect": "reject",
+      "why": "userNftInputIndex points at the own input, which lacks the user NFT (scala:132-137)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "wrong-refout-index",
+      "expect": "reject",
+      "why": "refNftOutputIndex points at an output without the ref token (scala:139-144)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 1], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "ref-token-not-returned",
+      "expect": "reject",
+      "why": "continuation lacks the ref NFT: quantityOf(ref) != 1 (scala:142-144)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "continuation-other-script",
+      "expect": "reject",
+      "why": "continuation at another script address (scala:141-144)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "continuation-other-stake-credential",
+      "expect": "reject",
+      "why": "same script hash but a different staking credential: address === scriptAddress fails (scala:141-144)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "continuation-datum-hash",
+      "expect": "reject",
+      "why": "continuation carries a datum hash: must be an inline datum (scala:146-148)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 1 [B #9999999999999999999999999999999999999999999999999999999999999999], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "burn-only-ref",
+      "expect": "reject",
+      "why": "user NFT not burned (scala:168-170)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "burn-only-user",
+      "expect": "reject",
+      "why": "ref NFT not burned (scala:165-167)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "burn-nothing",
+      "expect": "reject",
+      "why": "empty mint (scala:165-167)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "redeemer-unknown-tag",
+      "expect": "reject",
+      "why": "SpendRedeemer has constructors 0..1 (scala:34-37)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "datumless-spend",
+      "expect": "reject",
+      "why": "d.getOrFail(DatumRequired) fails without a ScriptInfo datum (scala:125)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 1 []]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "two-own-inputs-edit",
+      "expect": "accept",
+      "why": "a second input at the script: findOwnInputOrFail locates the spent input by its ref and indexes pick the user input and output (scala:126,132-141)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": 0,
+        "fields": [
+          "B",
+          "B",
+          "Constr"
+        ]
+      },
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3, I 1], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d74776f, I 1)])], Constr 2 [Constr 0 [B #6e66742d74776f, B #7631, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]]]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "mint-endpoint-accept",
+      "expect": "accept",
+      "why": "the minting endpoint (scala:58-112, instance seed 5e..5e#0) accepts a well-formed Mint; the spending-only artifact does not decode a minting ScriptInfo",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7631, Constr 0 []]], Constr 1 []]], I 0, Map [(B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1), (B #000de1406e66742d6f6e65, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e]]))",
+      "artifact": "reject"
+    },
+    {
+      "name": "datum-bare-int-off-wire",
+      "expect": "reject",
+      "why": "bare I 7 datum: .to[ReferenceNftDatum] needs a Constr (scala:125)",
+      "encoder": "EditableNftValidator.scala:13-17 ReferenceNftDatum datum Constr 0 [tokenId, data, isSealed] and EditableNftValidator.scala:34-37 SpendRedeemer; def: case class ReferenceNftDatum( tokenId: ByteString, data: ByteString, isSealed: Boolean ) derives FromData (EditableNftValidator.scala:13-17); def: enum SpendRedeemer derives FromData, ToData (EditableNftValidator.scala:34-37)",
+      "datum_shape": {
+        "tag": "I",
+        "fields": []
+      },
+      "non_wire": "bare-instead-of-constr",
+      "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [I 7], Constr 1 []]], Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 0 [Constr 0 [Constr 0 [B #c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000de1406e66742d6f6e65, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e, Map [(B #000643b06e66742d6f6e65, I 1)])], Constr 2 [Constr 0 [B #6e66742d6f6e65, B #7632, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, I 0], Constr 0 [I 7]]]))",
+      "artifact": "reject"
+    }
+  ]
 }

@@ -15,25 +15,18 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
-- mechanical state: parsed-clean (controller re-gate 2026-09-30; re-baselined 2026-11-13 for the locked-surface rewrite — see r2 capability-6 provenance below)
-- diagnostic: name: Fluidswaps | params: [ctx, deadline, owner] | body: [case]
-- compile: `dune exec pascard -- compile <artifact>` exit 0 (default and -O1); pinned-pluc twin battery (test_ep_starts_after, enrolled rewrite vs verbatim original on Claim/Cancel redeemers across the closed/open battery, default and -O1) all agree
-- (retired form, superseded r31) lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-057.json on the pinned original: 7/7 subset rows match at default and -O1 (1 accept + 6 rejects; Cancel path with strict deadline fence, sig/purpose/datum rejections, Claim narrowing row). Disclosed differences, outside the battery: Claim path fail-closed as instantiated, open-bound one-tick corner (controller ruling LD-A3, ledger builds closed bounds only) (header + LIMITATIONS.md). SUPERSEDED by the r31 rebuild below (relocated-datum artifact shape).
-- lane l88 r31 (PARTIAL, ADDENDUM 16, review r30 B1): r31 battery r31-batteries/CU-057.json verifies 11/11 rows at default and -O1 (2 accepts + 9 rejects: rows accept-cancel-after, accept-datum-ignored, reject-cancel-at-deadline, reject-cancel-early, reject-cancel-no-lower, reject-cancel-wrong-signer, reject-claim-any, reject-redeemer-tag2, reject-redeemer-int, reject-redeemer-cancel-extra-field, reject-mint-purpose-twin), every row built in the original's wire shape (datum unread, like the source) with instance deadline 1000 and owner from the deployment sidecar (r31-batteries/CU-057.params.json). Disclosure: Cancel leg exact; Claim leg dead as instantiated (no live 32-byte secret / secp256k1 form; any source-accepted claim is rejected here). See unit header + LIMITATIONS.md pascard section (lane l88 r31).
-
-- controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
-  leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
-  canonical order and the comment terminator relocated to the prose end — comment-position edit only,
-  values verified against units.jsonl (coverage controller_fix).
+- mechanical state: parsed-clean
+- diagnostic: name: Fluidswaps | uses: [PlutusV3]
+- lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-057.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-057.json: CLAIM-VERIFIED PARTIAL, 18 rows through the pinned pluc at both levels (4 accepts, e.g. row acc-claim-source-test-vector; 13 source-rejects rejected, e.g. row rej-claim-tampered-signature; row DIFF-LD-A3-cancel-open-lower-bound-at-deadline is the one disclosed ledger-unreachable LD-A3 difference, the source rejects and the artifact accepts).
+- (retired form, superseded w3a) lane l88 r27/r31: the r27 form and the r31 PARTIAL form targeted the pre-Wave-2 surface; r27 battery CU-057.json is superseded.
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-057, default and -O1)
 - exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyFluidSwaps | target: PlutusV3 | validators: 1 | validator 1: Swap (purpose: SPENDING, body items: 2)
+- mechanical state: compiled clean at default and -O1; 29-row wire battery PASS with the approved pluc (12 accept/accept, 16 reject/reject, 1 disclosed: open lower bound at the deadline)
 
 ## karda
 

@@ -37,26 +37,9 @@ Lane uncertainties for the reviewer: Subject/purpose: the single export is purpo
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-228-scalus-merkle-tree agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 99 ("initialized DIM has no checked lowering for this shape").
-- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM ProofInputs AS Integer = Ctx.Inputs); the gap is membership (blake2b_256, bytestring ops, merkleUp walk) per the line-1 header guard.
-- Hashing: blake2b_256 (:31,:52-54) unspellable (SHA2_256 spells, probe
-ABA-20-sha2-ok.abas; other crypto predicates are pre-lock, ABA-20; CU-086 record).
-- Byte-string primitives: lengthOfByteString/indexByteString/sliceByteString/appendByteString (:32,:50-51,:53-54) have no surface spelling — ByteString spells as a type with CONST literals (probe ABA-16-const-bytes.abas), but no length read, indexing, slicing, or append primitive exists.
-- Iteration/recursion: merkleUp is a tail-recursive function (:42-55); general recursion refuses (E2230, probe ABA-20-recursion.abas) and general iteration refuses (ABA-13, pinned by ABA-13-foreach.abas which refuses [ABAS-A4G-UNSUPPORTED-BODY] on an otherwise-sanctioned body) -- named non-recursive FUNCTIONs spell (verified compiling on this base, probe ABA-20-function-ok.abas) but cannot spell the data-derived trip count (proof length), so constant-bound unrolling cannot spell it either. The source's val bindings (:31,:32,:34) need LET-like named intermediates in CONTEXT arms, where only REQUIRE legs are admitted (pinned by ABA-20-let.abas which refuses [ABAS-CTX-CORE]); legacy-body LET exists but not in arms — the arm-LET is the missing form, not FUNCTION.
-- Mod-33 length gate (:33): needs a bytestring length read, unattested on the surface (the modulus spells
-— MOD, probe ABA-20-int-mod.abas, but there is no length to feed it).
-- Root equality (:35): scalar = spells (probe ABA-20-keyhash-eq.abas); moot here
-— neither side is computable (CU-085 record).
-- Parameters root/element/proof: caller-supplied per-call arguments (PARAMETERs
-spell, probe ABA-13-foreach-ok.abas, but these are not deploy-time instance); recorded, not relocated to a datum — relocation would be a trust-model change (ABA-24(3); CU-063/CU-085 posture); untyped string consts fail typed use positions (E2207); typed PaymentKeyHash
-consts compile (probe ABA-20-keyhash-eq.abas) but do not cover these byte-string
-fields. Policy/token-name string literals likewise have no spelling (pinned by ABA-16-const-key.abas which refuses [ABAS-E2255]: "policy and token names carry no literal spelling on this surface").
-- No USES schema declared: the library is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03).
-- Posture record (ABA-22 rung b): the row's only on-chain behavior (membership verification) is written as a disclosed REJECT. The source's verifyMembership accepted set is exactly the cases where the proof walk recomputes the root (zero-length proof included; record, not a claim). This unit ships no artifact (see RECORDED GAP above); no net relation is claimed.
-- Whole policy inexpressible: the row's only on-chain behavior (membership verification) renders as one disclosed REJECT — 'merkle tree membership cannot be verified on this surface' (ABA-22/CU-017 wording pattern).
-- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 99; no artifact ships (see RECORDED GAP above).
-
-Lane uncertainties for the reviewer: Row subject follows the CU-085 library disposition (consumer-side spending integration point, purpose token 'spending'); sibling W5 lanes may record 'none (library module)' — the CU-085 adabasic/karda divergence — controller reconciles per unit. The net-relation sentence spells the empty-proof corner explicitly (length 0 passes mod-33; root must equal blake2b_256(element)), derived from source :33-34,:48 by reading, not from an executed run. The root-equality pin rests on probe ABA-20-keyhash-eq.abas (scalar = compiles); neither side here is computable, not an authority statement. Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 99; no artifact ships. Reviewer token left 'queued' per ABA-24(1).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-228-scalus-merkle-tree.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-228-scalus-merkle-tree.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-20-function-ok.abas (ABA-20), ABA-20-infile-type.abas (ABA-20), ABA-20-int-mod.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
 
 ## karda
 

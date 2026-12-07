@@ -6,8 +6,9 @@
 #   source sha256: d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised (datum-borne config; schema rides the
 # sibling vesting_params_v1 module).
-# SOURCE COPY: repo artifact (r31: refund leg exact; claim leg fail-closed
-# on the oracle scan, keeping signer/deadline/fee conjuncts).
+# SOURCE COPY: repo artifact (w3a open-world port: strict-cast datum and
+# redeemer, refund leg exact; claim leg fail-closed on the oracle scan,
+# keeping signer/deadline/fee conjuncts).
 # WIRE SHAPE (verified row-by-row against the fetched original contract.py):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: VestingParams(owner, beneficiary, feeCollector, feeCost, deadline, limit) (contract.py:30-41)
@@ -25,11 +26,22 @@
 #   row 6: contract.py:70-78 (claim-nofee: both REJECT)
 #   row 7: contract.py:94-95 (bad tag2: both REJECT)
 #   row 8: contract.py:51-55 (minting purpose: both REJECT)
+#   row 9: contract.py:92-93 (refund signed by beneficiary only: both REJECT)
+#   row 10: contract.py:92-93 (refund, datum fee_address 27 bytes: source ignores the field)
 """Battery CU-117-vesting-permissioned-oracle (PARTIAL: refund exact;
 claim fail-closed on oracle scan).
 
-Oracle: pinned original contract.py @ 686fa1a8.
-8 rows, dflt/-O1 agree.
+Oracle: pinned original contract.py @ 686fa1a8. The artifact is an open-world
+Prolog port: strict-cast VestingParams datum and Claim/Refund redeemer, refund
+leg exact (contract.py:92-93), claim leg expressing signer, deadline and fee
+scan but ending in an unsatisfiable goal because the oracle permission
+(contract.py:82-91, reference inputs + a second datum) has no spelling.
+
+Disclosed row 3 (claim-honest): the source ACCEPTS an honest claim (fee paid,
+oracle info above the limit); the artifact REJECTS it. Fail-closed: every
+claim rejects, so the artifact accepts a strict subset of the source. Rows 4-6
+reject for the right local reasons in the source, but the artifact would reject
+them even without those checks; they do not discriminate the claim conjuncts.
 """
 import os
 import sys
@@ -51,6 +63,7 @@ FEE = "53" * 28
 ORC = "54" * 28
 DEADLINE = 1000
 DAT = "Constr 0 [B #%s, B #%s, B #%s, I 500, I %d, I 7]" % (SRCKEY, BEN, FEE, DEADLINE)
+DAT_SHORTFEE = "Constr 0 [B #%s, B #%s, B #%s, I 500, I %d, I 7]" % (SRCKEY, BEN, "53" * 27, DEADLINE)
 CLAIM = "Constr 0 []"
 REFUND = "Constr 1 []"
 ORACLE_DAT = "Constr 2 [Constr 0 [B #%s, I 500, I 42]]" % ORC
@@ -79,6 +92,8 @@ rows = [
   ("claim-nofee", "Reject", "Reject", c(CLAIM, (BEN,), validity=rngv(fin(DEADLINE), True), outputs=[FEE_SHORT], ref_inputs=[REFIN]), ORIG + ":70-78"),
   ("bad-redeemer-tag2", "Reject", "Reject", c("Constr 2 []", (SRCKEY, BEN)), ORIG + ":94-95"),
   ("minting-purpose", "Reject", "Reject", c("I 0", (SRCKEY,), purp="Constr 0 [B #%s]" % ("cc" * 28)), ORIG + ":51-55"),
+  ("refund-signed-by-beneficiary-only", "Reject", "Reject", c(REFUND, (BEN,)), ORIG + ":92-93"),
+  ("refund-fee-address-27-bytes", "Accept", "Accept", c(REFUND, (SRCKEY,), datum=DAT_SHORTFEE), ORIG + ":92-93"),
 ]
 
 if __name__ == "__main__":

@@ -10,13 +10,9 @@
 ' date: 2026-10-13
 ' lane: rc-cc0125-adabasic
 ' reviewer: queued
-' Hydra deposit (deposit.ak). No installed module declares
-' head_id, deadline, and commits, and an in-file DIM does not
-' lower, so the deadline is not read. Both redeemer arms are written
-' REJECT (unreached — the file refuses at :27:5, ledger diagnostic,
-' and ships no artifact).
-' Recover's integer is bound and unused: it is list.take's count.
-' The checked loop sums lovelace. It does not hash outputs.
+' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
+' closed-world spelling, kept as the recorded artifact. The open-world frontend
+' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
 CONTRACT HydraOnChainScripts
 TARGET PlutusV3
 TYPE Claim AS CONSTR 0 ()

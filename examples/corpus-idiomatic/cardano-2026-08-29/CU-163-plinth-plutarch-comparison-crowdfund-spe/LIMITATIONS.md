@@ -43,20 +43,9 @@ Lane uncertainties for the reviewer: License: the header records BSD-3-Clause ex
 - Lane l88 r2 item-4 port: artifact rewritten from the older route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts, constr dispatch in source arm order). Preserved checks: SignedBy(recipient), StartsAtOrAfter(deadline); 3-arm constr dispatch. Verdict battery pairs-3.json CU-163 agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 16 contexts.
 ## adabasic
 
-- Whole-policy fail-closed (ABA-22 rung b; CU-011 same-subject / CU-161 same-repo posture): every arm REJECTs; net relation - artifact accepts nothing, strictly stronger than the source on every (datum, redeemer, tx) triple.
-- Main gate wallet-ledger sum == lovelace over address-filtered contract inputs (:336-339) inexpressible: no own-input lookup, address filtering, lovelace extraction, or ledger-map summation on this surface (ABA-08/ABA-20).
-- Donate arm (:182-242) inexpressible: output inspection, continuation inline-datum decode, map filter/lookup/update, lovelace compare, and redeemer payload (amount, donor) - bare SELECT CASE cannot read payload fields (ABA-12/ABA-20); its strict start-before-deadline window (Ctx.ValidityStart < Deadline) is recorded in comments, not written.
-- Withdraw arm (:248-260): goal gate contractAmount >= goal inexpressible (map sum over inputs/outputs per ABA-08-ctx-inputs.abas, ABA-08-ctx-outputs.abas); the expressible post-deadline window and Recipient IN Ctx.Signers leg are recorded in comments, not written, since the arm fails closed regardless (CU-011 rationale: decorative REQUIREs enforce nothing).
-- Reclaim arm (:266-316) inexpressible: signatory-head access (:280-281), map lookup/size/delete, output-count and lovelace checks (ABA-13 iteration).
-- AND/OR spell (probe ABA-20-or-and.abas) but the conjunctive ladders' operands are unreadable here: the source's ladders render as documented legs, not conditions.
-- USES CrowdfundDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern; no schema products resolve at this base).
-- Datum field names Recipient/Goal/Deadline/Wallets are translation naming of the source's cfRecipient/cfGoal/cfDeadline/cfWallets (Crowdfund/Types/CrowdfundState.hs).
-- CASE ELSE REJECT "unsupported redeemer" is unreachable for the source's total three-variant match (:340-355); kept for LD-A4/ABA-12 explicit totality.
-- Parse route not run (ask forbids builds/parsers; controller owns verification per A5/A6 accepted-pending-route).
-
-Lane uncertainties for the reviewer: license recorded exactly as the work order directs (BSD-3-Clause); `ls` of the pinned tree shows no LICENSE file, so the value rests on the campaign record/user ruling (disclosed per the W7 promotion caveat). Parse route `dune exec adabasic -- parse <file>` NOT run: the ask forbids builds/parsers and the controller verifies; at this base that route rejects even the locked fixture, so the artifact is accepted-pending-route pending checklist A5/A6. Source sha256 verified via `shasum -a 256` (matches the ask). The unit directory also holds a sibling cardalog lane's .clog; I wrote exactly one file and did not touch it. Senior review pending; reviewer left `queued`.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-163-plinth-plutarch-comparison-crowdfund-spe.abas:109:27 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-163-plinth-plutarch-comparison-crowdfund-spe.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-163-plinth-plutarch-comparison-crowdfund-spe.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-helper.abas (ABA-20), ABA-20-or-and.abas (ABA-20).
 
 ## karda
 

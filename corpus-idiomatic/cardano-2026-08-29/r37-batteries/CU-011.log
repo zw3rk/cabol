@@ -1,0 +1,52 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-011.json
+unit: CU-011-cardano-foundation-template-crowdfund-ai  corpus-row: CC-0011
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "crowdfund/onchain/aiken/validators/crowdfund.ak", "fetched_blob_sha256": "a2a83372428f20a4858d15f14b4ce10720770f3a9cfc73fa086e18528b7e2d31", "note": "w3a PARTIAL rewrite: crowdfund(beneficiary, goal, deadline) as typed script parameters (crowdfund.ak:27-31); redeemer DONATE/WITHDRAW/RECLAIM constr 0/1/2 (crowdfund.ak:17-21); verdicts read from the pinned crowdfund.ak (SOURCE.md sha256 verified)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateCrowdfund
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-011-cardano-foundation-template-crowdfund-ai/CU-011-cardano-foundation-template-crowdfund-ai.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-011.params.json
+params sha256: 0dbcfcfa28b1c2101801facb9f6674ef552e7cab8a4160bb7c3bc03372eac364
+params body: {"params": [{"data": "581cb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1", "name": "Beneficiary"}, {"data": "1901f4", "name": "Goal"}, {"data": "1903e8", "name": "Deadline"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x97 (post-opt x16, pre-opt x81); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 35 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-withdraw-goal-met                      expect=accept default=accept o1=accept OK
+  why: source accepts: WITHDRAW with valid_after the deadline (crowdfund.ak:47), lovelace of the spent value at least goal (crowdfund.ak:48) and the beneficiary signed (crowdfund.ak:49)
+row acc-withdraw-exactly-goal                  expect=accept default=accept o1=accept OK
+  why: source accepts: the spent lovelace equals goal, the bound is inclusive (crowdfund.ak:48)
+row rej-withdraw-goal-missed                   expect=reject default=reject o1=reject OK
+  why: source rejects: the spent lovelace is below goal (crowdfund.ak:48)
+row rej-withdraw-early                         expect=reject default=reject o1=reject OK
+  why: source rejects: the validity lower bound is before the deadline, valid_after fails (crowdfund.ak:47)
+row rej-withdraw-no-lower-bound                expect=reject default=reject o1=reject OK
+  why: source rejects: an unbounded validity range is not after the deadline, valid_after fails (crowdfund.ak:47)
+row rej-withdraw-unsigned                      expect=reject default=reject o1=reject OK
+  why: source rejects: key_signed(extra_signatories, beneficiary) fails (crowdfund.ak:49)
+row rej-withdraw-wrong-signer                  expect=reject default=reject o1=reject OK
+  why: source rejects: a signature by a key other than the beneficiary (crowdfund.ak:49)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: every non-spend purpose fails (crowdfund.ak:125-127)
+row FAILCLOSED-donate-unrendered               expect=reject default=reject o1=reject OK
+  why: source accepts: DONATE with a continuing output whose datum sums to its lovelace and exceeds the spent lovelace (crowdfund.ak:100-115); the DONATE arm is unrendered and rejects. The helper get_output_by_address is a local utils function absent from the pinned file and is assumed to return the unique output at the spent address
+row FAILCLOSED-reclaim-unrendered              expect=reject default=reject o1=reject OK
+  why: source accepts: RECLAIM draining the UTxO after the deadline when the signers' stakes equal the lovelace and the goal failed (crowdfund.ak:53-68); the RECLAIM arm is unrendered and rejects
+row FAILCLOSED-datumless-unlock                expect=reject default=reject o1=reject OK
+  why: source accepts: a datum-less UTxO is unlocked unconditionally (crowdfund.ak:119-121); the artifact cannot test datum presence and rejects the non-WITHDRAW redeemer
+row FAILCLOSED-datumless-withdraw-unsigned     expect=reject default=reject o1=reject OK
+  why: source accepts: a datum-less UTxO is unlocked unconditionally, signature and fence are not checked (crowdfund.ak:119-121); the artifact cannot test datum presence and applies the WITHDRAW legs
+row FAILCLOSED-withdraw-two-script-inputs      expect=reject default=reject o1=reject OK
+  why: source accepts: WITHDRAW reads only the spent input (crowdfund.ak:42,48); a second UTxO of the same script is irrelevant. The artifact cannot name the spent TxOutRef, requires exactly one own-script input and rejects (fail-closed, disclosed)
+rows_tested=13 accepts_matched=2 rejects_matched=6
+
+RESULT: CLAIM-VERIFIED PARTIAL

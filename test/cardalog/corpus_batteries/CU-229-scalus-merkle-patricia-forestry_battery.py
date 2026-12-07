@@ -26,11 +26,11 @@ Oracle: pinned original MerklePatriciaForestry.scala @ ea3f939. The source is a
 cryptographic trie library (MerklePatriciaForestry(root) at :13, proof steps at
 :29-33, verification helpers at :52-62); it defines no validator entry point,
 so no on-chain context is accepted by the original -- every orig verdict is
-REJECT. The artifact is the bare export with no clauses (reject-all): it
-rejects every row in agreement with the source. No honored original-shaped
+REJECT. The artifact is the whole-policy reject-all (one spending clause
+guarded by the never-true `0 =:= 1`): it rejects every row in agreement
+with the source. No honored original-shaped
 accept exists by source semantics (a library accepts nothing on-chain), so the
-class is PARTIAL rather than FAITHFUL. No rewrite is needed (already compiles).
-Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
+class is PARTIAL rather than FAITHFUL. Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer, orig, art).
 """
 import os
 import sys

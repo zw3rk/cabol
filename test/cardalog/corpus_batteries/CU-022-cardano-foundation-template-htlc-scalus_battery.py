@@ -5,9 +5,10 @@
 #   fetched blob sha: f405e07f44fffdf449fcfe4cfa1fd655fea08dff (origin: github; bytes fetched at the pinned commit)
 #   source sha256: a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049 (== SOURCE.md cardalog pin and fetch manifest row)
 # DEPLOYMENT: none parameterised (committer/receiver/image/timeout ride the
-# datum config; schema rides the sibling config_v1 module).
-# SOURCE COPY: repo artifact (r32: Timeout leg exact via raw-bound helper;
-# Reveal leg fail-closed (sha3_256 unspellable); sentinel disclosed).
+# datum config, declared by the artifact's own `:- data` types).
+# SOURCE COPY: repo artifact (v0.2.0 open-world: Timeout leg via the
+# effective-bound validity_starts_after; Reveal leg fail-closed, sha3_256
+# absent; closed-at-timeout and unbounded-lower-sentinel rows disclosed).
 # WIRE SHAPE (verified row-by-row against the fetched original HtlcValidator.scala):
 # WIRE-DATUM: Constr(tags=0;arity=4) @ HtlcValidator.scala:14-19 | none @ HtlcValidator.scala:54
 #   (rows 10/11 negative controls: malformed Config-envelope datum
@@ -41,12 +42,24 @@
 #   row 13: HtlcValidator.scala:60 (nobody signs: both REJECT)
 #   row 14: HtlcValidator.scala:Scalus PubKeyHash FromData (27-byte key: both REJECT)
 #   row 15: HtlcValidator.scala:55 (integer redeemer: both REJECT)
-#   row 16: HtlcValidator.scala:57 raw bound (open lower timeout+1: r32 raw-bound helper -> both REJECT)
-"""Battery CU-022-cardano-foundation-template-htlc-scalus (PARTIAL: Timeout
-leg exact via raw bound; Reveal fail-closed + sentinel disclosed).
+#   row 16: HtlcValidator.scala:57 raw bound (open lower timeout-1: both REJECT)
+#   row 17: HtlcValidator.scala:57 raw bound (open lower at timeout: both ACCEPT)
+"""Battery CU-022-cardano-foundation-template-htlc-scalus (PARTIAL).
 
-Oracle: pinned original HtlcValidator.scala @ cbc86fc5.
-16 rows, dflt/-O1 agree.
+Oracle: pinned original HtlcValidator.scala @ cbc86fc5. Timeout leg
+(:56-60) is expressed with the effective-bound relation validity_starts_after
+(strict), the only exact-or-fail-closed choice the open-world vocabulary
+offers for the source's raw inclusive lower-bound test (:57-59). Disclosed
+rows, all fail-closed (artifact narrower than the source, never wider):
+  row 1: a CLOSED lower bound exactly at the timeout. Source accepts
+    (timeout <= validFrom, :58); the artifact needs effective bound > timeout
+    and rejects, one tick too strict.
+  row 6: Reveal leg (:61-66). sha3_256 does not exist in the vocabulary, so
+    the preimage check cannot be written; the Reveal constructor is declared
+    but has no clause and always rejects.
+  row 9: unbounded lower bound with timeout <= 0. The source's finite(0)
+    sentinel accepts (:57); the artifact rejects.
+17 rows, dflt/-O1 agree.
 """
 import hashlib
 import os
@@ -101,7 +114,7 @@ cases = [
     # (name, data, datum, redeemer, orig, art, cite)
     ("timeout at deadline, committer signs",
      ctx([COM], config(), TIMEOUT, validity=C.interval_closed_from(1000)), config(), TIMEOUT,
-     "accept", "accept", "HtlcValidator.scala:56-60"),
+     "accept", "reject", "HtlcValidator.scala:56-60"),
     ("timeout after deadline, committer signs",
      ctx([COM], config(), TIMEOUT, validity=C.interval_closed_from(1500)), config(), TIMEOUT,
      "accept", "accept", "HtlcValidator.scala:56-60"),
@@ -150,9 +163,12 @@ cases = [
     ("integer redeemer",
      ctx([COM], config(), C.i(0), validity=C.interval_closed_from(1500)), config(), C.i(0),
      "reject", "reject", "HtlcValidator.scala:55"),
-    ("open lower bound at timeout+1 (source REJECT raw; r32 raw-bound: both REJECT)",
+    ("open lower bound at timeout-1 (source REJECT raw 1000 < 1001)",
      ctx([COM], config(to=1001), TIMEOUT, validity=open_lower(1000)), config(to=1001), TIMEOUT,
      "reject", "reject", "HtlcValidator.scala:57 raw bound"),
+    ("open lower bound at timeout (source ACCEPT raw 1000 >= 1000)",
+     ctx([COM], config(to=1000), TIMEOUT, validity=open_lower(1000)), config(to=1000), TIMEOUT,
+     "accept", "accept", "HtlcValidator.scala:57 raw bound"),
 ]
 
 if __name__ == "__main__":

@@ -1,0 +1,8 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Control twin of ABA-20-bls-pairing.abas: compiles; the refused construct is replaced.
+CONTRACT BlsProbeControl
+TARGET Cardano.PlutusV3
+VALIDATOR V SPENDING CONTEXT Ctx
+  REQUIRE SHA2_256(ByteString("00")) = SHA2_256(ByteString("00"))
+  ACCEPT
+END VALIDATOR
+END CONTRACT

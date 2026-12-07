@@ -6,12 +6,13 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- PARTIAL (lane 99 r34 B2, CONST-key rewrite): the source is a pay-to-pubkey validator parameterized by the key over a unit datum and unit redeemer (PubKey.hs:39,44-52); this file renders the applied instance for the battery key as a CONST (the applied script argument, mirroring the source's applied instance mkValidator K_A), decodes the unit datum through the mined USES module PingPongStateV1 (nullary tag-0 Constr, probe ABA-03-zero-field-datum.abas), and dispatches on the unit redeemer tag (CONSTR 0 tag runs the signer check; anything else rejects). The r30 datum relocation stays withdrawn (it decoded flat datums the source rejects and rejected every nested datum the source accepts). The unit matches the source on every redeemer shape: mkUntypedValidator (PubKey.hs:52) applies unsafeFromBuiltinData, whose TH unsafeReconstructCase tests only the constructor index for nullary constructors, so Constr 0 [B] decodes to () on both sides. The one disclosed difference is datum-side: datum Constr 0 [B] is accepted by the source's index-only () decode and rejected by the DIM (stricter, disclosed). Battery: test/adabasic/corpus_batteries/CU-148-plutus-apps-use-case-pubkey_battery.py (16 original-shaped rows; 15 agree, 1 disclosed stricter-datum row).
-- No factory-PARAMETER rewrite: a datum/redeemer-blind parameter template would accept shapes the source's tag dispatch rejects (class (c)). The unit dispatch (SELECT CASE UnitRedeemer, CASE ELSE REJECT) mirrors the source's index-only tag decode on every redeemer shape.
-- The signer check reads the applied instance CONST (the key the source validator was compiled against for this battery); acceptance is claimed per the battery table only — no other key, datum, or redeemer shape is accepted.
-- Off-chain lock flow (mustPayToTheScriptWithDatumInTx, submitUnbalancedTx, awaitTxConfirmed, script-output ref discovery, :79-87) is PAB client monad code with no on-chain locked-surface counterpart — not translated.
-- Chain-index sync workaround (awaitChainIndexSlot polling loop and TipAtGenesis handling, :111-132, TODO block :92-110) is off-chain client code — not translated.
-- PubKeyError variants (ScriptOutputMissing, MultipleScriptOutputs, PKContractError, :54-59) are client-side error types — not translated; the on-chain surface fails via failed REQUIRE only.
+- PARTIAL (Wave 3a open-world re-expression, ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Spend SPENDING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the v0.1.0 CONST-key spelling with a mined USES module is retired. The source validator `mkValidator pk' _ _ p = txSignedBy (scriptContextTxInfo p) (unPaymentPubKeyHash pk')` (PubKey.hs:38-39) is applied per instance with the key hash (PubKey.hs:47-48); the artifact states that parameter as `PARAMETER Key AS PaymentKeyHash`, so the instance key travels in the `--params` deployment sidecar (SUB-PARAM-1), never in source text or the datum. The compiled instance takes a bare ScriptContext.
+- The source datum and redeemer are both `()` (PubKey.hs:44-45), decoded by mkUntypedValidator (PubKey.hs:52). The artifact declares `TYPE Unit CONSTR 0` (no fields) for each and reads them through `DIM ... = Ctx.Datum` / `Ctx.Redeemer`: a non-Constr value or another constructor tag fails the decode, as in the source, and a spend without a datum rejects. The sole gate is `REQUIRE Key IN Ctx.Signers` (txSignedBy). Purposes other than spending reject (no else handler, Aiken-style default).
+- Two disclosed differences, both on stricter artifact decoding: datum `Constr 0 [B]` and redeemer `Constr 0 [B]` are accepted by the source (the TH-derived `()` decode, `unsafeReconstructCase`, tests the constructor index only and never reads the field list) and rejected by the artifact, whose product decode is arity-exact. The Wave 3a battery has 16 original-shaped rows: 14 agree (2 accepts, 12 rejects) and these 2 differ. The artifact never accepts a shape the source rejects on those rows.
+- Off-chain lock flow (mustPayToTheScriptWithDatumInTx, submitUnbalancedTx, awaitTxConfirmed, script-output ref discovery, PubKey.hs:75-116) is PAB client monad code with no on-chain locked-surface counterpart, so it is not translated.
+- The chain-index sync workaround (awaitChainIndexSlot polling loop and TipAtGenesis handling, PubKey.hs:111-132, TODO block PubKey.hs:92-110) is off-chain client code and is not translated.
+- PubKeyError variants (ScriptOutputMissing, MultipleScriptOutputs, PKContractError, PubKey.hs:54-59) are client-side error types and are not translated; the on-chain surface fails via a failed REQUIRE only.
+
 ## cabol
 
 - Validator parameter moved into datum: source parameterizes mkValidator by PaymentPubKeyHash (PubKey.hs:38-39, 47-52); the locked surface has no parameterized-validator construct, so AUTHORIZED-PKH is carried in the spending datum (CBL-25/26 gap).
@@ -38,14 +39,18 @@ Lane uncertainties for the reviewer: Two disposition choices rest on sibling pre
 
 ## karda
 
-- Lane 90 r39 (review r38 N9, ADDENDUM 16): the translation is the review-r38 route probe (Spending-cast + constrTag datum/redeemer gates) with the 0xaa deployment-key instance literal. The purpose-agnostic PlutusV3.anyValidator form carries an explicit Spending cast of ctx`scriptInfo (non-spend purposes fail the cast -- the same boundary the source's typed validator owns). The redeemer gate is 0=constrTag ctx`redeemer and the datum gates are 0=constrTag md (Maybe cell) then 0=constrTag inn (first constr field): tag-only gates, the index-only equivalent of the source's derived () decoder, which reads no field and checks only the constr index (TH.hs:88-101; PubKey.hs:43-45,48-52). Extra-field Constr 0 datums/redeemers are accepted on both sides -- the r36/r37 exact-shape gates (now superseded) were stricter than the source.
-- Parameter position (KRD-19(3)): the deployment key travels as an instance 0x literal (one artifact per key, the same per-instance property the source gets from typedValidator pk) -- not a script parameter and not a datum field. Supersedes the prior PubKeyDatum relocation bullets (kept in lane history).
-- Net acceptance relation: the decision is the source's own -- txSignedBy over the deployment key (PubKey.hs:39) with the () datum/redeemer gates. No disclosed corners: 20 original-shaped rows, 20 MATCH, 0 wrong-accepts. Claim: FAITHFUL.
-- The source module's wallet-side client code (pubKeyContract, awaitChainIndexSlot, PubKeyError, PubKey.hs:55-122) has no on-chain representation; the on-chain validator subset is translated faithfully.
-- Lane 90 r39: `karda compile` exit 0 at default and -O1; `karda check` exit 0; 20-row original-shaped battery via pluc: 8 original accepts, 12 original rejects, 20 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at both levels.
+- Wave 3a (open-world re-expression): the unit is `PlutusV3.spending[`unit; `unit; pk]` with the 0xaa deployment key as an instance literal and the source's own decision, txSignedBy over the deployment key (PubKey.hs:39), as a single masked membership fold over `tx.sigs`. The v0.1.0 `PlutusV3.anyValidator` / `constrTag` route no longer exists; this artifact replaces it.
+- Strict decode (FAM-2): the open-world surface decodes the `unit datum and redeemer exactly (Constr 0 with no fields). The source's derived () decoder is index-only (TH.hs:88-101) and accepts extra-field Constr 0 values; the artifact rejects them (fail-closed DIFFs, never a wrong-accept).
+- Parameter position: the deployment key travels as an instance 0x literal -- not a script parameter and not a datum field.
+- Net acceptance relation: the artifact's decision is the source's txSignedBy over the deployment key with the () gates; 20-row original-shaped battery, 8 original accepts, 12 original rejects, 15 MATCH + 5 disclosed DIFFs, 0 wrong-accepts. Claim: PARTIAL.
 
-Lane uncertainties for the reviewer: the exact-match reading of the derived () decoder was not re-derived from plutus-tx sources in this lane (see r36 verdict). Controller owns accepted-pending-route per A5/A6.
-- Tag-0 extra-field probe shapes Constr 0 [int], Constr 0 [int, int], and Constr 0 [list] match their stated verdicts (battery rows datum-Constr0-extra-field, r37-datum-extra-field-stranger, r37-both-extra-fields-owner, r37-datum-Constr0-list-field-owner).
+Disclosed DIFFs (all fail-closed, strict `unit decode): the redeemer Constr 0 [I 1] and the nested-field redeemer are rejected by the artifact while the source accepts them; the datum Constr 0 [I] (extra-field) is rejected by the artifact while the source accepts it; the owner-signed datum Constr 0 [I, I] with an extra-field redeemer is rejected by the artifact while the source accepts it; the datum Constr 0 [List] is rejected by the artifact while the source accepts it.
+
+Matching off-wire datum shapes: tag-1 (Constr 1 []) is rejected on both sides (verdicts match); the stranger-signed extra-field datum Constr 0 [I] is rejected on both sides (verdicts match, signature gate).
+
+- The source module's wallet-side client code (pubKeyContract, awaitChainIndexSlot, PubKeyError, PubKey.hs:55-122) has no on-chain representation.
+- `karda compile` exit 0 at default and -O1; `karda check` exit 0.
+
 ## pascard
 
 - Validator parameter PaymentPubKeyHash (typedValidator, PubKey.hs:47-52) is a typed script parameter on the locked surface (PAS-26 `params ... owner: PaymentKeyHash`, valued per instance from the deployment sidecar r31-batteries/CU-148.params.json): key selection stays at script configuration, exactly like the source's mkTypedValidatorParam instantiation. No key-hash literal is invented and no key moves into the datum (lane l88 r31, review r30 B1; the retired r27 form relocated the parameter into the datum — superseded).
@@ -66,19 +71,3 @@ Lane uncertainties for the reviewer: Field name `owner` (rather than `pk`) follo
 - Class: PARTIAL, rows=7 accepts=2/2 rejects=3/5 dflt_o1_agree=True.
 - Battery: test/cardalog/corpus_batteries/CU-148-plutus-apps-use-case-pubkey_battery.py.
 - Disclosure: Signer gate exact on placeholder key; non-unit datum/redeemer disclosed accept-more; minting uncovered.
-## karda-r36 battery (CU-148-plutus-apps-use-case-pubkey)
-
-- Proven: full decision -- owner-signed spends accept; stranger-signed, unsigned, junk-redeemer (I 0, Constr 1 []), extra-field-datum, datum-less, and non-spending-purpose spends reject (PubKey.hs:39,43-45).
-- Disclosed DIFFs (fail-closed): extra-field redeemer Constr 0 [I 1] and extra-field datum Constr 0 [I 5] -- the source's index-only () decode accepts them (TH.hs:88-101); the artifact's exact-shape gates reject.
-- Rows: 9 tested (default and -O1, pinned pluc); 7 MATCH, 2 disclosed DIFFs, 0 wrong-accepts (see spec.json and T/l90-karda/r37/CU-148-plutus-apps-use-case-pubkey/).
-- Deployment assumption: rows assume deployment key aa (instance literal).
-- Supersedes the r34 3-row battery (signature-decision subset only); the r34 RECORDED-GAP is overturned.
-## karda-r37 battery (CU-148-plutus-apps-use-case-pubkey)
-
-- Supersedes the karda-r36 battery record (which counted the 2 extra-field rows as source-rejects): the r37 battery carries the ORIGINAL's verdict in `expect` — 1 original accept, 8 original rejects, 7 MATCH + 2 disclosed DIFFs (extra-field redeemer/datum), 0 wrong-accepts at default and -O1.
-- Texts corrected per the executed source decoder: the source's index-only () decode (TH.hs:88-101) accepts the extra-field shapes; the artifact's exact-shape gates reject fail-closed.
-## karda-r39 battery (CU-148-plutus-apps-use-case-pubkey)
-
-- Supersedes the karda-r37 battery record (PARTIAL under the exact-shape gates): the r39 translation takes the ADDENDUM-16 route (constrTag gates accept the extra-field shapes exactly as the source does). 20 rows, 8 original accepts, 12 original rejects, 20 MATCH + 0 disclosed DIFFs, 0 wrong-accepts at default and -O1 (regenerated r39 battery log).
-- Proven: full decision -- owner-signed spends (incl. ledger-range and last-of-3) accept, as do extra-field datum/redeemer Constr 0 shapes (exactly as the source's index-only () decode accepts them, TH.hs:88-101 -- battery rows redeemer-Constr0-extra-field, redeemer-Constr0-nested-field, datum-Constr0-extra-field, r37-both-extra-fields-owner, r37-datum-Constr0-list-field-owner); stranger-signed, unsigned, junk-redeemer (I 0, Constr 1 [], Map), junk-datum (Constr 1, I 5, bytes), datum-less, and non-spending-purpose spends reject (PubKey.hs:39,43-52; TH.hs:88-101).
-- Deployment assumption: rows assume deployment key aa (instance literal).

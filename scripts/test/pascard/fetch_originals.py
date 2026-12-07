@@ -37,7 +37,7 @@ REPO = Path(__file__).resolve().parents[3]
 UNITS = Path("examples/corpus-idiomatic/cardano-2026-08-29")
 CORPUS = Path("corpus-idiomatic/cardano-2026-08-29")
 BATTERY_DIRS = ("r27-batteries", "r28-batteries", "r30-batteries",
-                "r31-batteries", "r32-batteries")
+                "r31-batteries", "r32-batteries", "r37-batteries")
 
 CITE_RX = re.compile(
     r"[A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|hs|ak|scala|ts|js|cabal|md|yaml"
@@ -95,6 +95,9 @@ def unit_cites(unit, root):
                 continue
             if j.get("superseded_by"):
                 continue
+            _art = j.get("artifact") or ""
+            if _art and not _art.endswith(".pascard"):
+                continue  # Wave 3A: other frontends' batteries
             for r in j.get("rows", []):
                 why = r.get("why", "") or ""
                 for c in CITE_RX.findall(why):
@@ -168,7 +171,9 @@ def main():
         CROSS_PINS = json.loads(pins_path.read_text(encoding="utf-8"))
         CROSS_PINS.pop("_note", None)
     only = set(u.strip() for u in args.unit.split(",") if u.strip()) if args.unit else None
-    unit_dirs = sorted((root / UNITS).iterdir())
+    # Wave 3A: UNITS also holds non-unit dirs (cabol-ledger); only CU-* are units.
+    unit_dirs = sorted(d for d in (root / UNITS).iterdir()
+                       if d.name.startswith("CU-") and d.is_dir())
     manifest_path = cache / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
     trees = {}

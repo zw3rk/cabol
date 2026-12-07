@@ -26,22 +26,17 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyNebulaTrade | target: PlutusV3 | validators: 1 | validator 1: Trade (purpose: SPENDING, body items: 2)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-048-nebula.abas:19:1: error: [ABAS-E2109]
 
 ## karda
 
-- command: `karda compile <artifact> -o <artifact>.uplc` (executed via _build/install/default/bin/karda) and
-  `karda compile <artifact> -O 1 -o <artifact>.o1.uplc`
-- exit: 0 at default and -O 1
-- mechanical state: parsed-clean
-- diagnostic: stamp=[RESIDUAL-SC] ok (warnings: BE-UPLC-STRUCT-W informational only)
-- lane 90 r36: full 9-row original-wire battery run through the pinned pluc at both levels (spec.json +
-  verdict.md in T/l90-karda/r36/CU-048-nebula/): 8/9 MATCH, 0 wrong-accepts; the 1 mismatch is the disclosed
-  script-credential-owner reject.
-- lane 90 r37 (review r36 B4): record corrected — the r36 battery missed the 6 old-Aiken decoder-leniency shapes the source accepts (Constr-3/extra-field redeemers, tag-2/over-arity datums; verdict.md). r37 battery carries the ORIGINAL's verdict in `expect`: 15 rows (9 carried + 6 new), 8 original accepts, 7 original rejects, 9 MATCH + 6 disclosed DIFFs (all fail-closed), 0 wrong-accepts at both levels.
+- command: `karda check <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 0
+- Wave 3a battery: 15-row, 9 original accepts, 6 original rejects, 8 MATCH + 7 disclosed DIFFs, default and -O1 agree under the pinned pluc (r36-batteries/CU-048-nebula.log).
+
 ## cardalog
 
 - command: `dune exec cardalog -- check <artifact>` (executed via _build/install/default/bin/cardalog)

@@ -7,41 +7,24 @@
 / license: MIT
 / purpose: spending
 / base-commit: 68f46c5423621eff4dce67e15aab2fcb68cb4faa
-/ date: 2026-11-25
-/ lane: r39
-/ reviewer: queued
+/ lane: w3a
+/ reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ PARTIAL (lane r39, positional route): the full vesting policy
-/ (vesting.py:31-37) with the source's positional datum cast
-/ (resolve_datum_unsafe reads fields positionally with no tag or
-/ arity check, vesting.py:35; type_impls.py:596-611), so any Constr
-/ tag and any extra fields are read the same way. Exact on every
-/ ledger-reachable shape; disclosed corners: the one-tick permissive
-/ open lower bound at exactly deadline-1 (ledger-unreachable, the
-/ ledger never builds an open finite lower bound) and the degenerate
-/ +inf lower bound reject (the from-view rejects infinite bounds on
-/ access). Battery CU-112.battery.json proves the 50 rows at default
-/ and -O1 (pinned pluc): 45 MATCH / 5 DIFF.
-/ Positional route: replaces the r36 tag-dispatch (canonical tag
-/ 1441327542 + tag 0, all other shapes rejected) with direct
-/ positional field reads, closing all 5 ledger-reachable r36 DIFFs
-/ (other tags, extra fields). The 5 remaining DIFFs are corners the
-/ r36 unit already disclosed.
-/ Time-locked vesting (OpShin example smart contract), translated onto
-/ the locked Karda surface. One script UTxO holds one vesting: the
-/ datum carries the beneficiary payment-key hash and the vesting
-/ deadline; a spend is valid only when the beneficiary has signed and
-/ the whole validity range lies at or after the deadline.
+/ OpShin vesting example (OpShin/opshin, vesting.py) on the open-world surface:
+/ PlutusV3.spending[Vesting; `data; vesting] with the source's VestingParams
+/ record (beneficiary: bytes, deadline: POSIXTime, vesting.py:5-8) as the datum
+/ at its default OpShin constructor id 1441327542 (the canonical wire shape).
+/ The decision is vesting.py:36-37: the beneficiary is among the signatories
+/ (one masked membership fold) and the validity range lies at or after the
+/ deadline (tx.valid.from >= d.deadline). The datum is decoded STRICTLY (the
+/ declared Constr 1441327542 with exactly two fields, FAM-2 family decoding
+/ rule); the source's positional cast reads any tag and ignores extra fields
+/ (type_impls.py:596-611), so those datums are fail-closed DIFFs. The
+/ ledger-unreachable open-lower-bound ticks are disclosed DIFF rows too.
+/ Claim: PARTIAL (50-row battery: 29 original accepts, 21 original
+/ rejects, 27 MATCH + 23 disclosed DIFFs, default and -O1 agree).
 imports:`PlutusV3;
-p:{[ctx]
-  s: Spending $ ctx`scriptInfo;
-  raw: s`datum;
-  inner: first[constrFields[raw]];
-  ben: field[inner; 0];
-  dl: field[inner; 1];
-  require["beneficiary's signature missing";ben in ctx`tx`signatories];
-  require["deadline not reached";ctx`tx[`validity;`from]>=dl];
-  1b
- };
-compiledValidator:PlutusV3.anyValidator[p];
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+Vesting: PlutusV3.constr[1441327542; `beneficiary`deadline ! (`pkh;`int)];
+vesting: {[tx;d;r;own] ((tx.sigs ? d.beneficiary) < #tx.sigs) & tx.valid.from >= d.deadline};
+validator: PlutusV3.spending[Vesting; `data; vesting];
+PlutusV3.export[`validator; validator];

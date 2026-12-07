@@ -1,8 +1,8 @@
 {
  "unit": "CU-167-plinth-plutarch-comparison-voting-hot-co",
  "corpus_row": "CC-0167",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-167-plinth-plutarch-comparison-voting-hot-co/CU-167-plinth-plutarch-comparison-voting-hot-co.pascard",
- "artifact_sha256": "df27ba1acf71929468a1e61b1ee9aae446ae07fc56779898eae4ea299d2c29d3",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-167.head.pascard",
+ "artifact_sha256": "9e0488cf9e55ba09945dc016129347e49b505c9de2b14a12494c2059a77f3a57",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",

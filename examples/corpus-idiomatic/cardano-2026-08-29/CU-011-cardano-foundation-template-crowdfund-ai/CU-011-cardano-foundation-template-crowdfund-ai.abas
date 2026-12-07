@@ -11,85 +11,184 @@
 ' lane: w2-cu-011-adabasic
 ' reviewer: queued
 
-' All-or-nothing crowdfund (Cardano Foundation template, Aiken) under
-' the locked AdaBasic surface, spending purpose. Donors accumulate
-' ada into one script UTxO whose datum is a per-donor contribution
-' ledger (a map of payment-key hash to lovelace; the source's
-' CrowdfundDatum carries that wallets field alone). After the
-' deadline the beneficiary withdraws the pot only if the goal was
-' reached; otherwise each donor reclaims exactly their stake. The
-' campaign parameters beneficiary, goal, and deadline are validator
-' parameters pinned at script-hash time (crowdfund.ak:27-31); this
-' surface has no faithful deployment-time pinning for them (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas), and
-' relocating them into the datum would put the pins inside the
-' donor-authored continuation datum (the Donate arm lets the donor
-' rebuild it), so they are recorded as capability gaps, not
-' relocated.
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' All-or-nothing crowdfund (Cardano Foundation Aiken template,
+' crowdfund.ak:27-128, spending purpose). Donors accumulate ada in one
+' script UTxO whose datum is a per-donor ledger (crowdfund.ak:23-25).
+' After the deadline the beneficiary withdraws the pot if the goal was
+' reached (WITHDRAW, crowdfund.ak:46-50); otherwise donors reclaim their
+' stake (RECLAIM, crowdfund.ak:53-95), either draining the UTxO or
+' rebuilding it without the reclaiming signers. DONATE (crowdfund.ak:
+' 100-116) grows the pot and the ledger together.
 '
-' The locked surface exposes no transaction input or output
-' inspection, no address lookup, no continuation inline-datum
-' decode and no ledger-map iteration; minimum-amount value predicates spell (probe ABA-20-value-predicate.abas) though exact pins do not, and lovelace
-' comparison, so no arm's decisive gate is expressible. The whole
-' policy fails closed: one REJECT per arm, and the artifact rejects every spend, whether the source
-' accepts or forbids it (strictly stronger than the source). The two expressible WITHDRAW legs
-' (strict post-deadline, beneficiary signature) are described in the
-' case comments but cannot substitute for the goal gate, which is
-' the arm's ownership-transfer condition.
+' The source validator crowdfund(beneficiary, goal, deadline)
+' (crowdfund.ak:27-31) bakes its three values into the script;
+' PARAMETER Beneficiary/Goal/Deadline are those typed deployment values
+' (SUB-PARAM-1): they travel in the --params sidecar, never in source
+' text and never in the datum.
 '
-' The source unlocks datum-less UTxOs unconditionally (mistaken dust
-' recovery, crowdfund.ak:121); this surface rejects a missing or
-' malformed datum at the typed decode, so that input class flips
-' from accepted to rejected. The source's catch-all else(_) fail is
-' covered by the SPENDING purpose constraint and by CASE ELSE.
-
+' Shapes: the ledger is MAP OF ByteString TO Integer (Pairs on the
+' wire). The own input is found by folding Ctx.Inputs for the reference
+' equal to Ctx.OwnRef (crowdfund.ak:42). The continuing output is the
+' first output at the own input's full address (crowdfund.ak:73-75,
+' 101-103), its datum an inline datum. The source decodes that datum as
+' Some(CrowdfundDatum) in RECLAIM (crowdfund.ak:77) but as a bare
+' CrowdfundDatum in DONATE (crowdfund.ak:105); ReclaimDatum and
+' CrowdfundDatum reproduce both.
+'
+' Donor sums and the donors_removed test (crowdfund.ak:56-60, 80-88)
+' iterate Ctx.Signers and LOOKUP each signer in the ledger map: with
+' distinct signers and distinct ledger keys this is the source's
+' dict.filter / dict.values / reduce.
+'
+' Ctx.Datum is read as a CrowdfundDatum, so a datum-less spend rejects;
+' the source accepts a datum-less UTxO unconditionally
+' (crowdfund.ak:119-121). The source's else(_) fail (crowdfund.ak:
+' 125-127) is the SPENDING purpose of this VALIDATOR.
 CONTRACT FamilyCrowdfund
-TARGET PlutusV3
-USES CrowdfundDatumV1
+TARGET Cardano.PlutusV3
 
-VALIDATOR Crowdfund
-    SPENDING CONTEXT Ctx
-    ' Requiring and decoding the ledger datum mirrors the source's
-    ' typed decode: a missing or malformed datum rejects at this
-    ' decode, which also denies the source's unconditional
-    ' datum-less dust recovery.
-    DIM CrowdfundState AS CrowdfundDatum = Ctx.Datum
+TYPE OutRef CONSTR 0
+  TxHash AS TxId
+  Index AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Donate
-            ' Source: a continuing output at the script's own
-            ' address must hold the grown pot (input lovelace below
-            ' output lovelace) with an inline datum whose ledger
-            ' sums exactly to the new balance; the source sets no
-            ' deadline on donations. Needs output lookup by
-            ' address, continuation inline decode, ledger-map
-            ' summation, and lovelace compares; none expressible.
-            REJECT "donation cannot be verified"
-        CASE Withdraw
-            ' Source: strictly after the deadline (the pinned vodka
-            ' valid_after is strict, crowdfund.ak:47), the spent pot
-            ' must reach the goal, and the beneficiary must have
-            ' signed; the beneficiary is a script-hash-time
-' parameter, a deployment-time pin with no faithful spelling (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas).
-            ' The deadline and signature legs are expressible, but
-            ' the goal compare is the ownership-transfer gate;
-            ' accepting without it would authorize draining the pot
-            ' even in the goal-failed regime, where the source
-            ' allows donors only. Fails closed.
-            REJECT "withdraw cannot be verified"
-        CASE Reclaim
-            ' Source: when the signers' ledger entries sum to the
-            ' whole pot, the UTxO may be drained (strictly after
-            ' the deadline, pot at most the goal, no continuing
-            ' output); otherwise a continuing script output must
-            ' rebuild the ledger with every reclaiming signer
-            ' deleted (anti-replay) and keep at least the input
-            ' pot minus the signers' total, strictly after the
-            ' deadline with the pot below the goal. Needs output
-            ' lookup, ledger-map filter, sum, and delete, and
-            ' lovelace arithmetic; none expressible.
-            REJECT "reclaim cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
+TYPE TxInput CONSTR 0
+  Ref AS OutRef
+  Out AS TxOut
+END TYPE
+
+TYPE CrowdfundDatum CONSTR 0
+  Wallets AS MAP OF ByteString TO Integer
+END TYPE
+
+CHOICE ReclaimDatum
+  CASE SomeDatum(Inner AS CrowdfundDatum) CONSTR 0
+  CASE NoDatum CONSTR 1
+END CHOICE
+
+CHOICE Action
+  CASE Donate CONSTR 0
+  CASE Withdraw CONSTR 1
+  CASE Reclaim CONSTR 2
+END CHOICE
+
+CHOICE Spent
+  CASE SpentAt(Addr AS Data, Lovelace AS Integer) CONSTR 0
+  CASE NoSpent CONSTR 1
+END CHOICE
+
+CHOICE Continuing
+  CASE ContFound(Lovelace AS Integer, Datum AS Data) CONSTR 0
+  CASE NoCont CONSTR 1
+END CHOICE
+
+FUNCTION FindContinuing(Outs AS TxOutList, Addr AS Data) AS Continuing
+  DIM Cont AS Continuing = NoCont
+  DIM Taken AS Boolean = FALSE
+  FOR EACH Out IN Outs
+    IF (NOT Taken) AND Out.Address = Addr THEN
+      Taken = TRUE
+      Cont = ContFound(Out.Lovelace, OUTPUT_INLINE_DATUM(Out, CrowdfundDatum))
+    END IF
+  NEXT Out
+  RETURN Cont
+END FUNCTION
+
+FUNCTION SumAll(W AS MAP OF ByteString TO Integer) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH E IN W
+    Total = Total + E.Amount
+  NEXT E
+  RETURN Total
+END FUNCTION
+
+FUNCTION SumSigned(W AS MAP OF ByteString TO Integer, Sigs AS SignerList) AS Integer
+  DIM Total AS Integer = 0
+  FOR EACH S IN Sigs
+    SELECT CASE LOOKUP(W, S)
+      CASE Some(Amt)
+        Total = Total + Amt
+      CASE ELSE
+        Total = Total
     END SELECT
+  NEXT S
+  RETURN Total
+END FUNCTION
+
+FUNCTION AnySigned(W AS MAP OF ByteString TO Integer, Sigs AS SignerList) AS Boolean
+  DIM Hit AS Boolean = FALSE
+  FOR EACH S IN Sigs
+    SELECT CASE LOOKUP(W, S)
+      CASE Some(Amt)
+        Hit = TRUE
+      CASE ELSE
+        Hit = Hit
+    END SELECT
+  NEXT S
+  RETURN Hit
+END FUNCTION
+
+VALIDATOR Crowdfund SPENDING CONTEXT Ctx
+  PARAMETER Beneficiary AS PaymentKeyHash
+  PARAMETER Goal AS Integer
+  PARAMETER Deadline AS PosixTime
+  DIM D AS CrowdfundDatum = Ctx.Datum
+  DIM Act AS Action = Ctx.Redeemer
+  DIM Me AS OutRef = Ctx.OwnRef
+  DIM Own AS Spent = NoSpent
+  FOR EACH Raw IN Ctx.Inputs
+    DIM Inp AS TxInput = Raw
+    IF Inp.Ref = Me THEN
+      DIM O AS TxOut = Inp.Out
+      Own = SpentAt(O.Address, O.Lovelace)
+    END IF
+  NEXT Raw
+  SELECT CASE Own
+    CASE NoSpent
+      REJECT "own input not found"
+    CASE SpentAt(OwnAddr, L)
+      SELECT CASE Act
+        CASE Withdraw
+          REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+          REQUIRE L >= Goal
+          REQUIRE Beneficiary IN Ctx.Signers
+          ACCEPT
+        CASE Reclaim
+          DIM Donated AS Integer = SumSigned(D.Wallets, Ctx.Signers)
+          IF Donated = L THEN
+            REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+            REQUIRE L <= Goal
+            ACCEPT
+          ELSE
+            SELECT CASE FindContinuing(Ctx.Outputs, OwnAddr)
+              CASE NoCont
+                REJECT "no continuing output"
+              CASE ContFound(OutL, OutD)
+                DIM Wrapped AS ReclaimDatum = OutD
+                SELECT CASE Wrapped
+                  CASE NoDatum
+                    REJECT "continuing datum is not Some"
+                  CASE SomeDatum(Nd)
+                    REQUIRE NOT AnySigned(Nd.Wallets, Ctx.Signers)
+                    REQUIRE L <= OutL + Donated
+                    REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Deadline)
+                    REQUIRE L < Goal
+                    ACCEPT
+                END SELECT
+            END SELECT
+          END IF
+        CASE Donate
+          SELECT CASE FindContinuing(Ctx.Outputs, OwnAddr)
+            CASE NoCont
+              REJECT "no continuing output"
+            CASE ContFound(OutL, OutD)
+              DIM Nd AS CrowdfundDatum = OutD
+              REQUIRE L < OutL
+              REQUIRE SumAll(Nd.Wallets) = OutL
+              ACCEPT
+          END SELECT
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

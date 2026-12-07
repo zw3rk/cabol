@@ -1,5 +1,6 @@
-:- module(probe_hash, [probe_entry/1]).
+% CAP-BLAKE2B256: hashing a transaction signer key with blake2b_256/2 is not available.
+:- module(probe_blake2b256, [probe/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(probe_entry/1).
-probe_entry(script_context(TxInfo, _, _)) :- tx_signer(TxInfo, _), blake2b_256(_, _).
+probe(script_context(Tx, _, spending_script(_, _))) :-
+    tx_signer(Tx, _, Key),
+    blake2b_256(Key, _).

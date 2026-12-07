@@ -6,21 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Reject-all posture (ABA-22 rung b): both arms REJECT; net relation strictly stronger — accepts nothing where the source accepts verified Call and owner-signed value-preserving Upgrade spends.
-- Call arm wholly inexpressible: withdrawal from ScriptCredential(logicHash) (:79-80) has no locked-surface spelling (no withdrawal access); leg fails closed. (probe ABA-08-ctx-withdrawals.abas)
-- Single-proxy-input double-satisfaction guard (:51,56-59) inexpressible: no input enumeration/count on the locked surface; dropped (subsumed by reject-all). (probe ABA-08-ctx-inputs.abas)
-- Continuation-output legs inexpressible: same-address output filter (:61-65) and inline-datum requirement (:67-69); no output/output-datum access; fail closed. (probe ABA-08-ctx-outputs.abas)
-- Value-preservation equality (:71-74) inexpressible: exact conservation needs output enumeration (probe ABA-08-ctx-outputs.abas); minimum-amount predicates spell (probe ABA-20-value-predicate.abas); fail closed.
-- Continuation-datum equalities LogicHashChanged/OwnerChanged (:83-84) and LogicHashMismatch (:91-92) inexpressible: they need output-datum reads; fail closed. (probe ABA-08-ctx-outputs.abas)
-- Upgrade redeemer payload newLogicHash (:31) unreadable: no payload binding beyond bare SELECT CASE (ABA-20); subsumed by reject-all.
-- Owner-signature conjunct (:88) expressible (IN Ctx.Signers exact) but not kept live: a REQUIRE before an unconditional REJECT is dead; per sibling CU-037's recorded choice for the same template.
-- ProxyDatumV1 is a campaign datum-module stand-in (no schema products resolve at base); datum fields PascalCased (LogicHash, Owner); source ValidatorHash/PubKeyHash mapped to documentation-only shapes.
-- Source failure-message strings (:95-104) reworded as idiomatic quoted REJECT strings; policy content preserved.
-- Parse route not run (ask forbids parsers/builds): accepted-pending-route pending controller verification.
-
-Lane uncertainties for the reviewer: Module/type spelling: this lane uses USES ProxyDatumV1 + DIM ... AS ProxyDatum (fixture pattern and 15/17 sibling convention); sibling CU-037 spells the DIM type AS ProxyDatumV1 — same module name, different type spelling; controller may reconcile at acceptance. The isSignedBy = signatories.contains pin was verified in the corpus-body copy at ea3f939bdc3b; if the campaign pin differs, recheck the exactness claim. The owner-signature conjunct is documented but not spelled as a live REQUIRE, following sibling CU-037's recorded choice; a reviewer preferring a spelled-but-dead REQUIRE should say so. Parse route not run (ask forbids parsers/builds; controller verifies) — accepted-pending-route per the style guide's verification protocol.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-038-cardano-foundation-template-upgradable-p.abas:82:23 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-038-cardano-foundation-template-upgradable-p.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-038-cardano-foundation-template-upgradable-p.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-helper.abas (ABA-20), ABA-20-value-predicate.abas (ABA-20).
 
 ## cabol
 

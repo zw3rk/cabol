@@ -87,5 +87,6 @@
  ],
  "claim": "PARTIAL",
  "disclosure": "PARTIAL: cert kinds 0/1 exact under the CertifyingScript cast; kinds 2/3 dropped fail-closed.",
- "reason": "kinds 0/1 exact on original-shaped rows; rest dropped"
+ "reason": "kinds 0/1 exact on original-shaped rows; rest dropped",
+ "superseded_by": "r37-batteries/CU-166.json (Wave 3A (lane w3a): Wave 2 retired the verb this PARTIAL battery depended on; the unit is a located RECORDED-GAP refusal now)"
 }

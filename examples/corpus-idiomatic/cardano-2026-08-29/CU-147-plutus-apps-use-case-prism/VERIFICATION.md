@@ -15,21 +15,19 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: PlutusAppsUseCasePrism | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-147: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-147.prefail value-proves the pre-r27 form fail-open (sig-only arms admit revoked-state spends and burn-less revokes); state + mint gates inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (91:15), no artifact. R27 battery CU-147.json: CLAIM-VERIFIED RECORDED-GAP.
-- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 with sidecar r32-batteries/CU-147.params.json (MAIN worktree CLI, artifacts to /tmp). Battery r32-batteries/CU-147.json: 8 spec rows; probe run log shows 7 OK, 1 FAIL-CLOSED (PresentCredential arm) at default and -O1.
+- diagnostic: name: PlutusAppsUseCasePrism | uses: [PlutusV3]
+- lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-147.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-147.json: CLAIM-VERIFIED PARTIAL, 14 rows through the pinned pluc at both levels (2 accepts matched, e.g. row acc-revoke-signed-burn; 11 rejects matched, e.g. row rej-revoke-no-burn; row FAILCLOSED-present-holder-signed-continued is the one disclosed fail-closed difference, the source accepts and the artifact rejects).
+- (retired form, superseded w3a) lane l88 r27/r32: the r27 refusal and the r32 PARTIAL form targeted the pre-Wave-2 surface; r27 battery CU-147.prefail.json keeps the retired-form proof.
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyPlutusAppsPrism | target: PlutusV3 | validators: 1 | validator 1: Credential (purpose: SPENDING, body items: 2)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-147-plutus-apps-use-case-prism.abas:19:24: error: [ABAS-E2103]
 
 ## karda
 

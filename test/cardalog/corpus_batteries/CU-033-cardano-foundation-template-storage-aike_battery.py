@@ -24,13 +24,13 @@
 
 Oracle: pinned original storage/onchain/aiken/validators/storage.ak @ cbc86fc.
 The spend arm is a hard fail (:11-12) and every non-spending purpose fails
-(:15-17): the source accepts nothing on any purpose. The batch rewrite drops
-only the unresolvable datum import (zero entry clauses, LD-D1 no-solution
-rejects): it rejects every row in exact agreement with the source. Net
+(:15-17): the source accepts nothing on any purpose. The open-world
+artifact is the spend entry with the unsatisfiable guard `0 =:= 1` (the
+no-solution Horn clause, Prolog `fail`; datum, redeemer and reference are `_`
+as in the source). It rejects every row in exact agreement with the source. Net
 acceptance is identical -- neither weaker nor stronger. No honored
 original-shaped accept exists by source semantics, so the class is PARTIAL
-rather than FAITHFUL. No rewrite is needed beyond the import drop (already
-compiles). Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer,
+rather than FAITHFUL. Dual-verdict rows (lane 99 r30 B6): (name, data, datum, redeemer,
 orig, art).
 """
 import os

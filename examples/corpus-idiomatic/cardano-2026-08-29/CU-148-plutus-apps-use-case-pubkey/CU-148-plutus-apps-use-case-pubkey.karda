@@ -7,35 +7,25 @@
 / license: Apache-2.0
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-11-25
-/ lane: r39
+/ lane: w3a
 / reviewer: queued (a senior review is pending; you never self-accept)
-
-/ Route (ADDENDUM-16): the review-r38 route probe adapted as the new
-/ translation. Probe logic kept byte-identical: PlutusV3.anyValidator
-/ with an explicit Spending cast of ctx`scriptInfo (non-spend purposes
-/ fail the cast -- the same boundary the source's typed validator owns),
-/ the 0xaa deployment-key instance literal, and constrTag gates on the
-/ redeemer (0=constrTag ctx`redeemer) and the datum (0=constrTag md on
-/ the Maybe cell, then 0=constrTag inn on the first constr field). The
-/ tag-only gates are the index-only equivalent of the source's derived
-/ () decoder (TH.hs:88-101): extra-field Constr 0 datums/redeemers are
-/ accepted, exactly as the original accepts them. The source module's
-/ wallet-side client code (pubKeyContract, awaitChainIndexSlot,
-/ PubKeyError, PubKey.hs:55-122) has no on-chain locked-surface
-/ representation; the on-chain validator subset is translated faithfully.
-/ Claim: FAITHFUL (20-row battery, 20 MATCH + 0 disclosed DIFFs, default and -O1 agree).
-
+/
+/ ROUTE (Wave 3a, open-world surface): PlutusV3.spending[`unit; `unit; pk] with
+/ the 0xaa deployment key as an instance literal (one artifact per key, the same
+/ per-instance property the source gets from typedValidator pk). The decision is
+/ the source's own: txSignedBy over the deployment key (PubKey.hs:39) -- one
+/ masked membership fold over tx.sigs. The open-world surface decodes the `unit
+/ datum and redeemer STRICTLY (Constr 0 with no fields, FAM-2 family decoding
+/ rule); non-spending purposes fail the spending ScriptInfo decode.
+/ The source module's wallet-side client code (pubKeyContract,
+/ awaitChainIndexSlot, PubKeyError, PubKey.hs:55-122) has no on-chain
+/ representation.
+/ Claim: PARTIAL (20-row battery: 8 original accepts, 12 original rejects,
+/ 15 MATCH + 5 disclosed DIFFs, default and -O1 agree). The 5 DIFFs are
+/ fail-closed: the source's index-only () decode accepts extra-field Constr 0
+/ datums/redeemers (TH.hs:88-101) while the strict `unit decode rejects them.
 imports:`PlutusV3;
-p:{[ctx]
-  s: Spending $ ctx`scriptInfo;
-  md: s`datum;
-  require["redeemer is unit";0=constrTag ctx`redeemer];
-  require["datum must be present";0=constrTag md];
-  inn:first constrFields md;
-  require["datum is unit";0=constrTag inn];
-  require["unauthorized";0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa in ctx`tx`signatories];
-  1b
- };
-compiledValidator:PlutusV3.anyValidator[p];
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+owner: 0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
+pk: {[tx;d;r;own] (tx.sigs ? owner) < #tx.sigs};
+validator: PlutusV3.spending[`unit; `unit; pk];
+PlutusV3.export[`validator; validator];

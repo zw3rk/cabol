@@ -8,10 +8,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyMultiSig | target: PlutusV3 | validators: 1 | validator 1: Unlock (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-144-plutus-apps-use-case-multisig.abas:21:5: error: [ABAS-E2107]
 
 ## cabol
 
@@ -29,11 +29,8 @@
 
 ## karda
 
-- command: `dune exec karda -- check <artifact>` (executed via _build/install/default/bin/karda)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: ok: examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.karda
-- lane 90 r39 (review r38 N9, ADDENDUM 16): artifact rewritten to the constrTag route. r39 battery: 43 rows, 20 original accepts, 23 original rejects, 35 MATCH + 8 disclosed DIFFs, 0 other wrong-accepts at both levels.
+- command: `karda compile <artifact>` (built exe _build/install/default/bin/karda)
+- exit: 1 at default and -O1 with a located KARD-E1010 refusal and no artifact; the unit is a RECORDED GAP.
 
 ## pascard
 

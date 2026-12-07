@@ -40,7 +40,10 @@ def main() -> None:
     live = {
         r["artifact"].split("/")[-2]: r.get("r27_class", "?")
         for r in coverage
-        if r.get("language") == "pascard"
+        # Wave 3A note: coverage.jsonl carries two pascard rows per
+        # unit (a parse-state twin plus the fidelity row); the
+        # live-class store is the row carrying r27_class.
+        if r.get("language") == "pascard" and "r27_class" in r
     }
     assert len(ledger) == 155, len(ledger)
     assert len(live) == 155, len(live)

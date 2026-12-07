@@ -25,10 +25,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyMarloweFinancialSwap | target: PlutusV3 | validators: 1 | validator 1: FinancialSwap (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-182-marlowe-example-financial-swap.abas:20:17: error: [ABAS-E2103]
 
 ## karda
 

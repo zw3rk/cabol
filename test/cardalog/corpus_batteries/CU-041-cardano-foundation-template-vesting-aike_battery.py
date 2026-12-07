@@ -3,11 +3,10 @@
 #   original: cardano-foundation/cardano-templates @ cbc86fc5d5a25daece94666a9e6f1c48368c1c72 : vesting/onchain/aiken/validators/vesting.ak
 #   fetched blob sha: d2c8e30a07e5b288b14c44e246505eddba8154f9 (origin: github; bytes fetched at the pinned commit)
 #   source sha256: 88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef (== SOURCE.md cardalog pin)
-# DEPLOYMENT: the unit ships a sibling datum module cu041_vesting_datum_v1.clog
-# (vesting_datum(integer, payment_key_hash, payment_key_hash)) resolving before
-# the stdlib; the owner/beneficiary keys are enrolled test keys (no sidecar).
-# SOURCE COPY: repo artifact (r31: existing clauses compile unchanged once the
-# sibling module resolves).
+# DEPLOYMENT: none (no validator parameters, no sidecar). The open-world artifact declares
+# the datum as `:- data vesting_datum/3` (integer, bytes, bytes) and decodes it with a
+# strict decode_data cast.
+# SOURCE COPY: v0.2.0 open-world artifact (two-clause unlock/2 over the decoded datum).
 # WIRE SHAPE (verified row-by-row against the fetched original vesting.ak):
 # ENCODER (original type definitions fixing tag/arity/field order):
 #   datum: VestingDatum{lock_until: Int, owner: ByteArray, beneficiary: ByteArray} = Constr 0 [I, B, B] (vesting.ak:24)
@@ -32,19 +31,19 @@
 #   row 11: vesting.ak:29 (datum absent: both REJECT expect Some)
 #   row 12: vesting.ak:24 (datum 2-field: both REJECT cast)
 #   row 13: vesting.ak:24 (datum tag 1: both REJECT cast)
-#   row 14: DISCLOSED (27-byte owner field: source ACCEPT, artifact REJECT tightening)
+#   row 14: vesting.ak:18 (27-byte owner field: ByteArray decodes any length, beneficiary leg, both ACCEPT)
 #   row 15: vesting.ak:25 (int redeemer: both ACCEPT ignored)
 #   row 16: vesting.ak:41-43 (minting purpose: both REJECT)
 #   row 17: vesting.ak:35-36 (beneficiary, closed lower = T+1 with finite upper D+1: valid_after reads the lower bound only, both ACCEPT)
 #   row 18: vesting.ak:36 (beneficiary, -inf lower with finite upper D+1: non-finite lower fails valid_after and lower_endpoint, both REJECT)
-"""Battery CU-041-cardano-foundation-template-vesting-aike (PARTIAL: 27-byte-owner tightening disclosed).
+"""Battery CU-041-cardano-foundation-template-vesting-aike (FAITHFUL: 18/18 match).
 
 Oracle: pinned original vesting/onchain/aiken/validators/vesting.ak @ cbc86fc5.
 Owner-clawback anytime the owner signs; beneficiary strictly after the lock.
-The artifact reads the vesting datum through the sibling schema module and
-matches on all rows but the decided payment-key strictness (a 27-byte owner
-key rejects here while Aiken ByteArray decodes any length). Rows 17-18 pin
-the upper-bound boundary class (valid_after reads the lower bound only;
+The artifact declares VestingDatum as a user `:- data` type with `bytes` key
+fields, exactly as the source's ByteArray fields (a 27-byte owner key decodes
+on both sides, row 14; the earlier payment_key_hash tightening is gone) and
+matches the original on every row. Rows 17-18 pin the upper-bound boundary class (valid_after reads the lower bound only;
 -infinite lowers fail on both sides), agreeing on both sides.
 18 rows, dflt/-O1 agree.
 """
@@ -189,7 +188,7 @@ rows = [
   ("datum absent, owner signs", "reject", "reject", c([OWNR], absent=True), ORIG + ":29 expect Some"),
   ("datum 2-field (FC01 shape), owner signs", "reject", "reject", c([OWNR], datum="Constr 0 [B #%s, I %d]" % (OWNR, T)), ORIG + ":24 cast"),
   ("datum tag 1, owner signs", "reject", "reject", c([OWNR], datum="Constr 1 [I %d, B #%s, B #%s]" % (T, OWNR, BENF)), ORIG + ":24 cast"),
-  ("27-byte owner field, beneficiary after lock", "accept", "reject", c([BENF], rng(lb(T + 5)), datum=d(o="01" * 27)), "source ByteArray decodes any length; artifact payment_key_hash needs 28B"),
+  ("27-byte owner field, beneficiary after lock", "accept", "accept", c([BENF], rng(lb(T + 5)), datum=d(o="01" * 27)), ORIG + ":18 ByteArray decodes any length"),
   ("int redeemer, owner signs", "accept", "accept", c([OWNR], red="I 3"), ORIG + ":25 _redeemer ignored"),
   ("minting purpose, owner signs", "reject", "reject", c([OWNR], purpose="Constr 0 [B #%s]" % SCRIPT), ORIG + ":41-43 else fail"),
   ("beneficiary signs, closed lower = T+1, finite upper = D+1", "accept", "accept", c([BENF], rng(lb(T + 1), ub(T + 101))), ORIG + ":35-36 valid_after upper bound only"),

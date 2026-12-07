@@ -55,27 +55,9 @@ Lane uncertainties for the reviewer: License recorded verbatim as the row states
 
 ## adabasic
 
-- ApplyPool fully inexpressible (pool UTxO continuity, NFT/value shape, license window, order walk, stableswap invariant, mint equality) — fail-closed REJECT (ABA-22 rung b); net relation: accepts nothing, strictly stronger than source
-- WithdrawAdminFee fully inexpressible (single-script check, datum unchanged, surplus withdrawal to fee_to_index, admin asset, no-mint) — fail-closed REJECT (probe ABA-08-ctx-outputs.abas)
-- UpdateAmpOrStakeCredential fully inexpressible (only-amp-changes, value balances unchanged, admin asset, no-mint) — fail-closed REJECT (probe ABA-08-ctx-outputs.abas)
-- CASE ELSE REJECT "invalid pool redeemer" added for surface totality (ABA-12); the source covers the same shapes via its total when plus typed redeemer decode failure
-- PoolParams (10 config fields) not carried: no sanctioned constant-literal spelling (ABA-16/ABA-24) and datum relocation would change the trust model (params pinned at deployment vs spend datum rewritten by every ApplyPool) — recorded gap
-- Redeemer payload fields (input_indexes, license_index, admin_index, fee_to_index) unreadable — locked surface sanctions only bare SELECT CASE REDEEMER selection (ABA-20)
-- No transaction input/output/reference access or indexed lookup — find_input, single-pool-input/output continuity, batcher/admin/fee-to indexed inputs unrenderable
-- No output inline-datum or tx datum-map read — pool/order output datum decodes unrenderable
-- No address/credential projection or comparison — payment-credential and full-address equality, ScriptCredential(order_hash) order-input filter unrenderable
-- No value access (quantity_of/flatten/from_minted_value/tokens) — NFT counts, pool-value shape, license token, per-asset balances, mint equality unrenderable
-- No list operations, iteration, or recursion (ABA-13) — apply_orders walk, length/uniqueness/zip checks unrenderable
-- No integer arithmetic — get_d/get_y/get_y_d stableswap math (pool_utils.ak), fee/admin-fee and all balance deltas unrenderable
-- No full validity-interval access — license deadline window needs both bounds (pool_validator.ak:156-165); only the effective lower bound (Ctx.ValidityStart) is exposed
-- No byte-array-to-integer — license deadline read from the license token name (find_license_deadline :1191-1198) unrenderable
-- No dict/redeemer-map size — dict.size(redeemers)==1 single-script checks (:310, :412) unrenderable
-- USES PoolDatumV1 is a campaign datum-module stand-in (fixture VestingDatumV1 pattern); no schema product resolves at campaign base 2c2700dcc
-- Parser route not run (lanes forbidden builds/parsers this wave); conformance is static self-check only — controller verifies per A5/A6
-
-Lane uncertainties for the reviewer: License: header records GPL-3.0-only exactly as the ask directed (user-ruling W7 promotion); I did not read the repo's LICENSE.md and did not consult or upgrade any corpus license record — the controller owns registry reconciliation and the promotion disclosure. Reviewer stays 'queued' (never self-accept); senior review pending. date 2026-09-30 recorded as the ask pinned (matches sibling W7 artifacts; today is 2026-10-02). Parser route (dune exec adabasic -- parse) NOT run — forbidden for lanes this wave; the artifact is accepted-pending-route material for the controller's A5/A6 verification. Stand-in module name PoolDatumV1 follows the accepted CU-110 precedent; only the USES/DIM spelling changes if the schema registry names it differently.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-045-minswap-stableswap.abas:149:22 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-045-minswap-stableswap.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-045-minswap-stableswap.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-16-const-bytes.abas (ABA-16), ABA-20-function-helper.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21).
 
 ## karda
 

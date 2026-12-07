@@ -1,14 +1,383 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-040-cardano-foundation-template-vault-scalus.log
 unit: CU-040-cardano-foundation-template-vault-scalus  corpus-row: CC-0040
-oracle: {"blob_sha": "9cd229d29f142c362dcc7449667fc844b5851896", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "converted form refuses instead of shipping the gapped policy (Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel dispatch, VaultValidator.scala:73-77); pre-gap bytes saved as CU-040-cardano-foundation-template-vault-scalus.prefail.karda", "path": "vault/fullstack/VaultValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 108, column 5-line 108, column 37: unknown function `VaultDepositKeepsFullVaultOutput`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 108, column 5-line 108, column 37: unknown function `VaultDepositKeepsFullVaultOutput`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "9cd229d29f142c362dcc7449667fc844b5851896", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "SOURCE.md pin + karda-r34-fetch.jsonl row", "path": "vault/fullstack/VaultValidator.scala", "repo": "cardano-foundation/cardano-templates", "sha256": "95e48a9f8c63f2e09538e59eee4bb6e1b7faf3464dd3f5fd0987fe13da7994bc"}
+claim: PARTIAL
+compile default exit=0
+  diag: 1553 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 2655 backend warnings [BE-UPLC-STRUCT-W]
+row init-valid  expect=accept artifact=accept
+  why: Idle vault, owner signs, one output at the vault credential with Pending datum and deadline = upper bound 2000 + waitTime; scala:105-143
+  arg-sha: 0427432e2607c61253cf9718fd933b62c837607051719b73a63fa904ce5e1eac
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-valid-lovelace-increase  expect=accept artifact=accept
+  why: continuing output holds more lovelace than the input (>=); scala:126-129
+  arg-sha: c256bc801c9314ea413f767e2e6048f722d0ba03f90dca6086e7b257f9efcb7e
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-valid-extra-signers  expect=accept artifact=accept
+  why: owner among several signatories (isSignedBy); scala:112-115
+  arg-sha: a2f6494c763e79dc35e1a0518db6a906f3f7865fc18694056793180eaf65606d
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-valid-extra-token-output  expect=accept artifact=accept
+  why: initiate does not forbid extra tokens on the continuing output (only deposit does); scala:105-143
+  arg-sha: cc239e6bdfe2a791de2958213bb6f9358c0065248e2f77b40f6118200b791d1b
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-valid-continuing-with-stake  expect=accept artifact=accept
+  why: the vault output is matched by payment credential only, a stake part does not matter; scala:197-202
+  arg-sha: b4e75719979fb2884328df616d72755ec1b75b52d78909a1bf014199415d3955
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-valid-datum-amount-free  expect=accept artifact=accept
+  why: the new datum's amount and waitTime are not checked on initiate; scala:130-143
+  arg-sha: 31964ba430050e161954de4e7310841d340cd8495dc38fb706424b19458fe8b6
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-valid-open-upper  expect=accept artifact=reject
+  why: open upper bound 2001: the raw bound value 2001 gives deadline 2001 + waitTime (finiteOrFail reads the value, not its closure); scala:136-141
+  arg-sha: 3a059824c1f1cebee16757395d7281da3526dda547d87e1db58eebcae27d3a86
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-open-upper-closed-reading  expect=reject artifact=accept
+  why: open upper bound 2001 with deadline 2000 + waitTime: the source reads the raw value 2001, so it rejects; scala:136-141
+  arg-sha: 1d06f493664744e865a1a2ee2f8aeee1893d2b7664fbd39044384b790e7f7f6b
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-wrong-finalization-deadline  expect=reject artifact=reject
+  why: deadline off by one from upper bound + waitTime; scala:141-143
+  arg-sha: cc89a748ac240a997db17d4313ff54395abd4094b18f12cd79b15a48259610c5
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-deadline-from-lower-bound  expect=reject artifact=reject
+  why: deadline derived from the validity LOWER bound instead of the upper; scala:132-143
+  arg-sha: 0614692dcc9459214a1b8ace3d52c10441f7634921872c0c37e33ba64b2c36db
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-already-pending  expect=reject artifact=reject
+  why: input status Pending: WithdrawalAlreadyPending; scala:106-109
+  arg-sha: 5932edbcdcf02d98577bc61014b92032393df2103212938a214ad6451c00855b
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-owner-unsigned  expect=reject artifact=reject
+  why: only the recovery key signs; owner signature required; scala:111-115
+  arg-sha: 6ff6a963827c52315bc1dee21bd1cd6e436496fd4b72521db4cee2ca2104cf56
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-no-signatures  expect=reject artifact=reject
+  why: no signatories; scala:111-115
+  arg-sha: 3a24346e76d62fa00003601fd8bfc872c9df3729125b3fe01c31bb85b26889a4
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-new-status-idle  expect=reject artifact=reject
+  why: output datum stays Idle: MustBePending; scala:142
+  arg-sha: b3fef140a19f733a8597b58633ebc067a4d69f553b390a6d144952c1f84b22a6
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-owner-changed  expect=reject artifact=reject
+  why: output datum changes the owner: requireSameOwner; scala:209-217
+  arg-sha: 8e6cfdd24c41b54f15320bd7bdea3fc039b868023e9bab11ad717e05b8f194dd
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-recovery-changed  expect=reject artifact=reject
+  why: output datum changes the recovery key: requireSameOwner; scala:209-217
+  arg-sha: 9688c4cd2c174d9ec96b3b997d1f711dacf8c81c320d1cdff2ef3e7639683d34
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-lovelace-decreased  expect=reject artifact=reject
+  why: continuing output holds less lovelace than the input: ValueNotConserved; scala:126-129
+  arg-sha: 6b97ae4ac128deda8e2d32105719f9a33311036e48fa108576a3f174e7f8cab2
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-no-vault-output  expect=reject artifact=reject
+  why: no output at the vault credential: NotExactlyOneVaultOutput; scala:197-202
+  arg-sha: 2126eb96ba8f7a3637846e180104dc732f50b64f68717dccd0507fd25f6acc39
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-two-vault-outputs  expect=reject artifact=reject
+  why: two outputs at the vault credential; scala:197-202
+  arg-sha: 763361a3251a0ec40e654d606b90ea0bc7d7860dce9d93bf104c95c619bd8b0d
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-output-hash-datum  expect=reject artifact=reject
+  why: continuing output carries a datum hash: NoInlineDatum; scala:209-217
+  arg-sha: 8a5ffbbcc36e8518d42780014b274e6f1d9607cf3acaa654d4253d169aa99bff
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-output-no-datum  expect=reject artifact=reject
+  why: continuing output carries no datum: NoInlineDatum; scala:209-217
+  arg-sha: 0a4c4b8f0d9637ef3cea7a45859686a34094c2cb169c0550839777a76dadbd09
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-upper-bound-infinite  expect=reject artifact=reject
+  why: validity upper bound PosInf: finiteOrFail fails; scala:136
+  arg-sha: 7b3c0bab37ed954adb45b4d2ab93b8352ec089fdaeef4d91d34778b0c6a0f13b
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row init-two-own-inputs  expect=accept artifact=reject
+  why: a second input at the vault script: the source locates its input by out ref and counts outputs only; scala:117-125,197-202
+  arg-sha: a20d0cf33a524dcdd1b3c7853fa5354e3f1c85b11f714b5e61ec79f365728029
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-valid  expect=accept artifact=accept
+  why: Pending, validity starts after the deadline 3000, whole vault spent, no output to the vault, owner paid >= amount; scala:146-160
+  arg-sha: 6f0b88c87aa2dfe32715740d1d2fb2267f0c7f23266fdc0cd05fb77163075f47
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-valid-unsigned  expect=accept artifact=accept
+  why: finalize needs no signature at all; scala:146-160
+  arg-sha: 6f0b88c87aa2dfe32715740d1d2fb2267f0c7f23266fdc0cd05fb77163075f47
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-valid-owner-two-outputs  expect=accept artifact=accept
+  why: owner outputs are summed (foldLeft getLovelace); scala:156-160
+  arg-sha: 64379e849f238c04caaf4ec606086b18f22c760cc9238df6fad929d1afb70cc8
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-valid-owner-overpaid  expect=accept artifact=accept
+  why: owner paid more than the amount; scala:159-160
+  arg-sha: 10d3ec125bafb6212c082cdc145a29388899f161492aacda2867b3c9d640fc0a
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-valid-other-output-too  expect=accept artifact=accept
+  why: outputs to other keys are not restricted; scala:154-160
+  arg-sha: d78506c54530787a945c959e1f17e0af02320733fb6622b5539996640d07a52c
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-valid-owner-with-stake  expect=accept artifact=accept
+  why: owner output matched by credential, a stake part on the address does not matter; scala:155-157
+  arg-sha: c6e28df5c67e5bf6d70f17d79980cef94b9eb935ce869f8254452aa63ef9abc4
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-valid-lower-open-at-deadline  expect=accept artifact=accept
+  why: open lower bound at the deadline 3000: isEntirelyAfter is time <= lower for an open bound; scala:148
+  arg-sha: 078edf2adc64096545b8179f7a337af9591da5a79bbf4deca954fa151cd8d10e
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-lower-closed-at-deadline  expect=reject artifact=reject
+  why: closed lower bound at the deadline 3000 is not entirely after it; scala:148
+  arg-sha: 4d17113f19c52e54d09709dddb9d439fe66039c0b4e6098dfbf28cf9e488b70d
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-lower-open-below-deadline  expect=reject artifact=reject
+  why: open lower bound 2999 below the deadline; scala:148
+  arg-sha: b014351917bff47081445ff735fe1cd0189cf04c0b872ea9b758e8844c9030cd
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-lower-before-deadline  expect=reject artifact=reject
+  why: validity starts before the deadline; scala:148
+  arg-sha: 92c34bad9eb489d94c61e027d013354991b81b09f5547c0c003c1e3993a06224
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-lower-neginf  expect=reject artifact=reject
+  why: validity lower bound NegInf is not entirely after anything; scala:148
+  arg-sha: 908d4af72556012a576898621011a1ae71b9de11fc426ed6d74cb54b9cc7bea7
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-lower-posinf  expect=reject artifact=reject
+  why: PosInf lower bound: isEntirelyAfter has a false default arm; scala:148
+  arg-sha: 77145ed641cd78f6e6c652aa1c34ae7359b5c058fa6b4bc34bb265642b09d50f
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-status-idle  expect=reject artifact=reject
+  why: Idle vault cannot be finalized: ContractMustBePending; scala:147
+  arg-sha: db731423fbf13f2e994bc4e1b8a25d5afa5e5bd3fa8f614470b002f5a03a964c
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-input-not-amount  expect=reject artifact=reject
+  why: input lovelace differs from the datum amount: AdaLeftover; scala:150,188-192
+  arg-sha: 03fedf8a5d2b21b9203d2cad1c186bcc5d0c5d934c21855a0ee871fa1fb89a15
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-sends-back-to-vault  expect=reject artifact=reject
+  why: an output returns to the vault credential: WithdrawalsMustNotSendBackToVault; scala:152-153
+  arg-sha: c47415342a0bc81785bdae7520fe2bd871a9e7ee3f08e80e225c4931dac85e6e
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-no-owner-output  expect=reject artifact=reject
+  why: no output pays the owner: WrongAddressWithdrawal; scala:154-157
+  arg-sha: d6a88830ca720a559909c7c073673c2661964313b8263a70a4c0edd58e9e8763
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-owner-underpaid  expect=reject artifact=reject
+  why: owner paid less than the amount: VaultAmountChanged; scala:158-160
+  arg-sha: 80a16f67a39598a0637db8566f0079775b232e734943e9dfc801766464c5060b
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-owner-split-underpaid  expect=reject artifact=reject
+  why: owner outputs sum below the amount; scala:158-160
+  arg-sha: e7560305ce65d0ec36ad91bed6cace8a917403d16a5ea8daf25693c4dc26479b
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row fin-two-own-inputs  expect=accept artifact=reject
+  why: a second input at the vault script is not inspected; scala:149-150
+  arg-sha: b8258798f6c389093683168ec396ab9ba85b7e935613d87d420eddb6463ec019
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-valid  expect=accept artifact=accept
+  why: recovery key signs, Pending vault, one vault output with Idle datum, same owner/recovery/amount/waitTime, lovelace = amount; scala:163-186
+  arg-sha: 9b1caaa99173f98fe37ac0ebed160a203e970c3d44bd45a1be4be8e2363c41a3
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-valid-deadline-free  expect=accept artifact=accept
+  why: cancel does not check the finalizationDeadline in the new datum; scala:176-185
+  arg-sha: c4a863bccbe9901289949079ef6a250fbafb7c1371b9aaf6d2e8b6f26754cd0f
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-valid-input-lovelace-free  expect=accept artifact=accept
+  why: the input lovelace is not compared; only the output must equal the datum amount; scala:179-181
+  arg-sha: fb5a357af8546826e66f200b7b8a519cf01383ccedfe57a4d79064c2092d9cdb
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-valid-extra-signers  expect=accept artifact=accept
+  why: recovery key among several signatories; scala:167-170
+  arg-sha: b00dadfc2315dc3e9f906e80174a272db357e3ce4e299b561bb81a26053bbdc1
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-valid-extra-token-output  expect=accept artifact=accept
+  why: cancel does not forbid extra tokens on the vault output; scala:163-186
+  arg-sha: c4f00d2afba5411f7d1c3a245c211f77b316fcc3db56dc28f2a131681cfeb5a1
+  default=accept o1=accept OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-owner-signs-only  expect=reject artifact=reject
+  why: the owner key cannot cancel; the recovery key must sign: RecoveryKeyMustSign; scala:167-170
+  arg-sha: 59f53c1c34097d878509769b9edbe42723ac75f0cf7d7f2d2232ac7d6d9f7951
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-no-signatures  expect=reject artifact=reject
+  why: no signatories; scala:167-170
+  arg-sha: 50ffaf6049e03af83d58045f43ac4fc3b43515ac0f78ee1cab19a7fe13f4e68c
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-status-idle  expect=reject artifact=reject
+  why: Idle vault: NothingToCancel; scala:172
+  arg-sha: 7490eefc5cbc62badaee6fc0f4d8cc8042f53c761a870b3aa8eea53c74f6d9d6
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-output-still-pending  expect=reject artifact=reject
+  why: output datum stays Pending: StateNotIdle; scala:182
+  arg-sha: c9b1c6158b6cb67ef88f96910f15f90812ceee5bee156c480167215ba45a6f4c
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-amount-changed  expect=reject artifact=reject
+  why: output datum amount differs: VaultAmountChanged; scala:178
+  arg-sha: 3f54425718848498685e30c7c417666c9897905746f2d1ec63b4e6ba2c52561e
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-output-lovelace-differs  expect=reject artifact=reject
+  why: output lovelace differs from the datum amount: WrongOutputAmount; scala:179-181
+  arg-sha: add688e04b54ca1f066df62fab7b1abc70db106067422f238287a7314654104d
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-waittime-changed  expect=reject artifact=reject
+  why: output datum waitTime differs: WaitTimeChanged; scala:183
+  arg-sha: 281fad0918804441a8732d59d41a2088ceb93b063099991d241ca3fff9b15cc3
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-owner-changed  expect=reject artifact=reject
+  why: output datum owner differs: requireSameOwner; scala:209-217
+  arg-sha: 4277818f6a3318d9da7e41a2dd3d279cae42dc6b9aa5e4ea2952632493c057a4
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-recovery-changed  expect=reject artifact=reject
+  why: output datum recovery key differs; scala:209-217
+  arg-sha: 0ded610af72f4c7c4ef13aa7598894dca8c4ce65cacef625828aee98f44d89c6
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-no-vault-output  expect=reject artifact=reject
+  why: no output at the vault credential; scala:197-202
+  arg-sha: ba41819a575f82b76a1203d91bb7a7a08ef0db6d3dbbf7e2aad89a15de0e4047
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-two-vault-outputs  expect=reject artifact=reject
+  why: two outputs at the vault credential; scala:197-202
+  arg-sha: 972ea3714e1213e06122ad9d96314bf197f1ff3a5eef228b0ddeeed59d5b9855
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row cancel-output-hash-datum  expect=reject artifact=reject
+  why: vault output carries a datum hash: NoInlineDatum; scala:209-217
+  arg-sha: 10b0b780365b7b4f4d4331960eeb1d596a5ac1724460f4cd47982ddfa22f170f
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-valid  expect=accept artifact=reject
+  why: ADA-only continuing output with more lovelace, entire vault spent, datum amount = new lovelace, same owner/recovery/waitTime/deadline/status; scala:81-103
+  arg-sha: 0171be73d8b0d19b0866d39879bbcd6b9a85dfd75aa9f290092cb34b8e6305a2
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-valid-pending  expect=accept artifact=reject
+  why: deposit into a Pending vault keeps the status; scala:101
+  arg-sha: 98ce493d470b816398a45d618e37af22d039736768f367187cf5d860eadab43e
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-status-flipped  expect=reject artifact=reject
+  why: deposit may not change the status: DepositMustNotChangeStatus; scala:99-101
+  arg-sha: dccbda758d0daccfd009b93e52dc08092139f8b1d81f77f6ad4d4ad688dd4d69
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-with-token  expect=reject artifact=reject
+  why: deposit output carries a native token: CannotAddTokens; scala:88-89
+  arg-sha: aa914f3c42af5e3f4084e841eb63b66e53883879d8796d89808733b5ad9f83de
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-ada-not-increased  expect=reject artifact=reject
+  why: output lovelace not above the input: AdaNotConserved; scala:91
+  arg-sha: c3e92741e8a7c9fa41d1d5a80361e555ae9d5c0668eb66832e293e757db158c9
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-datum-amount-mismatch  expect=reject artifact=reject
+  why: datum amount differs from the output lovelace: VaultAmountChanged; scala:93-94
+  arg-sha: ba9f2b67427f45fded9c2464583cde462969f86eeebc97dd27347f524ddf5320
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-waittime-changed  expect=reject artifact=reject
+  why: waitTime changed: WaitTimeChanged; scala:95
+  arg-sha: d16cca5dc80ff398d9053c18de11bf7d43ffe81fd1f336062f8e5a1b9c6a17ea
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-deadline-changed  expect=reject artifact=reject
+  why: finalizationDeadline changed: scala:96-99
+  arg-sha: 88eca1583d7ead68fd6ed5c198317236e6b975f3e9700e5ff3c5f9d4cc5ddb42
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-owner-changed  expect=reject artifact=reject
+  why: owner changed: requireSameOwner; scala:85,209-217
+  arg-sha: 552dc4819ef8839d8e1de4e02a612d32f6a286f705f0241d2f8c7d87d6271025
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row deposit-input-not-amount  expect=reject artifact=reject
+  why: input lovelace differs from the datum amount: AdaLeftover; scala:92,188-192
+  arg-sha: 495b95bf7a4cb16affd3fdfa8087e00d23f0411415ca5cb9e954cb2537284419
+  default=reject o1=reject OK
+  encode: State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row no-datum  expect=reject artifact=reject
+  why: no datum on the spent input: getOrFail(NoDatumExists); scala:66-72
+  arg-sha: ffecf358df9352e81d3c55b647d7030f2f9377ff5e8db5e37de9b62473a5415f
+  default=reject o1=reject OK
+  encode: this row uses no datum (Nothing); State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row datum-bare-int  expect=reject artifact=reject
+  why: a bare Int is no State: to[State] fails; scala:14-21,70
+  arg-sha: b9da3d750ca9de7daaef47580ea366cba6693ad381097ba811eab21b5e8cc836
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses datum I 5; State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row redeemer-tag-4  expect=reject artifact=reject
+  why: redeemer Constr 4 [] is no Action constructor; scala:25-29,71
+  arg-sha: f9f3bf7efece482961838c8588826b45b62ee30c8794e620e3fa3a4192d5b067
+  default=reject o1=reject OK
+  encode: this row uses redeemer Constr 4 []; State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row redeemer-bare-int  expect=reject artifact=reject
+  why: bare Int redeemer is no Action; scala:25-29,71
+  arg-sha: 504f0273a65a385fd7a5576dc380d795ced28c587c578e444e109182cc2b39c4
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: this row uses redeemer I 1; State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+row minting-purpose  expect=reject artifact=reject
+  why: the validator implements spend only; a minting ScriptInfo hits the failing default handler
+  arg-sha: 36698d863695725b8e8bc7bf4d52113a3ee4061230e05933a2c04af062be79ff
+  default=reject o1=reject OK
+  encode: this row uses a minting ScriptInfo (spending-only validator); State datum Constr 0 [B owner, B recoveryKey, Constr status, I amount, I waitTime, I finalizationDeadline] (Idle = Constr 0 [], Pending = Constr 1 []) and Action redeemer Deposit/InitiateWithdrawal/FinalizeWithdrawal/Cancel = Constr 0..3 [], VaultValidator.scala:14-34; def: case class State( owner: ByteString (VaultValidator.scala:14-21); def: enum Action derives FromData, ToData (VaultValidator.scala:25-29); def: enum Status derives FromData, ToData (VaultValidator.scala:31-33)
+rows_tested=74 accepts_matched=23 rejects_matched=51
 
 RESULT: CLAIM-VERIFIED

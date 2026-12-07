@@ -15,23 +15,19 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: PlinthPlutarchComparisonVotingHotCo | params: [Context] | body: [require; accept]
-- controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose value onto one line; normalized the lane id to zero-padded form; pins unchanged (verified from the fixed header); purpose continuation joined (pascard plain-indent variant)
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2d.json CU-167-plinth-plutarch-comparison-voting-hot-co: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2d-20261113.txt).
-- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): rewritten artifact — `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with sidecar r32-batteries/CU-167.params.json, artifacts to /tmp. Battery r32-batteries/CU-167.json: 9 rows (incl. 1 FC two-inputs-1-and-5). The r27 refusal and vacuity history stays recorded below (superseded).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3), superseded r32): r27 battery CU-167.prefail value-proves the pre-r27 form refusal: honest guard inexpressible; located E008 diagnostic, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (123:11), no artifact. R27 battery CU-167.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: PlinthPlutarchComparisonVotingHotCo | uses: [PlutusV3]
+- lane w3a (Wave 3A FAITHFUL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-167.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-167.json: CLAIM-VERIFIED FAITHFUL, 18 rows through the pinned pluc at both levels (7 accepts matched, e.g. row acc-two-inputs-1-and-5; 11 rejects matched, e.g. row rej-nft-only-in-reference-input; no disclosed difference).
+- (retired form, superseded w3a) lane l88 r27/r32: the r27 refusal and the r32 PARTIAL form targeted the pre-Wave-2 surface; r27 battery CU-167.prefail.json keeps the retired-form proof.
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyHotCommitteeVoting | target: PlutusV3 | validators: 1 | validator 1: Voting (purpose: SPENDING, body items: 1)
-- controller r1 gate fix (2026-09-29): 2026-09-29 r1 gate: controller header-layout fix — unwrapped the wrapped purpose value onto one line; normalized the lane id to zero-padded form; pins unchanged (verified from the fixed header)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-167-plinth-plutarch-comparison-voting-hot-co.abas:21:5: error: [ABAS-E2107]
 
 ## karda
 

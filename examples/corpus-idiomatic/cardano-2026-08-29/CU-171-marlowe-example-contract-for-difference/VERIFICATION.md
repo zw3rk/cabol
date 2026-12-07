@@ -25,10 +25,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyMarloweContractForDifference | target: PlutusV3 | validators: 1 | validator 1: ContractForDifference (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-171-marlowe-example-contract-for-difference.abas:20:15: error: [ABAS-E2103]
 
 ## karda
 

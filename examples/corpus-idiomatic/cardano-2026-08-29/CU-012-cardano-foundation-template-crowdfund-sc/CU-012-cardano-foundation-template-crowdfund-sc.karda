@@ -7,149 +7,86 @@
 / license: MIT
 / purpose: spending/minting
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-012-karda
+/ lane: w3a
 / reviewer: queued (a senior review is pending; you never self-accept)
-/ RECORDED GAP (lane 90 r31, batch-06): the Withdraw settlement path below is
-/ guard-free on the source's the recipient-payout, token-burn and continuing-datum legs (Crowdfunding.scala :461-505, :652-672); the locked surface has no output or value traversal, so
-/ the pre-gap form ACCEPTED source-shaped an expired, recipient-signed settlement with totalSum >= goal the source REJECTS
-/ (value-proven: r34 battery CU-012.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface, so the unit
-/ refuses instead of shipping: the honest guard below spells the source
-/ check, but the operand is inexpressible, so `karda check` and
-/ `karda compile` (default and -O1) refuse with the located KARD-E2905
-/ unknown-function diagnostic and no artifact is written. Battery refs:
-/ r34 battery CU-012.prefail (gap proof vs the pre-gap form) and CU-012-cardano-foundation-template-crowdfund-sc.json
-/ (refusal, CLAIM-VERIFIED).
-
-
-/ Goal-based crowdfunding (Cardano Foundation Scalus template, object
-/ CrowdfundingValidator carrying the spend and mint handlers plus the
-/ campaign-id-parameterized DonationMintingPolicy object), translated
-/ onto the locked Karda surface. Lifecycle: the campaign mint creates
-/ one campaign NFT named by blake2b_256 of the first consumed input's
-/ serialized out-ref, locked in a script UTxO whose inline
-/ CampaignDatum carries totalSum, goal, recipient, deadline, the
-/ withdrawn tally, and the donation-policy id. Each donation mints one
-/ empty-named donation token into a per-donation UTxO (DonationDatum:
-/ donor, amount) at the script address and grows totalSum; after the
-/ deadline the recipient withdraws collected funds once the goal is
-/ reached (partial withdrawals advance the withdrawn field), or, when
-/ the goal was missed, token holders reclaim their exact UTxO values
-/ to the recorded donors; consumed donations' tokens are always burned
-/ and the campaign NFT rides the continuing UTxO until full
-/ settlement.
-
-/ Mapping: the spendingValidator combinator owns the spent-input
-/ identification (the source's indexed-input outRef identity checks,
-/ :263-264, and the campaign-vs-donation branch :294/:333, the
-/ script-credential address narrowing, and the inline-datum
-/ requirements, :266-274 and :296-307) and the required-Just
-/ CampaignDatum decode, and it passes no redeemer, so the Action
-/ dispatch (Donate / Withdraw / Reclaim) is inexpressible on this
-/ surface (KRD-15-class gap); one body serves all three paths. This
-/ artifact states the expressible guard set of the Withdraw
-/ settlement path, in source order (:443-458): the time leg reading
-/ deadline from the datum (never written into the source) as the
-/ effective validity start strictly after deadline in POSIX
-/ milliseconds, the goal leg comparing the datum's own totalSum and
-/ goal integers, and the recipient signature as membership over the
-/ complete signatory list. The source's isEntirelyAfter is the strict
-/ entirely-after family -- the whole validity range after the instant
-/ -- and over the documented effective lower-bound view every finite
-/ arm reduces to > (closed b > deadline, open b >= deadline, KRD-16),
-/ so the spelling is strict >, not >=, the CU-008 sibling precedent
-/ for the same helper at this source commit.
-
-/ Net acceptance relation against the source: neither weaker nor
-/ stronger. Stronger: every source-accepted Donate spend rejects here
-/ (donations need the validity range entirely before the deadline,
-/ :376-379, against the stated after-fence; the source's Donate arm
-/ requires no recipient signature (:367-431), and none is needed for
-/ the rejection), every source-accepted Reclaim rejects (it
-/ needs totalSum < goal, :523-526, against the stated totalSum >=
-/ goal), and each donation-UTxO spend of a Withdraw or Reclaim rejects
-/ on the required-Just CampaignDatum decode where the source accepts
-/ it holding a DonationDatum. Weaker: a spend carrying a valid
-/ CampaignDatum with totalSum >= goal, started strictly after the
-/ deadline, recipient-signed is admitted here under any redeemer
-/ whatever its payout outputs, donation-input indices, token burns,
-/ mint, or continuing campaign datum (:461-505) -- input, output,
-/ value, and mint traversals this surface does not sanction
-/ (KRD-15(5),(6)). Source-accepted Withdraw spends on the campaign
-/ UTxO always satisfy all three stated guards.
-
-/ The mint halves have no locked statement. The minting purpose has
-/ no locked-surface form (the frozen extension list is exactly
-/ module, imports:, constrType, cast, spendingValidator,
-/ exportValidator -- KRD-15(2)), and registering a spendingValidator
-/ would swap the purposes the sources declare, so no minting entry is
-/ stated or exported (the recorded CU-084/CU-201 disposition). Their
-/ obligations are kept as contract, not code:
 /
-/ Campaign NFT mint (CrowdfundingValidator.mint, :674-766): the
-/ recipient signs (:694-697); the goal is positive (:700); the
-/ validity range is entirely before the deadline (:703-706); the
-/ campaign id is blake2b_256 of the serialized first consumed input's
-/ out-ref (:709-716); exactly one token is minted under the policy
-/ and it is the NFT (:719-731); exactly one output goes to the script
-/ address (:734-738) holding the NFT (:741-744) with the inline
-/ initial CampaignDatum totalSum = 0 and withdrawn = 0 (:747-766);
-/ any other redeemer burns only (:768-776).
-/
-/ Donation mint policy (DonationMintingPolicy.validate, :153-244,
-/ parameterized by the campaign id): on Donate the amount is positive
-/ (:180), the indexed campaign input carries an inline datum whose
-/ donationPolicyId equals this policy (:189-192), the validity range
-/ is entirely before the deadline (:195-198), and exactly one
-/ empty-named donation token and no other token type is minted under
-/ the policy (:201-213); on Withdraw or Reclaim every token under the
-/ policy is burned, never minted (:228-244); Create fails (:167-168)
-/ and any other script purpose fails (:169).
-
-/ CampaignDatumV1 (the locked module form, resolved from the
-/ installed module set like the fixture's VestingDatumV1) declares
-/ CampaignDatum as constrType tag 0 with the source's six fields in
-/ source order (:33-41): totalSum and goal of an arbitrary-precision
-/ integer type, recipient of type PubKeyHash, deadline of type
-/ POSIXTime, withdrawn of the integer type, and donationPolicyId of a
-/ 28-byte policy-id byte-vector type. Only PubKeyHash and POSIXTime
-/ field spellings are attested on the locked contract: the module
-/ record owns the bare-integer and policy-id spellings, and the gaps
-/ are recorded in the lane limitations (the adjudicated CU-019/CU-144
-/ FactoryDatumV1 convention). totalSum and goal back the stated goal
-/ leg; withdrawn and donationPolicyId are declared for datum-shape
-/ fidelity and no in-policy leg reads them (no mint, value, or
-/ policy-id view on this surface); the source's DonationDatum
-/ (:60-64) has no locked statement, and the required-Just
-/ CampaignDatum decode rejects donation-UTxO spends (KRD-15(3)).
-
-imports:`PlutusV3`CampaignDatumV1;
-
-/ Pure business logic receives checked TxInfo and CampaignDatum
-/ values. All three guards state the Withdraw arm; no Donate or
-/ Reclaim arm exists on this surface, and the deadline is read from
-/ the datum, never written into the source, so one artifact serves
-/ every campaign.
-crowdfundLogic:{[tx;datum]
-  / Withdraw conjunct 1 (:443-446): isEntirelyAfter -- the tx starts
-  / strictly after the deadline.
-  require["Withdraw only allowed after deadline";tx[`validity;`from]>datum`deadline];
-  / Withdraw conjunct 2 (:449-452): the funding goal is reached.
-  require["Goal must be reached for withdrawal";(datum`totalSum)>=datum`goal];
-  / Withdraw conjunct 3 (:455-458): the recipient signs.
-  require["Recipient must sign withdrawal";(datum`recipient) in tx`signatories];
-  require["Withdraw settles the recipient payout, burns the donation tokens and continues the campaign datum (recorded gap: no output/value traversal)";
-    RecipientPayoutCoversWithdrawTotal[tx;datum]];
-  1b
+/ ROUTE (Wave 3a, open-world surface): PlutusV3.minting[Action; mintLogic]. The
+/ source script is one Scalus validator with two endpoints under one script
+/ hash (Crowdfunding.scala:253-777): `mint` (campaign NFT, :674-777) and
+/ `spend` (:255-672). A Karda module exports one validator; this artifact
+/ states the MINT endpoint, exactly. The Action variant is decoded strictly
+/ (Create Constr 0, Donate 1, Withdraw 2, Reclaim 3; :76-135).
+/ DECIDED: Create (handleCreateMint, :686-767): recipient signed (:694), goal
+/ > 0 (:700), the validity range entirely before the deadline
+/ (tx.valid.before < deadline, :703), the token name is
+/ blake2b_256(serialiseData(first input's out ref)) (:709-715) -- stated as the
+/ CBOR bytes d8799f5820 txid <index> ff hashed per input, and the first input
+/ is the unique input whose hash equals the minted token name and whose
+/ position is 1 -- exactly one mint entry under the policy with quantity 1
+/ (:719-730), exactly one output at the script address with no staking
+/ credential (Address.fromScriptHash, :734-738) holding the NFT (:741), whose
+/ inline CampaignDatum has totalSum 0, withdrawn 0 and goal, recipient and
+/ deadline equal to the redeemer's (:747-767). Every other redeemer arm
+/ (handleBurn, :768-777): no entry under the policy has a quantity >= 0.
+/ FAIL-CLOSED LEGS (disclosed DIFFs): (1) the spend endpoint (:255-672) is not
+/ stated: it locates inputs and outputs by redeemer-supplied indices
+/ (inputs.at, outputs.at), folds over redeemer index lists
+/ (requireStrictlyAscending, donationInputIndices.foldLeft, zip), and
+/ compares input.outRef to the own out ref; the surface has no integer
+/ indexing, no fold over a redeemer list and no own out ref (the spending
+/ subject is the script hash). A spend therefore rejects. A campaign created
+/ through this artifact cannot be spent by it. (2) The index byte of the
+/ campaign-id preimage comes from a 24-entry table, so a first input with
+/ index >= 24 (CBOR 18 xx) rejects where the source accepts.
+/ The DonationMintingPolicy (:144-244) is a separate script and is not stated.
+/ Claim: PARTIAL (34-row battery: 10 original accepts, 24 original rejects,
+/ 30 MATCH + 4 disclosed DIFFs, default and -O1 agree under the pinned pluc).
+/ The 4 DIFFs are all fail-closed: create-valid-ix-30, spend donate-valid,
+/ spend withdraw-valid and spend reclaim-valid.
+imports:`PlutusV3;
+Ref:      PlutusV3.constr[0; `txid`ix ! (`bytes32;`int)];
+Campaign: PlutusV3.constr[0; `totalSum`goal`recipient`deadline`withdrawn`donationPolicy ! (`int;`int;`pkh;`int;`int;`bytes28)];
+Cred:     PlutusV3.variant[`PubKeyCred`ScriptCred ! (
+            PlutusV3.constr[0; `h ! ,`bytes28];
+            PlutusV3.constr[1; `h ! ,`bytes28])];
+Stake:    PlutusV3.variant[`SomeStake`NoStake ! (
+            PlutusV3.constr[0; `s ! ,`data];
+            PlutusV3.constr[1; ()!()])];
+Addr:     PlutusV3.constr[0; `cred`stake ! (Cred;Stake)];
+Action:   PlutusV3.variant[`Create`Donate`Withdraw`Reclaim ! (
+            PlutusV3.constr[0; `goal`recipient`deadline ! (`int;`pkh;`int)];
+            PlutusV3.constr[1; `amount`campIn`campOut`donOut ! (`int;`int;`int;`int)];
+            PlutusV3.constr[2; `campIn`campOut`recipOut`donIns ! (`int;`int;`int;PlutusV3.list[`int])];
+            PlutusV3.constr[3; `campIn`campOut`donIns`reclOuts ! (`int;`int;PlutusV3.list[`int];PlutusV3.list[`int])])];
+idByte: 0x000102030405060708090a0b0c0d0e0f1011121314151617;
+campaignId: {[o] PlutusV3.blake2b256[((0xd8799f5820 , o.txid) , (PlutusV3.slice[o.ix; 1; idByte] , 0xff))]};
+noStake: {[a] $[a.stake.tag ~ `NoStake; 1b; 0b]};
+mintLogic: {[tx;r;own]
+  midx: & tx.mint.pol = own;
+  burnOk: 0 = +/ (tx.mint.pol = own) * (tx.mint.qty >= 0);
+  $[r.tag ~ `Create;
+    $[1 = #midx;
+      [ mi: *midx;
+        tk: tx.mint.tok @ mi;
+        iidx: & (campaignId' Ref $ tx.in.ref) = tk;
+        $[1 = #iidx;
+          [ ii: *iidx;
+            oidx: & (tx.out.script = own) * (noStake' Addr $ tx.out.addr);
+            $[1 = #oidx;
+              [ oi: *oidx;
+                nd: Campaign $ tx.out.datum @ oi;
+                ((+\ (tx.in.lovelace >= 0)) @ ii) = 1
+                  & ((tx.mint.qty @ mi) = 1)
+                  & (((tx.out.asset . (own;tk)) @ oi) = 1)
+                  & ((tx.sigs ? r.recipient) < #tx.sigs)
+                  & (r.goal > 0)
+                  & (tx.valid.before < r.deadline)
+                  & (nd.totalSum = 0) & (nd.withdrawn = 0)
+                  & (nd.goal = r.goal) & (nd.recipient = r.recipient) & (nd.deadline = r.deadline) ];
+              0b] ];
+          0b] ];
+      0b];
+    burnOk]
  };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  CampaignDatumV1.CampaignDatum;
-  crowdfundLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+validator: PlutusV3.minting[Action; mintLogic];
+PlutusV3.export[`validator; validator];

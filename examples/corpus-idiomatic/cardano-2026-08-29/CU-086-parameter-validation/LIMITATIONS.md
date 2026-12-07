@@ -6,19 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 29 of the .abas. Needs source guard per line-1 comment.
-- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is dependent instance bytes + redeemer params from tx per the header.
-- Recorded gap: the unit ships no artifact and its body is unreached below the line-29 refusal (the scalar key view spells per probe ABA-08-redeemer-key-view.abas but is unreached here), so no reject-all posture is deployed and nothing is accepted, rejected, or fail-closed by it (the source wrappers accept when the hash expects pass and the delegated validator returns true).
-- blake2b_224 parameter-hash check inexpressible: no hash builtin spelling on the locked surface (crypto predicates pre-lock, ABA-20) — dropped, not approximated.
-- Byte-array literals #"004c011e581c"/#"0001", bytearray.concat and builtin.integer_to_bytearray have no locked spelling (named CONSTs spell per probes ABA-16-const-int.abas, ABA-16-const-bytes.abas, but these literal/builtin forms have none; FAM-2 open, ABA-16) — apply_* constants untranslated.
-- Functions and higher-order callbacks (parameter_serialiser, validator_function) inexpressible — the delegated validator logic the wrappers call is unrepresentable (named non-recursive FUNCTIONs spell per probe ABA-20-function-ok.abas, but higher-order callbacks do not).
-- Generic record types ParameterizedRedeemer{,2,3}/Parameter{,2,3} and record-typed redeemer destructuring inexpressible (in-file non-generic TYPEs spell, probe ABA-20-infile-type.abas; no generics; redeemer access limited to bare SELECT CASE REDEEMER, probe ABA-08-redeemer-key-view.abas).
-- Subject choice (ABA-23): rendered wrapper-side spending validator; dropped the apply_* instance-hash derivation family (row note classes it off-chain codegen) — disclosed in provenance comments.
-- purpose: spending is a disclosed row-subject decision; the source itself declares no validator, and the doc's dependent minting-policy purpose is disclosed rather than used.
-- No USES/DIM: source defines no datum schema (wrappers are datum-agnostic), following the CU-084 same-repo precedent.
-- Parse route (dune exec adabasic -- parse) NOT run by this lane — the work order forbids running parsers; the controller verifies (accepted-pending-route per A5/A6 applies at campaign base).
-
-Lane uncertainties for the reviewer: The source declares no validator, so the purpose token is a disclosed subject decision, not a read-off: spending mirrors the CU-084 precedent (same repo and commit) — the wrapper family runs inside the parameterized spending validator of the source doc's motivating example; the dependent minting-policy purpose is disclosed in comments, not swapped. ABA-23 sibling-language consistency could not be checked: the pascard lane's .pascard appeared in the unit directory during this ask, but reconciling across languages is the controller's role. Lane id written verbatim from the work order (w1-cc-0086-adabasic) although ABA-24 prefers wave-<unit>-adabasic. Parse route not run: the work order forbids running parsers; the controller verifies. All forms used are fixture/authority-sanctioned.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-086-parameter-validation.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-086-parameter-validation.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-16-const-bytes.abas (ABA-16), ABA-16-const-int.abas (ABA-16), ABA-20-function-ok.abas (ABA-20), ABA-20-infile-type.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
 
 ## cabol
 

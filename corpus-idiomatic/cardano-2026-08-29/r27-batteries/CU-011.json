@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'DonateRebuildsScriptOutputWithLedgerSum'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "vacuous (rejects every source-shaped input incl. valid DONATEs/WITHDRAWs); located refusal, no artifact ships"
+ "reason": "vacuous (rejects every source-shaped input incl. valid DONATEs/WITHDRAWs); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-011.json (Wave 3A (lane w3a): CU-011 re-expressed on the open-world surface; the PARTIAL battery is the live claim)"
 }

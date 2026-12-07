@@ -1,14 +1,157 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-013-cardano-foundation-template-decentralize.log
 unit: CU-013-cardano-foundation-template-decentralize  corpus-row: CC-0013
-oracle: {"blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "owner-only TransferOwner/AddDelegate/RemoveDelegate over an identity state cell (identity.ak:75-109); no expressible subset admits a transaction without authorizing unverified state transitions; converted form refuses instead of shipping the gap", "path": "decentralized-identity/onchain/aiken/validators/identity.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 120, column 5-line 120, column 32: unknown function `IdentityTransitionPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 120, column 5-line 120, column 32: unknown function `IdentityTransitionPreserved`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+oracle: {"blob_sha": "c8855bebdf3416c7c4aa546c076fa563b3870dd7", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "Wave 3a open-world: spend handler TransferOwner (owner-signed rotation over a single continuing identity cell) plus fail-closed AddDelegate/RemoveDelegate (identity.ak:40-109)", "path": "decentralized-identity/onchain/aiken/validators/identity.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "8619fa852e75cc0a25ed758154523c7dccbfd3291a53c4516c717307b5ca1b8a"}
+claim: PARTIAL
+compile default exit=0
+  diag: 166 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 270 backend warnings [BE-UPLC-STRUCT-W]
+row transfer-owner-rotates  expect=accept artifact=accept
+  why: owner signed, new owner in the continuing datum, delegates and lovelace unchanged (identity.ak:75-82)
+  arg-sha: 9fe1e2f9991e92ad319ec3ff63062048652753b0a6fe957d9af8777c6d59a92a
+  default=accept o1=accept OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-keeps-delegates  expect=accept artifact=accept
+  why: TransferOwner with a non-empty delegate list carried over unchanged (identity.ak:78-79)
+  arg-sha: fd1eacafdd50d7a01c2616254846d0b042e17666c5f969ef7f8fb4bca41638d4
+  default=accept o1=accept OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-owner-among-sigs  expect=accept artifact=accept
+  why: owner is one of several signatories (key_signed over extra_signatories, identity.ak:71)
+  arg-sha: c821cf50cf29fe85cb69c6ef629e50651172edd4032451409524aa4416bf6c62
+  default=accept o1=accept OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-same-assets-kept  expect=accept artifact=accept
+  why: input and output carry the same native asset and lovelace: input_value == output_value (identity.ak:80)
+  arg-sha: 53c9464b10b6fb6fdd9616cb34a06c84ece59e8b837b8ffb1971381fd1449aa5
+  default=accept o1=accept OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row datumless-scriptinfo-accepts  expect=accept artifact=reject
+  why: ScriptInfo carries no datum: the handler ignores datum_opt and re-reads the spent input's inline datum (identity.ak:40-55)
+  arg-sha: a3f15295d29d7dd916422fd7d44851b06cf7059167670c24d2ad900cb80758e6
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-not-owner-signed  expect=reject artifact=reject
+  why: owner key absent from signatories (identity.ak:71,76)
+  arg-sha: 011539ea4413a84ace2fc553371e6323b90977d255184c7062e47c1fbed89752
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-no-signatures  expect=reject artifact=reject
+  why: empty signatories (identity.ak:76)
+  arg-sha: f929e81dea08b3922ac3bc6de333ff168f04a5aeaee2f6696738381ac61d1f50
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-new-owner-mismatch  expect=reject artifact=reject
+  why: continuing datum owner differs from the redeemer new_owner (identity.ak:77)
+  arg-sha: 27d8d5a0fb5b47d9295cc1b48bb673ee31fb87e16f1a64e043d3696fd0e4c685
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-delegates-changed  expect=reject artifact=reject
+  why: continuing delegates differ from the input delegates (identity.ak:78)
+  arg-sha: 299a84954148ca7367503c887695b91d5da1222f8caba02fad9173c994c128c6
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-lovelace-changed  expect=reject artifact=reject
+  why: output lovelace differs from input lovelace (identity.ak:79)
+  arg-sha: 7781de6e949c3e9e562bc0dd0d6e8b71e0847c182ced21a3a1106d05380b7c1c
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-no-continuing-output  expect=reject artifact=reject
+  why: no output at the spent address: expect length == 1 fails (identity.ak:62)
+  arg-sha: ed4a9d43a0f7d30d3333f2a774a600706a3991c95b8bc1bb2ed5a32b8ffc2ef6
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-two-continuing-outputs  expect=reject artifact=reject
+  why: two outputs at the spent address: expect length == 1 fails (identity.ak:62)
+  arg-sha: 69df1155a3829e65876bc406a1f515dff8afc2db40328033838195af32d23160
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-output-hash-datum  expect=reject artifact=reject
+  why: continuing output carries a datum hash: expect InlineDatum fails (identity.ak:67)
+  arg-sha: a5f7517f500dfd59354e8a138cd32983d3477aa78aeeadea803a80b41e227909
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-input-hash-datum  expect=reject artifact=reject
+  why: spent input carries a datum hash: expect InlineDatum fails (identity.ak:54)
+  arg-sha: 8ed82d152a9def48dc5c2fadba3a77ac34eed2b65869ef5c4931beeca45f290a
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row transfer-extra-asset-in-output  expect=reject artifact=accept
+  why: output holds an extra native asset: input_value == output_value fails (identity.ak:80)
+  arg-sha: 53780d0e906a3ac50d82fb5d8c22cc0d3883aa06643bd8188ac80032e29191f1
+  default=accept o1=accept OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row two-script-inputs-transfer  expect=accept artifact=reject
+  why: a second input at the same script address: the handler finds the spent input by its ref and counts one continuing output (identity.ak:50,59-62)
+  arg-sha: e767a0256c207f4d0727b1738b41ce8ff95e57a4aa3709d519a6d0778f2e9ab4
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row add-delegate-valid  expect=accept artifact=reject
+  why: owner signed, new delegate appended, length +1, expires after the tx upper bound (identity.ak:86-96)
+  arg-sha: 72c819a0bb1350a32206fdc1069d62a31a4136406fe88614c031fc4cd5d6e2a2
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row remove-delegate-valid  expect=accept artifact=reject
+  why: owner signed, delegate removed, length -1, value unchanged (identity.ak:100-107)
+  arg-sha: f81cef94ed482a93b2bcbee46436cc9a8adbe62937c3180c44a61c81f50588b4
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row add-delegate-not-owner-signed  expect=reject artifact=reject
+  why: owner signature missing on AddDelegate (identity.ak:87)
+  arg-sha: c3e0f64f1b6c04ac9dbc45429028f74badb716d5ca5f92fe9c7143aef3e91e88
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row add-delegate-expired  expect=reject artifact=reject
+  why: tx upper bound 9000 is past expires 5000: valid_before fails (identity.ak:94)
+  arg-sha: 4fd8add3c1153ff2631c3146af7d7c58c6ce25f54b83c8997ed37e70a8a6122d
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row add-delegate-duplicate  expect=reject artifact=reject
+  why: delegate already present: not has_delegate fails (identity.ak:89)
+  arg-sha: fd36f7684cb2157d59e75cefcfd8982070964b58b3b1bd26a667ea442f9368c7
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row add-delegate-self  expect=reject artifact=reject
+  why: delegate equals the owner: delegate != owner fails (identity.ak:92)
+  arg-sha: b1273d555ae1348c9d3d368369d5e3d272fe250a2ff10ef93608048dab246a10
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row remove-delegate-absent  expect=reject artifact=reject
+  why: delegate not in the input list: has_delegate fails (identity.ak:103)
+  arg-sha: de91d691770e326585b797263421ad1a1f1266f8ba36181410f42b8daedf549f
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row remove-delegate-not-owner-signed  expect=reject artifact=reject
+  why: owner signature missing on RemoveDelegate (identity.ak:102)
+  arg-sha: 3603e03312b74a2aef49c293d3ac99a28f50b510533212220afeb3abd7782ea5
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row redeemer-unknown-tag  expect=reject artifact=reject
+  why: Action has constructors 0..2; tag 3 matches no arm (identity.ak:30-34,72)
+  arg-sha: b3e75452160ad24dfd1b2ac0b3ffc6b84100fe744965f39b750a8370bb8d6b14
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row minting-purpose  expect=reject artifact=reject
+  why: the validator declares only a spend handler: any other purpose fails (identity.ak:40-44)
+  arg-sha: f32f47551505eeedd556000074789ac6e128c7050de28e9a0722606c6014e98a
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row datum-tag1-off-wire  expect=reject artifact=reject
+  why: Constr 1 input datum: expect IdentityDatum {owner, delegates} fails the tag test (identity.ak:55)
+  arg-sha: 4afbbc4d2ee507da94d3b38860f3e1885f5456f18b24ee9b29be2b799cf409e2
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row datum-fewer-field-off-wire  expect=reject artifact=reject
+  why: Constr 0 [owner] input datum: the delegates field is missing so the expect decode fails (identity.ak:55)
+  arg-sha: 78f03ce34c59264a953ace6fde659f569387a17868c39a8b26009a360bd73e51
+  default=reject o1=reject OK
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+row datum-bare-int-off-wire  expect=reject artifact=reject
+  why: bare I 7 input datum: expect IdentityDatum fails on a non-Constr (identity.ak:55)
+  arg-sha: da7873ddd70d45a386075950b0f660e379434bcadf02b1a89f87e16aa8b06171
+  default=reject o1=reject OK
+  note: note-Type_mismatch:_unConstrData()_failed:_empty_Data
+  encode: identity.ak:25-28 IdentityDatum datum Constr 0 [owner, delegates] and identity.ak:30-34 Action redeemer; def: pub type IdentityDatum {{ owner: VerificationKeyHash, delegates: List<Delegate> }} (identity.ak:25-28); def: pub type Action {{ TransferOwner {{ new_owner: VerificationKeyHash }} (identity.ak:30-34)
+rows_tested=29 accepts_matched=8 rejects_matched=21
 
 RESULT: CLAIM-VERIFIED

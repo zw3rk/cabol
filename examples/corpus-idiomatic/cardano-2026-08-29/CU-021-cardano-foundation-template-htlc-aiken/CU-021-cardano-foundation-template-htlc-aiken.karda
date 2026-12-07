@@ -7,87 +7,63 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-22
-/ lane: w1-cu-021-karda
+/ lane: w3a
 / reviewer: queued (a senior review is pending; you never self-accept)
-
+/
 / Hash-timelock contract (Cardano Foundation Aiken template, validator
-/ htlc/spend, htlc.ak:17-38), translated onto the locked Karda surface.
-/ The source locks funds against a sha2_256 preimage and an expiry, with
-/ two redeemer arms: GUESS lets anyone who reveals a valid preimage take
-/ the funds, with no signature or address constraints (htlc.ak:26-29),
-/ and WITHDRAW lets the owner reclaim once the transaction is strictly
-/ after expiration -- the source states the strict intent itself:
-/ valid_after pins the tx strictly after the expiration parameter, so a
-/ refund and a claim can never both be valid in the same slot
-/ (htlc.ak:30-32). "else(_) { fail }" (htlc.ak:40-42) rejects every
-/ other purpose. The hash is a validator parameter, not a datum, so each
-/ instance has its own script hash and the preimage never appears
-/ on-chain before reveal (htlc.ak:8-10).
-
-/ Mapping (lane 90 r36 fix): the spendingValidator combinator cannot see
-/ the redeemer (KRD-15(4)) and has no hash primitive (sha256' is a
-/ pre-lock-route view only, KRD-15(5)), so the prior form dropped the
-/ GUESS leg fail-closed and wrong-accepted a wrong preimage (the
-/ withdraw-only policy admitted any redeemer shape). This form uses the
-/ purpose-agnostic combinator instead: PlutusV3.anyValidator with an
-/ explicit Spending cast of ctx`scriptInfo (the source's else(_)
-/ fail purpose pin, htlc.ak:40-42, is the same boundary), and dispatches
-/ on ctx`redeemer with the source's own two constructors -- GUESS as
-/ Constr 0 [answer: ByteString] and WITHDRAW as Constr 1 [] --
-/ plus an other arm that rejects. A non-Constr redeemer (e.g. I 0)
-/ matches no arm and rejects, exactly as the source's `when redeemer
-/ is` (htlc.ak:20,25) cannot match it. The GUESS arm states the
-/ preimage check sha256[answer] = sha256["open sesame"] (htlc.ak:29);
-/ the WITHDRAW arm states the strict time fence and the owner-signature
-/ check (htlc.ak:33-36).
-
-/ Parameter relocation (KRD-19(3)): the source carries secret,
-/ expiration, and owner as validator parameters (htlc.ak:17); the locked
-/ surface has no validator-parameter form. expiration (Int, POSIX ms,
-/ becomes POSIXTime) and owner (VerificationKeyHash, the key_signed
-/ operand, becomes PubKeyHash) travel as the two constrType fields of
-/ the decoded spending datum -- the standard instance/trust-model
-/ change: parameter selection moves to output-datum configuration, so the
-/ source's per-instance distinct script address does not survive
-/ (CU-029 sibling precedent). The secret parameter (ByteArray, a
-/ sha2_256 digest) has no ByteArray constrType field spelling on this
-/ surface (KRD-19(3), KRD-12), so it is pinned as the instance constant
-/ "open sesame" inside the GUESS arm -- one artifact per secret, the
-/ same per-instance-script-address property the source gets from its
-/ parameter. The source's unused _utxo OutputReference and the
-/ imported-but-unused valid_before helper stay at the boundary. The
-/ cocktail/vodka helper imports are library plumbing, not policy.
-
-/ HtlcDatumV1 (the locked module form, resolved from the embedded
-/ library like the fixture's VestingDatumV1) declares HtlcDatum as
-/ constrType tag 0 with the fields expiration of type POSIXTime and
-/ owner of type PubKeyHash, in the source parameter order.
-
-/ Net acceptance relation: on datum-carrying spends of this instance,
-/ the decision is the source's own -- every GUESS acceptance here is a
-/ source GUESS acceptance (preimage match, no other constraint), every
-/ WITHDRAW acceptance here is a source WITHDRAW acceptance (strict
-/ fence + owner signature), and every source rejection (wrong preimage,
-/ non-Constr redeemer, early/unsigned withdraw, wrong purpose) rejects
-/ here. The one disclosed deviation is datum presence: the source
-/ ignores its datum ("_datum: Option<Data>", htlc.ak:19) so datum-less
-/ spends can be accepted there, while the locked form always requires a
-/ decodable HtlcDatum on the spent UTxO -- those source-accepted shapes
-/ reject here (PARTIAL, disclosed in the r36 battery reason).
-
-imports:`PlutusV3`HtlcDatumV1;
-p:{[ctx]
-  s: Spending $ ctx`scriptInfo;
-  d: HtlcDatumV1.HtlcDatum $ s`datum;
-  Guess: Constr 0 [answer: ByteString];
-  Withdraw: Constr 1 [];
-  on[ctx`redeemer;
-     Guess: [require["bad preimage";sha256[answer]=sha256["open sesame"]];];
-     Withdraw: [require["too early";ctx`tx[`validity;`from]>d`expiration];
-                require["unauthorized";(d`owner) in ctx`tx`signatories];];
-     other: reject "unknown action"];
-  1b
- };
-compiledValidator:PlutusV3.anyValidator[p];
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ htlc/spend, htlc.ak:17-43), re-expressed on the open-world Karda surface
+/ (Wave 3a): PlutusV3.spending[`data; Htlc; htlc] with a tagged-sum redeemer
+/ codec and one K conditional over its tag. The source locks funds against a
+/ sha2_256 preimage and an expiry. GUESS lets anyone who reveals a valid
+/ preimage take the funds with no signature or address constraint
+/ (htlc.ak:26-29); WITHDRAW lets the owner reclaim once the transaction is
+/ strictly after the expiration (htlc.ak:30-36; the source states the strict
+/ intent itself, and the vodka valid_after / key_signed helpers are not
+/ vendored, so their semantics are taken from the call sites and that
+/ comment). The else(_) { fail } handler (htlc.ak:40-42) rejects every other
+/ purpose; the spending combinator does the same.
+/
+/ Parameters: secret, expiration and owner are validator parameters in the
+/ source (htlc.ak:17), so each instance has its own script hash. Here they
+/ are instance 0x/integer literals (one artifact per instance, the same
+/ per-instance property): secret is the 32-byte digest sha2_256("open
+/ sesame"), expiration a POSIX millisecond integer, owner a 28-byte key hash.
+/ The datum is Option<Data> and ignored (htlc.ak:19), so its codec is `data.
+/ The redeemer type Htlc{GUESS{answer}; WITHDRAW} is PlutusV3.variant over
+/ Constr 0 [answer: bytes] and Constr 1 []: a non-Constr redeemer, tag 2, or
+/ a malformed GUESS matches no arm and rejects, as the source's cast does.
+/ GUESS states PlutusV3.sha256[answer] ~ secret; WITHDRAW states
+/ tx.valid.from > expiration and the owner signature membership fold.
+/
+/ Net acceptance relation: PARTIAL. 26-row original-shaped battery, 12
+/ original accepts, 14 original rejects, 24 MATCH, 2 disclosed DIFFs, 0
+/ wrong-accepts at default and -O1. The two disclosed DIFFs are datum-less
+/ spends (GUESS with a matching preimage, WITHDRAW after expiry with the
+/ owner signing): the source ignores its Option<Data> datum and accepts them
+/ (htlc.ak:19), while the open-world spending combinator always requires a
+/ present datum and the artifact rejects them (fail-closed).
+/
+/ Matching off-wire datum shapes (the source ignores the datum, so no datum
+/ shape is on the wire): the datums Constr 0 [I, B], I 42 and Constr 1 [I, B]
+/ with a GUESS or WITHDRAW decision match (accept on both sides when the
+/ preimage or the fence and owner signature hold, reject on both sides
+/ otherwise).
+/ Not covered by any row: extra-field redeemers (Constr 1 [I]) -- the cast
+/ behaviour of the unvendored Aiken runtime is not derivable from htlc.ak --
+/ and non-ledger open finite validity bounds, which the open-world fence
+/ normalises (open lower t reads t+1) while the unvendored vodka helper
+/ reads the bound value.
+imports:`PlutusV3;
+secret: 0x41ef4bb0b23661e66301aac36066912dac037827b4ae63a7b1165a5aa93ed4eb;
+expiration: 1700000000000;
+owner: 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccc;
+Htlc: PlutusV3.variant[`Guess`Withdraw ! (
+        PlutusV3.constr[0; `answer ! `bytes];
+        PlutusV3.constr[1; ()!()])];
+hasOwner: {[tx] (tx.sigs ? owner) < #tx.sigs};
+htlc: {[tx;d;r;own]
+  $[r.tag ~ `Guess;
+    PlutusV3.sha256[r.answer] ~ secret;
+    (tx.valid.from > expiration) & hasOwner[tx]]};
+validator: PlutusV3.spending[`data; Htlc; htlc];
+PlutusV3.export[`validator; validator];

@@ -6,87 +6,38 @@
 % source-sha256: 88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef
 % license: MIT
 % purpose: spending
-% base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-% date: 2026-09-22
-% lane: pilot-cu-041-cardalog
-% reviewer: queued
+% lane: w3a-cardalog (v0.2.0 open-world re-expression)
 %
-% Vesting (source vesting.ak): time-locked payment on the spending purpose.
-% VestingDatum(lock_until POSIX ms, owner pkh, beneficiary pkh) rides as an
-% inline datum, so one script address hosts many independent schedules. The
-% spend succeeds iff the owner signs — an unconditional clawback path (source
-% lines 32-33) — OR the beneficiary signs and the transaction is valid
-% strictly after lock_until (source lines 34-37). Any other script purpose
-% fails (source else(_) -> fail); here that is the ordinary clause failure of
-% the spending_script head (LD-D1).
+% Time-locked vesting (vesting.ak, spend validator). VestingDatum =
+% Constr 0 [lock_until: Int (POSIX ms), owner: ByteArray, beneficiary:
+% ByteArray] (vesting.ak:13-20), declared here as the user data type
+% vesting_datum/3 with the original's field order and tag. The two key
+% fields are plain `bytes`, as in the source (any ByteArray length decodes;
+% a signatory can only ever equal a 28-byte key). decode_data is a strict
+% cast: wrong tag, wrong arity and wrong field kinds fail, as the source's
+% `expect Some(datum)` over Option<VestingDatum> does (vesting.ak:24,29).
 %
-% Boundary semantics: the beneficiary leg calls
-% cocktail/vodka_validity_range.valid_after (sidan-lab/vodka 0.1.23 pinned by
-% vesting/onchain/aiken/aiken.toml:19-21; its lib/cocktail/
-% vodka_validity_range.ak accepts only when every valid instant is strictly
-% after the threshold: inclusive lower bound -> lower_bound >, exclusive ->
-% >=). The repo's own offchain driver states "now > lock_until" and schedules
-% invalidBefore = lock slot + 1 (vesting/offchain/meshjs/vesting.ts:19,217-219).
-% tx_validity_start/2 yields the closed lower bound t (LD-D1), so the
-% faithful comparison is From > LockUntil — strict, like CU-005's reading of
-% the same helper, not the fixture's inclusive >=.
-%
-% key_signed(tx.extra_signatories, k) is pure list membership
-% (vodka_extra_signatories.ak) and becomes the imported tx_signer/2 relation
-% (CLG-06). The source's or {} disjunction becomes two clauses of the entry
-% predicate: alternative clauses are the locked-surface branch form (CLG-08);
-% when both legs hold, both proofs succeed, and acceptance — existential over
-% solutions (LD-D1) — is unchanged.
-%
-% expect Some(datum) = datum_opt becomes the just-present datum in the head:
-% a Nothing datum fails the head match (CLG-03). The redeemer and the spent
-% output reference are named ignores exactly as the source ignores them
-% (_redeemer, _input); their enclosing schemas still check them fully
-% (CLG-04, CLG-05).
-%
-% Lane 94 r31 agent-b6: the vesting_datum_v1 schema rides in the sibling
-% cu041_vesting_datum_v1.clog module next to this unit (sibling modules
-% resolve before the stdlib, locked_schema.ml:776-784), which makes the
-% existing clauses compile unchanged. The schema types the two ByteArray key
-% hashes as payment key hashes, as CU-017 does for its vkh bytes.
-% Verified 15/16 + 1 disclosed tightening (27-byte owner key) on the locked
-% compiler at default and -O1 (verify_CU-041.py).
-%
-% The source's mocktail/cocktail test block (source lines 46-139) is Aiken
-% property-test scaffolding, not on-chain policy, and has no locked-surface
-% counterpart; the clauses below are the complete on-chain translation.
-
-:- module(cu041_cardano_foundation_template_vesting_aike, [vesting_unlock/1]).
+% The spend succeeds iff the owner signs (unconditional clawback,
+% vesting.ak:32-33) OR the beneficiary signs and the transaction is valid
+% strictly after lock_until (vesting.ak:34-37; vodka valid_after, strict on
+% the effective lower bound: validity_starts_after). The source's `or {}`
+% is the two clauses of unlock/2. A datum-less spend does not match the
+% just(_) head (vesting.ak:29). The redeemer is `_` (vesting.ak:25).
+% Non-spending purposes do not match the head and reject (vesting.ak:41-43).
+% The Aiken test block (vesting.ak:46-139) is not on-chain policy.
+:- module(cu041_vesting, [vesting_unlock/1]).
 :- use_module(cardano_plutus_v3).
-:- use_module(cu041_vesting_datum_v1).
 
-:- plutus(v3).
-:- export_validator(vesting_unlock/1).
-:- traversal_bound(tx_signer/2, signatories_of(1)).
+:- data vesting_datum/3 = [vesting_datum(integer, bytes, bytes) -> constr(0)].
 
-% Owner clawback: the owner's signature alone unlocks at any time
-% (source lines 32-33); this leg consults neither the lock time nor the
-% beneficiary.
-vesting_unlock(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(vesting_datum(_LockUntil, Owner, _Beneficiary))))
-) :-
-    tx_signer(TxInfo, Owner).
+vesting_unlock(script_context(Tx, _, spending_script(_, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    unlock(Tx, Datum).
 
-% Beneficiary claim: the beneficiary signs and the transaction is valid
-% strictly after lock_until (source lines 34-37; vodka valid_after is
-% strict — see header note). The head exposes the complete outer V3 path
-% used by this validator.
-vesting_unlock(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef,
-                        just(vesting_datum(LockUntil, _Owner, Beneficiary))))
-) :-
-    tx_signer(TxInfo, Beneficiary),
-    tx_validity_start(TxInfo, From),
-    From > LockUntil.
+% Owner clawback.
+unlock(Tx, vesting_datum(_, Owner, _)) :-
+    tx_signed_by(Tx, Owner).
+% Beneficiary claim after the lock.
+unlock(Tx, vesting_datum(LockUntil, _, Beneficiary)) :-
+    tx_signed_by(Tx, Beneficiary),
+    validity_starts_after(Tx, LockUntil).

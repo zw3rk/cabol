@@ -8,10 +8,10 @@
 
 ## adabasic
 
-- command: `dune exec adabasic -- parse <artifact>` (executed via _build/install/default/bin/adabasic)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: contract: FamilyTokenAccount | target: PlutusV3 | validators: 1 | validator 1: Account (purpose: SPENDING, body items: 1)
+- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
+- exit: 1
+- mechanical state: refused (RECORDED-GAP, no artifact)
+- diagnostic: CU-152-plutus-apps-use-case-token-account.abas:21:5: error: [ABAS-E2107]
 
 ## cabol
 
@@ -36,14 +36,12 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: PlutusAppsUseCaseTokenAccount | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-152-plutus-apps-use-case-token-account: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): rewritten artifact — `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with sidecar r32-batteries/CU-152.params.json, artifacts to /tmp. Battery r32-batteries/CU-152.json: 10 rows (9 accept/reject + 1 DISCLOSED redeemer-unread). The r27 refusal and fail-open history stays recorded below (superseded).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3), superseded r32): r27 battery CU-152.prefail value-proves the pre-r27 form fail-open (bare accept admits token-less spends the source rejects); param-held currency/token unnameable; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (53:11), no artifact. R27 battery CU-152.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: PlutusAppsUseCaseTokenAccount | uses: [PlutusV3]
+- lane w3a (Wave 3A FAITHFUL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-152.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-152.json: CLAIM-VERIFIED FAITHFUL, 15 rows through the pinned pluc at both levels (5 accepts matched, e.g. row acc-token-in-second-input; 10 rejects matched, e.g. row rej-token-only-in-reference-input; no disclosed difference).
+- (retired form, superseded w3a) lane l88 r27/r32: the r27 refusal and the r32 PARTIAL form targeted the pre-Wave-2 surface; r27 battery CU-152.prefail.json keeps the retired-form proof.
 
 ## RC N-1 provenance
 

@@ -1,14 +1,291 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r36-batteries/CU-023-cardano-foundation-template-lottery-aike.log
 unit: CU-023-cardano-foundation-template-lottery-aike  corpus-row: CC-0023
 oracle: {"blob_sha": "4d5e08f480d8a2e3da86a3766db4b368578aed45", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "note": "spend Timeout1 claim path; converted form refuses instead of shipping the guard-free Timeout1 claim path", "path": "lottery/onchain/aiken/validators/lottery.ak", "repo": "cardano-foundation/cardano-templates", "sha256": "06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a"}
-claim: RECORDED-GAP
-compile default exit=1
-  diag: KARD-E2905 line 135, column 5-line 135, column 30: unknown function `Timeout1BurnsLotteryToken`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
-compile o1 exit=1
-  diag: KARD-E2905 line 135, column 5-line 135, column 30: unknown function `Timeout1BurnsLotteryToken`: calls apply a lambda defined in this artifact (KRD-06: no fallback to a global name)
-  artifact ships: False
-  located: True  refusal_re match: True
+claim: PARTIAL
+compile default exit=0
+  diag: 301 backend warnings [BE-UPLC-STRUCT-W]
+compile o1 exit=0
+  diag: 521 backend warnings [BE-UPLC-STRUCT-W]
+row SRC/reveal1-accept  expect=accept artifact=accept
+  why: player1 reveals the preimage of commit1 with the state UTxO continuing; lottery.ak:81-84
+  arg-sha: efbc60d3224e823df2c69fc2ffa11002f748cb9de2574476f253e14986a2aa52
+  default=accept o1=accept OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal1-accept-two-continuations  expect=accept artifact=accept
+  why: only the absence of a continuing output matters; two continuing outputs accept; lottery.ak:71-84
+  arg-sha: 9fd19f4c22d23da4965d70a93aa4aa63fece326562c68a12d7ad53432d1ff633
+  default=accept o1=accept OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal1-reject-wrong-signer  expect=reject artifact=reject
+  why: player2 cannot reveal for player1; lottery.ak:82-82
+  arg-sha: 110e3fbdbc184791fc7aca500954b018428bc42b21e1978a78d44598842bdbfb
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal1-reject-no-signer  expect=reject artifact=reject
+  why: no signature; lottery.ak:82-82
+  arg-sha: 9fe91d84f4ebfbd8db5f27437940d5b3f51ae33c2ad7f9bda7ab64d0d5bbb74f
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal1-reject-bad-preimage  expect=reject artifact=reject
+  why: preimage hashing to another value; lottery.ak:82-84
+  arg-sha: 597d897315d85fad16b492d50fd986b897c8b45b72c25253a8c67c23e9b4b33b
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal1-reject-empty-preimage  expect=reject artifact=reject
+  why: an empty preimage is rejected before hashing; lottery.ak:82-82
+  arg-sha: 3fd720cce5eed8012d43e7205f5805574f91de3dbb45769105e59317f24f0267
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal1-reject-already-revealed  expect=reject artifact=reject
+  why: n1 is already set: not the first reveal; lottery.ak:82-82
+  arg-sha: d22788e0c46262d527a02e285efb01ceafc51ef195cc47d7a3c4aff641335cb2
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal1-reject-state-consumed  expect=reject artifact=reject
+  why: no continuing output: the lottery UTxO is closed out, Reveal1 needs it to continue; lottery.ak:71-84
+  arg-sha: 122287db2d616a8ce1946960cffb205c76daf2a0e11ae6574f419097974fad7a
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal1-reject-continuation-other-stake  expect=reject artifact=reject
+  why: the output at the same script hash but another stake part is a different full address: no continuation; lottery.ak:71-76
+  arg-sha: b85f53b9ecd716fe373d164d8c715ffa91159bf5053a44ce8c71292c570234b4
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal2-accept  expect=accept artifact=accept
+  why: player2 reveals after player1; lottery.ak:89-92
+  arg-sha: 8088ba4d2acf817c0c639c79be9624b1127a334c4126cdf5a3b7ba7a7841c5fd
+  default=accept o1=accept OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal2-reject-before-player1  expect=reject artifact=reject
+  why: n1 empty: P2 may not reveal first (anti-grinding); lottery.ak:90-90
+  arg-sha: 07bb559e05d926d89e8e49d381da39834a3caf4642a028c044a011a8b2114a05
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal2-reject-wrong-signer  expect=reject artifact=reject
+  why: player1 cannot reveal for player2; lottery.ak:90-90
+  arg-sha: 1b4ae88be1a7062f7316a993bbf7bca2b042047f16de09a956629f7dbafb1aa3
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal2-reject-bad-preimage  expect=reject artifact=reject
+  why: preimage not matching commit2; lottery.ak:90-92
+  arg-sha: 9216af5fbdbae7bb961feb4e53662d52a3088ef952d299d4497f554286b442fe
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal2-reject-already-revealed  expect=reject artifact=reject
+  why: n2 is already set; lottery.ak:90-90
+  arg-sha: 6aa49e8ee09679e44d107bf8ff1f0962b077d5160c17c9bcc3c10410ff30e291
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/reveal2-reject-state-consumed  expect=reject artifact=reject
+  why: no continuing output; lottery.ak:90-92
+  arg-sha: 5da68293e492e1b6ace1a289d6891a346a20deb8dfe089432183e58814f1ef2d
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-accept  expect=accept artifact=accept
+  why: player1 never revealed; player2 signs after end_reveal, closes the UTxO and burns the token; lottery.ak:96-105
+  arg-sha: 848c85a04f019607edd3bbce692f869f37b96e0c2c31b364454fcda220dfbaab
+  default=accept o1=accept OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-at-deadline  expect=reject artifact=reject
+  why: valid_after is strict: a lower bound equal to end_reveal rejects; lottery.ak:97-97
+  arg-sha: 92859cb36182cb81319db9b7601510e8c31f27b498142b3feca79b36e543e6f4
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-before-deadline  expect=reject artifact=reject
+  why: before end_reveal; lottery.ak:97-97
+  arg-sha: 6008e1400bba51c41abd249018742365828ded07f82c5c0b2f7671397e2a2e3d
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-unbounded-lower  expect=reject artifact=reject
+  why: no finite lower bound; lottery.ak:97-97
+  arg-sha: 8648554daefeea2956047ed2b3eebe2c72b2b7f394a39c2c52c80bf2033fbd86
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-player1-signs  expect=reject artifact=reject
+  why: only player2 may claim; lottery.ak:97-100
+  arg-sha: 8467a091f0b2bc22f56ccfb7df8c261f923e025bd2648d9acac73f6f7e2e73ef
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-already-revealed  expect=reject artifact=reject
+  why: n1 is set: player1 did reveal; lottery.ak:97-97
+  arg-sha: 48499c4f0964078d111b52f2487769fafbd39905f804ff84aba315a44b9f30ba
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-state-continues  expect=reject artifact=reject
+  why: an output at the own address remains; lottery.ak:100-100
+  arg-sha: ec04a9ce20c38ced001b68ba47732de65337691b8b27b23bf9c97ed39fd69640
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-no-burn  expect=reject artifact=reject
+  why: the lottery token is not burned; lottery.ak:100-105
+  arg-sha: e5bc3cf04deb7ba71afb3d31e78544c9ee4ebd2f7792b38f9be75526e76769cb
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-burn-two  expect=reject artifact=reject
+  why: burning -2 is not exactly -1; lottery.ak:100-105
+  arg-sha: adc236e76a3772e205f34650f4acdf3e2d345a5c786981e0b896edab68c65476
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-mint-instead  expect=reject artifact=reject
+  why: minting +1 is not a burn; lottery.ak:100-105
+  arg-sha: 7b234d072d42c42b3218e901b3883705812abf3bf48c641683d2fc37ef56b210
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-burn-plus-extra-asset  expect=reject artifact=reject
+  why: only_minted_token: the burn is the whole mint; an extra minted asset rejects; lottery.ak:100-105
+  arg-sha: 2b1a456b8dd4cd08d12869412c8492063af52a55c9f6375c9983a679c91f1832
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-burn-wrong-name  expect=reject artifact=reject
+  why: burning another token name of the policy; lottery.ak:100-105
+  arg-sha: dcf9367b490f80bdff751a307c47cb417d4b5b2ed2c370617a315166abed6ade
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout1-reject-burn-other-policy  expect=reject artifact=reject
+  why: burning the right name under another policy; lottery.ak:100-105
+  arg-sha: 1c07a23c6cd74a805c33a7cabf04dd16fc35c9b32dcddc0a4e71a01ad91743b9
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout2-accept  expect=accept artifact=accept
+  why: player1 revealed, player2 did not by end_reveal + delta; player1 claims and burns; lottery.ak:110-119
+  arg-sha: cf2b27e2135fe892770cafbf45be613dac668e64319aa82c9e5e132867d89fdb
+  default=accept o1=accept OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout2-reject-at-grace-end  expect=reject artifact=reject
+  why: a lower bound equal to end_reveal + delta rejects (strict); lottery.ak:111-111
+  arg-sha: 4d89761b33c8b55cb031eb92f3b31106cfa1a68d9664d9960dc46ba882efdab5
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout2-reject-inside-grace  expect=reject artifact=reject
+  why: inside the grace window (end_reveal, end_reveal + delta]; lottery.ak:111-111
+  arg-sha: 52110c98ef84431a068120018ba51cb9cef7dfa108013a092d9d68c0d2ef03d1
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout2-reject-player2-revealed  expect=reject artifact=reject
+  why: n2 is set: player2 did reveal; lottery.ak:111-111
+  arg-sha: 70b1243b2fa6a1a2828ab4217fd8db8123fdc3fb1c541282017fff54b8263470
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout2-reject-player1-never-revealed  expect=reject artifact=reject
+  why: n1 empty: not Timeout2's state; lottery.ak:111-111
+  arg-sha: 1b65c8a6b7e0b781f550a0c3efa203be95b471f13e0f204de0b2f2c868e48211
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout2-reject-player2-signs  expect=reject artifact=reject
+  why: only player1 may claim; lottery.ak:111-114
+  arg-sha: 743965a0cd2a84e4fb1c32a59e1f89b24447a168c3d940d10b0f2f2e3df025f2
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/timeout2-reject-no-burn  expect=reject artifact=reject
+  why: no burn; lottery.ak:114-119
+  arg-sha: 21a424622e715a2930a38806a51a0cf6a66d0823df045508d7ae4334a823e40c
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-odd-sum-player1-wins  expect=accept artifact=accept
+  why: 7 + 4 = 11 is odd: player1 wins and signs; lottery.ak:125-143
+  arg-sha: 8e93c5324afe9b4cd78e773b7e2daff35d30b6b72e5c8a876387e240bd577cb6
+  default=accept o1=accept OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-odd-sum-player2-signs-rejects  expect=reject artifact=reject
+  why: 11 is odd: only player1 may settle; lottery.ak:130-137
+  arg-sha: d0a61a222ae25a6c7b14d14fd0fa06e0ef7c859b024c846c6c684de61164aec3
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-even-sum-player2-wins  expect=accept artifact=accept
+  why: 3 + 5 = 8 is even: player2 wins and signs; lottery.ak:130-137
+  arg-sha: 0fad00f8869c65649b3e5d9f8a9df722eebc2ee75f5094b60059331b5c8b0d5b
+  default=accept o1=accept OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-even-sum-player1-signs-rejects  expect=reject artifact=reject
+  why: 8 is even: player1 may not settle; lottery.ak:130-137
+  arg-sha: 1ca99b62bb0c43a45585e29eead8c4f4cb68831aaa0513a3a6e53d789c7447bb
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-multi-digit-numerals  expect=accept artifact=accept
+  why: 12345678 + 1 is odd: player1 wins; the numerals are parsed as decimal strings; lottery.ak:127-135
+  arg-sha: b178b44dc14c0a7660374e18ff64b573573b422061953ec8efced9220adaaa1f
+  default=accept o1=accept OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-reject-n2-unrevealed  expect=reject artifact=reject
+  why: n2 empty: int.from_utf8 yields None and the expect fails; lottery.ak:127-128
+  arg-sha: 60119c9a01b1f371eaf9ba76c74825265fbe77772f4ebdeea4bbbd99b784da9e
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-reject-n1-unrevealed  expect=reject artifact=reject
+  why: n1 empty; lottery.ak:127-128
+  arg-sha: cf296b7dcef8dc6827376a7cb08495a1b8554bf325644c131a71ea1afbf9bd90
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-reject-non-numeral  expect=reject artifact=reject
+  why: n2 = x is no integer: from_utf8 yields None; lottery.ak:127-128
+  arg-sha: 9de1d328f7463df72f76ee990d89078e815daccc91f931d37c448de39411b82f
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-reject-decimal-point  expect=reject artifact=reject
+  why: n2 = 1.0 is no integer; lottery.ak:127-128
+  arg-sha: dab9281c91cb700fef97225236b00131b791c819625db40b8bdd284ffa4bdabc
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-reject-no-burn  expect=reject artifact=reject
+  why: no burn; lottery.ak:137-142
+  arg-sha: f511c8b95e5d0b497493c94de446e607eb4a1643b8a337e4c49460ea58676275
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/settle-reject-state-continues  expect=reject artifact=reject
+  why: an output at the own address remains; lottery.ak:137-137
+  arg-sha: 9c1b58eab2dc36b999833aa4264e06fe3214fe3f5fab8e22e0fd12f562560b50
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/own-input-without-policy-token  expect=reject artifact=reject
+  why: the spent input holds no lottery token: inputs_with_policy drops it and find_input fails; lottery.ak:52-53
+  arg-sha: 4bffb39737e343f32a3a8da2196320cf60fb84e8ff8e870d8c00b178188dee35
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/own-input-hash-datum  expect=reject artifact=reject
+  why: the own input carries a datum hash, not an inline datum: expect InlineDatum fails; lottery.ak:54-54
+  arg-sha: 46d554f2aefe15ceb805814f4ef1795cedd8e996416f1fa74ce7b5ee0511e89b
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/datum-wrong-tag  expect=reject artifact=reject
+  why: inline datum Constr 1 [8 fields]: expect LotteryDatum fails on the constructor tag; lottery.ak:56-65
+  arg-sha: 3ef6a64b472f7d8edcc5e6bc5e5ad66e8e50f37efb81ca974642e91ef76192d8
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/datum-fewer-fields  expect=reject artifact=reject
+  why: inline datum Constr 0 [6 B, I]: the eighth field is missing; the expect cast fails; lottery.ak:56-65
+  arg-sha: 403f42a66c5e4e299b41c7c7a6c1cfde6f00bd787ded57318de4abc71cb24ff2
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/scriptinfo-datum-ignored  expect=accept artifact=accept
+  why: the ScriptInfo datum (_datum_opt) is never read; a bare integer there does not matter while the own input's inline datum is valid; lottery.ak:44-44; lottery.ak:54-54
+  arg-sha: 43f1735713297c90ed879e5bb0d8d0a2c3f2c3972f69419f13faf808ac1faccc
+  default=accept o1=accept OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/redeemer-tag-5  expect=reject artifact=reject
+  why: a redeemer outside the five arms; the redeemer cast fails; lottery.ak:34-40
+  arg-sha: 31c1e050a5e85b8776e4e86bd568144e5a7f5b701c925896062c2fb971368260
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row SRC/minting-purpose  expect=reject artifact=reject
+  why: the validator implements spend only; any other purpose hits else(_) fail; lottery.ak:147-149
+  arg-sha: df55f056b166d6921dc1f6633d8ae695bc67d8c7048931f4a3abc5e692de306d
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row DIFF/datumless-scriptinfo  expect=accept artifact=reject
+  why: the source ignores the ScriptInfo datum (_datum_opt) and reads the inline datum of the own input; a spend whose ScriptInfo carries no datum accepts; lottery.ak:44-44; lottery.ak:54-54
+  arg-sha: 8be5f6f768c874cb0b89532525d9e7eb3723d992c1089d65dd462358f04e0d54
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row DIFF/two-script-inputs  expect=accept artifact=reject
+  why: two inputs at the script hash: the source finds its own input by reference and accepts; lottery.ak:52-53
+  arg-sha: 226b55265f03874d0bb56a9ccc89f210eed45af24de254a2d3146d33e6a7c05c
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+row DIFF/settle-nine-digit-numeral  expect=accept artifact=reject
+  why: int.from_utf8 parses a numeral of any length: 123456789 + 1 is even, player2 wins; lottery.ak:127-135
+  arg-sha: fb0cdf151a141435a993e45b6e471ab2838c480db701f8405fd342dadefd93d2
+  default=reject o1=reject OK
+  encode: LotteryDatum Constr 0 [player1,player2,commit1,commit2,n1,n2,end_reveal,delta] inline on the own input, lottery.ak:18-32; LotteryRedeemer Constr 0..4 [Reveal1 n1, Reveal2 n2, Timeout1, Timeout2, Settle], lottery.ak:34-40; def: pub type LotteryDatum { player1 ... delta } and LotteryRedeemer (lottery.ak:18-40)
+rows_tested=56 accepts_matched=12 rejects_matched=44
 
 RESULT: CLAIM-VERIFIED

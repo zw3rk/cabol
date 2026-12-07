@@ -1,0 +1,8 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Refusing probe: unknown function or constructor 'BLS12_381_PAIRING_EQ'
+CONTRACT BlsProbe
+TARGET Cardano.PlutusV3
+VALIDATOR V SPENDING CONTEXT Ctx
+  REQUIRE BLS12_381_PAIRING_EQ(ByteString("00"), ByteString("00"))
+  ACCEPT
+END VALIDATOR
+END CONTRACT

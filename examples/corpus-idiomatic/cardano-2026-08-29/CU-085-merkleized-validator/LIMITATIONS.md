@@ -71,24 +71,9 @@ Lane uncertainties for the reviewer: Purpose/subject judgment: the source declar
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: no checks (purpose-gated accept-all). Verdict battery pairs-2.json CU-085-merkleized-validator agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 9 contexts.
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): ships no artifact; refuses at check and compile (default, -O 1) with [ABAS-E2279] at line 84 of the .abas. Needs source guard per line-1 comment.
-- Diagnostic-vs-capability: the [ABAS-E2279] diagnostic is a shape/type refusal on the DIM projection line, not a capability predicate; the gap is Withdraw-purpose redeemer lookup (delegated validation) per the header.
-- Source is a lib module, not a validator: artifact renders the spending-side integration point as vehicle — source states no script purpose of its own (disclosed in header purpose token and comment block)
-- Withdrawal ("computation staking") half of the coupling has no boundary: WITH Ctx.SCRIPT AS SPENDING is sanctioned, but the purpose-specific branches (withdrawals list, ScriptPurpose values, redeemers-list access) are inexpressible (ABA-08), so computation_withdrawal_wrapper/validation_withdrawal_wrapper endpoints are unwritable
-- No redeemers-list access or indexed pair lookup: get_withdraw_scripts_redeemer_at (utils.ak:18-26), including its expect-Some index-range failure, is inexpressible (locked context exposes no redeemers, ABA-08)
-- No script-purpose value or equality test and no Withdraw(Script(hash)) spelling (probe ABA-20-rewarding.abas): the purpose-match leg of the pattern is inexpressible
-- No higher-order callbacks: the delegated computation, input/output coercers and validations are caller-supplied and unrepresentable (named FUNCTIONs exist but cannot receive caller-supplied logic; ABA-20 FUNCTION row)
-- No generic types: ComputationRedeemer<a,b> (:37-40) and ValidationRedeemer<a> (:45-47) are unrepresentable (simple in-file TYPEs spell, probe ABA-20-infile-type.abas,
-but not parameterised ones); the parameterised declarations are a locked-surface
-gap (ABA-20)
-- Record-typed redeemer access beyond bare SELECT CASE REDEEMER is unspellable in this SPENDING CONTEXT shape
-(record fields bind only under MATCH Ctx.REDEEMER WHEN AS, probe ABA-20-sha2-ok.abas reads preimage that way; scalar key/time views spell in REQUIRE positions, probe
-ABA-08-redeemer-key-view.abas), so input_arg/result payloads are unreadable here; no SELECT CASE was fabricated since the redeemer types are records, not constructor sums
-- No USES schema declared: source is datum-agnostic; a stand-in schema would fabricate a construct with no source counterpart (ABA-03; CU-086 posture)
-- Recorded gap (ABA-22 rung b): no leg of the source helpers is expressible; the REJECT sits below the check refusal (unreached; line 81) and the unit ships no artifact, so no fail-closed posture is deployed and nothing is accepted, rejected, or fail-closed by it; not deployable in the source's place
-- Parse route not run by this lane (work order forbids parsers/builds): `dune exec adabasic -- parse <artifact>` and the accepted-pending-route determination remain with the controller
-
-Lane uncertainties for the reviewer: The module is named "merkelized" but contains no merkle/hash logic — only withdrawal-redeemer delegation; I rendered the pinned module as-is and invented no merkle-proof machinery. The redeemer_index indirection implies a caller-agreed redeemer ordering; unrepresentable here, disclosed only. Whether the source's equality operator would be spellable is moot (nothing is accessible to compare) and unverified — no accepted locked-surface artifact citing `==` was surveyed. Parse verification (`dune exec adabasic -- parse`) was NOT run: the work order forbids this lane from running parsers/builds; the controller owns route verification and the A5/A6 accepted-pending-route decision. Reviewer token left `queued` per ABA-24(1); senior review pending.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-085-merkleized-validator.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-085-merkleized-validator.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-key-view.abas (ABA-08), ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-ok.abas (ABA-20), ABA-20-infile-type.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-rewarding.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
 
 ## karda
 

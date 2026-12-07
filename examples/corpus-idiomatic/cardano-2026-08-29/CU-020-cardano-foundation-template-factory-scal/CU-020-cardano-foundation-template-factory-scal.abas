@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): validateCreate owes seed-consumption + one-shot unique-name mint (Factory.scala:96 seedUtxo consumed, :62-63 blake2b_256 name, :102-107 qty 1) and validateSpend owes creator-sign + NFT burn (:179 isSignedBy creator, :149-154 burn qty -1, :182-190 own-input token); the surface refuses the projection below; the surface refuses the projection below.
 ' unit-id: CU-020-cardano-foundation-template-factory-scal
 ' corpus-row: CC-0020
 ' source-repo: cardano-foundation/cardano-templates
@@ -12,88 +11,77 @@
 ' lane: w3-cu-0020-adabasic
 ' reviewer: queued
 
-' Factory pattern for the Cardano UTxO model (Cardano Foundation
-' Scalus template, Factory.scala). A minting policy acts as the
-' factory: "creating a product" mints one unique NFT and produces a
-' UTxO with a ProductDatum at the spending validator address, and
-' "destroying a product" burns the NFT and consumes that UTxO
-' (Factory.scala:37-49). The product datum is ProductDatum with a
-' ByteString tag and a PubKeyHash creator (Factory.scala:21-25).
-'
-' Minting half (no boundary on this surface): the Create redeemer
-' carries (tag, seedUtxo), and validateCreate (Factory.scala:88-127)
-' owes all of: the seed UTxO consumed as an input, the one-shot
-' guarantee that makes the derived token name globally unique (:96).
-' Exactly one token minted under this policy (:102-105) whose name
-' equals blake2b_256(serialiseData(seedUtxo)) (computeTokenName,
-' :62-63) with quantity 1 (:106-107). A product output at the
-' spending script hash holding exactly that NFT (:110-116) with an
-' inline ProductDatum (:121-123) whose tag matches the redeemer tag
-' (:124) and whose creator signed (:125). A non-inline datum fails
-' (:126). validateDestroy (Factory.scala:145-155) owes exactly one
-' token burned under this policy, quantity -1 (:150-154), and
-' deliberately re-checks no signature: burning is authorized by the
-' spending entry, which requires the product datum's creator
-' (:131-138).
-'
-' Only the spending entry (validateSpend, Factory.scala:172-191) has
-' a boundary on this surface: MINTING CONTEXT shells spell alongside it (probe ABA-20-minting-own.abas),
-' but the minting policy exceeds those pins, so it cannot be
-' written here at all and stays a recorded capability gap. The
-' spending entry takes no redeemer in the source, so no redeemer
-' selection appears below.
-'
-' validateSpend owes: the datum's creator signed (:179) -- scalus
-' isSignedBy is signatories membership, per the CU-006 pinned-copy
-' grounding, v3 Contexts.scala:1092-1093 -- kept live below in source
-' order. The spent input holds exactly one factory-policy token whose
-' name is extracted from the own input value (:182-186), and that
-' token name is burned, mint quantity -1 (:189-190). Own-input token
-' inspection and mint inspection are not exposed on the locked
-' surface (ABA-20), and the factory policy id and spending script
-' hash are validator parameters with no faithful deployment-time pinning (author-time CONSTs spell, probe ABA-20-keyhash-eq.abas), and no safe
-' datum relocation (ABA-24(3): the datum must not name its own
-' authorization policy); exact pins spell only with datum operands (probe ABA-20-spend-mint-watch.abas), so the burn leg cannot be spelled; it keeps
-' its REJECT statement below (unreached — check refuses at line 76).
-' The source accepts creator-signed spends that burn the product NFT;
-' this unit ships nothing, so no fail-closed posture is deployed and
-' nothing is accepted, rejected, or fail-closed by it. A product NFT
-' outliving its UTxO unburned is the source-side risk the missing leg
-' cannot cover, and nothing here may stand in for it.
-'
-' Schema note: USES ProductDatumV1 is a campaign datum-module
-' stand-in (fixture VestingDatumV1 pattern, no schema products
-' resolve at this base), named for the source case class
-' ProductDatum and distinct from sibling CU-019's FactoryDatumV1
-' (the aiken factory's FactoryDatum).
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Factory product spend leg (Factory.validateSpend, Factory.scala:172-191).
+' The source file exports three pure checks and no entry point; this
+' artifact is the SPENDING leg: the product UTxO may be spent only when
+' the datum creator signs (Factory.scala:179), the spent input holds
+' exactly one token name under the factory policy (Factory.scala:182-186,
+' quantity unchecked) and the transaction burns exactly that token
+' (Factory.scala:189-190: quantityOf = -1). The factory policy id is a
+' typed PARAMETER (the source passes it as factoryPolicyId, :174) in the
+' --params sidecar. The Create and Destroy minting legs
+' (Factory.scala:88-127, :145-155) are not part of this spending script;
+' they are disclosed as battery rows, never accepted here.
+CONTRACT FamilyFactory
+TARGET Cardano.PlutusV3
 
-CONTRACT FamilyProductFactory
-TARGET PlutusV3
-USES ProductDatumV1
+' ProductDatum(tag, creator) (Factory.scala:21-25).
+TYPE ProductDatum CONSTR 0
+  Tag AS ByteString
+  Creator AS PaymentKeyHash
+END TYPE
 
-VALIDATOR ProductSpend
-    SPENDING CONTEXT Ctx
-    DIM MintedBurn AS Integer = Ctx.Mint
-    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
-    ' compile (default and -O1) refuse with [ABAS-E2279] at line 76 above;
-    ' the mint-inspection and NFT-burn gaps need a source guard per the
-    ' line-1 comment.
-    ' Decode the spent product datum once. As written a missing or
-    ' malformed datum ends in REJECT here, mirroring the inline
-    ' OutputDatum the minting side writes (LD-A3).
-    DIM ProductState AS ProductDatum = Ctx.Datum
+' TxInInfo / TxOut wire records; the value is policy -> name -> quantity.
+TYPE ProductOut CONSTR 0
+  Address AS Data
+  Assets AS MAP OF ByteString TO MAP OF Data TO Integer
+  Datum AS Data
+  RefScript AS Data
+END TYPE
 
-    ' The creator recorded in the product datum must sign (source
-    ' :179). Read from the datum, not from a redeemer, so the
-    ' authorization is order-independent as in the source.
-    REQUIRE ProductState.Creator IN Ctx.Signers
+TYPE ProductIn CONSTR 0
+  Ref AS Data
+  Output AS ProductOut
+END TYPE
 
-    ' The product NFT -- the single factory-policy token held by the
-    ' spent input -- must be burned in the same transaction (source
-    ' :182-190). Own-input token inspection and mint inspection do
-    ' not exist on this surface, so as written the burn cannot be verified
-    ' and the entry ends in REJECT rather than accept a spend that could
-    ' leave the NFT alive.
-    REJECT "product nft burn cannot be verified"
+VALIDATOR FactoryProduct SPENDING CONTEXT Ctx
+  PARAMETER FactoryPolicy AS PolicyId
+  DIM Product AS ProductDatum = Ctx.Datum
+  REQUIRE Product.Creator IN Ctx.Signers
+
+  ' Own input: its factory-policy entry must hold exactly one name.
+  DIM Located AS Boolean = FALSE
+  DIM Names AS Integer = 0
+  DIM Held AS ByteString = ByteString("")
+  FOR EACH I IN Ctx.Inputs
+    DIM E AS ProductIn = I
+    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+      Located = TRUE
+      SELECT CASE LOOKUP(E.Output.Assets, FactoryPolicy)
+        CASE Some(Tokens)
+          FOR EACH T IN Tokens
+            DIM Name AS ByteString = T.Credential
+            Names = Names + 1
+            Held = Name
+          NEXT T
+        CASE None
+          Names = 0
+      END SELECT
+    END IF
+  NEXT I
+  REQUIRE Located
+  REQUIRE Names = 1
+
+  ' The held token must be burned: quantityOf(policy, name) = -1.
+  DIM Burned AS Integer = 0
+  FOR EACH M IN Ctx.Mint
+    DIM Entry AS MintEntry = M
+    IF (Entry.Policy = FactoryPolicy) AND (Entry.Token = Held) THEN
+      Burned = Burned + Entry.Quantity
+    END IF
+  NEXT M
+  REQUIRE Burned = -1
+  ACCEPT
 END VALIDATOR
 END CONTRACT

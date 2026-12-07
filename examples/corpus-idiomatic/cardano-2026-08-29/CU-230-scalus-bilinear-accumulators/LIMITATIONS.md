@@ -41,16 +41,10 @@ Lane uncertainties for the reviewer: Subject choice (PAS-20): sibling-language l
 
 ## adabasic
 
-- RECORDED GAP (lane 99 r27): this unit ships no artifact. Check and compile (default and -O1) refuse with [ABAS-E2279] at line 36 ("initialized DIM has no checked lowering for this shape").
-- Diagnostic-vs-capability: the diagnostic refuses the Ctx.Inputs projection the policy needs (DIM AccumulatorInputs AS Integer = Ctx.Inputs); the gap is the pairing checks (BLS12-381 millerLoop/finalVerify, G1/G2 element ops) per the line-1 header guard.
-- No BLS12-381/crypto spelling on the locked surface: millerLoop, mulMlResult, finalVerify, G1/G2 element types and scalar multiplication are unspellable (recorded gap, ABA-20; probe ABA-20-bls-pairing.abas).
-- No list values or index-0 head access: setup/subset/disjointSet handling and the product-polynomial fold are unrendered (general iteration refuses per probe ABA-13-foreach.abas; recursion refuses per probe ABA-20-recursion.abas); element arithmetic spells (probe ABA-20-arith-mul.abas) but has no readable operands.
-- No parameters or tuples: the two-entry library API and the (G2,G1) proof pair cannot be represented; named FUNCTIONs spell (probe ABA-20-function-ok.abas) but cannot carry the library API.
-- Named CONSTs spell (probes ABA-16-const-int.abas, ABA-16-const-bytes.abas); no literal form beyond them is used here (FAM-2 open decision): none invented, none needed by the all-REJECT body.
-- Source acceptance (record, not a claim): the source's verifyMembership/verifyNonMembership accept exactly when their finalVerify equations hold. This unit ships no artifact (see RECORDED GAP above); no acceptance is claimed.
-- Check/compile run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 36; no artifact ships (see RECORDED GAP above).
-
-Lane uncertainties for the reviewer: Check/compile probes run lane 99 r27 (check, compile default, compile -O1): all refuse with [ABAS-E2279] at line 36; no artifact ships. This lane wrote exactly one file per lane law; the CU-230 directory's LIMITATIONS.md/SOURCE.md/VERIFICATION.md companions are controller-owned integration (note CU-228's dir likewise ships them separately). Sibling-language CU-230 artifacts do not exist yet, so cross-language reconciliation is open. The empty-setup failure semantics of Scalus' !! operator are not asserted in the artifact — I read only the pinned G1Accumulator.scala and sibling Poly.scala, not Scalus' List implementation.
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-230-scalus-bilinear-accumulators.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-230-scalus-bilinear-accumulators.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-16-const-bytes.abas (ABA-16), ABA-16-const-int.abas (ABA-16), ABA-20-arith-mul.abas (ABA-20), ABA-20-function-ok.abas (ABA-20), ABA-20-infile-type.abas (ABA-20), ABA-20-let-arith.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
+- Refused by the open-world frontend: ABA-20-bls-pairing.abas (ABA-20): the BLS pairing builtin is an unknown function (BLS pairing, crypto).
 
 ## karda
 

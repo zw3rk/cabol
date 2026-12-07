@@ -1,12 +1,5 @@
-:- module(probe_capfold, [probe/1]).
+% CAP-FOLD: a generic fold over a list value (fold_sum/3) does not exist; folds are sum_all/3 over ledger generators.
+:- module(probe_fold, [probe/1]).
 :- use_module(cardano_plutus_v3).
-:- plutus(v3).
-:- export_validator(probe/1).
-% CAP probe: attempts exactly one locked-missing feature.
-probe(
-    script_context(
-        TxInfo,
-        _Redeemer,
-        spending_script(_TxOutRef, _Datum))
-) :-
-    fold_sum(_Xs, 0, _Total).
+probe(script_context(Tx, _, spending_script(_, _))) :-
+    fold_sum(_, 0, _).

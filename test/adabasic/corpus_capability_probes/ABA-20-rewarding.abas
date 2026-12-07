@@ -1,0 +1,9 @@
+' Capability probe (Wave 3a, open-world AdaBasic). A REWARDING validator reads Ctx.Redeemer as a key hash and tests IN Ctx.Signers.
+CONTRACT Rewarding
+TARGET Cardano.PlutusV3
+VALIDATOR V REWARDING CONTEXT Ctx
+  DIM K AS PaymentKeyHash = Ctx.Redeemer
+  REQUIRE K IN Ctx.Signers
+  ACCEPT
+END VALIDATOR
+END CONTRACT

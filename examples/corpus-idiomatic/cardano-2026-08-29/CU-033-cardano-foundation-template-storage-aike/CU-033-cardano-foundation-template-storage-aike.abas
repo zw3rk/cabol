@@ -11,33 +11,23 @@
 ' lane: w2-cu-033-adabasic
 ' reviewer: queued
 
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
 ' Append-only audit registry (Cardano Foundation Aiken template,
-' validator storage/spend). Per the source's own design comments
-' (storage.ak:1-4, :9-10): UTxOs created at mint time can never be
-' spent -- the spend arm is a hard-coded fail -- so every published
-' snapshot becomes a permanent on-chain record. The datum is whatever
-' the minting policy validated into it at creation; the source types
-' it Option<RegistryDatum> and discards it (_datum), so this artifact
-' binds no datum schema and decodes nothing.
+' validator storage, storage.ak:8-18). The source's spend handler is a
+' hard-coded fail (storage.ak:11-13): UTxOs created at mint time can
+' never be spent, so every published snapshot is a permanent record
+' (storage.ak:1-4, :9-10). The source discards its datum and redeemer
+' (storage.ak:11), so the validator declares and reads neither.
 '
-' The source also fails every non-spend purpose in its else(_) arm
-' ("Invalid purpose for storage validator"). The locked AdaBasic
-' surface has no multi-purpose dispatch (ABA-20): SPENDING CONTEXT
-' binds this validator to the spending purpose only, and a non-spend
-' invocation rejects at the purpose line, so no non-spend path
-' accepts here either.
-'
-' Net acceptance relation vs the source: identical -- every spending
-' invocation fails on both sides, and no non-spend invocation can
-' accept. This is the source's own policy, not a fallback posture.
-
+' The source's else(_) handler fails every non-spend purpose
+' (storage.ak:15-17). The SPENDING validator rejects every spend, and a
+' non-spend ScriptInfo does not match the SPENDING purpose and rejects
+' too, so no invocation accepts, as in the source.
 CONTRACT FamilyStorageRegistry
-TARGET PlutusV3
+TARGET Cardano.PlutusV3
 
-VALIDATOR Storage
-    SPENDING CONTEXT Ctx
-    ' Hard-coded fail is the entire design: immutability comes from
-    ' there being no path that lets the UTxO leave the script.
-    REJECT "Storage UTxOs are immutable and cannot be spent"
+VALIDATOR Storage SPENDING CONTEXT Ctx
+  ' storage.ak:12: hard-coded fail is the entire design.
+  REJECT "Storage UTxOs are immutable and cannot be spent"
 END VALIDATOR
 END CONTRACT

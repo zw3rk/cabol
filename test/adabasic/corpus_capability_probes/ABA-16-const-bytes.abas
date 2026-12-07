@@ -1,0 +1,16 @@
+' Capability probe (Wave 3a, open-world AdaBasic). ByteString CONST literals (empty and non-empty) and the scalar = compile.
+CONTRACT ConstBytes
+TARGET Cardano.PlutusV3
+CONST Marker AS ByteString = ByteString("6d61726b")
+CONST Empty AS ByteString = ByteString("")
+TYPE Blob CONSTR 0
+  Tag AS ByteString
+  Pad AS ByteString
+END TYPE
+VALIDATOR V SPENDING CONTEXT Ctx
+  DIM D AS Blob = Ctx.Datum
+  REQUIRE D.Tag = Marker
+  REQUIRE D.Pad = Empty
+  ACCEPT
+END VALIDATOR
+END CONTRACT

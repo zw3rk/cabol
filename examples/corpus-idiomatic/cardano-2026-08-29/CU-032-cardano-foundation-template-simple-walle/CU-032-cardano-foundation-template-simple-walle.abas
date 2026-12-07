@@ -11,43 +11,16 @@
 ' date: 2026-09-22
 ' lane: pilot-cu-032-adabasic
 ' reviewer: queued
-
+' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
+' closed-world spelling, kept as the recorded artifact. The open-world frontend
+' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
 CONTRACT FamilySimpleWallet
 TARGET PlutusV3
 
 VALIDATOR MultisigWallet
     SPENDING CONTEXT Ctx
     DIM RawSigners AS Integer = Ctx.Signers
-    ' RECORDED GAP (lane 99 r27 B2): this unit ships no artifact. Check and
-    ' compile (default and -O1) refuse with [ABAS-E2206] at line 20 above;
-    ' the m-of-n threshold-counting gap needs a source guard per the
-    ' line-1 comment.
 
-    ' The Scala source defines no Plutus validator. SimpleWalletTransactions
-    ' is an off-chain tx builder over a plain pubkey address: the owner's
-    ' signature alone authorizes every spend (transfer, withdrawAll, with
-    ' amount, recipient, and change handled off-chain), and the ledger
-    ' enforces that with no script, so no validator is written for that
-    ' half. MultiSigWallet goes beyond the spec with an m-of-n native
-    ' script (Timelock.MOf of Signature terms over the owners) used as the
-    ' wallet address's payment credential; spending is signature checking
-    ' alone. The only on-chain policy in the source is therefore this
-    ' spending rule: any "required" of the "owners" must sign. There is no
-    ' datum, no deadline, no amount bound, and no redeemer choice.
-    '
-    ' That rule is not expressible on this surface. The owner key hashes
-    ' and the required count are constructor parameters, and the source
-' carries no datum to read them from (owner hashes are deployment-time pins; author-time CONSTs spell, probe ABA-20-keyhash-eq.abas), and the surface has no
-    ' validator-parameter declaration and no sanctioned payment-key-hash
-    ' constant spelling. The m-of-n threshold needs signature counting or
-' threshold evaluation over the signer set, which has no spelling here (bounded FOR EACH and OR/AND legs spell, probes ABA-13-foreach-ok.abas, ABA-20-or-and.abas; Ctx.Signers is no bounded LIST iterable, [ABAS-E2235]).
-    ' And the source script is a native (Timelock) script, for which this
-    ' surface has no native-script spelling here (the m-of-n threshold needs counting, which the recursion probe refuses, probe ABA-20-recursion.abas): only a Plutus VALIDATOR with SPENDING
-    ' CONTEXT exists.
-    '
-    ' As written the validator ends in REJECT rather than accept a spend
-    ' whose required owner signatures have not been proven, and the unit
-    ' ships no artifact (see the gap note at the DIM above).
     REJECT "m-of-n owner-signature policy is not expressible on this surface"
 END VALIDATOR
 END CONTRACT

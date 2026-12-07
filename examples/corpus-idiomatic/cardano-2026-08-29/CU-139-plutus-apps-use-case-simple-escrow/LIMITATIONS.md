@@ -6,18 +6,9 @@ deviation — never a silent simplification.
 
 ## adabasic
 
-- Redeem arm fails closed (ABA-22 rung b): its before-deadline fence (SimpleEscrow.hs:114) is an upper-bound test on the whole validity range, unrendered on this leg though the ValidityEnd fence spells in isolation (probe ABA-21-validity-end-fence.abas), and accepting without it would authorize unverified escrow drainage
-- Redeem payee-payment leg (valuePaidTo txInfo payee `geq` expecting, :116) inexpressible: output enumeration, value aggregation and Value comparison have no locked-surface sanction (ABA-13/ABA-20); artifact rejects every Redeem the source accepts
-- Datum schema narrowed: source Value fields paying/expecting (:52-54) have no Value-typed spelling (value reasoning spells only through scalar-field at-least predicates, ABA-20-value-predicate.abas) and are not carried in the stand-in record (CU-135 apAsset precedent); source-shaped 4-field datums narrow to {Payee, Deadline} at the DIM.
-- USES EscrowParamsV1 is a campaign datum-module stand-in (no schema products resolve at base 2c2700dcc; fixture VestingDatumV1 pattern), named for the source data type and kept distinct from CU-138's EscrowDatumV1
-- PosInf/empty validity ranges: source `before` fence accepts (Finite h < PosInf is True), artifact rejects -- fail-closed on a class the ledger never emits; NegInf lower bound rejects on both sides
-- Off-chain endpoints lockEp/redeemEp/refundEp (:131-182) stay off-chain here (client code; wave convention)
-- Escrow magnitudes (paying/expecting Values) are unenforceable on this surface, so the artifact cannot bound what a refund pays out; only the signer and fence legs are rendered
-- Net acceptance relation: strictly stronger than the source — the artifact rejects every Redeem the source accepts, and on source-decodable datums the Refund legs are decision-exact on finite validity classes, modulo the disclosed PosInf/empty-range tick and the datum-schema narrowing at the DIM.
-
-Lane uncertainties for the reviewer: The `after`/`before` semantics are pinned from the corpus's IntersectMBO/plutus c3077e3665ff checkout; plutus-apps' Ledger.Interval wrapper package is not in the corpus checkout, so the re-export chain is inferred from PlutusLedgerApi.V1.Interval's export list (before/after present; identical definitions at :426/:431) and sibling CU-138's accepted pin. My artifact cites Data/Interval.hs, the file I read in full. Whether a genuine 4-field source datum narrows silently or rejects at the DIM is implementation-defined by the stand-in schema (no schema products resolve at this base); disclosed both ways in the artifact notes. Parse route not run (interlock: no builds/parsers) -- accepted-pending-route per A5/A6; controller verifies. Reviewer stays queued; senior review pending.
-
-- Check and compile (default and -O1) refuse with [ABAS-E2288] at CU-139-plutus-apps-use-case-simple-escrow.abas:99:24 (ledger diagnostic; r29 B4 record).
+- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-139-plutus-apps-use-case-simple-escrow.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-139-plutus-apps-use-case-simple-escrow.abas:18:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
+- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
+- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-value-predicate.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21).
 
 ## cabol
 

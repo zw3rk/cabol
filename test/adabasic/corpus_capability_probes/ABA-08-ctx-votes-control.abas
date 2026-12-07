@@ -1,0 +1,9 @@
+' Capability probe (Wave 3a, open-world AdaBasic). Control twin of ABA-08-ctx-votes.abas: compiles; the refused construct is replaced.
+CONTRACT VotesProbeControl
+TARGET Cardano.PlutusV3
+VALIDATOR V SPENDING CONTEXT Ctx
+  FOR EACH X IN Ctx.Withdrawals
+  NEXT X
+  ACCEPT
+END VALIDATOR
+END CONTRACT

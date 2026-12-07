@@ -10,110 +10,102 @@
 ' date: 2026-09-27
 ' lane: w3-cu-0016-adabasic
 ' reviewer: queued
-'
-' CIP-68 style editable NFT (Cardano Foundation Scalus template;
-' EditableNftValidator.spend, EditableNftValidator.scala:118-173). The
-' datum ReferenceNftDatum (:13-18) carries tokenId ByteString (the base
-' token name without CIP-68 label prefix, :53), data ByteString (the
-' editable payload) and isSealed Boolean; the redeemer SpendRedeemer
-' (:34-37) discriminates Spend(userNftInputIndex, refNftOutputIndex)
-' from Burn(userNftInputIndex). Per the source contract comment
-' (:39-47), the data is editable until the NFT is sealed; after sealing
-' it is immutable and the NFT cannot be unsealed; the paired user NFT
-' proves ownership, so editing requires presenting it in inputs.
-'
-' The source file defines one DataParameterizedValidator with two
-' endpoints: the minting policy mint (:58-112) -- the one-shot seed
-' guard binding the input at seedIndex to the exact parameterized seed
-' UTxO (:67), the reference output required at a script address with an
-' inline datum (:73-88), exactly one ref NFT and one user NFT minted
-' under the paired CIP-68 names (:91-100; labels 000643b0/000de140,
-' :175-180), and a Burn arm that may only burn (:101-110) -- and the
-' spending validator spend rendered below. Only the spending purpose is
-' expressible on this surface (ABA-20), so the artifact renders spend
-' alone; the mint endpoint, including its Data parameter (the seed
-' TxOutRef, :59), is a recorded capability gap.
-'
-' Every spend policy leg after the datum decode is inexpressible here. (probe ABA-08-ctx-outputs.abas)
-' The validator derives its own policy id from the spent output's
-' script credential (:126-130); this surface exposes no spelling for (probe ABA-08-ctx-outputs.abas)
-' the script's own address or policy id (ABA-08). The Spend arm
-' (:136-161) then requires the input at userNftInputIndex to hold
-' exactly one user token (:137-141), requires the output at
-' refNftOutputIndex to carry exactly one ref token back to the script
-' address (:143-148), decodes that output's inline datum (:150-152),
-' and enforces the sealed policy: whole-datum equality when sealed
-' (:155-157), tokenId preservation otherwise (:158-160). All of these
-' need transaction input, output, value, policy-id and foreign-datum
-' access, none sanctioned (ABA-08, ABA-20); even the token names need
-' bytestring concatenation with the CIP-68 hex labels (:175-180), and
-' neither a bytestring literal nor a concatenation spelling exists
-' (FAM-2 open decision, ABA-16, ABA-20). The redeemer payload indices
-' are themselves beyond constructor selection (ABA-20). The Burn arm
-' (:162-170) requires the transaction's mint field to show quantity -1
-' for both token names (:166-169); spending-side exact pins spell with datum operands (probe ABA-20-spend-mint-watch.abas) but the names here are parameters, so no mint-field
-' projection or token-name construction exists here (ABA-08, ABA-20).
-' Both arms therefore fail closed (ABA-22 rung b): accepting would
-' authorize an unverified state transition -- an unbacked edit or move
-' of the reference NFT, or a "burn" that destroys nothing.
-'
-' The DIM below maps the source's spent-output decode
-' d.getOrFail(DatumRequired).to[ReferenceNftDatum] (:125): Ctx.Datum is
-' the spending context's inline datum (LD-A3) and a missing or
-' malformed datum rejects at the DIM, as getOrFail fails in the
-' source. No later statement can reference the decoded fields -- every
-' continuation leg is inexpressible -- so the DIM carries the source's (probe ABA-08-ctx-outputs.abas)
-' datum-required leg alone.
-'
-' Net acceptance relation: the artifact rejects every spend,
-' while the source accepts correctly formed edit transactions (owner
-' presents the user NFT and returns the reference NFT with a
-' tokenId-preserving, seal-respecting datum) and pair burns, so the
-' artifact is strictly stronger than the source.
-'
-' Schema note: USES ReferenceNftDatumV1 is a campaign datum-module
-' stand-in (fixture VestingDatumV1 pattern; no schema products resolve
-' at this base). It names the source's own datum type ReferenceNftDatum
-' (:13-18): tokenId ByteString, data ByteString, isSealed Boolean.
 
+' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' CIP-68 style editable NFT, SPENDING leg (EditableNftValidator.spend,
+' EditableNftValidator.scala:118-173). The product is a reference NFT
+' ("100" label, 0x000643b0) locked at this script with an inline
+' ReferenceNftDatum (tokenId, data, isSealed, :13-18); the user NFT
+' ("222" label, 0x000de140) proves ownership. The own input's script hash
+' is the policy id (:128-130); the datum is required (:125).
+'   Spend(userNftInputIndex, refNftOutputIndex): the input at the index
+'   holds exactly one user NFT (:137-141); the output at the index returns
+'   the ref NFT to the same address (:143-148) with an inline datum
+'   (:150-152) that is the unchanged datum when sealed (:155-157) and
+'   otherwise keeps tokenId (:158-160).
+'   Burn(userNftInputIndex): ref NFT and user NFT are both burned
+'   (:162-170); the input index is decoded and unused.
+' The seed parameter and the minting leg (:58-112) are not part of this
+' spending script; the battery discloses them as rows.
 CONTRACT FamilyEditableNft
-TARGET PlutusV3
-USES ReferenceNftDatumV1
+TARGET Cardano.PlutusV3
 
-VALIDATOR EditableNft
-    SPENDING CONTEXT Ctx
-    ' Decode the spent reference NFT's inline datum once; a missing or
-    ' malformed datum rejects here, as the source's
-    ' getOrFail(DatumRequired) does (:125).
-    DIM RefNftState AS ReferenceNftDatum = Ctx.Datum
+TYPE ReferenceNftDatum CONSTR 0
+  TokenId AS ByteString
+  Content AS ByteString
+  IsSealed AS Boolean
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Spend
-            ' Inexpressible legs, in source order (:136-161): the
-            ' script's own policy id from the spent output's script
-            ' credential (:126-130); the user token presented in the
-            ' input at userNftInputIndex (:137-141); the reference NFT
-            ' returned, exactly one, to the script address (:143-148);
-            ' the continuation output's inline datum (:150-152); and
-            ' the sealed-policy enforcement -- whole-datum immutability
-            ' when sealed (:155-157), tokenId-only immutability
-            ' otherwise (:158-160). Input, output, value, policy-id,
-            ' foreign-datum and bytestring access are all unsanctioned
-            ' (ABA-08, ABA-16, ABA-20), so the arm fails closed rather
-            ' than authorize an unverified edit (ABA-22 rung b).
-            REJECT "reference nft edit cannot be verified"
-        CASE Burn
-            ' The arm requires the transaction's mint field to show -1
-            ' for both the reference and the user token name (:162-170,
-            ' checks at :166-169); mint access, quantity comparison and
-            ' CIP-68 token-name construction are all inexpressible (probe ABA-16-const-key.abas)
-            ' (ABA-08, ABA-16, ABA-20), so the arm fails closed
-            ' (ABA-22 rung b).
-            REJECT "burn cannot be verified"
-        CASE ELSE
-            ' The source's redeemer.to[SpendRedeemer] decode fails on
-            ' any other redeemer data (:135).
-            REJECT "unsupported redeemer"
-    END SELECT
+CHOICE SpendAction
+  CASE Spend(UserInput AS Integer, RefOutput AS Integer) CONSTR 0
+  CASE BurnPair(UserInput AS Integer) CONSTR 1
+END CHOICE
+
+TYPE NftIn CONSTR 0
+  Ref AS Data
+  Output AS TxOut
+END TYPE
+
+VALIDATOR EditableNft SPENDING CONTEXT Ctx
+  DIM Datum AS ReferenceNftDatum = Ctx.Datum
+  DIM Action AS SpendAction = Ctx.Redeemer
+  DIM Policy AS PolicyId = Ctx.OwnScriptHash
+  DIM RefName AS ByteString = ByteString("000643b0") & Datum.TokenId
+  DIM UserName AS ByteString = ByteString("000de140") & Datum.TokenId
+
+  SELECT CASE Action
+    CASE Spend(UserIdx, RefIdx)
+      ' Own input address and the user NFT holder.
+      DIM Located AS Boolean = FALSE
+      DIM OwnAddr AS Data = Ctx.OwnRef
+      DIM UserHeld AS Integer = 0
+      FOR EACH I AT N IN Ctx.Inputs
+        DIM E AS NftIn = I
+        DIM Resolved AS TxOut = E.Output
+        IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+          Located = TRUE
+          OwnAddr = Resolved.Address
+        END IF
+        IF N = UserIdx THEN
+          UserHeld = OUTPUT_ASSET(Resolved, Policy, UserName)
+        END IF
+      NEXT I
+      REQUIRE Located
+      REQUIRE UserHeld = 1
+
+      ' The continuing reference output.
+      DIM Returned AS Boolean = FALSE
+      FOR EACH Out AT K IN Ctx.Outputs
+        IF K = RefIdx THEN
+          IF (Out.Address = OwnAddr) AND (OUTPUT_ASSET(Out, Policy, RefName) = 1) _
+             AND OUTPUT_HAS_INLINE_DATUM(Out) THEN
+            IF Datum.IsSealed THEN
+              Returned = (OUTPUT_INLINE_DATUM(Out, ReferenceNftDatum) = Datum)
+            ELSE
+              Returned = (OUTPUT_INLINE_DATUM(Out, ReferenceNftDatum).TokenId = Datum.TokenId)
+            END IF
+          END IF
+        END IF
+      NEXT Out
+      REQUIRE Returned
+      ACCEPT
+
+    CASE BurnPair(UserIdx)
+      DIM RefBurn AS Integer = 0
+      DIM UserBurn AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM Entry AS MintEntry = M
+        IF Entry.Policy = Policy THEN
+          IF Entry.Token = RefName THEN
+            RefBurn = RefBurn + Entry.Quantity
+          END IF
+          IF Entry.Token = UserName THEN
+            UserBurn = UserBurn + Entry.Quantity
+          END IF
+        END IF
+      NEXT M
+      REQUIRE RefBurn = -1 AND UserBurn = -1
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

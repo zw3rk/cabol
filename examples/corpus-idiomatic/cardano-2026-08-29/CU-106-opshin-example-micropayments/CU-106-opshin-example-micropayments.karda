@@ -7,111 +7,52 @@
 / license: MIT
 / purpose: spending
 / base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-/ date: 2026-09-24
-/ lane: w2-cu-106-karda
-/ reviewer: queued
+/ lane: w3a
+/ reviewer: queued (a senior review is pending; you never self-accept)
 /
-/ RECORDED GAP (lane 90 r31): the pre-gap form rejected every spend (0b), including the party-signed TearDown the source accepts
-/ (value-proven: r34 battery CU-106-opshin-example-micropayments.prefail, CLAIM-NOT-VERIFIED, default and
-/ -O1). The guard cannot be restored on the locked surface: output/credential/value traversal (per-party payout floors) has no
-/ sanctioned spelling, so the unit refuses instead of shipping: the honest
-/ guard below spells the source check, but the operand is inexpressible, so
-/ `karda check` and `karda compile` (default and -O1) refuse with the located
-/ KARD-E2905 unknown-function diagnostic and no artifact is written.
-/ Battery refs: r34 battery CU-106-opshin-example-micropayments.prefail (gap proof vs the pre-gap form) and
-/ CU-106-opshin-example-micropayments.json (refusal, CLAIM-VERIFIED).
-
-/ Two-party micropayment channel (OpShin example smart contract),
-/ translated onto the locked Karda surface. One script UTxO holds the
-/ channel: the datum carries Alice's and Bob's balances, their
-/ payment-key hashes, and the channel nonce. Off chain the parties
-/ exchange ed25519-signed amount/nonce messages; on chain a
-/ Micropayments redeemer replays a list of such payments to roll the
-/ balances forward into a continuation output at the channel address,
-/ and a TearDown redeemer lets either party close the channel once
-/ each party's outputs pay at least its datum balance.
-
-/ Mapping: the Spending purpose assertion, own_spent_utxo lookup,
-/ resolve_datum_unsafe, and the source's check_integrity calls are
-/ boundary work the spendingValidator combinator owns (purpose stated
-/ at the call site, required-Just inline-free datum decode of the
-/ imported type, checked decode). The redeemer is the contract's
-/ whole decision core and this surface passes no redeemer to the
-/ policy, so ChannelAction dispatch (Micropayments vs TearDown) and
-/ the per-payment MicropaymentAlice/MicropaymentBob discrimination
-/ are outside the sanctioned surface, as is every obligation they
-/ carry. TearDown path: either party's key hash among tx signatories
-/ (individually spellable), then outputs matched by payment-credential
-/ hash and their lovelace summed to assert each party receives at
-/ least its datum balance - no output, value, or address view exists
-/ here. Micropayments path: per payment in order, a strictly
-/ increasing nonce, a strictly positive amount, and an ed25519
-/ signature over the decimal message str(amount)+str(nonce) checked
-/ against the payer's datum key hash; Alice payments move the amount
-/ from Alice's balance to Bob's, Bob payments the reverse; the first
-/ continuation output at the spent input's address must carry an
-/ inline datum and keep every token amount of the spent input value,
-/ and its datum must equal PaymentChannel(rolled balances, unchanged
-/ key hashes, final nonce) exactly. Redeemer contents, crypto
-/ verification, string formatting, output/credential/value traversal,
-/ continuation inline-datum reads, and structural datum equality are
-/ all unavailable. A redeemer-blind policy cannot verify the TearDown
-/ payout - the leg that moves the channel's funds - and cannot even
-/ see the payments; enforcing the spellable signer guard alone would
-/ admit source-rejected TearDown spends that pay a party nothing,
-/ while rejecting every source-accepted Micropayments spend (that
-/ path requires no tx signatory). No sound accepting policy exists,
-/ so the policy fails closed and never admits (KRD-17(b); the
-/ CU-017/CU-040 karda posture). Net acceptance relation against the
-/ source: strictly stronger - this artifact rejects every
-/ transaction; it accepts nothing the source accepts and nothing it
-/ rejects. The imported datum module is part of the product datum
-/ library's implementation contract, in the EscrowDatumV1 pattern:
-/ PaymentChannel, constructor tag 0 with fields balance_alice,
-/ pubkeyhash_alice, balance_bob, pubkeyhash_bob, nonce in that
-/ order; the two pubkeyhash fields are 28-byte payment-key hashes
-/ (the source stores bytes but uses each only as a PubKeyHash), and
-/ the balances and nonce are arbitrary-precision integers (balances
-/ denominated in lovelace by the TearDown accounting). The source's
-/ redeemer types (ChannelAction = Micropayments | TearDown, over
-/ Micropayment = MicropaymentAlice | MicropaymentBob) have no
-/ constrType or other surface spelling - recorded as a gap.
-
-imports:`PlutusV3`PaymentChannelV1;
-
-/ Pure business logic receives checked TxInfo and PaymentChannel values.
-channelLogic:{[tx;datum]
-  / Source obligations per ChannelAction redeemer
-  / (examples/smart_contracts/micropayments.py:85-176):
-  / TearDown - Alice's or Bob's key hash among the tx signatories;
-  /   the outputs whose payment credential equals a party's key hash
-  /   must sum, in lovelace only, to at least that party's datum
-  /   balance.
-  / Micropayments - for each payment in list order: nonce strictly
-  /   above the running nonce, amount strictly positive, ed25519
-  /   signature over str(amount)+str(nonce) verified against the
-  /   payer's datum key hash; Alice payments move amount from
-  /   Alice's balance to Bob's, Bob payments the reverse; the first
-  /   output at the spent input's address keeps every token amount
-  /   of the spent value and carries an inline datum exactly equal
-  /   to PaymentChannel(new balances, key hashes unchanged, final
-  /   nonce).
-  / Redeemer dispatch and contents, signature verification, string
-  / formatting, output/credential/value traversal, continuation
-  / inline-datum reads, and structural datum equality are all
-  / outside the sanctioned surface - no transaction can be admitted
-  / soundly. Fail closed.
-  require["teardown pays each party its balance (recorded gap: no output/value traversal)";
-    ChannelTearDownPayouts[tx;datum]];
-  0b
- };
-
-/ The combinator fixes purpose (spending), raw ABI, datum presence,
-/ and datum type.
-compiledValidator:PlutusV3.spendingValidator[
-  PaymentChannelV1.PaymentChannel;
-  channelLogic
- ];
-
-/ Entry selection is explicit; the binding name has no special meaning.
-PlutusV3.exportValidator[`compiledValidator;compiledValidator];
+/ OpShin micropayment channel (micropayments.py) on the open-world surface:
+/ PlutusV3.spending[`data; Action; channel]. Like the source, the artifact
+/ ignores the ScriptInfo datum and decodes the PaymentChannel record from the
+/ spent output's inline datum (Channel $ tx.in.datum @ ii; Constr 0
+/ [balance_alice, pubkeyhash_alice, balance_bob, pubkeyhash_bob, nonce],
+/ micropayments.py:14-22). The redeemer is Micropayments = Constr 0 [payments]
+/ or TearDown = Constr 1 [] (micropayments.py:49-65). The datum and redeemer
+/ decode STRICTLY, which agrees with the source's check_integrity (constructor
+/ id, declared fields, no additional field; opshin std/integrity.py:8-18).
+/ TearDown (micropayments.py:85-107): Alice or Bob is a signatory; the outputs
+/ whose payment credential hash equals Alice's key (a key credential or a
+/ script credential, as credential_hash counts both) sum to at least
+/ balance_alice; the same for Bob, except that equal datum keys credit every
+/ payment to Alice (the source's elif) so Bob's balance must then be 0.
+/ Micropayments (micropayments.py:108-175) is NOT stated and fails closed
+/ (rejects): it folds a redeemer list of signed payments with running state
+/ (nonce, balances), rebuilds the datum from the fold and compares it, checks
+/ Ed25519 signatures over str(amount) + str(nonce), and compares every token of
+/ the input value with the continuation. The surface decodes a list field but
+/ offers no fold over it, no decimal-string rendering and no enumeration of a
+/ value's tokens.
+/ Every arm requires exactly one own-script input (the own out-ref is not
+/ exposed); a datum carried by hash (resolve_datum_unsafe through the datums
+/ map) and a ScriptInfo without a datum fail closed.
+/ Claim: PARTIAL (48-row battery: 19 original accepts, 29 original
+/ rejects, 40 MATCH + 8 disclosed DIFFs, default and -O1 agree).
+imports:`PlutusV3;
+Channel: PlutusV3.constr[0; `balAlice`pkhAlice`balBob`pkhBob`nonce ! (`int;`bytes;`int;`bytes;`int)];
+Action: PlutusV3.variant[`Micropayments`TearDown ! (
+          PlutusV3.constr[0; `payments ! ,`data];
+          PlutusV3.constr[1; ()!()])];
+hasSig: {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paid: {[tx;k] (+/ tx.out.lovelace * tx.out.pkh = k) + (+/ tx.out.lovelace * tx.out.script = k)};
+channel: {[tx;u;act;own]
+  iidx: & tx.in.script = own;
+  $[act.tag ~ `TearDown;
+    $[1 = #iidx;
+      [ ii: *iidx;
+        d: Channel $ tx.in.datum @ ii;
+        (hasSig[tx;d.pkhAlice] | hasSig[tx;d.pkhBob])
+          & (paid[tx;d.pkhAlice] >= d.balAlice)
+          & ($[d.pkhAlice ~ d.pkhBob; 0; paid[tx;d.pkhBob]] >= d.balBob) ];
+      0b];
+    0b]};
+validator: PlutusV3.spending[`data; Action; channel];
+PlutusV3.export[`validator; validator];
