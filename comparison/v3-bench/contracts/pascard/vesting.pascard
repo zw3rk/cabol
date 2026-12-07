@@ -1,0 +1,28 @@
+{ Vesting (v3-bench workload).
+  Datum Constr 0 [Beneficiary : pkh28, Deadline : int]; any redeemer.
+  Accept iff the beneficiary signed and the validity lower bound is finite
+  and strictly after the deadline. }
+program Vesting;
+uses PlutusV3;
+plutus v3;
+
+type
+  TVestingDatum = record [constr 0]
+    Beneficiary : TPubKeyHash;
+    Deadline    : TPosixTime;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend : TSpendingScript;
+  Datum : TVestingDatum;
+
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Datum := Spend.Datum as TVestingDatum;
+
+  require(SignedBy(Ctx.TxInfo, Datum.Beneficiary));
+  require(StartsAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+  accept
+end.

@@ -1,11 +1,73 @@
-# V3 Benchmarks (Wave 3)
+# v3-bench: seven-compiler Plutus V3 benchmark (Wave 3)
 
-Reserved landing zone for Plutus V3 execution-cost benchmarks
-(CPU/memory units under the relevant cost model).
+Seven compilers, four workloads, one wire ABI, one evaluator.
 
-- Wave -1 created this directory as an empty placeholder; no benchmark
-  vectors live here yet.
-- Canonical reference: `lode/BLASTER_STATUS.json` and
-  `lode/language-family/waves/wave-3-corpus-and-benchmark.md`.
-- Do not use compiler/tool latency here; report on-chain execution
-  CPU/memory units with the named evaluator and cost model.
+| Compiler | Source language | Contracts |
+|---|---|---|
+| Aiken 1.1.17 | Aiken | `contracts/aiken/validators/*.ak` |
+| Plinth (SOP + `asData`) | Haskell / PlutusTx | `contracts/plinth/src/*.hs` |
+| CABOL | COBOL-85 | `contracts/cabol/*.cabol` |
+| PasCard | Wirthian Pascal | `contracts/pascard/*.pascard` |
+| AdaBasic | Structured BASIC | `contracts/adabasic/*.abas` |
+| Karda | APL/K3–K4 | `contracts/karda/*.karda` |
+| CardaLog | Edinburgh Prolog | `contracts/cardalog/*.clog` |
+
+Workloads: **auction** (CU-005 English Auction), **vesting**, **escrow**,
+**minting**. `vectors.py` is the single source of truth for the wire ABI
+(datum/redeemer Constr tags and field order), the rules, and the
+accept/reject `ScriptContext` battery (4 workloads, 62 vectors). Every
+compiler is run on the same vectors; a contract that disagrees with a
+vector is reported as such and its costs are not compared.
+
+Results: [`RESULTS.md`](RESULTS.md) (generated; do not edit by hand).
+
+## Rules of the benchmark
+
+- On-chain metrics (CPU units, memory units, Flat bytes, double-CBOR
+  witness bytes) come only from the pinned `pluc` evaluating the compiled
+  program on each context. Compiler wall time is a **separate** table.
+- Nothing is estimated or taken from another tool. A compiler that cannot
+  be built here, or a workload a language cannot express on the shared ABI,
+  is reported as `not-built` / `not-expressible` with the exact reason
+  (`BUILD_STATUS.txt`, `*.blocked`).
+- A failed (rejecting) run prints no budget in pluc, so reject scenarios
+  are verdict-only.
+- Value maps in the contexts are sorted by policy id and token name, as the
+  ledger emits them (sorted-map lookups in Aiken's stdlib depend on it).
+- This flake is independent of the repository's root `flake.nix` /
+  `flake.lock`.
+
+## Reproduce
+
+```bash
+# 1. Build the CABOL-family compilers (repo root)
+nix develop -c dune build -j 2
+
+# 2. Run the benchmark inside the v3-bench shell (aiken 1.1.17 + pinned pluc)
+nix develop path:comparison/v3-bench -c \
+  python3 comparison/v3-bench/run_bench.py --report
+
+# Subsets / release binaries
+python3 comparison/v3-bench/run_bench.py --lang aiken --workload vesting --runs 1
+python3 comparison/v3-bench/run_bench.py --bin-dir ./result/bin --report
+```
+
+`run_bench.py` refuses to run unless `pluc` is the pinned store path
+(`yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0`, root `flake.lock` input
+`pluc`, rev `d35af1cca52894ca70a53b5a095fe9a1ded8cabd`); the login shell's
+ambient `PATH` may find an older defective `pluc`.
+
+Plinth is built separately (see `contracts/plinth/README.md` and
+`contracts/plinth/BUILD_STATUS.txt`); `run_bench.py` reads its textual UPLC
+from `contracts/plinth/out/<workload>.uplc` (override with `PLINTH_OUT`).
+
+## Files
+
+| File | Role |
+|---|---|
+| `flake.nix`, `flake.lock` | dev shell: Aiken, Python, pinned `pluc` |
+| `vectors.py` | ABI + accept/reject battery (shared by every compiler) |
+| `run_bench.py` | compile, size, evaluate, report |
+| `protocol-parameters.json` | pinned protocol parameters (fee score prices); copied from the `archive/v0.1.0-closed-world` tag |
+| `contracts/` | one directory per compiler |
+| `results/results.json` | machine-readable output of the last run |

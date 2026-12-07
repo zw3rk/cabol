@@ -1,0 +1,72 @@
+cabal-version:   3.0
+name:            plinth-bench
+version:         0.1.0.0
+synopsis:        Plinth (SOP encoding + asData) validators for the v3-bench workloads
+license:         Apache-2.0
+license-file:    LICENSE.md
+build-type:      Simple
+
+-- Options follow IntersectMBO/plinth-template (plinth-template.cabal).
+common ghc-options
+  ghc-options:        -Wall
+  default-language:   Haskell2010
+  default-extensions:
+    DataKinds
+    DeriveAnyClass
+    DeriveGeneric
+    DerivingStrategies
+    FlexibleContexts
+    FlexibleInstances
+    GeneralizedNewtypeDeriving
+    ImportQualifiedPost
+    LambdaCase
+    MultiParamTypeClasses
+    NumericUnderscores
+    OverloadedStrings
+    PatternSynonyms
+    RecordWildCards
+    ScopedTypeVariables
+    StandaloneDeriving
+    Strict
+    TemplateHaskell
+    TypeApplications
+    UndecidableInstances
+    ViewPatterns
+
+common plinth-options
+  import:      ghc-options
+  ghc-options:
+    -fobject-code -fno-full-laziness -fno-ignore-interface-pragmas
+    -fno-omit-interface-pragmas -fno-spec-constr -fno-specialise
+    -fno-strictness -fno-unbox-small-strict-fields
+    -fno-unbox-strict-fields -fplugin-opt
+    Plinth.Plugin:target-version=1.1.0
+
+common plutus-deps
+  build-depends:
+    , plutus-core ^>=1.73.0.0
+    , plutus-ledger-api ^>=1.73.0.0
+    , plutus-tx ^>=1.73.0.0
+    , plutus-tx-plugin ^>=1.73.0.0
+
+library
+  import:          plinth-options, plutus-deps
+  hs-source-dirs:  src
+  build-depends:   base
+  exposed-modules:
+    Auction
+    Common
+    Escrow
+    Minting
+    Vesting
+
+executable gen-uplc
+  import:         ghc-options, plutus-deps
+  default-extensions: GADTs
+  hs-source-dirs: app
+  main-is:        Main.hs
+  build-depends:
+    , base
+    , bytestring
+    , directory
+    , plinth-bench

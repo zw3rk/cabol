@@ -1,0 +1,14 @@
+/ Minting policy: the baked-in owner key must have signed and the own policy
+/ must mint exactly one token named "TKN" (one entry, quantity 1).
+imports:`PlutusV3;
+
+owner:   0x0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a;
+tknName: 0x544b4e;
+
+mintLogic: {[tx;r;own]
+  ((tx.sigs ? owner) < #tx.sigs)
+    & (1 = +/ tx.mint.pol = own)
+    & (1 = +/ tx.mint.qty * (tx.mint.pol = own) * tx.mint.tok = tknName)};
+
+validator: PlutusV3.minting[`data; mintLogic];
+PlutusV3.export[`validator; validator];

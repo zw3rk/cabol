@@ -1,0 +1,45 @@
+' Escrow (v3-bench workload).
+' Datum    Constr 0 [Buyer, Seller, Price]
+' Redeemer Constr 0 (Release) | Constr 1 (Refund)
+' Release: buyer signed and outputs to the seller key sum to >= Price.
+' Refund : seller signed and outputs to the buyer key sum to >= Price.
+CONTRACT Escrow
+TARGET Cardano.PlutusV3
+
+TYPE EscrowDatum CONSTR 0
+  Buyer  AS PaymentKeyHash
+  Seller AS PaymentKeyHash
+  Price  AS Lovelace
+END TYPE
+
+CHOICE EscrowAction
+  CASE Release CONSTR 0
+  CASE Refund  CONSTR 1
+END CHOICE
+
+FUNCTION LovelacePaidTo(Outputs AS TxOutList, Who AS PaymentKeyHash) AS Lovelace
+  DIM Total AS Lovelace = 0
+  FOR EACH Out IN Outputs
+    IF OUTPUT_PAYS_PKH(Out, Who) THEN
+      Total = Total + Out.Lovelace
+    END IF
+  NEXT Out
+  RETURN Total
+END FUNCTION
+
+VALIDATOR SpendEscrow SPENDING CONTEXT Ctx
+  DIM Datum  AS EscrowDatum  = Ctx.Datum
+  DIM Action AS EscrowAction = Ctx.Redeemer
+
+  SELECT CASE Action
+    CASE Release
+      REQUIRE Datum.Buyer IN Ctx.Signers
+      REQUIRE LovelacePaidTo(Ctx.Outputs, Datum.Seller) >= Datum.Price
+      ACCEPT
+    CASE Refund
+      REQUIRE Datum.Seller IN Ctx.Signers
+      REQUIRE LovelacePaidTo(Ctx.Outputs, Datum.Buyer) >= Datum.Price
+      ACCEPT
+  END SELECT
+END VALIDATOR
+END CONTRACT

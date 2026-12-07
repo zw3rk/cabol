@@ -1,0 +1,12 @@
+% Vesting (spending): the beneficiary must have signed and the validity
+% range must start strictly after the datum's deadline.
+:- module(vesting, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data vesting_datum/2 = [vesting(pkh, posix_time) -> constr(0)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, _Redeemer, spending_script(_OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, vesting(Beneficiary, Deadline)),
+    tx_signed_by(Tx, Beneficiary),
+    validity_starts_after(Tx, Deadline).

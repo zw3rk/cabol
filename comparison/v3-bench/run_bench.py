@@ -1,0 +1,522 @@
+#!/usr/bin/env python3
+"""v3-bench runner: compile, size, and evaluate every contract under pinned pluc.
+
+For each (language, workload) it
+  1. compiles the contract (wall time measured over --runs runs, reported
+     in its own table, never mixed with on-chain metrics),
+  2. normalises the result to textual UPLC and measures the Flat size and
+     the double-CBOR witness size with pluc's encoder,
+  3. evaluates every accept/reject ScriptContext from vectors.py through
+     `pluc --costs-stdout` and checks the verdict against the expectation,
+  4. writes results/results.json and (with --report) RESULTS.md.
+
+Only values measured by this script are published. A contract that cannot
+be built or that disagrees with the battery is reported as such; no number
+is estimated or copied from another tool.
+
+Usage (from the repo root, inside `nix develop`):
+  python3 comparison/v3-bench/run_bench.py --report
+  python3 comparison/v3-bench/run_bench.py --lang aiken --workload vesting
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures as cf
+import hashlib
+import json
+import os
+import platform
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(REPO / "scripts"))
+
+import vectors  # noqa: E402
+from cost import evaluate as ev  # noqa: E402
+from cost import fee  # noqa: E402
+
+# The pluc whose store path the repo pins (root flake.lock input `pluc`,
+# rev d35af1cca52894ca70a53b5a095fe9a1ded8cabd). The ambient PATH of a login
+# shell can find a defective older pluc; refuse to publish numbers from it.
+PINNED_PLUC_STORE = "yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0"
+PINNED_PLUC_REV = "d35af1cca52894ca70a53b5a095fe9a1ded8cabd"
+
+WORKLOADS = ["auction", "vesting", "escrow", "minting"]
+TITLES = {
+    "auction": "CU-005 English Auction",
+    "vesting": "Vesting",
+    "escrow": "Escrow",
+    "minting": "Minting policy",
+}
+
+
+@dataclass(frozen=True)
+class Lang:
+    key: str
+    label: str
+    ext: str = ""
+    exe_subdir: str = ""  # relative to _build/default/src
+    exe_name: str = ""  # dune executable, and the static release binary name
+    release_name: str = ""
+
+
+LANGS = [
+    Lang("aiken", "Aiken 1.1.17"),
+    Lang("plinth", "Plinth (SOP + asData)"),
+    Lang("cabol", "CABOL", ".cabol", "", "cabol.exe", "cabol"),
+    Lang("pascard", "PasCard", ".pascard", "pascard", "pascard_main.exe", "pascard"),
+    Lang("adabasic", "AdaBasic", ".abas", "adabasic", "adabasic_main.exe", "adabasic"),
+    Lang("karda", "Karda", ".karda", "karda", "karda_main.exe", "karda"),
+    Lang("cardalog", "CardaLog", ".clog", "cardalog", "cardalog_main.exe", "cardalog"),
+]
+LANG_BY_KEY = {lang.key: lang for lang in LANGS}
+
+
+@dataclass
+class Cell:
+    lang: str
+    workload: str
+    status: str = "ok"  # ok | not-built | compile-error | missing-source
+    note: str = ""
+    compile_s: list = field(default_factory=list)
+    flat_bytes: Optional[int] = None
+    witness_bytes: Optional[int] = None
+    native_witness_bytes: Optional[int] = None
+    uplc: Optional[str] = None
+    uplc_sha256: Optional[str] = None
+    results: list = field(default_factory=list)
+
+
+# ------------------------------------------------------------------ compile
+def sibling_exe(lang: Lang, bin_dir: Optional[Path]) -> Path:
+    if bin_dir is not None:
+        return ev.resolve_compiler(lang.release_name, bin_dir)
+    return REPO / "_build" / "default" / "src" / lang.exe_subdir / lang.exe_name
+
+
+def timed(argv, cwd, timeout=300):
+    start = time.perf_counter()
+    proc = subprocess.run(argv, cwd=cwd, capture_output=True, timeout=timeout, check=False)
+    return proc, time.perf_counter() - start
+
+
+def missing_source(cell: Cell, src: Path) -> Cell:
+    """A `<contract>.blocked` file records why a workload cannot be expressed
+    on the shared wire ABI; it is published verbatim. No file means nobody
+    wrote the contract yet."""
+    blocked = src.with_name(src.name + ".blocked")
+    if blocked.is_file():
+        cell.status, cell.note = "not-expressible", blocked.read_text().strip()
+    else:
+        cell.status, cell.note = "missing-source", f"no {src.relative_to(HERE)}"
+    return cell
+
+
+def compile_sibling(lang: Lang, workload: str, out: Path, runs: int, bin_dir) -> Cell:
+    cell = Cell(lang.key, workload)
+    src = HERE / "contracts" / lang.key / f"{workload}{lang.ext}"
+    if not src.is_file():
+        return missing_source(cell, src)
+    exe = sibling_exe(lang, bin_dir)
+    uplc = out / f"{lang.key}-{workload}.uplc"
+    for _ in range(runs):
+        uplc.unlink(missing_ok=True)
+        proc, secs = timed([str(exe), "compile", str(src), "-o", str(uplc)], REPO)
+        if proc.returncode != 0 or not uplc.is_file():
+            cell.status = "compile-error"
+            cell.note = (proc.stderr or proc.stdout).decode("utf-8", "replace")[-600:]
+            return cell
+        cell.compile_s.append(secs)
+    cell.uplc = str(uplc)
+    return cell
+
+
+def compile_aiken(workload: str, out: Path, runs: int) -> Cell:
+    """One throw-away project per workload so the timing covers that
+    validator alone. Dependencies are cached by the first build."""
+    cell = Cell("aiken", workload)
+    src = HERE / "contracts" / "aiken"
+    validator = src / "validators" / f"{workload}.ak"
+    if not validator.is_file():
+        return missing_source(cell, validator)
+    project = out / f"aiken-{workload}"
+    for _ in range(runs):
+        if project.exists():
+            shutil.rmtree(project)
+        (project / "validators").mkdir(parents=True)
+        shutil.copy(src / "aiken.toml", project / "aiken.toml")
+        shutil.copy(validator, project / "validators" / validator.name)
+        cache = out / "aiken-packages"
+        if cache.is_dir():
+            shutil.copytree(cache, project / "build" / "packages")
+        proc, secs = timed(["aiken", "build", "-t", "silent", str(project)], project)
+        if proc.returncode != 0:
+            cell.status = "compile-error"
+            cell.note = (proc.stderr or proc.stdout).decode("utf-8", "replace")[-600:]
+            return cell
+        if not cache.is_dir() and (project / "build" / "packages").is_dir():
+            shutil.copytree(project / "build" / "packages", cache)
+        cell.compile_s.append(secs)
+    blueprint = json.loads((project / "plutus.json").read_text())
+    entries = [v for v in blueprint["validators"] if v["title"].endswith((".spend", ".mint"))]
+    if len(entries) != 1:
+        cell.status, cell.note = "compile-error", f"expected one handler, got {len(entries)}"
+        return cell
+    code = entries[0]["compiledCode"]
+    cell.native_witness_bytes = len(code) // 2
+    hexfile = out / f"aiken-{workload}.cbor.hex"
+    hexfile.write_text(code)
+    uplc = out / f"aiken-{workload}.uplc"
+    dec = subprocess.run(["aiken", "uplc", "decode", "--cbor", "--hex", str(hexfile)],
+                         capture_output=True, check=False)
+    if dec.returncode != 0:
+        cell.status, cell.note = "compile-error", dec.stderr.decode("utf-8", "replace")[-400:]
+        return cell
+    uplc.write_bytes(dec.stdout)
+    cell.uplc = str(uplc)
+    return cell
+
+
+def load_plinth(workload: str, out: Path) -> Cell:
+    """Plinth is built by contracts/plinth (see its README and the sub-flake).
+    Its textual UPLC is read from PLINTH_OUT (default contracts/plinth/out)."""
+    cell = Cell("plinth", workload)
+    outdir = Path(os.environ.get("PLINTH_OUT", HERE / "contracts" / "plinth" / "out"))
+    uplc = outdir / f"{workload}.uplc"
+    if not uplc.is_file():
+        status = HERE / "contracts" / "plinth" / "BUILD_STATUS.txt"
+        cell.status = "not-built"
+        cell.note = status.read_text().strip() if status.is_file() else "no Plinth build output"
+        return cell
+    timing = outdir / f"{workload}.compile_seconds"
+    if timing.is_file():
+        cell.compile_s = [float(x) for x in timing.read_text().split()]
+    cell.uplc = str(uplc)
+    return cell
+
+
+# ------------------------------------------------------------------ measure
+def measure(cell: Cell, pluc: str, workers: int) -> None:
+    uplc = Path(cell.uplc)
+    cell.uplc_sha256 = ev.sha256_bytes(uplc.read_bytes())
+    sizes = ev.script_sizes(uplc, pluc=pluc)
+    cell.flat_bytes, cell.witness_bytes = sizes["flat_bytes"], sizes["witness_bytes"]
+    vecs = vectors.WORKLOADS[cell.workload]()
+
+    def one(vec):
+        arg = vectors.C.render_arg(vec.ctx)
+        r = ev.evaluate_arg(uplc, arg, pluc=pluc, timeout=120)
+        return {
+            "name": vec.name,
+            "expected": "accept" if vec.accept else "reject",
+            "verdict": r["verdict"],
+            "reject_kind": r["reject_kind"],
+            "cpu": r["cpu"],
+            "memory": r["memory"],
+            "diagnostic": r["diagnostic"][:200],
+            "ok": r["verdict"] == ("accept" if vec.accept else "reject"),
+        }
+
+    with cf.ThreadPoolExecutor(max_workers=workers) as pool:
+        cell.results = list(pool.map(one, vecs))
+
+
+# ------------------------------------------------------------------- report
+def env_info(pluc: str) -> dict:
+    path = shutil.which(pluc) or pluc
+    real = str(Path(path).resolve())
+    version = subprocess.run([pluc, "--version"], capture_output=True, text=True).stdout.strip()
+    aiken = subprocess.run(["aiken", "--version"], capture_output=True, text=True).stdout.strip()
+    params = fee.load_parameters(HERE / "protocol-parameters.json")
+    return {
+        "pluc_path": real,
+        "pluc_version": version.splitlines()[0] if version else "",
+        "pluc_sha256": ev.sha256_file(Path(real)),
+        "pluc_pinned_store": PINNED_PLUC_STORE in real,
+        "pluc_rev": PINNED_PLUC_REV,
+        "aiken": aiken,
+        "host": f"{platform.system()} {platform.machine()} {platform.release()}",
+        "cpus": os.cpu_count(),
+        "loadavg_start": [round(x, 1) for x in os.getloadavg()],
+        "git_head": subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True,
+                                   text=True).stdout.strip(),
+        "params": {k: (str(v) if not isinstance(v, str) else v) for k, v in params.items()},
+    }
+
+
+def fmt(n) -> str:
+    return "-" if n is None else f"{n:,}"
+
+
+def conformance(cell: Cell) -> tuple[int, int]:
+    return sum(r["ok"] for r in cell.results), len(cell.results)
+
+
+def build_report(cells: list, env: dict, runs: int, bin_dir=None) -> str:
+    by = {(c.lang, c.workload): c for c in cells}
+    langs = [l for l in LANGS if any(c.lang == l.key for c in cells)]
+    out = []
+    w = out.append
+
+    w("# v3-bench results\n")
+    w("Generated by `comparison/v3-bench/run_bench.py --report`. Every number below was "
+      "measured by that script in one run; nothing is estimated or copied from another tool.\n")
+    w("## Environment\n")
+    w(f"- Repo HEAD: `{env['git_head']}`")
+    w(f"- Host: {env['host']}")
+    w(f"- Evaluator: `{env['pluc_version']}` — `{env['pluc_path']}`")
+    w(f"  - sha256 `{env['pluc_sha256']}`")
+    w(f"  - pinned store path `{PINNED_PLUC_STORE}`: **{'yes' if env['pluc_pinned_store'] else 'NO'}** "
+      f"(root `flake.lock` input `pluc` rev `{PINNED_PLUC_REV}`)")
+    w(f"- Aiken: `{env['aiken']}` (`aiken build -t silent`: traces off)")
+    w("- Cost model: pluc's built-in Plutus V3 model (the 350-entry V3 parameter array; "
+      "see `scripts/cost/costmodel.py`). Invocation: `pluc --costs-stdout SCRIPT.uplc --arg '(con data (…))'` "
+      "(one ScriptContext argument; budget = CPU + memory units pluc prints).")
+    p = env["params"]
+    w(f"- Fee score parameters: `{Path(p['path']).name}` sha256 `{p['sha256'][:16]}…` — "
+      f"txFeePerByte {p['txFeePerByte']}, priceMemory {p['priceMemory']}, priceSteps {p['priceSteps']}")
+    w("- Sibling compilers: default `-O3` (`<exe> compile SRC -o OUT.uplc`), "
+      + (f"static release binaries from `{bin_dir}` (`nix build .#cabol-static`)."
+         if bin_dir else "executables from the repo's `dune build`."))
+    w(f"- Compiler wall time: {runs} runs per cell, cold process each run.")
+    w(f"- Host load (1/5/15 min) at start: {env['loadavg_start']}, at end: {env.get('loadavg_end')}, "
+      f"{env['cpus']} CPUs. Other jobs share this host; §5 timings are indicative only "
+      "when the load exceeds the CPU count.\n")
+
+    w("## 1. Verdict conformance (accept/reject battery)\n")
+    w("Each cell is `matched / total` vectors from `vectors.py`. Costs are only comparable "
+      "when every language agrees on the verdicts; a cell below its total is marked ✗ and "
+      "its mismatching vectors are listed in §6.\n")
+    w("| Workload | " + " | ".join(l.label for l in langs) + " |")
+    w("|---|" + "---|" * len(langs))
+    for wk in WORKLOADS:
+        row = [TITLES[wk]]
+        for l in langs:
+            c = by.get((l.key, wk))
+            if c is None:
+                row.append("-")
+            elif c.status != "ok":
+                row.append(f"**{c.status}**")
+            else:
+                ok, tot = conformance(c)
+                row.append(f"{ok}/{tot}" + ("" if ok == tot else " ✗"))
+        w("| " + " | ".join(row) + " |")
+    w("")
+
+    w("## 2. Script size (on-chain bytes)\n")
+    w("Flat = pluc `--output-format flat` of the compiled program; Witness = Flat wrapped "
+      "twice in CBOR bytestrings (CIP-57 `compiledCode`). Both measured with pluc's encoder "
+      "for every language, so the encoder is held constant.\n")
+    w("| Workload | Metric | " + " | ".join(l.label for l in langs) + " |")
+    w("|---|---|" + "---|" * len(langs))
+    for wk in WORKLOADS:
+        for metric, attr in (("Flat bytes", "flat_bytes"), ("Witness (double CBOR) bytes", "witness_bytes")):
+            row = [TITLES[wk], metric]
+            for l in langs:
+                c = by.get((l.key, wk))
+                row.append(fmt(getattr(c, attr)) if c and c.status == "ok" else "-")
+            w("| " + " | ".join(row) + " |")
+    aik = [by[("aiken", wk)] for wk in WORKLOADS if ("aiken", wk) in by and by[("aiken", wk)].status == "ok"]
+    if aik:
+        w("\nAiken's own `compiledCode` (its encoder, double CBOR): "
+          + ", ".join(f"{TITLES[c.workload]} {c.native_witness_bytes:,} B" for c in aik) + ".\n")
+
+    w("## 3. Execution cost per accept scenario (CPU / memory units)\n")
+    w("Rejecting scripts end in an error term; pluc prints no budget for a failed run, so "
+      "reject scenarios are verdict-only (§1). Cells show `cpu / mem`; ✗ = this language's "
+      "verdict did not match the expectation for that vector (cost not comparable).\n")
+    for wk in WORKLOADS:
+        wcells = [by.get((l.key, wk)) for l in langs]
+        names = [r["name"] for c in wcells if c and c.status == "ok" for r in c.results if r["expected"] == "accept"]
+        names = list(dict.fromkeys(names))
+        if not names:
+            continue
+        w(f"### {TITLES[wk]}\n")
+        w("| Scenario | " + " | ".join(l.label for l in langs) + " |")
+        w("|---|" + "---|" * len(langs))
+        for nm in names:
+            row = [nm]
+            for l, c in zip(langs, wcells):
+                if c is None or c.status != "ok":
+                    row.append("-")
+                    continue
+                r = next((x for x in c.results if x["name"] == nm), None)
+                if r is None:
+                    row.append("-")
+                elif not r["ok"]:
+                    row.append("✗")
+                else:
+                    row.append(f"{fmt(r['cpu'])} / {fmt(r['memory'])}")
+            w("| " + " | ".join(row) + " |")
+        w("")
+
+    w("## 4. Totals and derived fee score\n")
+    w("Sum of CPU and memory over the accept scenarios (only for languages that match every "
+      "vector), plus a derived per-script fee score "
+      "`witness_bytes*txFeePerByte + mem*priceMemory + cpu*priceSteps` for the **first** "
+      "accept scenario of each workload (a score, not a full transaction fee).\n")
+    w("| Workload | Metric | " + " | ".join(l.label for l in langs) + " |")
+    w("|---|---|" + "---|" * len(langs))
+    for wk in WORKLOADS:
+        rows = {"Σ CPU": [], "Σ memory": [], "Fee score (first accept), lovelace": []}
+        for l in langs:
+            c = by.get((l.key, wk))
+            if c is None or c.status != "ok" or conformance(c)[0] != conformance(c)[1]:
+                for k in rows:
+                    rows[k].append("-")
+                continue
+            acc = [r for r in c.results if r["expected"] == "accept"]
+            rows["Σ CPU"].append(fmt(sum(r["cpu"] for r in acc)))
+            rows["Σ memory"].append(fmt(sum(r["memory"] for r in acc)))
+            first = acc[0]
+            rows["Fee score (first accept), lovelace"].append(
+                fee.fee_lovelace(size_bytes=c.witness_bytes, memory=first["memory"], cpu=first["cpu"],
+                                 per_byte=p["txFeePerByte"], price_memory=p["priceMemory"],
+                                 price_steps=p["priceSteps"]))
+        for k, vals in rows.items():
+            w(f"| {TITLES[wk]} | {k} | " + " | ".join(vals) + " |")
+    w("")
+
+    w("## 5. Compiler wall-time latency (separate metric — not on-chain)\n")
+    w(f"Median / min seconds over {runs} cold runs of the compile command. "
+      "Aiken = `aiken build -t silent` of a one-validator project (stdlib type-check "
+      "included, dependencies pre-fetched). CABOL-family = `<exe> compile SRC -o OUT`. "
+      "Plinth, when built, is the GHC plugin compile of its module.\n")
+    w("| Workload | " + " | ".join(l.label for l in langs) + " |")
+    w("|---|" + "---|" * len(langs))
+    for wk in WORKLOADS:
+        row = [TITLES[wk]]
+        for l in langs:
+            c = by.get((l.key, wk))
+            if c is None or not c.compile_s:
+                row.append("-")
+            else:
+                row.append(f"{statistics.median(c.compile_s):.2f} / {min(c.compile_s):.2f}")
+        w("| " + " | ".join(row) + " |")
+    w("")
+
+    w("## 6. Build status and verdict mismatches\n")
+    problems = False
+    seen: set = set()
+    for c in cells:
+        label = LANG_BY_KEY[c.lang].label
+        if c.status == "not-built":
+            problems = True
+            if (c.lang, "not-built") in seen:
+                continue
+            seen.add((c.lang, "not-built"))
+            names = ", ".join(TITLES[x.workload] for x in cells if x.lang == c.lang and x.status == c.status)
+            w(f"- **{label}** ({names}): not-built. Status file, verbatim:\n")
+            w("```text\n" + c.note + "\n```")
+            continue
+        if c.status != "ok":
+            problems = True
+            note = c.note.replace("\n", " ")[:700]
+            w(f"- **{label} / {TITLES[c.workload]}**: {c.status} — {note}")
+            continue
+        bad = [r for r in c.results if not r["ok"]]
+        if bad:
+            problems = True
+            w(f"- **{label} / {TITLES[c.workload]}**: {len(bad)} vector(s) disagree with the battery:")
+            for r in bad:
+                w(f"  - `{r['name']}` expected {r['expected']}, pluc {r['verdict']}"
+                  + (f" ({r['reject_kind']})" if r["reject_kind"] else "")
+                  + (f" — {r['diagnostic']}" if r["verdict"] == "error" else ""))
+    if not problems:
+        w("None: every built contract matched every vector.")
+    w("")
+    w("## 7. Reading these numbers (caveats)\n")
+    w("- **Same verdicts, not same safety checks.** The battery pins the verdicts of the "
+      "semantic rules in `vectors.py`. The CABOL-family frontends additionally enforce strict "
+      "shape checks the Aiken contracts do not (e.g. exact Constr arity of datum/redeemer, "
+      "28-byte key and policy lengths, `Maybe` datum handling). Those checks are not in the "
+      "battery, so part of the size/CPU gap to Aiken buys stricter decoding, not extra rules "
+      "measured here.")
+    w("- **Idiomatic, not golfed.** Each contract was written the way a developer in that language "
+      "would write it, by coding agents working from one brief (`vectors.py`); none was hand-tuned for size or CPU. A "
+      "different author could move any single number.")
+    w("- **Single evaluator.** Every language, Aiken included, is evaluated by the same pluc "
+      "build. Aiken's own `aiken uplc eval` was not used, so differences between evaluators "
+      "do not enter these tables.")
+    w("- **Reject cost.** pluc prints no budget when a script fails, so rejecting paths "
+      "(which cost real fees on chain only when the node pre-validates) are verdict-only.")
+    w("- **Wall time** is a different metric from on-chain cost and is affected by host "
+      "load (§Environment); Aiken's figure includes type-checking against its stdlib, the "
+      "CABOL-family figure is one frontend process.")
+    w("- **Plinth** is not measured; see §6. No Plinth number appears anywhere in this file.\n")
+    w("## 8. Artifact hashes (sha256 of the textual UPLC measured)\n")
+    w("| Language | Workload | sha256 |")
+    w("|---|---|---|")
+    for c in cells:
+        if c.uplc_sha256:
+            w(f"| {LANG_BY_KEY[c.lang].label} | {TITLES[c.workload]} | `{c.uplc_sha256[:16]}…` |")
+    w("")
+    return "\n".join(out)
+
+
+# --------------------------------------------------------------------- main
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lang", action="append", choices=[l.key for l in LANGS])
+    ap.add_argument("--workload", action="append", choices=WORKLOADS)
+    ap.add_argument("--runs", type=int, default=5, help="compile runs per cell (wall time)")
+    ap.add_argument("--bin-dir", type=Path, help="directory of release binaries (cabol pascard …)")
+    ap.add_argument("--pluc", default="pluc")
+    ap.add_argument("--allow-unpinned-pluc", action="store_true")
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--out", type=Path, default=HERE / "out")
+    ap.add_argument("--report", action="store_true", help="write RESULTS.md")
+    args = ap.parse_args()
+
+    env = env_info(args.pluc)
+    if not env["pluc_pinned_store"] and not args.allow_unpinned_pluc:
+        print(f"refusing: pluc {env['pluc_path']} is not the pinned {PINNED_PLUC_STORE}; "
+              "run inside `nix develop` (root or comparison/v3-bench) or pass --allow-unpinned-pluc",
+              file=sys.stderr)
+        return 2
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    langs = [LANG_BY_KEY[k] for k in (args.lang or [l.key for l in LANGS])]
+    workloads = args.workload or WORKLOADS
+    cells = []
+    for lang in langs:
+        for wk in workloads:
+            if lang.key == "aiken":
+                cell = compile_aiken(wk, args.out, args.runs)
+            elif lang.key == "plinth":
+                cell = load_plinth(wk, args.out)
+            else:
+                cell = compile_sibling(lang, wk, args.out, args.runs, args.bin_dir)
+            if cell.status == "ok":
+                measure(cell, args.pluc, args.workers)
+                ok, tot = conformance(cell)
+                print(f"{lang.key:9} {wk:8} flat={cell.flat_bytes} verdicts={ok}/{tot}", flush=True)
+            else:
+                print(f"{lang.key:9} {wk:8} {cell.status}: {cell.note[:120]}", flush=True)
+            cells.append(cell)
+
+    env["loadavg_end"] = [round(x, 1) for x in os.getloadavg()]
+    results = HERE / "results"
+    results.mkdir(exist_ok=True)
+    (results / "results.json").write_text(json.dumps(
+        {"env": env, "cells": [c.__dict__ for c in cells]}, indent=1, default=str))
+    if args.report:
+        (HERE / "RESULTS.md").write_text(build_report(cells, env, args.runs, args.bin_dir))
+        print("wrote RESULTS.md")
+    bad = [c for c in cells if c.status == "ok" and conformance(c)[0] != conformance(c)[1]]
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

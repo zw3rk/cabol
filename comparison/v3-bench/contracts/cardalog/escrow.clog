@@ -1,0 +1,27 @@
+% Escrow (spending): Release (buyer signs, seller is paid the price) or
+% Refund (seller signs, buyer is paid the price). Payments are sums over
+% every output to the key; the index stays in the generator so identical
+% outputs both contribute.
+:- module(escrow, [spend/1]).
+:- use_module(cardano_plutus_v3).
+
+:- data escrow_datum/3 = [escrow(pkh, pkh, integer) -> constr(0)].
+:- data escrow_action/0 = [release -> constr(0), refund -> constr(1)].
+
+:- mode(spend(in), semidet).
+spend(script_context(Tx, Redeemer, spending_script(_OwnRef, just(RawDatum)))) :-
+    decode_data(RawDatum, Datum),
+    decode_data(Redeemer, Action),
+    settles(Tx, Datum, Action).
+
+settles(Tx, escrow(Buyer, Seller, Price), release) :-
+    tx_signed_by(Tx, Buyer),
+    lovelace_paid_to(Tx, Seller, Paid),
+    Paid >= Price.
+settles(Tx, escrow(Buyer, Seller, Price), refund) :-
+    tx_signed_by(Tx, Seller),
+    lovelace_paid_to(Tx, Buyer, Paid),
+    Paid >= Price.
+
+lovelace_paid_to(Tx, Who, Total) :-
+    sum_all(Ada, (tx_output(Tx, _Idx, Out), out_pkh(Out, Who), out_lovelace(Out, Ada)), Total).

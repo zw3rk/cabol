@@ -1,0 +1,15 @@
+STATUS 2026-12-07: BLOCKED. Sources written but NOT compiled; no out/*.uplc exists (nothing fabricated).
+Tried: sub-flake flake.nix = IntersectMBO/plinth-template flake (haskell.nix + CHaP + hackage.nix, flake.lock pinned,
+  GHC 9.6.7 via ghc96 variant, plutus-tx/-plugin/-ledger-api ^>=1.73.0.0), minimal shell (ghc+cabal). Root flake untouched.
+  Fix applied: hackage index-state set to 2026-12-01T02:00:18Z in cabal.project (hackage.nix lock was older than template's).
+  Not tried: github:IntersectMBO/plutus#ghc96 (would still build the same CHaP deps in the cabal store).
+Failure: `nix build path:$PWD#devShells.aarch64-darwin.default` -> "these 150 derivations will be built": cache.iog.io
+  has no binaries for this plan, so plutus-core, plutus-tx(-plugin), cardano-crypto-class, ... compile from source.
+  Host load average was 13-40 (other jobs); after ~25 min only ~24 of 150 derivations had started (small libs).
+  Time box (75 min) ended before any GHC type-check of src/*.hs or any UPLC.
+Unverified: API names checked only against plutus master source; plugin invocation (no explicit -fplugin) and Escrow tag-2 redeemer untested.
+Reproduce (each under timeout; repeat step 1 until exit 0, finished derivations stay in /nix/store):
+ 1. cd comparison/v3-bench/contracts/plinth; timeout 1800 nix build --max-jobs 8 --cores 4 -o /tmp/plinth-shell path:$PWD#devShells.aarch64-darwin.default
+ 2. timeout 5400 nix develop path:$PWD -c ./build.sh   # out/<w>.uplc + out/<w>.compile_seconds (3 runs)
+ 3. (repo root) nix develop -c python3 comparison/v3-bench/run_bench.py --lang plinth --workload vesting --runs 1
+The follow-up store-warming `nix build` (started 20:41 KST) was stopped by the controller after ~5 min; no further attempt was made.

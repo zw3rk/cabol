@@ -1,0 +1,258 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. V3-BENCH-AUCTION.
+       AUTHOR. "V3-BENCH".
+       DATE-WRITTEN. "2026-12-07".
+      *
+      * English auction (CU-005 workload), spending.
+      *
+      * Datum  Constr 0 [seller, policy, token, minBid, deadline,
+      *                  topBid]
+      *        topBid = Constr 0 [Constr 0 [bidder, amount]] (some)
+      *               | Constr 1 []                          (none)
+      * Redeemer Constr 0 [bidder, amount] (PlaceBid)
+      *        | Constr 1 []               (Close)
+      *
+      * PlaceBid: bidder signed; validity upper bound finite and
+      *   below the deadline; no bid yet: amount >= minBid; a bid:
+      *   amount > previous and the previous bidder is paid at least
+      *   the previous amount (summed over all outputs to that key);
+      *   exactly one output at the own script address holding
+      *   >= amount lovelace and >= 1 auction token whose inline
+      *   datum equals the input datum with topBid = some(bidder,
+      *   amount).
+      * Close: validity lower bound finite and >= deadline; a bid:
+      *   seller or winner signed, seller paid >= winning amount,
+      *   winner paid >= 1 token; none: seller signed and paid
+      *   >= 1 token.
+      *
+       SCRIPT-PURPOSE. SPENDING.
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-ADA.
+          05 WS-ADA-POL         PIC X(1) VALUE x"".
+          05 WS-ADA-NAME        PIC X(1) VALUE x"".
+       01 WS-WORK.
+          05 WS-IDX             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-LEN             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-NTH             PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-EQ              PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-COUNT           PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CONT-IDX        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-CRED-TAG        PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-OWN-CRED        USAGE DATA.
+          05 WS-OUT-ADDR        USAGE DATA.
+          05 WS-OUT-CRED        USAGE DATA.
+          05 WS-OUT-HASH        PIC X(28).
+          05 WS-INLINE-D        USAGE DATA.
+          05 WS-NEW-DATUM       USAGE DATA.
+          05 WS-EXPECTED        USAGE DATA.
+          05 WS-FIELDS          USAGE DATA.
+          05 WS-BID-FIELDS      USAGE DATA.
+          05 WS-BID-DATA        USAGE DATA.
+          05 WS-SOME-FIELDS     USAGE DATA.
+          05 WS-TOP-DATA        USAGE DATA.
+          05 WS-BIDDER          PIC X(28).
+          05 WS-AMOUNT          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PREV-BIDDER     PIC X(28).
+          05 WS-PREV-AMOUNT     PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-PREV-BID-D      USAGE DATA.
+          05 WS-PAID            PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-TOKENS          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIGNED          PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-SIG-LEN         PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-HAS-BID         PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT       USAGE DATA TAG 0.
+          02 TX-INFO           USAGE DATA TAG 0.
+             03 AUCTION-INPUTS   USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> reference inputs
+             03 AUCTION-OUTPUTS  USAGE DATA OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> fee
+             03 FILLER         USAGE DATA. *> mint
+             03 FILLER         USAGE DATA. *> certificates
+             03 FILLER         USAGE DATA. *> withdrawals
+             03 TIME-RANGE     USAGE POSIX-TIME-RANGE.
+             03 SIGNATORY
+                PIC X(28) USAGE PAYMENT-KEY-HASH
+                OCCURS DYNAMIC.
+             03 FILLER         USAGE DATA. *> redeemers
+             03 FILLER         USAGE DATA. *> datums
+             03 FILLER         USAGE DATA. *> transaction ID
+             03 FILLER         USAGE DATA. *> votes
+             03 FILLER         USAGE DATA. *> proposals
+             03 FILLER         USAGE DATA. *> treasury amount
+             03 FILLER         USAGE DATA. *> treasury donation
+          02 REDEEMER          USAGE DATA.
+          02 SPENDING-INFO     USAGE DATA TAG SPENDING.
+             03 SPENDING-REF   USAGE DATA TAG 0.
+                04 TX-ID       PIC X(32) USAGE BYTE-STRING.
+                04 TX-INDEX    USAGE INTEGER.
+             03 AUCTION-DATUM  USAGE DATA TAG 0 OPTIONAL.
+                04 SELLER       PIC X(28) USAGE PAYMENT-KEY-HASH.
+                04 ASSET-POLICY PIC X(28) USAGE BYTE-STRING.
+                04 ASSET-NAME   USAGE DATA.
+                04 MIN-BID      USAGE INTEGER.
+                04 DEADLINE     USAGE POSIX-TIME.
+                04 TOP-BID      USAGE DATA.
+           *> 
+       PROCEDURE DIVISION USING SCRIPT-CONTEXT.
+       VALIDATE-AUCTION.
+           IF AUCTION-DATUM IS OMITTED
+               REJECT BECAUSE "SPENDING DATUM IS REQUIRED"
+           END-IF
+           EVALUATE MATCHING REDEEMER
+              WHEN CONSTR 0 (WS-BIDDER, WS-AMOUNT)
+                 PERFORM PLACE-BID
+              WHEN CONSTR 1 ()
+                 PERFORM CLOSE-AUCTION
+              WHEN OTHER
+                 REJECT BECAUSE "UNRECOGNISED AUCTION ACTION"
+           END-EVALUATE
+           ACCEPT.
+           *> 
+       DECODE-TOP-BID.
+           *> WS-HAS-BID = 1 and the previous bid in WS-PREV-* for
+           *> some(bid); WS-HAS-BID = 0 for none.
+           EVALUATE MATCHING TOP-BID OF AUCTION-DATUM
+              WHEN CONSTR 0 (WS-PREV-BID-D)
+                 MOVE 1 TO WS-HAS-BID
+                 CALL "data-constr-field-bytes"
+                    USING WS-PREV-BID-D 0 RETURNING WS-PREV-BIDDER
+                 CALL "data-constr-field-int"
+                    USING WS-PREV-BID-D 1 RETURNING WS-PREV-AMOUNT
+              WHEN CONSTR 1 ()
+                 MOVE 0 TO WS-HAS-BID
+              WHEN OTHER
+                 REJECT BECAUSE "BAD TOP BID"
+           END-EVALUATE.
+           *> 
+       PLACE-BID.
+           VALIDATE SIGNATURE OF WS-BIDDER
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS BEFORE DEADLINE OF AUCTION-DATUM
+           PERFORM DECODE-TOP-BID
+           IF WS-HAS-BID IS EQUAL TO 0
+               IF WS-AMOUNT IS LESS THAN MIN-BID OF AUCTION-DATUM
+                  REJECT BECAUSE "BID BELOW MINIMUM"
+               END-IF
+           ELSE
+               IF WS-AMOUNT IS NOT GREATER THAN WS-PREV-AMOUNT
+                  REJECT BECAUSE "BID MUST BE HIGHER"
+               END-IF
+               CALL "value-paid-to-pubkey"
+                  USING WS-PREV-BIDDER WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-PAID
+               IF WS-PAID IS LESS THAN WS-PREV-AMOUNT
+                  REJECT BECAUSE "PREVIOUS BIDDER NOT REFUNDED"
+               END-IF
+           END-IF
+           *> Exactly one continuing output at the own script address.
+           CALL "own-script-credential" RETURNING WS-OWN-CRED
+           MOVE 0 TO WS-COUNT
+           COMPUTE WS-LEN = LENGTH OF AUCTION-OUTPUTS
+           PERFORM VARYING WS-IDX FROM 1 BY 1
+               UNTIL WS-IDX > WS-LEN
+               CALL "data-constr-field-data"
+                   USING AUCTION-OUTPUTS(WS-IDX) 0
+                      RETURNING WS-OUT-ADDR
+               CALL "data-constr-field-data"
+                   USING WS-OUT-ADDR 0 RETURNING WS-OUT-CRED
+               CALL "data-equals"
+                   USING WS-OUT-CRED WS-OWN-CRED RETURNING WS-EQ
+               IF WS-EQ IS EQUAL TO 1
+                   ADD 1 TO WS-COUNT
+                   MOVE WS-IDX TO WS-CONT-IDX
+               END-IF
+           END-PERFORM
+           IF WS-COUNT IS NOT EQUAL TO 1
+               REJECT BECAUSE "MUST HAVE EXACTLY ONE CONTINUATION"
+           END-IF
+           COMPUTE WS-NTH = WS-CONT-IDX - 1
+           CALL "value-of-nth-output-asset"
+               USING WS-NTH WS-ADA-POL WS-ADA-NAME RETURNING WS-PAID
+           IF WS-PAID IS LESS THAN WS-AMOUNT
+               REJECT BECAUSE "CONTINUATION UNDERPAID"
+           END-IF
+           CALL "value-of-nth-output-asset"
+               USING WS-NTH ASSET-POLICY OF AUCTION-DATUM
+                  ASSET-NAME OF AUCTION-DATUM RETURNING WS-TOKENS
+           IF WS-TOKENS IS LESS THAN 1
+               REJECT BECAUSE "AUCTION TOKEN MISSING"
+           END-IF
+           *> Inline datum = input datum with topBid = some(bid).
+           CALL "data-constr-field-data"
+               USING AUCTION-OUTPUTS(WS-CONT-IDX) 2
+                  RETURNING WS-INLINE-D
+           EVALUATE MATCHING WS-INLINE-D
+               WHEN CONSTR 2 (WS-NEW-DATUM)
+                   CONTINUE
+               WHEN OTHER
+                   REJECT BECAUSE "CONTINUATION MUST HAVE INLINE DATUM"
+           END-EVALUATE
+           MOVE FUNCTION LIST-DATA(WS-BIDDER, WS-AMOUNT)
+               TO WS-BID-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-BID-FIELDS) TO WS-BID-DATA
+           MOVE FUNCTION LIST-DATA(WS-BID-DATA) TO WS-SOME-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-SOME-FIELDS) TO WS-TOP-DATA
+           MOVE FUNCTION LIST-DATA(
+              SELLER OF AUCTION-DATUM, ASSET-POLICY OF AUCTION-DATUM,
+              ASSET-NAME OF AUCTION-DATUM, MIN-BID OF AUCTION-DATUM,
+              DEADLINE OF AUCTION-DATUM, WS-TOP-DATA) TO WS-FIELDS
+           MOVE FUNCTION CONSTR-DATA(0, WS-FIELDS) TO WS-EXPECTED
+           CALL "data-equals"
+               USING WS-NEW-DATUM WS-EXPECTED RETURNING WS-EQ
+           IF WS-EQ IS NOT EQUAL TO 1
+               REJECT BECAUSE "NEW DATUM SHAPE WRONG"
+           END-IF.
+           *> 
+       CLOSE-AUCTION.
+           VALIDATE TIME-RANGE OF TX-INFO OF SCRIPT-CONTEXT
+               IS AT OR AFTER DEADLINE OF AUCTION-DATUM
+           PERFORM DECODE-TOP-BID
+           IF WS-HAS-BID IS EQUAL TO 1
+           *> Seller or winner signed.
+               MOVE 0 TO WS-SIGNED
+               COMPUTE WS-SIG-LEN = LENGTH OF SIGNATORY
+               PERFORM VARYING WS-IDX FROM 1 BY 1
+                   UNTIL WS-IDX > WS-SIG-LEN
+                   IF FUNCTION EQUALS-BYTES(SIGNATORY(WS-IDX),
+                          SELLER OF AUCTION-DATUM)
+                       MOVE 1 TO WS-SIGNED
+                   END-IF
+                   IF FUNCTION EQUALS-BYTES(SIGNATORY(WS-IDX),
+                          WS-PREV-BIDDER)
+                       MOVE 1 TO WS-SIGNED
+                   END-IF
+               END-PERFORM
+               IF WS-SIGNED IS NOT EQUAL TO 1
+                   REJECT BECAUSE "CLOSE NOT AUTHORISED"
+               END-IF
+               CALL "value-paid-to-pubkey"
+                  USING SELLER OF AUCTION-DATUM WS-ADA-POL WS-ADA-NAME
+                     RETURNING WS-PAID
+               IF WS-PAID IS LESS THAN WS-PREV-AMOUNT
+                  REJECT BECAUSE "SELLER UNDERPAID"
+               END-IF
+               CALL "value-paid-to-pubkey"
+                  USING WS-PREV-BIDDER ASSET-POLICY OF AUCTION-DATUM
+                     ASSET-NAME OF AUCTION-DATUM RETURNING WS-TOKENS
+               IF WS-TOKENS IS LESS THAN 1
+                  REJECT BECAUSE "WINNER NOT PAID THE TOKEN"
+               END-IF
+           ELSE
+               VALIDATE SIGNATURE OF SELLER OF AUCTION-DATUM
+               CALL "value-paid-to-pubkey"
+                  USING SELLER OF AUCTION-DATUM
+                     ASSET-POLICY OF AUCTION-DATUM
+                     ASSET-NAME OF AUCTION-DATUM RETURNING WS-TOKENS
+               IF WS-TOKENS IS LESS THAN 1
+                  REJECT BECAUSE "TOKEN NOT RETURNED TO SELLER"
+               END-IF
+           END-IF.
+           *> 
+       END CONTRACT V3-BENCH-AUCTION.

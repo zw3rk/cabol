@@ -1,0 +1,20 @@
+' Vesting (v3-bench workload).
+' Datum Constr 0 [Beneficiary, Deadline]; any redeemer.
+' Accept iff the beneficiary signed and the validity lower bound is finite
+' and strictly after the deadline.
+CONTRACT Vesting
+TARGET Cardano.PlutusV3
+
+TYPE VestingDatum CONSTR 0
+  Beneficiary AS PaymentKeyHash
+  Deadline    AS PosixTime
+END TYPE
+
+VALIDATOR SpendVesting SPENDING CONTEXT Ctx
+  DIM Datum AS VestingDatum = Ctx.Datum
+
+  REQUIRE Datum.Beneficiary IN Ctx.Signers
+  REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Datum.Deadline)
+  ACCEPT
+END VALIDATOR
+END CONTRACT

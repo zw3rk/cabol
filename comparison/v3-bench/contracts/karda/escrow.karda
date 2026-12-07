@@ -1,0 +1,21 @@
+/ Escrow (spending): Release (buyer signs, seller is paid the price) or
+/ Refund (seller signs, buyer is paid the price). Payments are masked sums
+/ over every output to the key.
+imports:`PlutusV3;
+
+Escrow: PlutusV3.constr[0; `buyer`seller`price ! (`pkh;`pkh;`int)];
+Action: PlutusV3.variant[`Release`Refund ! (
+          PlutusV3.constr[0; ()!()];
+          PlutusV3.constr[1; ()!()])];
+
+hasSig:  {[tx;who] (tx.sigs ? who) < #tx.sigs};
+paidAda: {[tx;who] +/ tx.out.lovelace * tx.out.pkh = who};
+
+escrowLogic: {[tx;d;act;own]
+  $[act.tag ~ `Release;
+    hasSig[tx;d.buyer] & paidAda[tx;d.seller] >= d.price;
+    hasSig[tx;d.seller] & paidAda[tx;d.buyer] >= d.price]
+ };
+
+validator: PlutusV3.spending[Escrow; Action; escrowLogic];
+PlutusV3.export[`validator; validator];

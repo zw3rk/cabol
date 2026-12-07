@@ -1,0 +1,47 @@
+{ Minting policy (v3-bench workload).
+  The owner key is baked in: Owner = 28 bytes of 0x0a, token name "TKN".
+  Redeemer: any.
+  Accept iff Owner signed and the own policy mints exactly one token, TKN, quantity 1:
+  exactly one entry under the own policy, with that name and quantity 1.
+  Entries of other policies are ignored. }
+program MintTkn;
+uses PlutusV3;
+plutus v3;
+
+const
+  Owner: PaymentKeyHash =
+    PaymentKeyHash('0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a');
+
+type
+  TMint = record
+    Policy   : TPolicyId;
+    Token    : TAssetName;
+    Quantity : Integer;
+  end;
+
+params Ctx: TScriptContext;
+
+var
+  Mnt     : TMintingScript;
+  Entry   : TMint;
+  Count   : Integer;
+  Matched : Integer;
+
+begin
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  require(SignedBy(Ctx.TxInfo, Owner));
+
+  Count   := 0;
+  Matched := 0;
+  for Entry in Ctx.TxInfo.Mint do
+    if Entry.Policy = Mnt.Policy then
+    begin
+      Count := Count + 1;
+      if (Entry.Token = 'TKN') and (Entry.Quantity = 1) then
+        Matched := Matched + 1
+    end;
+
+  require(Count = 1);
+  require(Matched = 1);
+  accept
+end.

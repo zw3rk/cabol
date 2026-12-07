@@ -1,0 +1,35 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. V3-BENCH-VESTING.
+       AUTHOR. "V3-BENCH".
+       DATE-WRITTEN. "2026-12-07".
+       SCRIPT-PURPOSE. SPENDING.
+      *
+      * Vesting: datum Constr 0 [beneficiary pkh28, deadline int].
+      * Accept iff the beneficiary signed and the validity lower
+      * bound is finite and strictly greater than the deadline.
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 SCRIPT-TRANSACTION.
+          10 FILLER PIC X(1).
+      *
+       05 VESTING-REDEEMER.
+          10 FILLER           PIC X(1).
+       05 SCRIPT-INFO.
+
+       10 VESTING-DATUM.
+          15 BENEFICIARY      PIC X(28).
+          15 DEADLINE         PIC S9(18) COMP-5.
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-VESTING.
+           VALIDATE SIGNATURE OF BENEFICIARY.
+           VALIDATE TIME-RANGE IS AFTER DEADLINE.
+           ACCEPT.
+
+       END CONTRACT V3-BENCH-VESTING.

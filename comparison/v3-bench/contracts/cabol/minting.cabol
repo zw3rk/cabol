@@ -1,0 +1,48 @@
+       IDENTIFICATION DIVISION.
+       CONTRACT-ID. V3-BENCH-MINTING.
+       AUTHOR. "V3-BENCH".
+       DATE-WRITTEN. "2026-12-07".
+       MINTING-POLICY-OF "TO_BE_FILLED_BY_COMPILER".
+       SCRIPT-PURPOSE. MINTING.
+      *
+      * Owner-gated single-token policy. Accept iff the owner key
+      * (28 bytes of 0x0a) signed and the own policy mints exactly
+      * the one token "TKN" with quantity 1 (no other token name
+      * under this policy; foreign policies are not our concern).
+      *
+       ENVIRONMENT DIVISION.
+       CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+      *
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 WS-MINT.
+          05 WS-OWNER PIC X(28) VALUE
+             x"0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a".
+          05 WS-NAME  PIC X(3) VALUE "TKN".
+          05 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+          05 WS-QTY   PIC S9(18) USAGE COMP-5 VALUE 0.
+      *
+       LINKAGE SECTION.
+       01 SCRIPT-CONTEXT.
+       05 MINT-TRANSACTION.
+          10 FILLER PIC X(1).
+       05 MINT-REDEEMER.
+          10 FILLER PIC X(1).
+      *
+       PROCEDURE DIVISION.
+       VALIDATE-MINT.
+           VALIDATE SIGNATURE OF WS-OWNER.
+           CALL "count-mint-assets-under-policy"
+                USING CURRENT-POLICY-ID RETURNING WS-COUNT.
+           IF WS-COUNT IS NOT EQUAL TO 1
+              REJECT BECAUSE "must mint exactly one token name"
+           END-IF.
+           CALL "value-of-mint-asset"
+                USING CURRENT-POLICY-ID WS-NAME RETURNING WS-QTY.
+           IF WS-QTY IS NOT EQUAL TO 1
+              REJECT BECAUSE "TKN quantity must be 1"
+           END-IF.
+           ACCEPT.
+
+       END CONTRACT V3-BENCH-MINTING.

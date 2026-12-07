@@ -1,0 +1,135 @@
+{ English Auction (CU-005) - the golden PasCard contract of
+  lode/language-family/OPEN-WORLD-GOLDEN-SPEC.md section 2.1.
+  Wire ABI: section 1 (Bid, OptBid, AuctionDatum, AuctionRedeemer, Spending).
+  Compiled by test/pascard/test_pascard_cu005.ml against the Wave 1 pluc
+  accept/reject battery at -O3 and -O1. }
+program EnglishAuction;
+uses PlutusV3;
+plutus v3;
+
+type
+  TBid = record [constr 0]
+    Bidder : TPubKeyHash;
+    Amount : Lovelace;
+  end;
+
+  TOptBid = (
+    SomeBid [constr 0] (Current : TBid),
+    NoBid   [constr 1]
+  );
+
+  TAuctionDatum = record [constr 0]
+    Seller   : TPubKeyHash;
+    Policy   : TPolicyId;
+    Token    : TAssetName;
+    MinBid   : Lovelace;
+    Deadline : TPosixTime;
+    TopBid   : TOptBid;
+  end;
+
+  TAuctionAction = (
+    PlaceBid     [constr 0] (Bidder : TPubKeyHash; BidAmt : Lovelace),
+    CloseAuction [constr 1]
+  );
+
+function LovelacePaidTo(const Tx: TTxInfo; const Who: TPubKeyHash): Lovelace;
+var
+  Out   : TTxOut;
+  Total : Lovelace;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + Out.Lovelace;
+  LovelacePaidTo := Total
+end;
+
+function AssetPaidTo(
+  const Tx  : TTxInfo;
+  const Who : TPubKeyHash;
+  const Pol : TPolicyId;
+  const Tok : TAssetName
+): Integer;
+var
+  Out   : TTxOut;
+  Total : Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + AssetOf(Out.Value, Pol, Tok);
+  AssetPaidTo := Total
+end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend     : TSpendingScript;
+  OwnHash   : TScriptHash;
+  Datum     : TAuctionDatum;
+  Action    : TAuctionAction;
+  Out       : TTxOut;
+  ContCount : Integer;
+  ContOut   : TTxOut;
+  Expected  : TAuctionDatum;
+
+begin
+  Spend   := Ctx.ScriptInfo as TSpendingScript;
+  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
+  Datum   := Spend.Datum as TAuctionDatum;
+  Action  := Ctx.Redeemer as TAuctionAction;
+
+  case Action of
+    PlaceBid(NewBidder, NewAmt):
+      begin
+        require(SignedBy(Ctx.TxInfo, NewBidder));
+        require(EndsBefore(Ctx.TxInfo.Validity, Datum.Deadline));
+
+        case Datum.TopBid of
+          NoBid:
+            require(NewAmt >= Datum.MinBid);
+          SomeBid(Prev):
+            begin
+              require(NewAmt > Prev.Amount);
+              require(LovelacePaidTo(Ctx.TxInfo, Prev.Bidder) >= Prev.Amount)
+            end
+        end;
+
+        ContCount := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(OwnHash) then
+          begin
+            ContCount := ContCount + 1;
+            ContOut   := Out
+          end;
+
+        require(ContCount = 1);
+        require(ContOut.Lovelace >= NewAmt);
+        require(AssetOf(ContOut.Value, Datum.Policy, Datum.Token) >= 1);
+
+        Expected := Datum;
+        Expected.TopBid := SomeBid(TBid(NewBidder, NewAmt));
+        require((ContOut.InlineDatum as TAuctionDatum) = Expected);
+        accept
+      end;
+
+    CloseAuction:
+      begin
+        require(StartsAtOrAfter(Ctx.TxInfo.Validity, Datum.Deadline));
+        case Datum.TopBid of
+          SomeBid(Win):
+            begin
+              require(SignedBy(Ctx.TxInfo, Datum.Seller) or SignedBy(Ctx.TxInfo, Win.Bidder));
+              require(LovelacePaidTo(Ctx.TxInfo, Datum.Seller) >= Win.Amount);
+              require(AssetPaidTo(Ctx.TxInfo, Win.Bidder, Datum.Policy, Datum.Token) >= 1)
+            end;
+          NoBid:
+            begin
+              require(SignedBy(Ctx.TxInfo, Datum.Seller));
+              require(AssetPaidTo(Ctx.TxInfo, Datum.Seller, Datum.Policy, Datum.Token) >= 1)
+            end
+        end;
+        accept
+      end
+  end
+end.

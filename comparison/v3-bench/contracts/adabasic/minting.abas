@@ -1,0 +1,31 @@
+' Minting policy (v3-bench workload).
+' The owner key is baked in: Owner = 28 bytes of 0x0a, token name "TKN".
+' Redeemer: any.
+' Accept iff Owner signed and the own policy mints exactly one token,
+' TKN, quantity 1: exactly one entry under the own policy, with that name
+' and quantity. Entries of other policies are ignored.
+CONTRACT MintTkn
+TARGET Cardano.PlutusV3
+
+CONST Owner AS PaymentKeyHash = PaymentKeyHash("0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a")
+
+VALIDATOR Main MINTING CONTEXT Ctx
+  DIM Policy AS PolicyId = Ctx.Subject
+  REQUIRE Owner IN Ctx.Signers
+
+  DIM Count   AS Integer = 0
+  DIM Matched AS Integer = 0
+  FOR EACH M IN Ctx.Mint
+    DIM Entry AS MintEntry = M
+    IF Entry.Policy = Policy THEN
+      Count = Count + 1
+      IF (Entry.Token = TextBytes("TKN")) AND (Entry.Quantity = 1) THEN
+        Matched = Matched + 1
+      END IF
+    END IF
+  NEXT M
+  REQUIRE Count = 1
+  REQUIRE Matched = 1
+  ACCEPT
+END VALIDATOR
+END CONTRACT

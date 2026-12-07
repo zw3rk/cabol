@@ -1,0 +1,61 @@
+{ Escrow (v3-bench workload).
+  Datum    Constr 0 [Buyer, Seller : pkh28; Price : int]
+  Redeemer Constr 0 (Release) | Constr 1 (Refund)
+  Release: buyer signed and outputs to the seller key sum to >= Price.
+  Refund : seller signed and outputs to the buyer key sum to >= Price. }
+program Escrow;
+uses PlutusV3;
+plutus v3;
+
+type
+  TEscrowDatum = record [constr 0]
+    Buyer  : TPubKeyHash;
+    Seller : TPubKeyHash;
+    Price  : Lovelace;
+  end;
+
+  TEscrowAction = (
+    Release [constr 0],
+    Refund  [constr 1]
+  );
+
+function LovelacePaidTo(const Tx: TTxInfo; const Who: TPubKeyHash): Lovelace;
+var
+  Out   : TTxOut;
+  Total : Lovelace;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + Out.Lovelace;
+  LovelacePaidTo := Total
+end;
+
+params Ctx: TScriptContext;
+
+var
+  Spend  : TSpendingScript;
+  Datum  : TEscrowDatum;
+  Action : TEscrowAction;
+
+begin
+  Spend  := Ctx.ScriptInfo as TSpendingScript;
+  Datum  := Spend.Datum as TEscrowDatum;
+  Action := Ctx.Redeemer as TEscrowAction;
+
+  case Action of
+    Release:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Buyer));
+        require(LovelacePaidTo(Ctx.TxInfo, Datum.Seller) >= Datum.Price);
+        accept
+      end;
+
+    Refund:
+      begin
+        require(SignedBy(Ctx.TxInfo, Datum.Seller));
+        require(LovelacePaidTo(Ctx.TxInfo, Datum.Buyer) >= Datum.Price);
+        accept
+      end
+  end
+end.

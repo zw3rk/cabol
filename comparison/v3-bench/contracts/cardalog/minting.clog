@@ -1,0 +1,12 @@
+% Minting policy: the baked-in owner key must have signed and the own
+% policy must mint exactly one entry: the token "TKN" with quantity 1.
+% Entries of other policies are ignored.
+:- module(minting, [mint/1]).
+:- use_module(cardano_plutus_v3).
+
+:- mode(mint(in), semidet).
+mint(script_context(Tx, _Redeemer, minting_script(Policy))) :-
+    tx_signed_by(Tx, pkh('0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a')),
+    count_all(I, (tx_mint(Tx, I, Pol, _, _), Pol = Policy), 1),
+    sum_all(Q, (tx_mint(Tx, _, Pol, Tok, Q), Pol = Policy,
+                Tok = asset_name('544b4e')), 1).
