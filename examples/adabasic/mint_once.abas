@@ -1,6 +1,3 @@
-' GAP (not shipped): folding Ctx.Mint trips a Cardano_ir_lower defect
-' (BE-CPS-WF free variable cir_inner_N in the mint-flatten walk). Pinned by
-' test_adabasic_purposes (gap-mint-fold) until the backend lane fixes it.
 ' MINTING: under the current policy exactly one token name, quantity one.
 ' Mint entries of other policies are ignored.
 CONTRACT MintOnce

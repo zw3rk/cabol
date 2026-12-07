@@ -533,6 +533,115 @@ let test_withdrawals_votes _ =
     (bare ~votes:[ (voter 'v', uM []) ] ())
 
 (* ------------------------------------------------------------------ *)
+(* TxMintFlattened: the nested mint walk (bind_mint_flat).             *)
+(* ------------------------------------------------------------------ *)
+
+let mint_entry_ty =
+  IR.TRecord
+    {
+      name = "MintEntry";
+      constr_tag = 0;
+      arity = IR.Exact_arity;
+      fields =
+        [ ("Policy", IR.THash28); ("Token", IR.TAssetName);
+          ("Quantity", IR.TInt) ];
+    }
+
+let other_policy_b = Bytes.make 28 'Q'
+
+let mint_of entries =
+  (* [(policy, [(token, qty)])] grouped as the ledger's [Value] map. *)
+  List.map
+    (fun (pol, toks) ->
+      (uB pol, uM (List.map (fun (t, q) -> (uB t, uI q)) toks)))
+    entries
+
+(** Fold the flattened mint, summing [f entry] over the entries of the
+    own policy ([own_only]) or over every entry. *)
+let mint_fold ~own_only f =
+  let entry = IR.EUnop (IR.DecodeData mint_entry_ty, evar "x", fresh_sp ()) in
+  let is_own =
+    ebinop IR.Eq (eproject entry 0)
+      (IR.EUnop (IR.DecodeData IR.THash28, IR.EScriptSubject (fresh_sp ()),
+                 fresh_sp ()))
+  in
+  let step = ebinop IR.Add (evar "s") (f entry) in
+  fold_int IR.TxMintFlattened (eint 0)
+    (if own_only then eif is_own step (evar "s") else step)
+
+(** One-shot shape (FC04's mint half): exactly one own-policy entry, of
+    quantity one; other policies are ignored. A second fold counts every
+    flattened triple, so the outer walk must visit every policy and the
+    inner walk every token (the walk was ill-formed before the fix). *)
+let test_mint_flattened _ =
+  let program =
+    o3
+      (mini ~purpose:SC.Minting "mint-flat"
+         (elet "n" IR.TInt (mint_fold ~own_only:true (fun _ -> eint 1))
+            (elet "q" IR.TInt
+               (mint_fold ~own_only:true (fun e -> eproject e 2))
+               (elet "all" IR.TInt
+                  (mint_fold ~own_only:false (fun _ -> eint 1))
+                  (reqn "mint-count" (ebinop IR.Eq (evar "n") (eint 1))
+                     (reqn "mint-qty" (ebinop IR.Eq (evar "q") (eint 1))
+                        (reqn "mint-all"
+                           (ebinop IR.Gte (evar "all") (evar "n"))
+                           eunit)))))))
+  in
+  let ctx mint =
+    ctx_of ~mint:(mint_of mint) ~inputs:[] ~outputs:[]
+      ~range:(interval (bound neginf true) (bound posinf true))
+      ~sigs:[] ~redeemer:(uC 1 [])
+      ~scriptinfo:(uC (SC.script_info_tag SC.Minting) [ uB policy_b ])
+      ()
+  in
+  check_accept ~label:"mint: only own policy, one token"
+    program (ctx [ (policy_b, [ (token_b, 1) ]) ]);
+  check_accept ~label:"mint: foreign policy after own"
+    program
+    (ctx [ (policy_b, [ (token_b, 1) ]); (other_policy_b, [ (token_b, 5) ]) ]);
+  check_accept ~label:"mint: foreign policy before own"
+    program
+    (ctx [ (other_policy_b, [ (token_b, 5) ]); (policy_b, [ (token_b, 1) ]) ]);
+  check_accept ~label:"mint: foreign policy with two tokens"
+    program
+    (ctx
+       [ (other_policy_b, [ (Bytes.of_string "A", 5); (Bytes.of_string "B", 7) ]);
+         (policy_b, [ (token_b, 1) ]) ]);
+  check_accept ~label:"mint: foreign policies around own"
+    program
+    (ctx
+       [ (other_policy_b, [ (Bytes.of_string "A", 5) ]);
+         (policy_b, [ (token_b, 1) ]);
+         (Bytes.make 28 'R', [ (Bytes.of_string "C", 9) ]) ]);
+  check_reject ~expect:(site "mint-count") ~label:"mint: no own entry" program
+    (ctx [ (other_policy_b, [ (token_b, 1) ]) ]);
+  check_reject ~expect:(site "mint-count") ~label:"mint: empty mint" program
+    (ctx []);
+  check_reject ~expect:(site "mint-count") ~label:"mint: two own tokens" program
+    (ctx [ (policy_b, [ (token_b, 1); (Bytes.of_string "Z", 1) ]) ]);
+  check_reject ~expect:(site "mint-qty") ~label:"mint: own quantity two" program
+    (ctx [ (policy_b, [ (token_b, 2) ]) ]);
+  check_reject ~expect:(site "mint-qty") ~label:"mint: own burn (qty -1)" program
+    (ctx [ (policy_b, [ (token_b, -1) ]) ]);
+  (* The flat fold must stay compact: a tiny program, far below maxTxSize. *)
+  let _, a =
+    compile_outcome O.O3
+      (mini ~purpose:SC.Minting "mint-flat-size"
+         (reqn "mint-count" (ebinop IR.Eq
+            (mint_fold ~own_only:true (fun _ -> eint 1)) (eint 1)) eunit))
+  in
+  let prog = a.Cabol_backend.Backend_artifacts.uplc_program in
+  let v1, v2, v3 = prog.U.version in
+  match Cabol_uplc.Flat_encode.encode_program (v1, v2, v3) prog.U.term with
+  | None -> assert_failure "flat encoding failed"
+  | Some bytes ->
+      assert_bool
+        (Printf.sprintf "mint fold -O3 flat %d B must stay compact"
+           (Bytes.length bytes))
+        (Bytes.length bytes < 1200)
+
+(* ------------------------------------------------------------------ *)
 (* BLOCKING-8: arity checks without a length loop.                     *)
 (* ------------------------------------------------------------------ *)
 
@@ -675,6 +784,7 @@ let suite =
         "userlist-primitives" >:: test_userlist_primitives;
         "map-fold" >:: test_map_fold;
         "map-lookup" >:: test_map_lookup;
+        "mint-flattened" >:: test_mint_flattened;
         "bool-equality" >:: test_bool_equality;
         "withdrawals-votes" >:: test_withdrawals_votes;
         "arity-probes" >:: test_arity_probes;

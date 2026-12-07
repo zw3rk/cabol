@@ -242,25 +242,10 @@ let mint_ctx ~inputs ~mint =
   ctx_of ~inputs ~outputs:[] ~range:any_range ~sigs:[] ~redeemer:(uC 0 []) ~mint
     ~scriptinfo:(si_for SC.Minting) ()
 
-(** Wave 1 defect (frozen [Cardano_ir_lower], not touched here): the
-    [TxMintFlattened] preamble references its inner loop variable outside
-    its scope, so any program that folds the mint is refused by the backend
-    with [BE-CPS-WF] "Free variable in CPS: cir_inner_N" and no artifact.
-    FC04 is the one family contract that needs the mint. While that
-    defect stands the battery is skipped, loudly; the moment the backend
-    compiles it, the full battery below runs unchanged. *)
-let mint_blocked_by_backend e =
-  match Clog.compile_source ~filename:(fst e) (snd e) with
-  | Error ds -> has_code "BE-CPS-WF" ds
-  | Ok { Cabol_backend.Compile.artifacts = None; diagnostics } -> has_code "BE-CPS-WF" diagnostics
-  | Ok _ -> false
-
+(** FC04 folds the mint through [TxMintFlattened] (the nested
+    policy/token walk of [Cardano_ir_lower.bind_mint_flat]). *)
 let test_fc04 _ =
   let e = fam "fc04_nft_mint_one_shot.clog" in
-  if mint_blocked_by_backend e then
-    skip_if true
-      "FC04 BLOCKED by Wave 1 defect: TxMintFlattened lowering leaves cir_inner_N free \
-       (BE-CPS-WF); needs a coordinated fix in src/backend/cardano_ir_lower.ml";
   let p = build e in
   let one = [ (policy_b, token_b, 1) ] in
   check_accept ~label:"one-shot mint" p (mint_ctx ~inputs:[ auth_input ] ~mint:one);
@@ -269,6 +254,9 @@ let test_fc04 _ =
   check_accept ~label:"other policies are ignored" p
     (mint_ctx ~inputs:[ auth_input ]
        ~mint:(one @ [ (Bytes.make 28 'Q', Bytes.of_string "Z", 9) ]));
+  check_accept ~label:"other policy listed before own" p
+    (mint_ctx ~inputs:[ auth_input ]
+       ~mint:((Bytes.make 28 'Q', Bytes.of_string "Z", 9) :: one));
   check_reject ~label:"missing authority" p (mint_ctx ~inputs:[] ~mint:one);
   check_reject ~label:"wrong authority index" p (mint_ctx ~inputs:[ other_input 1 ] ~mint:one);
   check_reject ~label:"duplicate authority" p

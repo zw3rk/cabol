@@ -1714,31 +1714,38 @@ let bind_mint_flat cx sp next =
                                        bind_prim cx sp C.PUnMapData
                                          [ B.var sp innermap ]
                                          (fresh cx "ips") (fun ips ->
-                                           let k_in = fresh cx "kin" in
+                                           (* The inner walk RETURNS its
+                                              accumulator (a value call, like
+                                              [cir_mint_flat] below); bind it
+                                              and continue the outer walk. A
+                                              [letcont] here is never entered
+                                              and silently drops every policy
+                                              after the first. *)
                                            let acc_mid =
                                              fresh cx "accmid"
                                            in
-                                           B.letcont sp k_in [ acc_mid ]
-                                             (C.TApp
-                                                ( C.TVar outer,
-                                                  [
-                                                    B.var sp otl;
-                                                    B.var sp acc_mid;
-                                                  ] ))
+                                           B.let_ sp acc_mid
                                              (C.TApp
                                                 ( C.TVar inner_loopv,
                                                   [
                                                     B.var sp ips;
                                                     B.var sp oacc;
                                                     B.var sp polv;
+                                                  ] ))
+                                             (C.TApp
+                                                ( C.TVar outer,
+                                                  [
+                                                    B.var sp otl;
+                                                    B.var sp acc_mid;
                                                   ] ))))))))))
           in
           let outer_loopv = fresh cx "outer" in
           let nilv = fresh cx "nil" in
           bind_prim cx sp C.PMkNilData [ B.unit sp ] nilv (fun _ ->
-              B.let_ sp outer_loopv (fix_app outer [ oxs; oacc ] outer_walk)
-                (B.let_ sp inner_loopv
-                   (fix_app inner [ ixs; iacc; poli ] inner_walk)
+              B.let_ sp inner_loopv
+                (fix_app inner [ ixs; iacc; poli ] inner_walk)
+                (B.let_ sp outer_loopv
+                   (fix_app outer [ oxs; oacc ] outer_walk)
                    (B.let_ sp "cir_mint_flat"
                       (C.TApp
                          ( C.TVar outer_loopv,

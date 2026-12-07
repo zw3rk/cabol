@@ -85,14 +85,13 @@ done
 
 echo "--- 6. CardaLog contracts ---"
 for src in \
-  examples/cardalog/line_always_accept.clog \
-  examples/cardalog/r1_always_accept.clog \
-  examples/cardalog/bounded_auth.clog \
+  examples/cardalog/certifying_kind.clog \
+  examples/cardalog/minting_one_shot.clog \
+  examples/cardalog/minting_signed.clog \
+  examples/cardalog/proposing_deposit.clog \
   examples/cardalog/rewarding_credential.clog \
-  examples/cardalog/shared_paid_to.clog \
-  examples/cardalog/shared_signer.clog \
-  examples/cardalog/shared_valid_from.clog \
-  examples/cardalog/spending_paid_to.clog; do
+  examples/cardalog/spending_paid_to.clog \
+  examples/cardalog/voting_role.clog; do
   base="$(basename "$src" .clog)"
   out="$TMP_DIR/cardalog_${base}.uplc"
   "$BIN_DIR/cardalog" compile "$src" -o "$out"
@@ -101,7 +100,7 @@ for src in \
   echo "ok: cardalog compile $src"
 done
 
-echo "--- 7. AdaBasic multi-purpose & shared contracts ---"
+echo "--- 7. AdaBasic multi-purpose contracts ---"
 for src in \
   examples/adabasic/always_accept.abas \
   examples/adabasic/mint_once.abas \
@@ -109,7 +108,8 @@ for src in \
   examples/adabasic/rewarding_credential.abas \
   examples/adabasic/voting_credential.abas \
   examples/adabasic/proposing_deposit.abas \
-  examples/adabasic/shared_valid_from.abas; do
+  examples/adabasic/mint_authorised.abas \
+  examples/adabasic/spending_signer.abas; do
   base="$(basename "$src" .abas)"
   out="$TMP_DIR/adabasic_${base}.uplc"
   "$BIN_DIR/adabasic" compile "$src" -o "$out"

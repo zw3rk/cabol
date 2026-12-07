@@ -85,8 +85,8 @@ done
 for public_module in \
   backend_artifacts backend_config backend_input compile cps_builder diagnostic \
   family_diagnostic_emit \
-  eval_reference mock pluc_process publication_fs purpose_gate residual_c01 residual_line_dsl \
-  residual_list_rec residual_sc_fragment residual_sc_pred source_map_v3 \
+  eval_reference mock pluc_process publication_fs purpose_gate residual_c01 \
+  residual_list_rec source_map_v3 \
   source_map_v3_reader
 do
   test -f "$private_root/src/backend/${public_module}.mli"

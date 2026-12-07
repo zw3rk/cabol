@@ -327,7 +327,7 @@ let pluc_costs (uplc_text : string) : (int * int) option =
          current v2 programs. *)
       let probe_keyhash =
         match
-          Residual_line_dsl.decode_hex
+          Cabol_common.Hex.decode
             "82fdbc9227c26b0aa318e046ccdda132b4b9f8d0ea5e28a878b56d0b"
         with
         | Some bytes -> Bytes.to_string bytes

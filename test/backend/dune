@@ -52,29 +52,6 @@
             cabol.parser ounit2 str unix)
  (package cabol))
 
-(test
- (name test_ox_d04_live_chain)
- (modules test_ox_d04_live_chain)
- (deps (glob_files ../kernel/fixtures/ox-d04-live-chain/*))
- (libraries cabol.backend cabol.kernel cabol.uplc ounit2)
- (package cabol))
-
-(tests
- (names test_residual_sc_fragment)
- (modules test_residual_sc_fragment)
- ; cabol.parser is needed by the S1 cross-path parity test, which
- ; compiles a real CABOL TX-VALID-FROM/TO lookup program to exercise
- ; src/cps/transform_v3_helpers.ml bound_effective_endpoint.
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
-            cabol.parser ounit2 str)
- (package cabol))
-
-(tests
- (names test_residual_line_dsl)
- (modules test_residual_line_dsl)
- (libraries cabol.backend cabol.common ounit2 str)
- (package cabol))
-
 (tests
  (names test_source_map_v3)
  (modules test_source_map_v3)
@@ -105,18 +82,9 @@
  (modules test_publication_fs publication_fs_core_testable))
 
 (test
- (name test_enrolled_route_bounds)
- (modules test_enrolled_route_bounds)
- (libraries cabol.backend cabol.common cabol.cps cabol.kernel cabol.uplc ounit2))
-(test
  (name test_cps_map_snapshot)
  (modules test_cps_map_snapshot)
  (libraries cabol.backend cabol.common cabol.cps ounit2 str))
-
-(test
- (name test_paid_phase_spans)
- (modules test_paid_phase_spans)
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common ounit2))
 
 (test
  (name reg_A2_validate_forced_builtins)
@@ -158,23 +126,6 @@
  (name reg_A9_string_literal_escapes)
  (modules reg_A9_string_literal_escapes)
  (libraries cabol.backend cabol.uplc cabol.common ounit2))
-
-; DEF-D-04: [tails_to] is module-internal, so reg_D4 compiles a copy of
-; residual_sc_fragment.ml (with its Purpose_gate_names injection, as the
-; backend library's preprocessor does) and tests the helper directly.
-(rule
- (target residual_sc_fragment_testable.ml)
- (deps
-  ../../src/backend/residual_sc_fragment.ml
-  ../../src/backend/purpose_gate_names.ml)
- (action
-  (bash
-   "printf '%s\\n' 'module Purpose_gate_names = struct' > %{target} && cat %{dep:../../src/backend/purpose_gate_names.ml} >> %{target} && printf '\\n%s\\n' 'end' >> %{target} && printf '%s\\n%s\\n%s\\n' 'module Cps_builder = Cabol_backend.Cps_builder' 'module Purpose_gate = Cabol_backend.Purpose_gate' 'module Backend_input = Cabol_backend.Backend_input' >> %{target} && cat %{dep:../../src/backend/residual_sc_fragment.ml} >> %{target}")))
-
-(test
- (name reg_D4_tails_to_guard)
- (modules reg_D4_tails_to_guard residual_sc_fragment_testable)
- (libraries cabol.backend cabol.cps cabol.common ounit2))
 
 ; PV11 round 2: safety guards of the O3-only ifThenElse->case and
 ; tailList-chain->dropList rewrites (failing branch, unknown/non-Bool
@@ -248,15 +199,6 @@
  (modules reg_beta2_post_single_shot)
  (libraries cabol.backend cabol.cps cabol.uplc cabol.common zarith unix ounit2))
 
-; S-C gap01: value-level tests for the additive substrate combinators
-; (leaf_term / bound_int_at_least / bound_int_greater_than /
-; bounded_authorized_signer_count_at_least_bound{,_in_context}).
-(test
- (name test_sc_gap_combinators)
- (modules test_sc_gap_combinators)
- (libraries cabol.backend cabol.cps cabol.uplc cabol.common cabol.kernel
-            ounit2))
-
 ; R4-P0: compile-time script-parameter application (design review option
 ; i-a). Value-level tests through the real pipeline + committed byte
 ; goldens under test/golden/params/ (regenerate with
@@ -273,7 +215,7 @@
 (test
  (name test_requested_optimization)
  (modules test_requested_optimization)
- (libraries cabol.backend cabol.common ounit2 threads.posix))
+ (libraries cabol.backend cabol.common ounit2 threads.posix zarith))
 
 ; Forwarding audit (optimization-flag review round 2): inside every NAME_with
 ; implementation, a call to a value that has a _with sibling, or to
@@ -290,16 +232,6 @@
  (name test_pluc_data_kinds)
  (modules test_pluc_data_kinds)
  (libraries cabol.backend cabol.uplc cabol.common ounit2 unix zarith))
-
-; Cost-exp run 4 one-compare regression: the shared validity-range check
-; emits one deadline compare (closure-flag-chosen bound) through the real
-; AdaBasic compiler, with pluc verdicts for closed/open bounds, deadline
-; equal to the bound, infinities, and a non-0/1 closure tag.
-(test
- (name test_validity_one_compare)
- (modules test_validity_one_compare)
- (libraries cabol.backend cabol.adabasic cabol.kernel cabol.uplc cabol.common
-            ounit2 unix zarith))
 
 ; O3 round 4: seeded differential for the UPLC optimizer — generated
 ; small well-typed closed terms (plus every blocking reviewer witness

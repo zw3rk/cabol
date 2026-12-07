@@ -51,7 +51,7 @@ coercion (`ABAS-E2308`), single-line `IF`, unbounded loops, early exits inside
 | `voting_credential.abas` | VOTING: `SELECT CASE` over the voter `CHOICE` |
 | `proposing_deposit.abas` | PROPOSING: deposit at the script's index |
 | `family/fc00..fc07` | Family contracts; FC01/FC05/FC07 use `PARAMETER` (SUB-PARAM-1) |
-| `gaps/mint_once_fold.abas`, `family/fc04_nft_mint_one_shot.abas` | **Recorded gap, not shipped**: a `Ctx.Mint` fold hits a `Cardano_ir_lower` defect (`BE-CPS-WF` free variable in the mint-flatten walk). Pinned by the tests until the backend is fixed. |
+| `mint_once.abas` | MINTING: a `Ctx.Mint` fold, exactly one own-policy entry of quantity one |
 
 Tests: `dune runtest test/adabasic` (CU-005 battery at `-O3`/`-O1`, six
 purposes, FC00–FC07 + SUB-PARAM-1, lowering, guardrails, Midnight routes, CLI).

@@ -73,23 +73,28 @@ let test_minting _ =
     ~wrong_purpose:
       [ ("spending-ctx", ctx ~mint ~sigs:[ owner ] ~redeemer:(uI 0) si_spending) ]
 
-(** Recorded gap, not shipped capability: folding [Ctx.Mint] reaches a
-    [Cardano_ir_lower] defect (the mint-flatten walk emits a free CPS
-    variable). The frontend lowers it correctly; this pins the loud backend
-    failure so the fix is noticed (flip to a battery when it lands). *)
-let test_gap_mint_fold _ =
-  let file = "gaps/mint_once_fold.abas" in
-  let src = read_file (Filename.concat examples file) in
-  match
-    Cabol_adabasic.Adabasic.compile ~filename:file src
-  with
-  | Ok { Cabol_backend.Compile.artifacts = Some _; _ } ->
-      assert_failure
-        "mint fold now compiles: replace this gap pin with a pluc battery"
-  | Ok { Cabol_backend.Compile.diagnostics; _ } ->
-      assert_bool "BE-CPS-WF reported"
-        (List.exists (fun (d : D.t) -> d.D.code = "BE-CPS-WF") diagnostics)
-  | Error ds -> assert_failure ("frontend rejected the program: " ^ diag_text ds)
+(** Folding [Ctx.Mint] (the nested [TxMintFlattened] walk): exactly one
+    own-policy entry of quantity one; entries of other policies, in any
+    position, are ignored. *)
+let test_mint_fold _ =
+  let t1 = Bytes.of_string "T1" and t2 = Bytes.of_string "T2" in
+  let foreign = Bytes.make 28 'Q' in
+  let run mint = ctx ~mint:(mint_of mint) ~redeemer:(uI 0) si_minting in
+  purpose_case (load "mint_once.abas")
+    ~accepts:
+      [ ("one-token", run [ (policy_b, [ (t1, 1) ]) ]);
+        ("foreign-first", run [ (foreign, [ (t2, 9) ]); (policy_b, [ (t1, 1) ]) ]);
+        ("foreign-last", run [ (policy_b, [ (t1, 1) ]); (foreign, [ (t1, 5); (t2, 7) ]) ]) ]
+    ~rejects:
+      [ ("nothing-minted", run []);
+        ("only-foreign", run [ (foreign, [ (t1, 1) ]) ]);
+        ("quantity-two", run [ (policy_b, [ (t1, 2) ]) ]);
+        ("two-token-names", run [ (policy_b, [ (t1, 1); (t2, 1) ]) ]);
+        ("burn", run [ (policy_b, [ (t1, -1) ]) ]) ]
+    ~wrong_purpose:
+      [ ("spending-ctx",
+         ctx ~mint:(mint_of [ (policy_b, [ (t1, 1) ]) ]) ~redeemer:(uI 0)
+           si_spending) ]
 
 let test_rewarding _ =
   let cred = key_cred owner in
@@ -184,7 +189,7 @@ let suite =
   >::: [
         "spending" >:: test_spending;
         "minting" >:: test_minting;
-        "gap-mint-fold" >:: test_gap_mint_fold;
+        "mint-fold" >:: test_mint_fold;
         "rewarding" >:: test_rewarding;
         "certifying" >:: test_certifying;
         "voting" >:: test_voting;

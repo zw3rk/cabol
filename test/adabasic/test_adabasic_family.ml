@@ -6,8 +6,7 @@
     Spending contexts. Parameterised validators (FC01, FC05, FC07) are
     checked in both deployment shapes: values applied at compile time
     (hash-after-apply) and the curried audit form applied by the evaluator.
-    FC04 needs the mint Value and is a recorded gap (see
-    test_adabasic_purposes gap-mint-fold). *)
+    FC04 reads the mint through the [TxMintFlattened] walk. *)
 
 open OUnit2
 open Ab_support
@@ -217,23 +216,40 @@ let test_fc07 _ =
   check_reject_args ~label:"fc07 audit reject" audit
     [ uB ben; spend ~sigs:[ stranger ] () ]
 
-(* ---- FC04: recorded gap ------------------------------------------- *)
+(* ---- FC04: one-shot mint ------------------------------------------ *)
 
-let test_gap_fc04 _ =
+let auth_input =
+  uC 0 [ uC 0 [ uB (Bytes.make 32 '\x11'); uI 0 ];
+         txout (addr_pkh stranger) 5 [] None ]
+
+let test_fc04 _ =
   let file, src = load "fc04_nft_mint_one_shot.abas" in
-  (match Cabol_adabasic.Adabasic.to_program ~filename:file src with
-  | Ok p -> (
-      match Cabol_backend.Cardano_ir.validate p with
-      | Ok () -> ()
-      | Error ds -> assert_failure ("IR must validate: " ^ diag_text ds))
-  | Error ds -> assert_failure ("frontend must lower FC04: " ^ diag_text ds));
-  match Cabol_adabasic.Adabasic.compile ~filename:file src with
-  | Ok { Cabol_backend.Compile.artifacts = Some _; _ } ->
-      assert_failure "FC04 now compiles: replace this pin with a battery"
-  | Ok { Cabol_backend.Compile.diagnostics; _ } ->
-      assert_bool "BE-CPS-WF"
-        (List.exists (fun (d : D.t) -> d.D.code = "BE-CPS-WF") diagnostics)
-  | Error _ -> assert_failure "frontend/IR error is not the recorded gap"
+  let p = progs ~filename:file src in
+  let mint_of entries =
+    uM (List.map (fun (pol, toks) ->
+            (uB pol, uM (List.map (fun (t, q) -> (uB t, uI q)) toks))) entries)
+  in
+  let ctx ?(inputs = [ auth_input ]) m =
+    ctx_of ~mint:(mint_of m) ~inputs ~outputs:[] ~range:range_any ~sigs:[]
+      ~redeemer:(uI 0) ~scriptinfo:(uC 0 [ uB policy_b ]) ()
+  in
+  let one = [ (policy_b, [ (token_b, 1) ]) ] in
+  check_accept ~label:"fc04 one-shot" p (ctx one);
+  check_accept ~label:"fc04 foreign policy ignored (before own)" p
+    (ctx ((Bytes.make 28 'f', [ (token_b, 9) ]) :: one));
+  check_accept ~label:"fc04 foreign policy ignored (after own)" p
+    (ctx (one @ [ (Bytes.make 28 'f', [ (token_b, 9) ]) ]));
+  check_reject ~label:"fc04 quantity two" p
+    (ctx [ (policy_b, [ (token_b, 2) ]) ]);
+  check_reject ~label:"fc04 two token names" p
+    (ctx [ (policy_b, [ (token_b, 1); (Bytes.of_string "Z", 1) ]) ]);
+  check_reject ~label:"fc04 nothing minted" p (ctx []);
+  check_reject ~label:"fc04 authority not spent" p
+    (ctx ~inputs:[ spent_input ] one);
+  check_reject ~label:"fc04 authority spent twice" p
+    (ctx ~inputs:[ auth_input; auth_input ] one);
+  check_reject ~expect:"cir: wrong purpose" ~label:"fc04 wrong purpose" p
+    (spend ~sigs:[ ben ] ())
 
 let suite =
   "adabasic_family"
@@ -242,7 +258,7 @@ let suite =
         "fc01-sub-param-1" >:: test_fc01_sidecar;
         "fc02" >:: test_fc02;
         "fc03" >:: test_fc03;
-        "gap-fc04" >:: test_gap_fc04;
+        "fc04" >:: test_fc04;
         "fc05" >:: test_fc05;
         "fc06" >:: test_fc06;
         "fc07-sub-param-1" >:: test_fc07;

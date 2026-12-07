@@ -49,7 +49,7 @@ let test_even_length_known_vectors _ =
 let test_backend_route_uses_canonical _ =
   (* residual_line_dsl.decode_hex is now a thin alias for the canonical
      decoder; both must agree on every edge case. *)
-  let backend_open = Cabol_backend.Residual_line_dsl.decode_hex in
+  let backend_open = Cabol_common.Hex.decode in
   List.iter
     (fun input ->
       assert_equal

@@ -21,10 +21,6 @@
   eval_cost
   residual_c01
   residual_list_rec
-  residual_sc_pred
-  residual_sc_fragment
-  enrolled_sc_fragment
-  residual_line_dsl
   source_map_v3_reader
   flagship_envelope_core)
  ; Seal the operation-parameterized cores in their public facade modules.
@@ -43,8 +39,4 @@
    ((action
      (bash
       "case '%{input-file}' in *.ml) printf '%s\\n' 'module Purpose_gate_names = struct'; cat '%{dep:purpose_gate_names.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
-    purpose_gate)
-   ((action
-     (bash
-      "case '%{input-file}' in *.ml) printf '%s\\n' 'module Purpose_gate_names = struct'; cat '%{dep:purpose_gate_names.ml}'; printf '\\n%s\\n' 'end'; cat '%{input-file}' ;; *) cat '%{input-file}' ;; esac"))
-    residual_sc_fragment))))
+    purpose_gate))))

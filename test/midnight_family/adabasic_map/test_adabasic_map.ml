@@ -1,6 +1,6 @@
 open OUnit2
 module MC = Cabol_adabasic.Midnight_map_check
-module AC = Cabol_adabasic.Basic_check
+module AA = Cabol_adabasic.Adabasic
 module BC = Cabol_adabasic.Midnight_check
 module M = Cabol_midnight.Map_input
 module CI = Cabol_midnight.Checked_input
@@ -555,13 +555,13 @@ let test_map_read_span_covers_cell_call _ =
    a shape the Cardano route genuinely compiles. *)
 let cardano_roadmap = {|CONTRACT RoadMapProbe
 TARGET Cardano.PlutusV3
-VALIDATOR Check SPENDING
-PARAMETER RoadMap AS Integer
-PARAMETER Bitmap AS Integer
-COMPUTE Twice AS Integer = RoadMap + RoadMap
-REQUIRE RoadMap < 3
-REQUIRE Bitmap <= 3
-ACCEPT
+VALIDATOR Check SPENDING CONTEXT Ctx
+  PARAMETER RoadMap AS Integer
+  PARAMETER Bitmap AS Integer
+  DIM Twice AS Integer = RoadMap + RoadMap
+  REQUIRE RoadMap < 3
+  REQUIRE Bitmap <= 3
+  ACCEPT
 END VALIDATOR
 END CONTRACT
 |}
@@ -569,11 +569,12 @@ END CONTRACT
 let test_cardano_roadmap_stays_cardano _ =
   assert_bool "Cardano RoadMap source not claimed by the map selector"
     (not (MC.claims_source ~filename:"roadmap.abas" ~source:cardano_roadmap));
-  (match AC.check_source ~filename:"roadmap.abas" cardano_roadmap with
-   | Ok _ -> ()
-   | Error error ->
+  (match AA.compile ~filename:"roadmap.abas" cardano_roadmap with
+   | Ok { Cabol_backend.Compile.artifacts = Some _; _ } -> ()
+   | Ok { Cabol_backend.Compile.diagnostics; _ } | Error diagnostics ->
        assert_failure ("Cardano route refused the RoadMap source: "
-         ^ Cabol_adabasic.Syntax.error_to_string error))
+         ^ String.concat "; "
+             (List.map Cabol_backend.Diagnostic.to_string diagnostics)))
 
 let test_claims_source _ =
   let claims = MC.claims_source ~filename:"selector.abas" in

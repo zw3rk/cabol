@@ -88,36 +88,38 @@ let test_fc03_multisig _ =
   check_reject ~label:"fc03-none" p (spend_ctx ~sigs:[] ());
   check_reject ~label:"fc03-stranger-pair" p (spend_ctx ~sigs:[ stranger; Bytes.make 28 'y' ] ())
 
-(** FC04 reads the mint through the backend's [TxMintFlattened]. See the
-    pin in test_pascard_purposes: the backend currently refuses every such
-    program with [BE-CPS-WF]; this cell tracks it so it flips when fixed. *)
+(** FC04 reads the mint through the backend's [TxMintFlattened]. *)
 let test_fc04_one_shot_mint _ =
   let src = fc "FC04-nft-mint-one-shot/pascard/port.pascard" in
-  let out = Pascard.compile_source_with ~filename:"fc04.pascard" src in
-  match out.Cabol_backend.Compile.artifacts with
-  | None ->
-      let text = diag_text out.Cabol_backend.Compile.diagnostics in
-      assert_bool ("FC04: expected the known backend defect, got: " ^ text)
-        (includes text "BE-CPS-WF" && includes text "cir_inner_")
-  | Some _ ->
-      let p = progs ~filename:"fc04.pascard" src in
-      let auth =
-        uC 0
-          [
-            uC 0 [ uB (Bytes.make 32 '\x11'); uI 0 ];
-            txout (addr_pkh stranger) 5 [] None;
-          ]
-      in
-      let mint q =
-        U.Map [ (uB policy_b, U.Map [ (uB token_b, uI q) ]) ]
-      in
-      let ctx q inputs =
-        ctx_of ~mint:(mint q) ~inputs ~outputs:[] ~range:anywhen ~sigs:[]
-          ~redeemer:(uI 0) ~scriptinfo:(uC 0 [ uB policy_b ]) ()
-      in
-      check_accept ~label:"fc04-one-shot" p (ctx 1 [ auth ]);
-      check_reject ~label:"fc04-two-tokens" p (ctx 2 [ auth ]);
-      check_reject ~label:"fc04-authority-missing" p (ctx 1 [ spent_input ])
+  let p = progs ~filename:"fc04.pascard" src in
+  let auth =
+    uC 0
+      [
+        uC 0 [ uB (Bytes.make 32 '\x11'); uI 0 ];
+        txout (addr_pkh stranger) 5 [] None;
+      ]
+  in
+  let mint entries =
+    U.Map
+      (List.map
+         (fun (pol, toks) ->
+           (uB pol, U.Map (List.map (fun (t, q) -> (uB t, uI q)) toks)))
+         entries)
+  in
+  let ctx m inputs =
+    ctx_of ~mint:m ~inputs ~outputs:[] ~range:anywhen ~sigs:[]
+      ~redeemer:(uI 0) ~scriptinfo:(uC 0 [ uB policy_b ]) ()
+  in
+  let one = mint [ (policy_b, [ (token_b, 1) ]) ] in
+  check_accept ~label:"fc04-one-shot" p (ctx one [ auth ]);
+  check_accept ~label:"fc04-foreign-policy-first" p
+    (ctx
+       (mint
+          [ (Bytes.make 28 'f', [ (token_b, 9) ]); (policy_b, [ (token_b, 1) ]) ])
+       [ auth ]);
+  check_reject ~label:"fc04-two-tokens" p
+    (ctx (mint [ (policy_b, [ (token_b, 2) ]) ]) [ auth ]);
+  check_reject ~label:"fc04-authority-missing" p (ctx one [ spent_input ])
 
 let test_fc05_vault _ =
   let src = fc "FC05-vault-claim-cancel/pascard/vault.pascard" in

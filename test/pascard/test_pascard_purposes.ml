@@ -99,12 +99,10 @@ let test_minting _ =
   check_wrong_purposes ~own:"minting" p ~sigs:[]
 
 (** [MintsExactlyOne] / [Tx.Mint] read the flattened mint through the
-    backend's [TxMintFlattened] collection. That collection is broken in
-    [Cardano_ir_lower.bind_mint_flat] (the outer walk refers to [inner_loopv],
-    which is bound after it: a free CPS variable), so every program that
-    reads the mint fails with [BE-CPS-WF]. This pin documents the defect: it
-    expects exactly that backend failure, and when the backend is fixed it
-    flips to the semantic battery below (which then must pass). *)
+    backend's [TxMintFlattened] collection (the nested walk of
+    [Cardano_ir_lower.bind_mint_flat], covered at the IR level by
+    [test_cardano_ir_blockers]). The battery below runs the real pluc
+    accept/reject cells at -O3 and labelled -O1. *)
 let mint_one_src =
   {|program MintOne;
 uses PlutusV3;
@@ -126,21 +124,8 @@ let mint_of entries =
          (uB pol, U.Map (List.map (fun (t, q) -> (uB t, uI q)) toks)))
        entries)
 
-let test_mint_flattened_pin _ =
-  let out = Pascard.compile_source_with ~filename:"mint_one.pascard" mint_one_src in
-  match out.Cabol_backend.Compile.artifacts with
-  | None ->
-      let text = diag_text out.Cabol_backend.Compile.diagnostics in
-      assert_bool ("expected the known backend defect, got: " ^ text)
-        (includes text "BE-CPS-WF" && includes text "cir_inner_")
-  | Some a ->
-      (* Backend fixed: the program must now behave. *)
-      let p =
-        {
-          plain = a.Cabol_backend.Backend_artifacts.uplc_text;
-          dbg = compile_text ~debug_labels:true ~filename:"mint_one.pascard" O.O1 mint_one_src;
-        }
-      in
+let test_mint_flattened _ =
+  let p = progs ~filename:"mint_one.pascard" mint_one_src in
       let ctx_m mint = mint_ctx ~mint ~inputs:[ spent_input ] si_minting in
       check_accept ~label:"mint-exactly-one" p
         (ctx_m (mint_of [ (policy_b, [ (token_b, 1) ]) ]));
@@ -236,7 +221,7 @@ let suite =
          "compile" >:: test_all_compile;
          "spending" >:: test_spending;
          "minting" >:: test_minting;
-         "mint-flattened-pin" >:: test_mint_flattened_pin;
+         "mint-flattened" >:: test_mint_flattened;
          "rewarding" >:: test_rewarding;
          "certifying" >:: test_certifying;
          "voting" >:: test_voting;

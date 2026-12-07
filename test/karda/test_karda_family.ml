@@ -125,35 +125,16 @@ let test_fc03 _ =
       reject "nine signatories" (spend ~sigs:(a1 :: a2 :: extra 7) ~range:range_all ());
       reject ~label:[ wrong_purpose ] "wrong purpose" wrong_purpose_ctx ]
 
-(* ---- FC04: needs tx.mint.* (see the blocker note) ------------------- *)
+(* ---- FC04: one-shot mint over tx.mint.* ----------------------------- *)
 
 let auth_tx = Bytes.make 32 '\x11'
 
 let in_ref txid ix =
   uC 0 [ uC 0 [ uB txid; uI ix ]; txout (addr_pkh (key28 'k')) 5 [] None ]
 
-(** The Wave 1 backend binds the flattened-mint loops in the wrong order
-    ([cir_inner_*] is free in the outer loop: BE-CPS-WF). Until that lands,
-    every program that reads [tx.mint.*] fails to build, so the FC04
-    battery is skipped with the located blocker — never weakened. *)
-let mint_blocked () =
-  let path, src = example "fc04_nft_mint_one_shot.karda" in
-  match Cabol_karda.Karda.compile_source ~requested_optimization:O.O1 ~path src with
-  | Ok { Cabol_backend.Compile.artifacts = Some _; _ } -> None
-  | Ok { Cabol_backend.Compile.diagnostics = ds; _ } | Error ds ->
-      let t = diag_text ds in
-      if includes t "cir_inner" then Some t
-      else assert_failure ("FC04 failed for another reason: " ^ t)
-
 let mint_info pol = uC (SC.script_info_tag SC.Minting) [ uB pol ]
 
 let test_fc04 _ =
-  (match mint_blocked () with
-  | Some why ->
-      skip_if true
-        ("BLOCKED by the Wave 1 backend (TxMintFlattened loop order, \
-          src/backend/cardano_ir_lower.ml bind_mint_flat): " ^ why)
-  | None -> ());
   let mctx ?(inputs = [ in_ref auth_tx 0 ]) ~mint () =
     ctx_of ~inputs ~outputs:[] ~range:range_all ~sigs:[] ~redeemer:(uI 0) ~mint
       ~scriptinfo:(mint_info policy_b) ()

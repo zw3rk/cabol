@@ -26,8 +26,7 @@
  (libraries ab_support cabol.adabasic cabol.backend cabol.common cabol.kernel
   cabol.uplc ounit2 unix zarith)
  (deps
-  (glob_files ../../examples/adabasic/*.abas)
-  (glob_files ../../examples/adabasic/gaps/*.abas))
+  (glob_files ../../examples/adabasic/*.abas))
  (action
   (setenv OUNIT_RUNNER sequential
    (run %{test}))))

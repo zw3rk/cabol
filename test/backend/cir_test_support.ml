@@ -121,14 +121,14 @@ let posinf = uC 2 []
 let finite t = uC 1 [ uI t ]
 let interval lb ub = uC 0 [ lb; ub ]
 
-let txinfo ?(wdrl = []) ?(votes = []) ~inputs ~outputs ~range ~sigs () =
+let txinfo ?(wdrl = []) ?(votes = []) ?(mint = []) ~inputs ~outputs ~range ~sigs () =
   uC 0
     [
       uL inputs;
       uL [];
       uL outputs;
       uI 1;
-      uM [];
+      uM mint;
       uL [];
       uM wdrl;
       range;
@@ -145,11 +145,11 @@ let txinfo ?(wdrl = []) ?(votes = []) ~inputs ~outputs ~range ~sigs () =
 let scriptinfo_spending spent_ref datum =
   uC 1 [ spent_ref; just datum ]
 
-let ctx_of ?wdrl ?votes ~inputs ~outputs ~range ~sigs ~redeemer ~scriptinfo
+let ctx_of ?wdrl ?votes ?mint ~inputs ~outputs ~range ~sigs ~redeemer ~scriptinfo
     () =
   uC 0
     [
-      txinfo ?wdrl ?votes ~inputs ~outputs ~range ~sigs ();
+      txinfo ?wdrl ?votes ?mint ~inputs ~outputs ~range ~sigs ();
       redeemer;
       scriptinfo;
     ]

@@ -681,7 +681,9 @@ and func_fn st (p : C.pred) =
 
 (* ---- ledger vocabulary --------------------------------------------- *)
 
-and signed_by_fn st ty =
+(* The shared helper's spans are the first use site's, so the source map
+   names the user's file (never a synthetic location). *)
+and signed_by_fn st ty loc =
   let tag =
     match ty with
     | IR.THash28 -> "h28" | IR.THash32 -> "h32" | IR.TAssetName -> "asset"
@@ -693,7 +695,6 @@ and signed_by_fn st ty =
   | None ->
       let name = "signed_by_" ^ tag in
       Hashtbl.add st.memo key name;
-      let loc = { D.filename = "<cardalog>"; line_start = 1; line_end = 1; col_start = 0; col_end = 0 } in
       let body =
         IR.EFold
           ( { IR.fold_coll = IR.TxSignatories; fold_acc_ty = IR.TBool;
@@ -726,7 +727,7 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
   | "tx_signed_by" ->
       let who = out_arg 1 in
       let ty = term_ty cx env (nth 1) in
-      test (IR.ECall (signed_by_fn cx.st ty, [ who ], loc))
+      test (IR.ECall (signed_by_fn cx.st ty loc, [ who ], loc))
   | "validity_ends_before" -> test (IR.EFence (IR.EndsBefore, out_arg 1, loc))
   | "validity_ends_at_or_before" -> test (IR.EFence (IR.EndsAtOrBefore, out_arg 1, loc))
   | "validity_starts_at_or_after" -> test (IR.EFence (IR.StartsAtOrAfter, out_arg 1, loc))

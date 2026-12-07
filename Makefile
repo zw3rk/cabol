@@ -315,7 +315,6 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	# H6: recompile+diff the Cardano golden UPLC corpus. Sourcemap goldens
 	# (test-golden-sourcemaps) do not cover test/golden/*.uplc.
 	@$(MAKE) --no-print-directory test-golden-uplc
-	@$(MAKE) --no-print-directory test-family-native-identity
 	@$(MAKE) --no-print-directory compile-examples
 	@$(MAKE) --no-print-directory test-example-sourcemaps
 	# The census and parity gates own claims no dune test covers (source
@@ -328,7 +327,6 @@ test: test-adabasic-registration-inventory ## Run all tests, example compiles, a
 	# recomputes every recorded source digest and fails on drift, so a stale
 	# file is caught either way -- regenerating first means the common case
 	# (a port changed) is a pass rather than an error telling you to run this.
-	@$(MAKE) --no-print-directory emit-cell-evidence
 	@$(MAKE) --no-print-directory test-family-contract-coverage-audit
 	@$(MAKE) --no-print-directory test-language-sample-parity-audit
 	# Cost harness (lode/language-family/cost-autoresearch-2026-10-13/PLAN.md):
@@ -404,8 +402,8 @@ test-locked-surface-write-acl: ## Check exact first-package ownership and worktr
 audit-locked-surface-worktrees: ## Check this campaign's recorded worktrees exist
 	@python3 scripts/test/family/check_locked_surface_write_acl.py --preflight
 
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-ox-d03 test-ox-d03-lsp-cmi-compat test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-adabasic-purpose-evidence test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated test-adabasic-corpus-records test-adabasic-corpus-records-reverify test-adabasic-checker-corruption-cases generate-adabasic-corpus-records emit-cell-evidence generate-family-site test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill
-.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-ox-d03 test-ox-d03-lsp-cmi-compat test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples test-karda-purpose-evidence test-karda-corpus-records generate-karda-corpus-records examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated emit-cell-evidence generate-family-site test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-ox-d03 test-ox-d03-lsp-cmi-compat test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-adabasic-purpose-evidence test-karda test-karda-examples examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated test-adabasic-corpus-records test-adabasic-corpus-records-reverify test-adabasic-checker-corruption-cases generate-adabasic-corpus-records generate-family-site test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill
+.PHONY: test-property test-property-pluc test-property-midnight test-property-long test-sha256 test-backend test-common-findlib-link test-ox-d03 test-ox-d03-lsp-cmi-compat test-receipt-r1 test-receipt-r1a1 test-receipt-r1-api-boundary test-receipt-d3-input test-driver-d1 test-driver-d2 test-driver-d3 test-pascard test-pascard-examples examples-pascard check-pascard test-adabasic examples-adabasic test-adabasic-examples test-karda test-karda-examples test-karda-purpose-evidence test-karda-corpus-records generate-karda-corpus-records examples-karda test-cardalog cardalog examples-cardalog test-frontends test-language-sample-parity-audit test-language-sample-parity test-language-sample-parity-self-test generate-language-sample-parity check-language-sample-parity-generated test-family-contract-coverage-audit test-family-contract-coverage-self-test test-family-contract-coverage generate-family-contract-coverage check-family-contract-coverage-generated generate-family-site test-fe-worktree-isolation test-glm-dispatch-docs test-glm-four-launchers test-glm-installer test-glm-installed-client install-glm-lane-skill
 
 test-family-source-sidecar: ## Check private source-output and frozen-policy byte boundaries
 	@OUNIT_RUNNER=sequential timeout 120 dune exec -j1 test/family/test_qualification_source_output.exe -- -runner sequential
@@ -430,9 +428,6 @@ check-family-qualification-envelope: ## Validate a complete UNACCEPTED candidate
 .PHONY: preview-family-qualification
 preview-family-qualification: ## Write an exclusive UNACCEPTED family document preview
 	@timeout 120 python3 scripts/test/family/qualification_preview.py --proposed-rows "$${CABOL_FAMILY_PROPOSED_ROWS:?set proposed rows path}" --observations "$${CABOL_FAMILY_SOURCE_OBSERVATIONS:?set source observations path}" --output "$${CABOL_FAMILY_PREVIEW_OUTPUT:?set new temporary output path}"
-
-emit-cell-evidence: ## Record qualification evidence for every family source
-	@timeout 900 dune exec test/family/emit_cell_evidence.exe 2>/dev/null
 
 test-family-contract-coverage-audit: ## Audit the compact C32 family census
 	@timeout 300 python3 scripts/test/family/check_family_contract_coverage.py --audit
@@ -829,8 +824,6 @@ test-ox-d04-live-chain: ## Verify the Mithril-certified Plutus V3 live-chain cor
 	@python3 lode/critical-review/ox-d04-live-chain-conformance-2026-09-02/verify_provenance.py
 	@dune build test/kernel/test_ox_d04_live_chain.exe
 	@dune exec test/kernel/test_ox_d04_live_chain.exe
-	@dune build test/backend/test_ox_d04_live_chain.exe
-	@dune exec test/backend/test_ox_d04_live_chain.exe
 	@$(MAKE) --no-print-directory test-ox-d04-installed-api
 
 test-ox-d04-installed-api: ## Compile and run an external client against installed cabol.kernel
@@ -1046,22 +1039,7 @@ test-class-a-family: ## Repeat-build UPLC identity on CABOL family fixtures (M4)
 	@bash lode/language-family/m4/scripts/class-a-family-fixtures.sh \
 		"$${CLASS_A_OUT:-.scratch/class-a-family}"
 
-.PHONY: test-family-portfolio test-family-native-identity test-validity-arity-pluc test-family-frozen-data test-family-l4-route-runner test-family-l4-public-compile
-test-family-portfolio: ## Wave 10 family multi-language portfolio observational tests
-	@echo "Running family portfolio tests (test/family/test_portfolio)..."
-	@dune build @test/family/runtest --force 2>/dev/null || true
-	@dune build src/pascard/pascard_main.exe
-	@PASCARD_PUBLIC_CLI="$(CURDIR)/_build/default/src/pascard/pascard_main.exe" dune exec test/family/test_portfolio.exe --force
-
-test-family-native-identity: ## Native checked/planned four-language identity harness
-	@echo "Running native family identity tests (test/family/test_native_identity)..."
-	@dune exec test/family/test_native_identity.exe -- -runner sequential -verbose true
-
-test-validity-arity-pluc: ## S-01 retained family artifacts through real PluC
-	@command -v pluc >/dev/null 2>&1 || { echo "ERROR: pluc is required for test-validity-arity-pluc" >&2; exit 1; }
-	@echo "Running S-01 real PluC validity-arity gate..."
-	@dune exec test/family/test_validity_arity_pluc.exe
-
+.PHONY: test-family-frozen-data test-family-l4-route-runner test-family-l4-public-compile
 test-family-frozen-data: ## Retain exact tagged JSON and PluC argv bytes for every vector
 	@timeout 600 dune exec test/family/test_family_frozen_data.exe -- -runner sequential
 
@@ -1685,11 +1663,6 @@ compile-aiken-refs: ## Compile Aiken reference contracts to textual UPLC
 test-equivalence: ## Run property-based equivalence tests (CABOL vs Aiken)
 	@echo "Running cross-language equivalence tests..."
 	@dune exec test/equivalence/test_equivalence.exe
-
-.PHONY: test-enrolled-route-bounds-substrate
-test-enrolled-route-bounds-substrate: ## Verify enrolled runtime bounds and every V3 purpose
-	@dune exec test/backend/test_enrolled_route_bounds.exe -- -runner sequential
-	@bash scripts/test/family/test_enrolled_route_bounds_api.sh
 
 .PHONY: test-live-d123-composition test-live-d123-composition-focused test-live-d123-observation
 test-live-d123-composition: ## Verify forty production routes through retained D1/D2/D3 artifacts

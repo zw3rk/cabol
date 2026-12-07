@@ -1,6 +1,7 @@
-(** O3 source-map coverage of the five locked FC01 fixtures (ruling 25).
+(** O3 source-map coverage of the five FC01 fixtures (ruling 25): the
+    CABOL reference and the four open-world frontends' FC01 ports.
 
-    Each locked fixture compiles at the default (O3) through its real
+    Each fixture compiles at the default (O3) through its real
     public CLI. Its emitted map must decode with the repository's own
     V3 decoder, name exactly the compiled fixture, and retain at least
     the pinned [names] count (measured at the O3 default; full maps
@@ -149,180 +150,26 @@ let suite =
          new spans). The alias is compiler-generated (no source line
          declares it), so the floor moves to the measured 51. *)
       ~map_args:source_map ~min_names:51;
+    (* The four open-world frontends compile their own FC01 port (the
+       Wave 2 compositional compilers over [Cardano_ir]); the floors are
+       the names measured at the O3 default on 2026-12-07. *)
     "adabasic" >:: test_fixture ~lang:"adabasic"
       ~exe:"_build/default/src/adabasic/adabasic_main.exe"
-      ~fixture:"test/family/locked_fc01/family_vesting_claim.abas"
-      (* PV11b: 108 -> 106. Vanished: f_fstPair, f_headList, f_sndPair,
-         f_tailList (unneeded shared preludes) and fstPair, sndPair
-         (removed projection leaves); all spans survive. The
-         elaborator temporary ep_pure_hd_95 keeps its span via the
-         scrutinee read-arg carry.
-         O3 code factoring, 2026-10-20: 106 -> 104. Vanished:
-         ep_pure_mem_callback_233, ep_pure_mem_self_231,
-         ep_pure_mem_xs_232 (elaborator-generated temporaries whose
-         memoized reads the shared definition absorbs); every vanished
-         span still maps under other names (zero dead spans). The new
-         factor binder adds one named entry. *)
-      (* O3 chooseData kind test, 2026-10-25: 106 -> 104 measured, at
-         the floor. Vanished: choose_data_case and the f_ifThenElse
-         prelude binding (no remaining call site); zero dead spans. *)
-      (* O3 beta2 post-single-shot round, 2026-10-26: 104 -> 48.
-         Vanished: 56 ep_pure_* elaborator temporaries (inlined
-         single-use bindings). Method: O3 maps with the pass on vs
-         CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 104 = the old floor),
-         decoded to (source span, name) pairs; every vanished span
-         still maps under another name (zero dead spans).
-         O3 beta2 span keeper, 2026-10-26: 46 claims on elaborator
-         temporaries with explicit declaration entries restore their
-         (span, name) pairs; floor re-pinned 48 -> 94 with zero dead
-         spans (20 vanished pairs, every vanished span still maps
-         under another name). Method: same on/off decode; disabled
-         mode reproduces the old floor exactly. *)
-      (* D2 reject-kind rule, 2026-11-05: 94 -> 80. Vanished: the
-         f_chooseData shared prelude (no remaining call site) and 31
-         kind-probe elaborator temporaries (12 ep_pure_hd_*,
-         3 ep_pure_spent_ref_*, ep_pure_fst_210, ep_pure_int_222,
-         ep_pure_sig_hd_162, 3 ep_pure_snd_*, 2 ep_pure_tl_* and the
-         8 ep_pure_mem_* family); 18 same-family temporaries are
-         gained by renumbering the surviving reads. Method: O3 maps
-         from main 2a1de9037 exes vs this branch decoded to
-         (source span, name) pairs with a Python V3 VLQ decode:
-         32 vanished pairs, 18 gained pairs, zero dead spans. *)
-      ~map_args:source_map ~min_names:80;
+      ~fixture:"examples/adabasic/family/fc01_vesting.abas"
+      ~map_args:(fun _ _ _ -> [ "--validator"; "Claim"; "--source-map" ])
+      ~min_names:69;
     "karda" >:: test_fixture ~lang:"karda"
       ~exe:"_build/default/src/karda/karda_main.exe"
-      ~fixture:"test/family/locked_fc01/family_vesting_claim.karda"
-      (* PV11 case+dropList, 2026-10-19: 104 -> 103; the rewritten
-         programs no longer emit the shared f_ifThenElse prelude
-         binding, so its one named map span is gone. Map still
-         validates as V3 and names the fixture; verdicts unchanged
-         per measure+guard equality. *)
-      (* PV11b: 103 -> 101. Vanished: f_fstPair, f_headList, f_sndPair,
-         f_tailList, fstPair, sndPair (unneeded preludes and removed
-         projection leaves); all spans survive. The elaborator
-         temporary lk_shape_head_9 keeps its span via the scrutinee
-         read-arg carry. *)
-      (* O3 chooseData kind test, 2026-10-25: 101 -> 96. Vanished:
-         choose_data_case and the kind constants 2, 3, 4, 5 (R1 folds
-         them into Bool constants); all spans survive. *)
-      (* O3 beta2 post-single-shot round, 2026-10-26: 96 -> 41.
-         Vanished: 60 lk_* lowering temporaries (inlined single-use
-         bindings). Method: O3 maps with the pass on vs
-         CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 96 = the old floor),
-         decoded to (source span, name) pairs; every vanished span
-         still maps under another name (zero dead spans).
-         O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture
-         (no explicit-declared var-arg redex inlined); count unchanged
-         at 41 with zero dead spans; disabled mode still 96. *)
-      (* D2 reject-kind rule, 2026-11-05: 41 -> 40. Vanished: the
-         f_chooseData shared prelude plus the kind-probe temporaries
-         lk_first_99, lk_prim_138 and lk_iv_170; the surviving reads
-         renumber (gained lk_shape_int_218, lk_prim_134, lk_iv_166).
-         Method: O3 maps from main 2a1de9037 exes vs this branch
-         decoded to (source span, name) pairs: 7 vanished pairs,
-         4 gained pairs, zero dead spans. *)
-      (* Singleton-count fusion, 2026-11-13 (lane 84 item 3): 40 -> 37.
-         Vanished: lk_len_self_86, lk_len_lst_88, lk_len_acc_89 — the
-         fixpoint length-walk binders the fused count==1 singleton test
-         no longer emits. Every occurrence of the 3 names sat at the
-         inlined library-guard spans (library lines stamped under the
-         user file; the fixture has 16 lines), so the floor counted
-         fake coverage. The surviving reads renumber (gained
-         lk_shape_int_210, lk_prim_126, lk_iv_158, lk_in_self_105,
-         lk_in_lst_107, lk_in_acc_108, lk_in_head_111); the vanished
-         real-position spans (line 4) still map under the renumbered
-         names and every other vanished span re-maps to the combinator
-         position (line 10): zero dead spans. Method: O3 maps from
-         669fbce92 exes vs this branch decoded to (source span, name)
-         pairs: 58 vanished pairs, 35 gained pairs. Attribution:
-         8b871285c exes (item 2 only) still decode 40 names with zero
-         names lost vs 669fbce92, so item 2 relocated spans only and
-         the 40 -> 37 drop is item 3 alone; normalized item-2-vs-branch
-         diff: 12 vanished pairs, 8 gained pairs, zero dead spans.
-         Verdicts unchanged per the item-3 boundary regression
-         (r2-singleton-count-boundary). *)
-      (* Bytewise signatories walk, 2026-11-14 (lane 90 r2 item 4,
-         7cbc43e24): 37 -> 36. Vanished: lk_in_head_111 — the walk-fix
-         removes the length-28 enforcement (lk_in_raw/len/len_ok
-         binders, already beta2-inlined as single-use), so head goes
-         from two uses (equals + unBData/kind probe) to one (equals)
-         and O3 beta2 inlines the single-use binding; its span is kept
-         at the equals use site per the 2026-10-26 span keeper, and the
-         name is a generated temporary, so no user span loses coverage
-         (map validates V3, named mappings nonempty). The removed
-         binders never survived O3 even before (single-use), hence net
-         -1, not -4. Verdicts unchanged per the family purpose matrix
-         (wrong-purpose rejects) and the pluc value battery.
-         Strict/vector split, 2026-11-14 (same session): 36 -> 37.
-         Scalar BEHash28 walks restore the length-28 enforcement, so
-         head is multi-use again (kind probe + unBData) and survives
-         O3 beta2; re-measured 37 names via the karda CLI on the
-         fixture (map names array length, the test's own metric).
-         Floor restored to the measured 37. *)
-      ~map_args:karda_map ~min_names:37;
+      ~fixture:"examples/karda/fc01_vesting_claim.karda"
+      ~map_args:karda_map ~min_names:70;
     "pascard" >:: test_fixture ~lang:"pascard"
       ~exe:"_build/default/src/pascard/pascard_main.exe"
-      ~fixture:"test/family/locked_fc01/family_vesting_claim.pascard"
-      (* PV11 case+dropList, 2026-10-19: 108 -> 107, same removed
-         prelude span as karda above. *)
-      (* PV11b: 107 -> 105. Vanished: f_fstPair, f_headList, f_sndPair,
-         f_tailList, fstPair, sndPair (unneeded preludes and removed
-         projection leaves); the single (generated 0:0) span survives. *)
-      (* O3 chooseData kind test, 2026-10-25: 105 -> 101. Vanished:
-         choose_data_case and the kind constants 3, 4, 5; the single
-         span survives. *)
-      (* O3 beta2 post-single-shot round, 2026-10-26: 101 -> 42.
-         Vanished: 59 lowering temporaries (fh_/xtv_/cfl_/cp_/ct_*,
-         inlined single-use bindings). Method: O3 maps with the pass
-         on vs CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 101 = the old
-         floor), decoded to (source span, name) pairs; every vanished
-         span still maps under another name (zero dead spans).
-         O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture;
-         count unchanged at 42 with zero dead spans; disabled mode
-         still 101. *)
-      (* D2 reject-kind rule, 2026-11-05: 42 -> 40. Vanished: the
-         f_chooseData shared prelude, the chooseData builtin leaf,
-         and 11 kind-probe temporaries (bv_134, bv_153, bv_241,
-         iv_75, iv_247, ls_128, self_142, sgxs_139, sgfd_140,
-         sghv_147, sgtv_149); the surviving reads renumber (11
-         same-family gains). Method: O3 maps from main 2a1de9037
-         exes vs this branch decoded to (source span, name) pairs:
-         13 vanished pairs, 11 gained pairs, zero dead spans. *)
-      ~map_args:source_map ~min_names:40;
+      ~fixture:"examples/family/contracts/FC01-vesting/pascard/claim.pascard"
+      ~map_args:source_map ~min_names:70;
     "cardalog" >:: test_fixture ~lang:"cardalog"
       ~exe:"_build/default/src/cardalog/cardalog_main.exe"
-      ~fixture:"test/family/locked_fc01/family_vesting_claim.clog"
-      (* PV11b: 119 -> 118. Vanished: f_fstPair, f_sndPair, f_tailList,
-         fstPair, sndPair (unneeded preludes and removed projection
-         leaves); all spans survive. Restored by attribution fixes:
-         f_headList (kept justifying reads keep the builtin alive, so
-         its prelude is still hoisted) and the sixteen ll_r_*
-         lowering temporaries (their spans re-lit via the scrutinee
-         read-arg carry). *)
-      (* O3 chooseData kind test, 2026-10-25: 118 -> 113. Vanished:
-         choose_data_case and the kind constants 2, 3, 4, 5 at seven
-         kind-test sites; all spans survive. *)
-      (* O3 beta2 post-single-shot round, 2026-10-26: 113 -> 56.
-         Vanished: 58 ll_r_* lowering temporaries (inlined single-use
-         bindings). Method: O3 maps with the pass on vs
-         CABOL_DEBUG_UPLC_DISABLE=beta2 (off = 113 = the old floor),
-         decoded to (source span, name) pairs; every vanished span
-         still maps under another name (zero dead spans).
-         O3 beta2 span keeper, 2026-10-26: 0 claims on this fixture;
-         count unchanged at 56 with zero dead spans; disabled mode
-         still 113. *)
-      (* D2 reject-kind rule, 2026-11-05: 56 -> 55. Vanished: the
-         f_chooseData shared prelude, postshare, and 24 kind-probe
-         ll_* lowering temporaries (ll_r_22, ll_r_147, ll_r_158,
-         ll_r_176, ll_r_182, ll_r_188, ll_r_194, ll_r_200,
-         ll_r_206, ll_r_212, ll_r_230, ll_r_236, ll_r_242,
-         ll_r_248, ll_r_254, ll_r_260, ll_r_266, ll_r_281,
-         ll_r_287, ll_r_319, ll_r_375, ll_self_273, ll_xs_274,
-         ll_sat_275); the surviving reads renumber (24 same-family
-         gains). Method: O3 maps from main 2a1de9037 exes vs this
-         branch decoded to (source span, name) pairs: 39 vanished
-         pairs, 29 gained pairs, zero dead spans. *)
-      ~map_args:source_map ~min_names:55;
+      ~fixture:"examples/cardalog/family/fc01_vesting.clog"
+      ~map_args:source_map ~min_names:87;
   ]
 
 let () = run_test_tt_main suite

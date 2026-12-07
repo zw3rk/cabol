@@ -1,8 +1,6 @@
-' FC04 - one-shot NFT mint. GAP (not shipped): the policy must read the mint
-' Value, which is a Ctx.Mint fold; that reaches the Cardano_ir_lower
-' mint-flatten defect (BE-CPS-WF free variable). Pinned by
-' test_adabasic_family (gap-fc04). Source is complete and lowers to a valid
-' Cardano_ir program.
+' FC04 - one-shot NFT mint (MINTING). Accept iff the authority TxOutRef
+' (txid 0x11 x32, index 0) is spent exactly once and the mint holds exactly
+' one entry of quantity one under the own policy. Other policies are ignored.
 CONTRACT Fc04NftMintOneShot
 TARGET Cardano.PlutusV3
 
