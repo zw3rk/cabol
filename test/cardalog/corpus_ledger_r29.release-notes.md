@@ -44,7 +44,7 @@
 | CU-032-cardano-foundation-template-simple-walle | FAITHFUL | 10 | 5/5 | 5/5 |  |
 | CU-033-cardano-foundation-template-storage-aike | PARTIAL | 3 | 0/0 | 3/3 |  |
 | CU-035-cardano-foundation-template-token-transf | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
-| CU-037-cardano-foundation-template-upgradable-p | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-SHA3-256,CAP-BYTES-CONCAT,CAP-REFERENCE-INPUTS |
+| CU-037-cardano-foundation-template-upgradable-p | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-BYTES-CONCAT,CAP-REFERENCE-INPUTS |
 | CU-038-cardano-foundation-template-upgradable-p | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
 | CU-039-cardano-foundation-template-vault-aiken | PARTIAL | 28 | 2/6 | 22/22 |  |
 | CU-040-cardano-foundation-template-vault-scalus | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
@@ -54,7 +54,7 @@
 | CU-044-minswap-dex-v2 | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MODULE-E3102 |
 | CU-045-minswap-stableswap | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-046-sundaeswap-yield-farming-v2-freezer | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-PRODUCT |
-| CU-047-jpg-store-contracts-v3 | PARTIAL | 8 | 1/2 | 6/6 | CAP-BLAKE2B |
+| CU-047-jpg-store-contracts-v3 | PARTIAL | 8 | 1/2 | 6/6 |  |
 | CU-048-nebula | PARTIAL | 15 | 4/5 | 10/10 |  |
 | CU-050-projected-nft-whirlpool | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-SCHEMA-MODULE |
 | CU-051-encoins-core-aiken | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-TX-REDEEMERS |
@@ -68,7 +68,7 @@
 | CU-060-pyth-crosschain-cardano-components | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REFERENCE-INPUTS |
 | CU-061-aiken-upgradable-multisig | RECORDED-GAP | 0 | 0/0 | 0/0 |  |
 | CU-062-payment-subscription | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-DATUM-MODULE-E3102 |
-| CU-063-zklogin-aiken | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-GROTH16,CAP-BLAKE2B224 |
+| CU-063-zklogin-aiken | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-GROTH16 |
 | CU-064-cardano-ambassador-tool-validators | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REFINPUTS |
 | CU-081-cardano-ctf-aiken-challenges | RECORDED-GAP | 0 | 0/0 | 0/0 | CAP-REFERENCE-INPUT,CAP-FOLD |
 | CU-082-wingriders-parsing-comparison | RECORDED-GAP | 0 | 0/0 | 0/0 |  |

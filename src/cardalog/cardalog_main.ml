@@ -89,9 +89,21 @@ let cmd_check args =
                   Option.iter
                     (fun w -> prerr_endline (D.to_string w))
                     (Cabol_backend.Cardano_ir.unconditional_accept_warning prog);
-                  Printf.printf "%s: ok (%s, %d predicate(s))\n" path
-                    (Cabol_kernel.Script_context.purpose_to_string
-                       an.Cabol_cardalog.Cardalog_check.entry.Cabol_cardalog.Cardalog_check.e_purpose)
+                  let purpose_s =
+                    match an.Cabol_cardalog.Cardalog_check.entries with
+                    | [ e ] ->
+                        Cabol_kernel.Script_context.purpose_to_string
+                          e.Cabol_cardalog.Cardalog_check.e_purpose
+                    | es ->
+                        "multi:"
+                        ^ String.concat "+"
+                            (List.map
+                               (fun (e : Cabol_cardalog.Cardalog_check.entry) ->
+                                 Cabol_kernel.Script_context.purpose_to_string
+                                   e.Cabol_cardalog.Cardalog_check.e_purpose)
+                               es)
+                  in
+                  Printf.printf "%s: ok (%s, %d predicate(s))\n" path purpose_s
                     (List.length an.Cabol_cardalog.Cardalog_check.preds);
                   0)))
 

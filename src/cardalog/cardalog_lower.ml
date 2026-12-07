@@ -364,6 +364,14 @@ and gen_items cx env (g : A.goal) =
                   (IR.EProject (m, 0, loc), IR.THash28, pol);
                   (IR.EProject (m, 1, loc), IR.TAssetName, tok);
                   (IR.EProject (m, 2, loc), IR.TInt, qty) ] )
+      | "tx_input", [ _; i; inn ] ->
+          Some
+            ( IR.TxInputs, IR.TOpaqueData,
+              fun idx el -> [ (idx, IR.TInt, i); (el, IR.TOpaqueData, inn) ] )
+      | "tx_ref_input", [ _; i; inn ] ->
+          Some
+            ( IR.TxRefInputs, IR.TOpaqueData,
+              fun idx el -> [ (idx, IR.TInt, i); (el, IR.TOpaqueData, inn) ] )
       | _ -> ignore (cx, env); None)
   | _ -> None
 
@@ -766,7 +774,91 @@ and lower_builtin cx env mode (goal : A.goal) name args rest final k =
       in
       match_pat cx env ~fail value ty pat k
   | "sha2_256" -> bind 1 (IR.EUnop (IR.Sha2_256, out_arg 0, loc)) IR.TBytes
-  | "tx_output" | "tx_signer" | "tx_withdrawal" | "tx_input" | "tx_mint" ->
+  | "sha3_256" -> bind 1 (IR.EUnop (IR.Sha3_256, out_arg 0, loc)) IR.TBytes
+  | "blake2b_256" -> bind 1 (IR.EUnop (IR.Blake2b_256, out_arg 0, loc)) IR.TBytes
+  | "blake2b_224" -> bind 1 (IR.EUnop (IR.Blake2b_224, out_arg 0, loc)) IR.TBytes
+  | "keccak_256" -> bind 1 (IR.EUnop (IR.Keccak_256, out_arg 0, loc)) IR.TBytes
+  | "verify_ed25519" ->
+      test (IR.ETernop (IR.VerifyEd25519, out_arg 0, out_arg 1, out_arg 2, loc))
+  | "verify_ecdsa_secp256k1" ->
+      test (IR.ETernop (IR.VerifyEcdsaSecp256k1, out_arg 0, out_arg 1, out_arg 2, loc))
+  | "verify_schnorr_secp256k1" ->
+      test (IR.ETernop (IR.VerifySchnorrSecp256k1, out_arg 0, out_arg 1, out_arg 2, loc))
+  | "slice_bytes" ->
+      bind 3 (IR.ETernop (IR.SliceBytes, out_arg 1, out_arg 2, out_arg 0, loc)) IR.TBytes
+  | "append_bytes" -> bind 2 (IR.EBinop (IR.AppendBytes, out_arg 0, out_arg 1, loc)) IR.TBytes
+  | "cons_byte" -> bind 2 (IR.EBinop (IR.ConsByte, out_arg 0, out_arg 1, loc)) IR.TBytes
+  | "index_byte" -> bind 2 (IR.EBinop (IR.IndexByte, out_arg 0, out_arg 1, loc)) IR.TInt
+  | "byte_length" -> bind 1 (IR.EUnop (IR.ByteLength, out_arg 0, loc)) IR.TInt
+  | "complement_bytes" -> bind 1 (IR.EUnop (IR.ComplementBytes, out_arg 0, loc)) IR.TBytes
+  | "bit_and_bytes" -> bind 2 (IR.EBinop (IR.BitAnd, out_arg 0, out_arg 1, loc)) IR.TBytes
+  | "bit_or_bytes" -> bind 2 (IR.EBinop (IR.BitOr, out_arg 0, out_arg 1, loc)) IR.TBytes
+  | "bit_xor_bytes" -> bind 2 (IR.EBinop (IR.BitXor, out_arg 0, out_arg 1, loc)) IR.TBytes
+  | "serialise_data" ->
+      let e = out_arg 0 in
+      let ty = term_ty cx env (nth 0) in
+      let data_e =
+        if IR.is_data_ty ty || ty = IR.TOpaqueData then e
+        else IR.EUnop (IR.EncodeData ty, e, loc)
+      in
+      bind 1 (IR.EUnop (IR.SerialiseData, data_e, loc)) IR.TBytes
+  | "in_out_ref" -> bind 1 (IR.ETxInProj (IR.InOutRef, out_arg 0, loc)) IR.TOpaqueData
+  | "in_out_ref_txid" -> bind 1 (IR.ETxInProj (IR.InOutRefTxId, out_arg 0, loc)) IR.THash32
+  | "in_out_ref_idx" -> bind 1 (IR.ETxInProj (IR.InOutRefIdx, out_arg 0, loc)) IR.TInt
+  | "in_output" -> bind 1 (IR.ETxInProj (IR.InOutput, out_arg 0, loc)) IR.TOpaqueData
+  | "tx_fee" -> bind 1 (IR.ETxFee loc) IR.TInt
+  | "tx_id" -> bind 1 (IR.ETxId loc) IR.THash32
+  | "tx_withdrawal_of" -> bind 2 (IR.EWithdrawOf (out_arg 1, loc)) IR.TInt
+  | "tx_mint_qty" -> bind 3 (IR.EMintQty (out_arg 1, out_arg 2, loc)) IR.TInt
+  | "certifying_cert" -> bind 1 (IR.EScriptInfoArg (IR.SICert, loc)) IR.TOpaqueData
+  | "proposing_proc" -> bind 1 (IR.EScriptInfoArg (IR.SIProposal, loc)) IR.TOpaqueData
+  | "length" -> bind 1 (IR.EListLen (out_arg 0, loc)) IR.TInt
+  | "member" ->
+      let elem_e = out_arg 0 in
+      let list_e = out_arg 1 in
+      let elem_ty = term_ty cx env (nth 0) in
+      let list_ty = term_ty cx env (nth 1) in
+      let elem_e' =
+        match list_ty with
+        | IR.TOpaqueData when not (IR.is_data_ty elem_ty) ->
+            IR.EUnop (IR.EncodeData elem_ty, elem_e, loc)
+        | _ -> elem_e
+      in
+      test (IR.EListMem (elem_e', list_e, loc))
+  | "map_lookup" ->
+      let map_e = out_arg 0 in
+      let key_e = out_arg 1 in
+      let map_ty = term_ty cx env (nth 0) in
+      let value_ty =
+        match map_ty with
+        | IR.TMap { value; _ } -> value
+        | _ -> (
+            match term_ty cx env (nth 2) with
+            | IR.TOpaqueData -> IR.TOpaqueData
+            | t -> t)
+      in
+      let lookup = IR.EMapLookup (map_e, key_e, loc) in
+      let opt_ty = IR.TOption { some_tag = 0; none_tag = 1; elem = value_ty } in
+      ignore opt_ty;
+      let vv = fresh cx.st "mv" in
+      let some_body =
+        match_pat cx env ~fail:(fun () -> fail_expr mode loc) (evar vv loc) value_ty (nth 2) k
+      in
+      let arms =
+        [ { IR.arm_tag = 0; binders = [ (vv, value_ty) ]; arm_body = some_body };
+          { IR.arm_tag = 1; binders = []; arm_body = fail_expr mode loc } ]
+      in
+      (match mode with
+      | Req _ -> IR.EMatchVariant (lookup, arms, loc)
+      | Bool -> IR.EMatchVariant (lookup, arms, loc)
+      | Fold acc ->
+          IR.EMatchVariant
+            ( lookup,
+              [ { IR.arm_tag = 0; binders = [ (vv, value_ty) ]; arm_body = some_body };
+                { IR.arm_tag = 1; binders = []; arm_body = evar acc loc } ],
+              loc ))
+  | "tx_output" | "tx_signer" | "tx_withdrawal" | "tx_input" | "tx_ref_input"
+  | "tx_mint" ->
       lower_existential cx env mode goal rest final
   | _ -> (
       (* Script parameter. *)
@@ -806,49 +898,72 @@ and lower_existential cx env mode (goal : A.goal) rest final =
 (* Program.                                                             *)
 (* ------------------------------------------------------------------ *)
 
+let entry_body st (e : C.entry) : IR.expr =
+  let cx = { st; cid = e.C.e_cid } in
+  let clause = e.C.e_clause in
+  let loc = clause.A.cloc in
+  let env0 =
+    List.concat
+      [
+        (match e.C.e_tx with Some v -> [ (v, Handle C.H_tx) ] | None -> []);
+        (match e.C.e_redeemer with Some v -> [ (v, Handle C.H_raw_redeemer) ] | None -> []);
+        (match e.C.e_own_ref with Some v -> [ (v, Handle C.H_own_ref) ] | None -> []);
+        (match e.C.e_raw_datum with Some v -> [ (v, Handle C.H_raw_datum) ] | None -> []);
+      ]
+  in
+  let wrap_subject body =
+    match e.C.e_subject with
+    | None -> body
+    | Some (v, ty) ->
+        let value =
+          match ty with
+          | IR.TOpaqueData -> IR.EScriptSubject loc
+          | _ -> IR.EUnop (IR.DecodeData ty, IR.EScriptSubject loc, loc)
+        in
+        let env = (v, Val (irname v, ty)) :: env0 in
+        ignore env;
+        IR.ELet (irname v, ty, value, body, loc)
+  in
+  let env1 =
+    match e.C.e_subject with
+    | Some (v, ty) -> (v, Val (irname v, ty)) :: env0
+    | None -> env0
+  in
+  wrap_subject (lower_goals cx env1 (Req ty_unit) clause.A.body (fun _ -> IR.EUnit loc))
+
 let to_program ?(check_policy = IR.Strict_lengths) (an : C.analysis) =
   let st = { an; fns = []; memo = Hashtbl.create 16; n = 0 } in
   try
-    let e = an.C.entry in
-    let p = e.C.e_pred in
-    let cid, clause = List.hd p.C.p_clauses in
-    let cx = { st; cid } in
-    let loc = clause.A.cloc in
-    let env0 =
-      List.concat
-        [
-          (match e.C.e_tx with Some v -> [ (v, Handle C.H_tx) ] | None -> []);
-          (match e.C.e_redeemer with Some v -> [ (v, Handle C.H_raw_redeemer) ] | None -> []);
-          (match e.C.e_own_ref with Some v -> [ (v, Handle C.H_own_ref) ] | None -> []);
-          (match e.C.e_raw_datum with Some v -> [ (v, Handle C.H_raw_datum) ] | None -> []);
-        ]
-    in
-    let wrap_subject body =
-      match e.C.e_subject with
-      | None -> body
-      | Some (v, ty) ->
-          let value =
-            match ty with
-            | IR.TOpaqueData -> IR.EScriptSubject loc
-            | _ -> IR.EUnop (IR.DecodeData ty, IR.EScriptSubject loc, loc)
-          in
-          let env = (v, Val (irname v, ty)) :: env0 in
-          ignore env;
-          IR.ELet (irname v, ty, value, body, loc)
-    in
-    let env1 =
-      match e.C.e_subject with
-      | Some (v, ty) -> (v, Val (irname v, ty)) :: env0
-      | None -> env0
-    in
+    let entries = an.C.entries in
     let body =
-      wrap_subject
-        (lower_goals cx env1 (Req ty_unit) clause.A.body (fun _ -> IR.EUnit loc))
+      match entries with
+      | [ e ] -> entry_body st e
+      | _ ->
+          let arms =
+            List.map
+              (fun (e : C.entry) ->
+                { IR.dispatch_purpose = e.C.e_purpose;
+                  dispatch_body = entry_body st e })
+              entries
+          in
+          let loc =
+            match entries with
+            | e :: _ -> e.C.e_clause.A.cloc
+            | [] ->
+                { D.filename = an.C.program.A.source_path; line_start = 1; line_end = 1;
+                  col_start = 0; col_end = 0 }
+          in
+          IR.EDispatch (arms, loc)
+    in
+    let purpose =
+      match entries with
+      | [ e ] -> Some e.C.e_purpose
+      | _ -> None
     in
     let prog =
       {
         IR.prog_name = an.C.module_name;
-        purpose = Some e.C.e_purpose;
+        purpose;
         script_params = an.C.script_params;
         check_policy;
         source_path = an.C.program.A.source_path;
