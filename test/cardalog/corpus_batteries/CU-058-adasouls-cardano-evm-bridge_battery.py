@@ -17,7 +17,7 @@
 #   The record bodies are imported from bridge/types (bridge.ak:3) and are
 #     not part of the pinned file; the destructuring patterns (:13-14) name
 #     each field, one each, so the single-field Constr 0 shape is fixed.
-# WIRE-DATUM: Constr(tags=0;arity=1) @ bridge.ak:13
+# WIRE-DATUM: Constr(tags=0;arity=1) @ bridge.ak:13 | none @ bridge.ak:13
 # WIRE-REDEEMER: Constr(tags=0;arity=1) @ bridge.ak:14
 #   row 1: bridge.ak:13-20 (owner signs, redeemer restates owner: both ACCEPT)
 #   row 2: bridge.ak:17,20 (stranger signs, redeemer restates owner: both REJECT)
