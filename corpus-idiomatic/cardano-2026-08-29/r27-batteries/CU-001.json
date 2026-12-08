@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'Blake2bOf'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (accepts marker-less and signer-less reveals the source rejects); blake2b preimage guard + input-value marker inexpressible on the locked surface; located refusal, no artifact ships"
+ "reason": "fail-open (accepts marker-less and signer-less reveals the source rejects); blake2b preimage guard + input-value marker inexpressible on the locked surface; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-001.json"
 }

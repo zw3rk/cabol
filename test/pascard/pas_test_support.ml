@@ -59,11 +59,11 @@ let finite t = uC 1 [ uI t ]
 let interval lb ub = uC 0 [ lb; ub ]
 
 let txinfo ?(wdrl = []) ?(votes = []) ?(mint = U.Map []) ?(certs = [])
-    ?(proposals = []) ~inputs ~outputs ~range ~sigs () =
+    ?(proposals = []) ?(refinputs = []) ~inputs ~outputs ~range ~sigs () =
   uC 0
     [
       uL inputs;
-      uL [];
+      uL refinputs;
       uL outputs;
       uI 1;
       mint;
@@ -83,11 +83,12 @@ let txinfo ?(wdrl = []) ?(votes = []) ?(mint = U.Map []) ?(certs = [])
 let scriptinfo_spending spent_ref datum =
   uC 1 [ spent_ref; just datum ]
 
-let ctx_of ?wdrl ?votes ?mint ?certs ?proposals ~inputs ~outputs ~range ~sigs
-    ~redeemer ~scriptinfo () =
+let ctx_of ?wdrl ?votes ?mint ?certs ?proposals ?refinputs ~inputs ~outputs
+    ~range ~sigs ~redeemer ~scriptinfo () =
   uC 0
     [
-      txinfo ?wdrl ?votes ?mint ?certs ?proposals ~inputs ~outputs ~range ~sigs ();
+      txinfo ?wdrl ?votes ?mint ?certs ?proposals ?refinputs ~inputs ~outputs
+        ~range ~sigs ();
       redeemer;
       scriptinfo;
     ]

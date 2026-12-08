@@ -1,0 +1,61 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-204.json
+unit: CU-204-vesting  corpus-row: CC-0204
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "vesting/contracts/vesting.hl", "fetched_blob_sha256": "035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992", "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: Helios struct Datum as a bare 3-item list [creator, beneficiary, deadline] (vesting.hl:3-7), enum Redeemer Cancel constr 0 | Claim constr 1 (vesting.hl:9-12), now = the finite lower bound of the validity range (vesting.hl:16); verdicts read from the pinned vesting.hl (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: HeliosExampleVesting
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x65 (post-opt x5, pre-opt x60); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 41 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-cancel-before-deadline                 expect=accept default=accept o1=accept OK
+  why: source accepts: now < datum.deadline and the creator signed (vesting.hl:21-24)
+row acc-cancel-extra-signer                    expect=accept default=accept o1=accept OK
+  why: source accepts: is_signed_by only needs the creator among the signatories (vesting.hl:24)
+row acc-cancel-last-tick-before                expect=accept default=accept o1=accept OK
+  why: source accepts: now == deadline - 1 is still before the deadline (vesting.hl:21)
+row acc-claim-after-deadline                   expect=accept default=accept o1=accept OK
+  why: source accepts: now > datum.deadline and the beneficiary signed (vesting.hl:28-31)
+row acc-claim-far-after                        expect=accept default=accept o1=accept OK
+  why: source accepts: any now past the deadline passes the Claim time check (vesting.hl:28)
+row rej-cancel-at-deadline                     expect=reject default=reject o1=reject OK
+  why: source rejects: now == deadline fails now < datum.deadline (vesting.hl:21)
+row rej-cancel-after-deadline                  expect=reject default=reject o1=reject OK
+  why: source rejects: now past the deadline fails now < datum.deadline (vesting.hl:21)
+row rej-cancel-unsigned                        expect=reject default=reject o1=reject OK
+  why: source rejects: no signature, tx.is_signed_by(datum.creator) is False (vesting.hl:24)
+row rej-cancel-beneficiary-signs               expect=reject default=reject o1=reject OK
+  why: source rejects: Cancel needs the creator, the beneficiary key does not satisfy tx.is_signed_by(datum.creator) (vesting.hl:24)
+row rej-claim-at-deadline                      expect=reject default=reject o1=reject OK
+  why: source rejects: now == deadline fails now > datum.deadline (vesting.hl:28)
+row rej-claim-before-deadline                  expect=reject default=reject o1=reject OK
+  why: source rejects: now before the deadline fails now > datum.deadline (vesting.hl:28)
+row rej-claim-unsigned                         expect=reject default=reject o1=reject OK
+  why: source rejects: no signature, tx.is_signed_by(datum.beneficiary) is False (vesting.hl:31)
+row rej-claim-creator-signs                    expect=reject default=reject o1=reject OK
+  why: source rejects: Claim needs the beneficiary, the creator key does not satisfy tx.is_signed_by(datum.beneficiary) (vesting.hl:31)
+row rej-unbounded-lower-cancel                 expect=reject default=reject o1=reject OK
+  why: source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16)
+row rej-unbounded-lower-claim                  expect=reject default=reject o1=reject OK
+  why: source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16)
+row rej-cancel-short-datum                     expect=reject default=reject o1=reject OK
+  why: source rejects: a two-field datum list has no deadline field to read (source lines 6 and 21 of vesting.hl)
+row rej-deadline-not-integer                   expect=reject default=reject o1=reject OK
+  why: source rejects: a byte-string deadline field fails the Time decode (source line 6 of vesting.hl)
+row rej-no-datum                               expect=reject default=reject o1=reject OK
+  why: source rejects: a spend without a datum leaves main no datum argument (source line 14 of vesting.hl)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: the spending script reads its datum from a Spending purpose only (source lines 1 and 14 of vesting.hl)
+rows_tested=19 accepts_matched=5 rejects_matched=14
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -1,50 +1,5 @@
-(** Family CU-108 OpShin NFT minting policy: the classic UTxO-anchored
-    one-shot NFT mint (nft_minting_policy.py). The redeemer carries the
-    initial_spend TxOutRef (:17); under the own policy exactly one token
-    name must be minted at quantity exactly 1 (:18-23); the minted name
-    must equal derive_nft_name(initial_spend) = ref.id + bytes([ref.idx])
-    with ref.idx < 256 asserted (:5-7, :24-26); and that initial UTxO
-    must be among the transaction inputs (:28-30). At the Minting purpose
-    own_symbol = purpose.policy_id (:12-13); any other purpose asserts
-    False ("Invalid purpose", :15). Purpose stays minting; never swapped.
-
-    Expressible subset: the declared `purpose minting` is the structural
-    form of the isinstance-Minting-or-assert leg (a non-minting
-    invocation never reaches a purpose-minting program), and
-    Context.Tx.MintsExactlyOne() renders the :18-23 legs exactly - the
-    enrolled guard accepts iff, under the script's own CurrencySymbol
-    projected from ScriptInfo, the transaction mints exactly one
-    TokenName at quantity exactly one, skipping unrelated policies and
-    rejecting a second own-policy entry
-    (src/backend/residual_sc_fragment.ml:1680-1694) - the same
-    own-symbol projection, name cardinality and quantity the source
-    asserts, so this is not the CU-084 overconstrain case.
-
-    Below the expressive subset: the redeemer operand itself (an opshin
-    TxOutRef; this surface carries redeemer operands only through
-    predicate checks, PAS-13, and has no TxOutRef nominal type,
-    PAS-15(10); a minting endpoint has no datum to relocate the
-    parameter to, PAS-21(3) - nothing is fabricated), the name
-    derivation ref.id + bytes([ref.idx]) with its idx < 256 assert
-    (functions, byte concatenation and arithmetic - PAS-15(7), (11)),
-    the minted-name == derived-name equality on that computed byte
-    string, and the spent-input test: Context.Tx.AuthoritySpent accepts
-    iff a frozen compile-time (tx_id, index) literal is among the
-    inputs exactly once (residual_sc_fragment.ml:1905-1921; parsed as a
-    literal at v2_teaching_core.ml:209), while the source demands
-    membership of the redeemer-named reference - reusing it would pin a
-    concrete anchor the source never pins (the CU-104 objection).
-    Acceptance is identical for every redeemer value.
-
-    Posture: net acceptance relation vs the source is weaker - every
-    source-accepted mint passes (the two rendered legs match exactly)
-    and source-rejected mints whose token name is not the derived
-    anchor name or whose anchor UTxO is not spent also pass; no leg is
-    stronger. The source's failure messages are dropped ("Invalid
-    purpose"; "Minted ore than one NFT name" [sic]; "Minted one NFT";
-    "Minted NFT name does not match derived name"; "Initial spent is
-    not spent"): no reject channel exists (PAS-15(4)). The source has
-    no signers, deadlines, outputs, or datum; none is added.
+(** OpShin example NFT minting policy (nft_minting_policy.py) — one-shot
+    UTxO-anchored mint over the original wire ABI.
 
     unit-id: CU-108-opshin-example-nft-minting-policy
     corpus-row: CC-0108
@@ -56,39 +11,124 @@
     purpose: minting
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-27
-    lane: w3-cu-0108-pascard
+    lane: w3c-cu-108-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-    r27 lane-88 C6 refusal: the corpus body keeps only MintsExactlyOne and
-    drops the minted-name == derive(initial_spend) pin plus the spent-ref
-    check (nft_minting_policy.py:17-29; a wrong-named or unanchored +1 mint
-    the source rejects is accepted, value-proven by r27 battery
-    CU-108.prefail), so the unit refuses instead of shipping the weakened
-    singleton guard: the body keeps MintsExactlyOne and appends the honest
-    gate require(MintedNameMatchesSpentRef(ctx.TxInfo, ctx.Redeemer))
-    spelling the source's name-derivation-plus-spent check -- the redeemer
-    IS the source's initial_spend TxOutRef (:17), so no placeholder is
-    invented. `pascard parse` stays exit 0; `pascard check` and `pascard
-    compile` (default and -O1) refuse with the located [PASC-EP-E008]
-    unknown-predicate diagnostic (92:11) and no artifact is written.
-    Batteries: CU-108.prefail (fail-open proof) and CU-108 (refusal).
+
+    Wave 3c FAITHFUL re-expression (lane w3c, 2026-12-08): the Wave 3A
+    locked-surface refusal (retired form) is retired. The Wave 3c-2
+    compositional surface renders the opshin policy over the original
+    wire shape (the redeemer is the initial_spend TxOutRef,
+    source line 17 of nft_minting_policy.py, constr 0 [txid, idx]); minting ScriptInfo constr 0
+    [own policy] with the Minting-only arm taken through the
+    `as TMintingScript` cast, so any other purpose fails closed at the
+    cast exactly like the source `assert False` on a non-Minting purpose
+    (nft_minting_policy.py:11-15; row rej-spending-purpose)):
+
+    - Single-name single-quantity census under the own policy
+      (nft_minting_policy.py:18-23): the artifact folds
+      `for M in Ctx.TxInfo.Mint` counting entries whose policy is
+      `Mnt.Policy` and summing their quantities, requiring exactly one
+      entry and quantity exactly one. Accepting rows acc-mint-idx-three-spent
+      and acc-mint-idx-zero-spent verify the census; the leg rejects are rows
+      rej-mint-two-names, rej-mint-wrong-amount, rej-mint-empty and
+      rej-mint-other-policy of r37-batteries CU-108.json.
+    - Name-derivation pin (nft_minting_policy.py:5-7, 24-26): the minted name
+      must equal `ref.id + bytes([ref.idx])` with `ref.idx < 256` asserted.
+      The artifact decodes the redeemer as TSpentRef, requires
+      `Ref.Index < 256` (and `Ref.Index >= 0`, both mirroring the source
+      assert which fails the same way), derives
+      `Append(Ref.TxId, Cons(Ref.Index, ''))`, and requires the single
+      own-policy mint entry's token to equal it. Accepting rows
+      acc-mint-idx-three-spent and acc-mint-idx-zero-spent (idx 0 edge)
+      verify the derivation byte-exactly; the leg rejects are rows
+      rej-mint-wrong-name, rej-mint-idx-too-large and rej-mint-negative-idx
+      of r37-batteries CU-108.json.
+    - Spent-ref pin (nft_minting_policy.py:28-30): the redeemer TxOutRef must
+      be among the transaction inputs. The artifact compares the decoded
+      redeemer fields against every input
+      (`In.OutRefTxId = Ref.TxId` and `In.OutRefIdx = Ref.Index`) and
+      requires exactly one match. Accepting rows acc-mint-idx-three-spent
+      and acc-mint-idx-zero-spent verify the pin (the second row spends an
+      extra unrelated input, which the source also accepts); the leg reject
+      is row rej-mint-unspent-ref of r37-batteries CU-108.json.
+    - Purpose leg (nft_minting_policy.py:11-15): a Spending invocation fails
+      the `as TMintingScript` cast, verified by row rej-spending-purpose
+      of r37-batteries CU-108.json.
+    - No disclosed difference remains: every battery row matches the source
+      verdict at both levels with zero fail-open rows, so the claim is
+      FAITHFUL (r37-batteries CU-108.json, both -O3/default and -O1).
+    - The source's failure messages are dropped ("Invalid purpose";
+      "Minted ore than one NFT name" [sic]; "Minted one NFT";
+      "Minted NFT name does not match derived name";
+      "Initial spent is not spent"): no reject channel exists (PAS-15(4)).
+      The source has no signers, deadlines, outputs, or datum; none is added.
 *)
 program OpshinExampleNftMintingPolicy;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+
+type
+  { TxOutRef constr 0 [txid, idx]: the redeemer wire shape (opshin TxOutRef). }
+  TSpentRef = record [constr 0]
+    TxId  : Bytes;
+    Index : Integer;
+  end;
+  { One flattened Tx.Mint entry: (policy, token name, quantity). The token
+    rides as Bytes: derived names are 33 bytes (32-byte txid + 1 index
+    byte), past the strict 32-byte AssetName decode cap. }
+  TMintEntry = record [constr 0]
+    Policy   : PolicyId;
+    Token    : Bytes;
+    Quantity : Integer;
+  end;
+
+params Ctx: TScriptContext;
 
 var
-  Mint: PlutusV3.MintingScript;
+  Mnt      : TMintingScript;
+  Ref      : TSpentRef;
+  M        : Data;
+  In       : Data;
+  Derived  : Bytes;
+  OwnName  : Bytes;
+  OwnCount : Integer;
+  OwnQty   : Integer;
+  Found    : Integer;
 
 begin
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  require(MintsExactlyOne(ctx.TxInfo));
-  require(MintedNameMatchesSpentRef(ctx.TxInfo, ctx.Redeemer));
-  accept;
+  { Minting-only arm through the cast (nft_minting_policy.py:11-15):
+    any other purpose fails closed here, like the source assert False. }
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  { The redeemer IS the source's initial_spend TxOutRef (:17). }
+  Ref := Ctx.Redeemer as TSpentRef;
+  { derive_nft_name idx bound (nft_minting_policy.py:5-7): out-of-range
+    indices fail here exactly like the source assert; negatives additionally
+    fail closed in Cons below, matching bytes([ref.idx]). }
+  require(Ref.Index >= 0);
+  require(Ref.Index < 256);
+  { derive_nft_name (nft_minting_policy.py:5-7): ref.id + bytes([ref.idx]). }
+  Derived := Append(Ref.TxId, Cons(Ref.Index, ''));
+  { Minted-names census under the own policy (nft_minting_policy.py:18-23):
+    exactly one entry, quantity exactly one, named exactly Derived. }
+  OwnCount := 0;
+  OwnQty := 0;
+  OwnName := '';
+  for M in Ctx.TxInfo.Mint do
+    if (M as TMintEntry).Policy = Mnt.Policy then
+    begin
+      OwnCount := OwnCount + 1;
+      OwnQty := OwnQty + (M as TMintEntry).Quantity;
+      OwnName := (M as TMintEntry).Token
+    end;
+  require(OwnCount = 1);
+  require(OwnQty = 1);
+  require(OwnName = Derived);
+  { Initial-spend membership (nft_minting_policy.py:28-30): the redeemer
+    TxOutRef must be spent by the transaction. }
+  Found := 0;
+  for In in Ctx.TxInfo.Inputs do
+    if (In.OutRefTxId = Ref.TxId) and (In.OutRefIdx = Ref.Index) then
+      Found := 1;
+  require(Found = 1);
+  accept
 end.

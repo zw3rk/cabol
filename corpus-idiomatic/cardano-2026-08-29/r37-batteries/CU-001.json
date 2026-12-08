@@ -1,0 +1,233 @@
+{
+ "unit": "CU-001-cardano-foundation-template-anonymous-da",
+ "corpus_row": "CC-0001",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak",
+  "fetched_blob_sha256": "289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09",
+  "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: bare-ByteArray mint id and spend nonce redeemers, Option<Data> spend datum (ignored), dual-purpose spend=REVEAL + mint=COMMIT dispatch (anonymous-data.ak:17-64); verdicts read from the pinned anonymous-data.ak (SOURCE.md sha256 verified)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the dual-purpose validator renders the REVEAL spend handler over the out-ref-selected input (anonymous-data.ak:43-60) and the COMMIT mint handler (anonymous-data.ak:17-37); any other purpose fails closed like the source else arm (anonymous-data.ak:62-64); see unit header + LIMITATIONS.md ## pascard (lane w3c); live battery r37-batteries/CU-001.json",
+ "reason": "Wave 3c FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-mint-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts token_minted(mint, policy_id, id, 1) (anonymous-data.ak:20). The carrying output holds one marker token with an inline datum (anonymous-data.ak:22-34)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 2 [(B #646174756d2d7061796c6f6164)]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "acc-mint-extra-token-elsewhere",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: token_minted checks only (policy_id, id) == 1 (anonymous-data.ak:20); extra tokens under the policy are unrestricted",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 2 [(B #646174756d2d7061796c6f6164)]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1)) ((B #6f74686572), (I 5))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "acc-mint-second-output-qualifies",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: list.find skips the first output (anonymous-data.ak:24-27) whose marker quantity is not one and commits to the second, which carries an inline datum",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #6f74686572), (I 1))]))]) (Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 2 [(B #646174756d2d7061796c6f6164)]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "acc-mint-datum-payload-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: only the InlineDatum presence is checked (anonymous-data.ak:30); the payload is never inspected",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 2 [(Constr 0 [(I 42)])]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-mint-qty-two",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: token_minted(mint, policy_id, id, 1) fails on a quantity-two mint (anonymous-data.ak:20)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 2))]))]) (Constr 2 [(B #64)]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 2))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-mint-qty-zero",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: an empty mint carries no marker token (anonymous-data.ak:20)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 2 [(B #64)]) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-mint-missing-datum-output",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the marker output carries no datum, so data_stored is False (anonymous-data.ak:29-34)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-mint-first-match-missing-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: list.find (anonymous-data.ak:24-27) commits to the FIRST output holding one marker token, whose datum is absent; the later qualifying output is never reached",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 2 [(B #646174756d2d7061796c6f6164)]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-mint-wrong-token",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the mint carries a different token name, so token_minted(mint, policy_id, id, 1) is False (anonymous-data.ak:20)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #6f74686572), (I 1))]))]) (Constr 2 [(B #64)]) (Constr 1 [])])]) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #6f74686572), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-mint-wrong-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the mint is under a foreign policy, so token_minted against the own policy_id is False (anonymous-data.ak:20)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 2 [(B #64)]) (Constr 1 [])])]) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "rej-mint-empty-outputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: no outputs means list.find returns None and data_stored is False (anonymous-data.ak:24-33)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  },
+  {
+   "name": "acc-reveal-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the spent input is found by out-ref (anonymous-data.ak:51), its value is exactly one non-ADA token of quantity one (anonymous-data.ak:53-54), and blake2b_256(pkh || nonce) over a signatory equals the committed id (anonymous-data.ak:56-59)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "acc-reveal-second-signer",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: list.any (anonymous-data.ak:56-59) needs only one signatory whose preimage matches",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252) (B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "acc-reveal-any-policy",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the marker policy is unconstrained (anonymous-data.ak:53 binds _policy_id); the committed id under a foreign policy with a matching preimage passes",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "acc-reveal-datum-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the spend datum is ignored (anonymous-data.ak:43-48 _datum_opt), so a just datum changes nothing",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(B #78)])])]))"
+  },
+  {
+   "name": "acc-reveal-extra-input-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: find_input (anonymous-data.ak:51) selects only the spent input; an unrelated input is irrelevant",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 500000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-reveal-missing-marker",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the spent value carries no non-ADA token, so the expect single entry fails (anonymous-data.ak:53)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-reveal-wrong-qty",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the marker quantity is two, not one (anonymous-data.ak:53)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 2))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-reveal-two-tokens",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: value_tokens has two entries, so the expect single entry fails (anonymous-data.ak:53)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1)) ((B #6f74686572), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-reveal-two-policies",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: value_tokens spans two policies, so the expect single entry fails (anonymous-data.ak:53)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-reveal-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: with no signatories list.any is False (anonymous-data.ak:56-59)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-reveal-wrong-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: no signatory reproduces the committed id from the nonce (anonymous-data.ak:56-59)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #52525252525252525252525252525252525252525252525252525252)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-reveal-wrong-nonce",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the redeemer nonce does not reproduce the committed id under any signatory (anonymous-data.ak:56-59)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3032) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-reveal-own-input-missing",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: find_input returns None for the ScriptInfo out-ref, so the expect Some fails (anonymous-data.ak:51)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 3)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 500000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-rewarding-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the else arm fails every non-spend non-mint purpose (anonymous-data.ak:62-64)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 2 [(Constr 0 [(B #53535353535353535353535353535353535353535353535353535353)])])]))"
+  },
+  {
+   "name": "rej-certifying-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the else arm fails every non-spend non-mint purpose (anonymous-data.ak:62-64)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 3 [(I 0) (Constr 0 [])])]))"
+  },
+  {
+   "name": "rej-mint-arm-on-spend-tx",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: under the minting purpose token_minted sees an empty mint for the redeemer id (anonymous-data.ak:20), so a spend-shaped transaction fails the commit handler",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #52525252525252525252525252525252525252525252525252525252)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #e645a202b6b9935a4b76a39a43021e9c68c5cde4477c03e7d6b23e52b79b45ec), (I 1))]))]) (Constr 2 [(B #646174756d2d7061796c6f6164)]) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #53535353535353535353535353535353535353535353535353535353)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (B #6e6f6e63652d3031) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  }
+ ]
+}

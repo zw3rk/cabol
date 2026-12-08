@@ -1,8 +1,8 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-005.json
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-005.json
 unit: CU-005-cardano-foundation-template-auction-aike  corpus-row: CC-0005
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/onchain/aiken/validators/auction.ak", "fetched_blob_sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da", "note": "w3a PARTIAL rewrite in the ORIGINAL wire shape: datum AuctionDatum constr 0 (auction.ak:21-30), redeemer BID/WITHDRAW/END constr 0/1/2 in source arm order (auction.ak:32-36); verdicts read from the pinned auction.ak (SOURCE.md sha256 verified)"}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/onchain/aiken/validators/auction.ak", "fetched_blob_sha256": "eda26f23657386b94b302972cf9d0fb73dbe7644bfc4d1e59ac6f779e5bdc6da", "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: datum AuctionDatum constr 0 (auction.ak:21-30), redeemer BID/WITHDRAW/END constr 0/1/2 in source arm order (auction.ak:32-36), dual-purpose mint=START + spend dispatch (auction.ak:43-247); verdicts read from the pinned auction.ak (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: CardanoFoundationTemplateAuction
@@ -12,10 +12,10 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x448 (post-opt x47, pre-opt x401); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x518 (post-opt x53, pre-opt x465); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 142 substitutions
+  CPS optimizations: 172 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-bid-first-valid                        expect=accept default=accept o1=accept OK
@@ -92,10 +92,24 @@ row rej-settle-unsold-unsigned                 expect=reject default=reject o1=r
   why: source rejects: the unsold branch needs the seller signature (auction.ak:214)
 row rej-settle-unsold-lot-elsewhere            expect=reject default=reject o1=reject OK
   why: source rejects: the unsold lot must return to the seller (auction.ak:204-205)
-row FAILCLOSED-bid-two-script-inputs           expect=reject default=reject o1=reject OK
-  why: source accepts: BID reads only the spent input (auction.ak:94-96,131-136); a second UTxO of the same script in the transaction is irrelevant. The artifact cannot name the spent TxOutRef, so it requires exactly one own-script input and rejects (fail-closed, disclosed)
-row FAILCLOSED-mint-start-unrendered           expect=reject default=reject o1=reject OK
-  why: source accepts: the START mint handler accepts one script output with an inline unsold datum, seller signed, bid >= 0, valid_before and the auction policy present (auction.ak:43-83); the spending-only artifact rejects every mint invocation at the SpendingScript cast
-rows_tested=39 accepts_matched=7 rejects_matched=30
+row FAILCLOSED-bid-two-script-inputs           expect=accept default=accept o1=accept OK
+  why: source accepts: BID reads only the spent input (auction.ak:94-96,131-136); a second UTxO of the same script in the transaction is irrelevant. Wave 3c: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts (historical row name retained for cite stability)
+row FAILCLOSED-mint-start-unrendered           expect=accept default=accept o1=accept OK
+  why: source accepts: the START mint handler accepts one script output with an inline unsold datum, seller signed, bid >= 0, valid_before and the auction policy present (auction.ak:43-83). Wave 3c: the Minting dispatch arm accepts (historical row name retained for cite stability; datum policy differs from mint policy, both accept)
+row acc-start-valid                            expect=accept default=accept o1=accept OK
+  why: source accepts: one output at from_script(policy_id) (auction.ak:49-55) with an inline unsold AuctionDatum (auction.ak:57), no bidder (auction.ak:75), bid 100 >= 0 (auction.ak:76), validity ending at 999 before expiration 1000 (auction.ak:77-80), the policy present in the output value (auction.ak:67-72), seller signed (auction.ak:74)
+row rej-start-unsigned                         expect=reject default=reject o1=reject OK
+  why: source rejects: the seller did not sign (auction.ak:74); artifact rejects at require(SignedBy(Ctx.TxInfo, NewDatum.Seller))
+row rej-start-nonempty-bidder                  expect=reject default=reject o1=reject OK
+  why: source rejects: highest_bidder is set, expected empty (auction.ak:75); artifact rejects at require(NewDatum.HighestBidder = '')
+row rej-start-negative-bid                     expect=reject default=reject o1=reject OK
+  why: source rejects: highest_bid -1 < 0 (auction.ak:76); artifact rejects at require(NewDatum.HighestBid >= 0)
+row rej-start-late                             expect=reject default=reject o1=reject OK
+  why: source rejects: validity upper bound 1000 is not before expiration 1000, valid_before fails (auction.ak:77-80); artifact rejects at require(EndsBefore(Ctx.TxInfo.Validity, NewDatum.Expiration))
+row rej-start-no-asset                         expect=reject default=reject o1=reject OK
+  why: source rejects: the auction policy is absent from the output value (auction.ak:67-72); artifact rejects at require(HasPolicy(ContData, NewDatum.AssetPolicy))
+row rej-start-two-script-outputs               expect=reject default=reject o1=reject OK
+  why: source rejects: two outputs at the script address, expected exactly one (auction.ak:53); artifact rejects at require(ContCount = 1)
+rows_tested=46 accepts_matched=10 rejects_matched=36
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

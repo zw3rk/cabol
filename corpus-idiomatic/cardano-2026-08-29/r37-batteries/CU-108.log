@@ -1,0 +1,45 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-108.json
+unit: CU-108-opshin-example-nft-minting-policy  corpus-row: CC-0108
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/nft_minting_policy.py", "fetched_blob_sha256": "32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3", "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: redeemer TxOutRef constr 0 [txid, idx] (nft_minting_policy.py:17), minting ScriptInfo constr 0 [own policy] (nft_minting_policy.py:12-13); verdicts read from the pinned nft_minting_policy.py (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleNftMintingPolicy
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-108-opshin-example-nft-minting-policy/CU-108-opshin-example-nft-minting-policy.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x136 (post-opt x5, pre-opt x131); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 35 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-idx-three-spent                   expect=accept default=accept o1=accept OK
+  why: source accepts: one 50505050505050505050505050505050505050505050505050505050 token named id+idx byte minted at qty 1 with the redeemer out-ref spent (nft_minting_policy.py:17-30)
+row acc-mint-idx-zero-spent                    expect=accept default=accept o1=accept OK
+  why: source accepts: idx 0 edge (bytes([0]) is one zero byte, nft_minting_policy.py:7); an extra unrelated input is fine, the redeemer out-ref need only be among the inputs (nft_minting_policy.py:28-30)
+row rej-mint-two-names                         expect=reject default=reject o1=reject OK
+  why: source rejects: two token names under the own policy, len(items) == 2 (nft_minting_policy.py:19)
+row rej-mint-wrong-amount                      expect=reject default=reject o1=reject OK
+  why: source rejects: derived name minted at qty 2, amount == 1 fails (nft_minting_policy.py:23)
+row rej-mint-empty                             expect=reject default=reject o1=reject OK
+  why: source rejects: nothing minted under the own policy, len(items) == 0 (nft_minting_policy.py:18-19)
+row rej-mint-other-policy                      expect=reject default=reject o1=reject OK
+  why: source rejects: mint sits under a foreign policy, mint[own].items() is empty (nft_minting_policy.py:18-19)
+row rej-mint-wrong-name                        expect=reject default=reject o1=reject OK
+  why: source rejects: minted name is not id+idx-bytes, derivation equality fails (nft_minting_policy.py:24-26)
+row rej-mint-unspent-ref                       expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer out-ref is not among the inputs (nft_minting_policy.py:28-30)
+row rej-mint-idx-too-large                     expect=reject default=reject o1=reject OK
+  why: source rejects: ref.idx 256 trips assert ref.idx < 256 (nft_minting_policy.py:6)
+row rej-mint-negative-idx                      expect=reject default=reject o1=reject OK
+  why: source rejects: negative idx trips bytes([ref.idx]) (nft_minting_policy.py:7)
+row rej-spending-purpose                       expect=reject default=reject o1=reject OK
+  why: source rejects: non-Minting purpose trips assert False (nft_minting_policy.py:15)
+rows_tested=11 accepts_matched=2 rejects_matched=9
+
+RESULT: CLAIM-VERIFIED FAITHFUL

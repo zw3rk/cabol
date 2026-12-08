@@ -1,0 +1,169 @@
+{
+ "unit": "CU-204-vesting",
+ "corpus_row": "CC-0204",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.pascard",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "vesting/contracts/vesting.hl",
+  "fetched_blob_sha256": "035686d82cd54814b8d64a9101b3f4c2847661035d7eccb94a7e9919b54f0992",
+  "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: Helios struct Datum as a bare 3-item list [creator, beneficiary, deadline] (vesting.hl:3-7), enum Redeemer Cancel constr 0 | Claim constr 1 (vesting.hl:9-12), now = the finite lower bound of the validity range (vesting.hl:16); verdicts read from the pinned vesting.hl (SOURCE.md sha256 verified)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the spending validator renders the Cancel arm (now < deadline and creator signature, vesting.hl:19-25) and the Claim arm (now > deadline and beneficiary signature, vesting.hl:26-32) over the bare-list datum and the finite lower bound, with unbounded-lower ranges, short and ill-typed datums and datum-less spends failing closed like the source; see unit header + LIMITATIONS.md ## pascard (lane w3c); live battery r37-batteries/CU-204.json",
+ "reason": "Wave 3c FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-cancel-before-deadline",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: now < datum.deadline and the creator signed (vesting.hl:21-24)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "acc-cancel-extra-signer",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: is_signed_by only needs the creator among the signatories (vesting.hl:24)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f) (B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "acc-cancel-last-tick-before",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: now == deadline - 1 is still before the deadline (vesting.hl:21)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999999)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "acc-claim-after-deadline",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: now > datum.deadline and the beneficiary signed (vesting.hl:28-31)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "acc-claim-far-after",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: any now past the deadline passes the Claim time check (vesting.hl:28)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800010000000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f) (B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-cancel-at-deadline",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: now == deadline fails now < datum.deadline (vesting.hl:21)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-cancel-after-deadline",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: now past the deadline fails now < datum.deadline (vesting.hl:21)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000005)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-cancel-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: no signature, tx.is_signed_by(datum.creator) is False (vesting.hl:24)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-cancel-beneficiary-signs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: Cancel needs the creator, the beneficiary key does not satisfy tx.is_signed_by(datum.creator) (vesting.hl:24)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-claim-at-deadline",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: now == deadline fails now > datum.deadline (vesting.hl:28)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-claim-before-deadline",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: now before the deadline fails now > datum.deadline (vesting.hl:28)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-claim-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: no signature, tx.is_signed_by(datum.beneficiary) is False (vesting.hl:31)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-claim-creator-signs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: Claim needs the beneficiary, the creator key does not satisfy tx.is_signed_by(datum.beneficiary) (vesting.hl:31)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1800000000001)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-unbounded-lower-cancel",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-unbounded-lower-claim",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: tx.time_range.start has no finite time for a -infinity lower bound, so now cannot be read (vesting.hl:16)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #42424242424242424242424242424242424242424242424242424242)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (I 1800000000000)])])])]))"
+  },
+  {
+   "name": "rej-cancel-short-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a two-field datum list has no deadline field to read (source lines 6 and 21 of vesting.hl)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242)])])])]))"
+  },
+  {
+   "name": "rej-deadline-not-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a byte-string deadline field fails the Time decode (source line 6 of vesting.hl)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(List [(B #43434343434343434343434343434343434343434343434343434343) (B #42424242424242424242424242424242424242424242424242424242) (B #6c617465)])])])]))"
+  },
+  {
+   "name": "rej-no-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a spend without a datum leaves main no datum argument (source line 14 of vesting.hl)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+  },
+  {
+   "name": "rej-minting-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the spending script reads its datum from a Spending purpose only (source lines 1 and 14 of vesting.hl)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1799999999000)]) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
+  }
+ ]
+}

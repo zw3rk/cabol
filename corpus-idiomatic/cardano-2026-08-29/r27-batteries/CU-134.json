@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MintConsumesAnchorUtxo'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (ref-consumption leg missing, quantity-only mint accepts); anchor-UTxO leg inexpressible; located refusal, no artifact ships"
+ "reason": "fail-open (ref-consumption leg missing, quantity-only mint accepts); anchor-UTxO leg inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-134.json"
 }

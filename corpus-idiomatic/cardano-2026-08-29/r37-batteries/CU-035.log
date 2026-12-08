@@ -1,8 +1,8 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-035.json
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-035.json
 unit: CU-035-cardano-foundation-template-token-transf  corpus-row: CC-0035
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "token-transfer/onchain/aiken/validators/token-transfer.ak", "fetched_blob_sha256": "b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02", "note": "w3a PARTIAL rewrite: token_transfer(receiver, policy, assetName) parameters as typed script parameters (token-transfer.ak:20-24); the datum and redeemer are unread like the source; verdicts read from the pinned token-transfer.ak (SOURCE.md sha256 verified)"}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "token-transfer/onchain/aiken/validators/token-transfer.ak", "fetched_blob_sha256": "b71a7fc67abecf28fdde76e3bb016303797cadb8e51f5cd771a76be5d2683f02", "note": "w3c-2 FAITHFUL rewrite in the ORIGINAL wire shape: token_transfer(receiver, policy, assetName) parameters as typed script parameters (token-transfer.ak:20-24); the datum and redeemer are unread like the source; the spent input is selected by the ScriptInfo out-ref (token-transfer.ak:32); verdicts read from the pinned token-transfer.ak (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: CardanoFoundationTemplateTokenTransfer
@@ -15,10 +15,10 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x360 (post-opt x20, pre-opt x340); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x348 (post-opt x14, pre-opt x334); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 143 substitutions
+  CPS optimizations: 150 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-asset-present-receiver-signed          expect=accept default=accept o1=accept OK
@@ -49,8 +49,14 @@ row rej-unsigned-with-other-redeemer           expect=reject default=reject o1=r
   why: source rejects: the asset-bearing UTxO needs the receiver signature whatever the redeemer carries (token-transfer.ak:67)
 row rej-minting-purpose                        expect=reject default=reject o1=reject OK
   why: source rejects: every non-spend purpose fails (token-transfer.ak:77-79)
-row FAILCLOSED-second-script-input-asset-unsigned expect=reject default=reject o1=reject OK
-  why: source accepts: the None arm is True (token-transfer.ak:73); the spent UTxO (ref index 0) holds no expected policy; a second UTxO of the same script in the transaction is irrelevant to this invocation. The artifact cannot name the spent input (no TxOutRef decomposition), so it checks every own-script input and rejects because the second one carries the asset unsigned (fail-closed, disclosed)
-rows_tested=15 accepts_matched=4 rejects_matched=10
+row FAILCLOSED-second-script-input-asset-unsigned expect=accept default=accept o1=accept OK
+  why: source accepts: the None arm is True (token-transfer.ak:73); the spent UTxO (ref index 0) holds no expected policy; a second UTxO of the same script in the transaction is irrelevant to this invocation (token-transfer.ak:32). Wave 3c-2: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts (historical row name retained for cite stability)
+row acc-spent-dust-second-input                expect=accept default=accept o1=accept OK
+  why: source accepts: the None arm is True (token-transfer.ak:73); the spent UTxO (ref index 1, second in the inputs list) holds no expected policy, so the asset-bearing first input is irrelevant to this invocation (token-transfer.ak:32). Wave 3c-2: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts
+row rej-spent-asset-unsigned-second-input      expect=reject default=reject o1=reject OK
+  why: source rejects: the spent UTxO (ref index 1) carries the policy and the token name, and key_signed(extra_signatories, receiver) fails with no signatures (token-transfer.ak:34-36,66) and (token-transfer.ak:67); the dust input at index 0 is irrelevant to this invocation (token-transfer.ak:32). Wave 3c-2: the artifact checks the selected input and rejects
+row rej-unknown-out-ref                        expect=reject default=reject o1=reject OK
+  why: source rejects: find_input(inputs, utxo) finds no input for the ScriptInfo out-ref, so expect Some fails (token-transfer.ak:32). Wave 3c-2: the artifact requires exactly one matching input (SpentCount = 1) and rejects
+rows_tested=18 accepts_matched=6 rejects_matched=12
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

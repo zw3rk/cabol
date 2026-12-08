@@ -54,7 +54,7 @@
   {
    "name": "reject-reveal-badhash",
    "expect": "reject",
-   "why": "source rejects: InvalidReceiverPreimage; unit Sha256Of rejects (fence ok)",
+   "why": "source rejects: InvalidReceiverPreimage; unit Sha3_256(preimage)=image rejects (fence ok, HtlcValidator.scala:66)",
    "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #77726f6e672d707265696d616765], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #b637b86188d4817dea4d5a7704d63df5a9455b4aeb7f6523bcc523d4eeaa2b58, I 1000]]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "reject"
@@ -110,7 +110,7 @@
   {
    "name": "reject-redeemer-reveal-extra",
    "expect": "reject",
-   "why": "SOURCE ACCEPTS (FromDataMacros.scala:91-100 trailing unread and sha3_256(pre)==image, receiver signs, window inside timeout \u2014 cu022_shape.tsv redeemer-reveal-extra-sha3img); artifact rejects (exact-arity case; hash family also differs). Decided strict-shape boundary.",
+   "why": "SOURCE ACCEPTS (FromDataMacros.scala:91-100 trailing unread and sha3_256(pre)==image, receiver signs, window inside timeout \u2014 cu022_shape.tsv redeemer-reveal-extra-sha3img); artifact rejects (exact-arity case). Decided strict-shape boundary.",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #7365637265742d707265696d616765, I 0], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))",
    "original_verdict": "accept",
    "artifact_verdict": "reject"
@@ -130,9 +130,25 @@
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, B #33333333333333333333333333333333333333333333333333333333, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "reject"
+  },
+  {
+   "name": "accept-reveal-sha3-match",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: validTo(1000)<=1000, receiver signs, sha3_256(secret-preimage)==image (HtlcValidator.scala:62-66); unit accepts: EndsBefore fence ok, committer-free receiver sig ok, Sha3_256(preimage)=D.image holds",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #7365637265742d707265696d616765], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))"
+  },
+  {
+   "name": "reject-reveal-sha3-mismatch",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: InvalidReceiverPreimage (wrong preimage against a sha3 image, fence+sig ok, HtlcValidator.scala:66); unit Sha3_256(preimage)=image rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 1 [I 1000], Constr 0 []]], List [B #52525252525252525252525252525252525252525252525252525252], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #77726f6e672d707265696d616765], Constr 1 [Constr 0 [B #7474747474747474747474747474747474747474747474747474747474747474, I 0], Constr 0 [Constr 0 [B #43434343434343434343434343434343434343434343434343434343, B #52525252525252525252525252525252525252525252525252525252, B #9b6be94c418f9f4384d28c52bb64ccfaa670d9a284cae1ddcdc46a12b4d610d5, I 1000]]]]))"
   }
  ],
  "claim": "PARTIAL",
- "disclosure": "Stated subset: Timeout/Commit + Reveal/Claim legs exact vs source HtlcValidator.scala:56-66 on well-formed rows (Config Constr 0 4-field, Timeout Constr 0 [], Reveal Constr 1 [preimage]). DISCLOSED DIFFERENCES: sha3_256 vs Sha256 hash family; closed-upper-at-timeout one-tick stricter; open-lower one-tick looser (LD-A3); degenerate timeout<=0 corner; decided strict-shape boundary \u2014 the source's derived readers ignore the datum tag and trailing fields and Timeout ignores redeemer args, so tag-1/trailing-field datums, payload Timeouts and extra-field Reveals are accepted by the source and rejected here (rows reject-datum-tag1-timeout, reject-datum-5field-timeout, reject-redeemer-timeout-payload, reject-redeemer-reveal-extra). See unit header + LIMITATIONS.md pascard section (lane l88 r31).",
- "reason": "commit/reveal legs exact on original-shaped rows; hash family, tick corners and strict-shape boundary disclosed"
+ "disclosure": "Stated subset: Timeout/Commit + Reveal/Claim legs exact vs source HtlcValidator.scala:56-66 on well-formed rows (Config Constr 0 4-field, Timeout Constr 0 [], Reveal Constr 1 [preimage]), with the real sha3_256 check Sha3_256(preimage)=D.image (rows accept-reveal-sha3-match, reject-reveal-sha3-mismatch). DISCLOSED DIFFERENCES: closed-upper-at-timeout one tick stricter; open-lower one tick looser (LD-A3); degenerate timeout<=0 corner; decided strict-shape boundary \u2014 the source derived readers ignore the datum tag and trailing fields and Timeout ignores redeemer args, so tag-1/trailing-field datums, payload Timeouts and extra-field Reveals are accepted by the source and rejected here (rows reject-datum-tag1-timeout, reject-datum-5field-timeout, reject-redeemer-timeout-payload, reject-redeemer-reveal-extra). See unit header + LIMITATIONS.md pascard section (lane w3c).",
+ "reason": "Timeout/Commit + Reveal/Claim legs exact vs HtlcValidator.scala:56-66 on well-formed rows, including the real sha3_256 preimage check (rows accept-reveal-sha3-match, reject-reveal-sha3-mismatch); tick corners, timeout<=0 corner and strict-shape boundary disclosed"
 }

@@ -12,40 +12,64 @@
    lane: w2-cu-007-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
+  Wave 3c FAITHFUL re-expression (lane w3c, 2026-12-08): the Wave 3A
+  PARTIAL form is retired (retired form). The Wave 3c compositional
+  surface renders the dual-purpose validator over the original wire ABI
+  with a multi-purpose `case Ctx.ScriptInfo of Spending: ...; Minting:
+  ... end` dispatch (rows acc-join-valid and acc-create-valid exercise
+  the Spending and Minting arms; unmatched purposes fail closed).
 
-   Wave 3A re-expression (lane w3a, 2026-12-07): the locked-surface form
-   refused with [PASC-EP-E008] (RECORDED-GAP, r27). The Wave 2
-   compositional surface expresses the Aiken spending validator directly
-   over the original wire ABI, with no policy verb:
-
-   - Datum BetDatum constr 0 [player1, player2, oracle, expiration]
-     (bet.ak:20-27), all keys as Bytes (the Aiken ByteArray, "" sentinel
-     = no opponent yet); redeemer constr 0 JOIN | constr 1 ANNOUNCE_WINNER
-     [winner] in source arm order (bet.ak:29-32).
-   - JOIN (bet.ak:79-118): the own input is found by scanning
-     Tx.Inputs for the one UTxO at the own script hash; its datum must be
-     unjoined (bet.ak:106), its address must be the bare from_script of a
-     policy present in its value (the bet token, bet.ak:82-86), exactly
-     one output sits at the full input address (bet.ak:88-95) with an
-     inline BetDatum (bet.ak:101-102), the joiner signed (bet.ak:108),
-     oracle/player1 unchanged and the joiner differs from both
-     (bet.ak:109-113), lovelace exactly doubled (bet.ak:115), expiration
-     unchanged (bet.ak:116) and the range closes before it (bet.ak:117).
-   - ANNOUNCE_WINNER (bet.ak:125-144): exactly one output (bet.ak:130),
-     winner is player1 or player2 (bet.ak:133-136), joined (bet.ak:137),
-     payout without datum (bet.ak:138) at the bare key address of the
-     winner (bet.ak:139), oracle signed (bet.ak:140), range lower bound
-     strictly after expiration (bet.ak:143). Address and NoDatum shapes
-     are compared structurally as Data, so a staked payout or a datum
-     hash differs exactly as in the source.
-   - Disclosed PARTIAL differences (value-proven, r37-batteries
-     CU-007.json, both fail-closed, no fail-open row): (F1) the surface
-     cannot name the spent TxOutRef, so JOIN requires exactly one
-     own-script input and rejects a transaction with a second UTxO of the
-     same script where the source accepts (row
-     FAILCLOSED-join-two-script-inputs); (F2) the mint handler CREATE
-     (bet.ak:38-60) is unrendered, mint invocations reject at the
-     SpendingScript cast (row FAILCLOSED-create-mint-unrendered).
+  - Datum BetDatum constr 0 [player1, player2, oracle, expiration]
+    (bet.ak:20-27), keys as Bytes (the Aiken ByteArray, "" is the
+    no-opponent sentinel); redeemer constr 0 JOIN | constr 1
+    ANNOUNCE_WINNER [winner] in source arm order (bet.ak:29-32).
+  - The spent input is the UTxO named by the ScriptInfo out-ref, i.e.
+    `find_input(inputs, spent_output_ref)` (bet.ak:72,82-86,115): the
+    artifact selects it by `In.OutRef = Spend.TxOutRef`, so a second
+    UTxO of the same script no longer rejects (row
+    FAILCLOSED-join-two-script-inputs now accepts, name retained for
+    cite stability).
+  - JOIN (bet.ak:79-118): the own input is found by its out-ref
+    (bet.ak:72,82-86,115); its datum must be unjoined (bet.ak:106), its
+    address must be the bare from_script of a policy present in its
+    value (the bet token, bet.ak:82-86,107), exactly one output sits at
+    the full input address (bet.ak:88-95) with an inline BetDatum
+    (bet.ak:101-102), the joiner signed (bet.ak:108), oracle/player1
+    unchanged and the joiner differs from both (bet.ak:109-113),
+    lovelace exactly doubled (bet.ak:115), expiration unchanged
+    (bet.ak:116) and the range closes before it (bet.ak:117).
+    Accepting row acc-join-valid; the leg rejects are rows
+    rej-join-already-joined, rej-join-no-bet-token,
+    rej-join-staked-script-address and the rest of the rej-join- rows
+    of r37-batteries CU-007.json.
+  - ANNOUNCE_WINNER (bet.ak:125-144): exactly one output (bet.ak:130),
+    winner is player1 or player2 (bet.ak:133-136), joined
+    (bet.ak:137), payout without datum (bet.ak:138) at the bare key
+    address of the winner (bet.ak:139), oracle signed (bet.ak:140),
+    range lower bound strictly after expiration (bet.ak:143). Address
+    and NoDatum shapes are compared structurally as Data, so a staked
+    payout or a datum hash differs exactly as in the source.
+    Accepting rows acc-announce-winner-player1,
+    acc-announce-winner-player2; the leg rejects are rows
+    rej-announce-unjoined, rej-announce-early and the rest of the
+    rej-announce- rows of r37-batteries CU-007.json.
+  - CREATE (bet.ak:38-60, retired gap F2 now rendered): the mint arm
+    requires exactly one output at `from_script(policy_id)` carrying an
+    inline BetDatum with no opponent yet, oracle distinct from player1,
+    the player's signature, and a validity range ending before
+    expiration. Accepting row acc-create-valid; the leg rejects are
+    rows rej-create-unsigned, rej-create-joined,
+    rej-create-oracle-is-player1, rej-create-late and
+    rej-create-two-script-outputs.
+  - Retired PARTIAL differences (both were fail-closed, no fail-open
+    row; retired form): (F1) the retired form could not name the spent
+    TxOutRef, so a transaction spending a second UTxO of the same
+    script rejected where the source accepts (bet.ak:72,82-86,115);
+    (F2) the retired form left the CREATE mint handler unrendered
+    (bet.ak:38-60). Both now verify: rows
+    FAILCLOSED-join-two-script-inputs and
+    FAILCLOSED-create-mint-unrendered (historical names retained)
+    accept exactly when the source accepts.
 *)
 program CardanoFoundationTemplateBet;
 uses PlutusV3;
@@ -89,11 +113,19 @@ type
     Stake   : Data;
   end;
 
+{ aiken/address.from_script: the enterprise script address. }
+function ScriptAddress(const Hash: Bytes): Data;
+begin
+  ScriptAddress := TAddress(TScriptCred(Hash), TNoStake())
+end;
+
 params Ctx: TScriptContext;
 
 var
   Spend     : TSpendingScript;
+  Mnt       : TMintingScript;
   OwnHash   : TScriptHash;
+  ScriptAddr : Data;
   Datum     : TBetDatum;
   Action    : TAction;
   In        : Data;
@@ -113,26 +145,32 @@ var
   HasToken  : Integer;
 
 begin
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
   Spend   := Ctx.ScriptInfo as TSpendingScript;
   OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
   Datum   := Spend.Datum as TBetDatum;
   Action  := Ctx.Redeemer as TAction;
 
+  { The spent input is the UTxO named by the ScriptInfo out-ref
+    (find_input(inputs, spent_output_ref)): the out-ref selects it, so a
+    second UTxO of the same script is simply not the spent one. }
+  OwnCount := 0;
+  OwnIn    := TNoDatum();
+  for In in Ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      OwnCount := OwnCount + 1;
+      OwnIn    := (In as TTxIn).Resolved
+    end;
+  require(OwnCount = 1);
+  OwnRec := OwnIn as TOutRec;
+  OwnOut := OwnIn as TTxOut;
+
   case Action of
     Join:
       begin
-        OwnCount := 0;
-        OwnIn    := TNoDatum();
-        for In in Ctx.TxInfo.Inputs do
-          if ((In as TTxIn).Resolved as TTxOut).ScriptHash = SomeScript(OwnHash) then
-          begin
-            OwnCount := OwnCount + 1;
-            OwnIn    := (In as TTxIn).Resolved
-          end;
-        require(OwnCount = 1);
-        OwnRec := OwnIn as TOutRec;
-        OwnOut := OwnIn as TTxOut;
-
         ContCount := 0;
         for Out in Ctx.TxInfo.Outputs do
           if Out.Address = OwnRec.Address then
@@ -179,6 +217,31 @@ begin
         require(Payout.Address = TAddress(TKeyCred(W), TNoStake()));
         require(SignedBy(Ctx.TxInfo, Datum.Oracle));
         require(StartsAfter(Ctx.TxInfo.Validity, Datum.Expiration));
+        accept
+      end
+  end
+      end;
+    Minting:
+      begin
+        { CREATE (bet.ak:38-60): mint one bet UTxO at the minting
+          policy's own script address with an unjoined inline datum, on
+          the player's signature, oracle distinct from player1, before
+          expiration. The redeemer is ignored, exactly like the source. }
+        Mnt := Ctx.ScriptInfo as TMintingScript;
+        ScriptAddr := ScriptAddress(Mnt.Policy);
+        ContCount := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.Address = ScriptAddr then
+          begin
+            ContCount := ContCount + 1;
+            ContOut   := Out
+          end;
+        require(ContCount = 1);
+        NewDatum := ContOut.InlineDatum as TBetDatum;
+        require(NewDatum.Player2 = '');
+        require(NewDatum.Oracle <> NewDatum.Player1);
+        require(SignedBy(Ctx.TxInfo, NewDatum.Player1));
+        require(EndsBefore(Ctx.TxInfo.Validity, NewDatum.Expiration));
         accept
       end
   end

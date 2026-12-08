@@ -13,5 +13,6 @@
  "rows": [],
  "claim": "RECORDED-GAP",
  "disclosure": "unit header + LIMITATIONS.md pascard section: Helios List wire shape vs Constr-0-only surface decode (dispositive, wire-proven) + owner-arm not-after time condition has no before-form spelling (PAS-15(11))",
- "reason": "wire-wrong artifact retired (accepts Constr-0 datums the source rejects, rejects every source-shaped List datum); located refusal, no artifact ships"
+ "reason": "wire-wrong artifact retired (accepts Constr-0 datums the source rejects, rejects every source-shaped List datum); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-208.json"
 }

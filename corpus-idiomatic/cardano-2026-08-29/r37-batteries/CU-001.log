@@ -1,0 +1,77 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-001.json
+unit: CU-001-cardano-foundation-template-anonymous-da  corpus-row: CC-0001
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "anonymous-data/onchain/aiken/validators/anonymous-data.ak", "fetched_blob_sha256": "289036d397f7d63a1898cab86bc39e2599b4067f8f6b612f482ae1bd664acd09", "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: bare-ByteArray mint id and spend nonce redeemers, Option<Data> spend datum (ignored), dual-purpose spend=REVEAL + mint=COMMIT dispatch (anonymous-data.ak:17-64); verdicts read from the pinned anonymous-data.ak (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateAnonymousData
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-001-cardano-foundation-template-anonymous-da/CU-001-cardano-foundation-template-anonymous-da.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x319 (post-opt x21, pre-opt x298); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 115 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-valid                             expect=accept default=accept o1=accept OK
+  why: source accepts token_minted(mint, policy_id, id, 1) (anonymous-data.ak:20). The carrying output holds one marker token with an inline datum (anonymous-data.ak:22-34)
+row acc-mint-extra-token-elsewhere             expect=accept default=accept o1=accept OK
+  why: source accepts: token_minted checks only (policy_id, id) == 1 (anonymous-data.ak:20); extra tokens under the policy are unrestricted
+row acc-mint-second-output-qualifies           expect=accept default=accept o1=accept OK
+  why: source accepts: list.find skips the first output (anonymous-data.ak:24-27) whose marker quantity is not one and commits to the second, which carries an inline datum
+row acc-mint-datum-payload-ignored             expect=accept default=accept o1=accept OK
+  why: source accepts: only the InlineDatum presence is checked (anonymous-data.ak:30); the payload is never inspected
+row rej-mint-qty-two                           expect=reject default=reject o1=reject OK
+  why: source rejects: token_minted(mint, policy_id, id, 1) fails on a quantity-two mint (anonymous-data.ak:20)
+row rej-mint-qty-zero                          expect=reject default=reject o1=reject OK
+  why: source rejects: an empty mint carries no marker token (anonymous-data.ak:20)
+row rej-mint-missing-datum-output              expect=reject default=reject o1=reject OK
+  why: source rejects: the marker output carries no datum, so data_stored is False (anonymous-data.ak:29-34)
+row rej-mint-first-match-missing-datum         expect=reject default=reject o1=reject OK
+  why: source rejects: list.find (anonymous-data.ak:24-27) commits to the FIRST output holding one marker token, whose datum is absent; the later qualifying output is never reached
+row rej-mint-wrong-token                       expect=reject default=reject o1=reject OK
+  why: source rejects: the mint carries a different token name, so token_minted(mint, policy_id, id, 1) is False (anonymous-data.ak:20)
+row rej-mint-wrong-policy                      expect=reject default=reject o1=reject OK
+  why: source rejects: the mint is under a foreign policy, so token_minted against the own policy_id is False (anonymous-data.ak:20)
+row rej-mint-empty-outputs                     expect=reject default=reject o1=reject OK
+  why: source rejects: no outputs means list.find returns None and data_stored is False (anonymous-data.ak:24-33)
+row acc-reveal-valid                           expect=accept default=accept o1=accept OK
+  why: source accepts: the spent input is found by out-ref (anonymous-data.ak:51), its value is exactly one non-ADA token of quantity one (anonymous-data.ak:53-54), and blake2b_256(pkh || nonce) over a signatory equals the committed id (anonymous-data.ak:56-59)
+row acc-reveal-second-signer                   expect=accept default=accept o1=accept OK
+  why: source accepts: list.any (anonymous-data.ak:56-59) needs only one signatory whose preimage matches
+row acc-reveal-any-policy                      expect=accept default=accept o1=accept OK
+  why: source accepts: the marker policy is unconstrained (anonymous-data.ak:53 binds _policy_id); the committed id under a foreign policy with a matching preimage passes
+row acc-reveal-datum-ignored                   expect=accept default=accept o1=accept OK
+  why: source accepts: the spend datum is ignored (anonymous-data.ak:43-48 _datum_opt), so a just datum changes nothing
+row acc-reveal-extra-input-ignored             expect=accept default=accept o1=accept OK
+  why: source accepts: find_input (anonymous-data.ak:51) selects only the spent input; an unrelated input is irrelevant
+row rej-reveal-missing-marker                  expect=reject default=reject o1=reject OK
+  why: source rejects: the spent value carries no non-ADA token, so the expect single entry fails (anonymous-data.ak:53)
+row rej-reveal-wrong-qty                       expect=reject default=reject o1=reject OK
+  why: source rejects: the marker quantity is two, not one (anonymous-data.ak:53)
+row rej-reveal-two-tokens                      expect=reject default=reject o1=reject OK
+  why: source rejects: value_tokens has two entries, so the expect single entry fails (anonymous-data.ak:53)
+row rej-reveal-two-policies                    expect=reject default=reject o1=reject OK
+  why: source rejects: value_tokens spans two policies, so the expect single entry fails (anonymous-data.ak:53)
+row rej-reveal-unsigned                        expect=reject default=reject o1=reject OK
+  why: source rejects: with no signatories list.any is False (anonymous-data.ak:56-59)
+row rej-reveal-wrong-signer                    expect=reject default=reject o1=reject OK
+  why: source rejects: no signatory reproduces the committed id from the nonce (anonymous-data.ak:56-59)
+row rej-reveal-wrong-nonce                     expect=reject default=reject o1=reject OK
+  why: source rejects: the redeemer nonce does not reproduce the committed id under any signatory (anonymous-data.ak:56-59)
+row rej-reveal-own-input-missing               expect=reject default=reject o1=reject OK
+  why: source rejects: find_input returns None for the ScriptInfo out-ref, so the expect Some fails (anonymous-data.ak:51)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: source rejects: the else arm fails every non-spend non-mint purpose (anonymous-data.ak:62-64)
+row rej-certifying-purpose                     expect=reject default=reject o1=reject OK
+  why: source rejects: the else arm fails every non-spend non-mint purpose (anonymous-data.ak:62-64)
+row rej-mint-arm-on-spend-tx                   expect=reject default=reject o1=reject OK
+  why: source rejects: under the minting purpose token_minted sees an empty mint for the redeemer id (anonymous-data.ak:20), so a spend-shaped transaction fails the commit handler
+rows_tested=27 accepts_matched=9 rejects_matched=18
+
+RESULT: CLAIM-VERIFIED FAITHFUL

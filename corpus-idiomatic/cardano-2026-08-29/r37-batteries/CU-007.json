@@ -7,9 +7,9 @@
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "bet/onchain/aiken/validators/bet.ak",
   "fetched_blob_sha256": "fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998",
-  "note": "w3a PARTIAL rewrite in the ORIGINAL wire shape: BetDatum constr 0 (bet.ak:20-27), Action JOIN constr 0 / ANNOUNCE_WINNER constr 1 [winner] (bet.ak:29-32); verdicts read from the pinned bet.ak (SOURCE.md sha256 verified)"
+  "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: datum BetDatum constr 0 (bet.ak:20-27), redeemer JOIN/ANNOUNCE_WINNER constr 0/1 in source arm order (bet.ak:29-32), dual-purpose spend dispatch + CREATE mint arm (bet.ak:38-60,79-118,125-144); verdicts read from the pinned bet.ak (SOURCE.md sha256 verified)"
  },
- "claim": "PARTIAL",
+ "claim": "FAITHFUL",
  "rows": [
   {
    "name": "acc-join-valid",
@@ -230,20 +230,76 @@
   {
    "name": "FAILCLOSED-join-two-script-inputs",
    "original_verdict": "accept",
-   "artifact_verdict": "reject",
-   "expect": "reject",
-   "why": "source accepts: JOIN looks only at the spent input (bet.ak:72,82-86,115); a second UTxO of the same script in the transaction does not matter. The artifact cannot name the spent input (no TxOutRef decomposition on the surface), so it requires exactly one own-script input and rejects (fail-closed, disclosed)",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: JOIN reads only the spent input (bet.ak:72,82-86,115); a second UTxO of the same script in the transaction is irrelevant. Wave 3c: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts (historical row name retained for cite stability)",
    "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #48484848484848484848484848484848484848484848484848484848), (Map [((B #), (I 1))]))]) (Constr 2 [(Constr 0 [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1) (B #) (B #0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e) (I 1000)])]) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 1)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))])) ((B #48484848484848484848484848484848484848484848484848484848), (Map [((B #), (I 1))]))]) (Constr 2 [(Constr 0 [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1) (B #) (B #0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e) (I 1000)])]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 200))])) ((B #48484848484848484848484848484848484848484848484848484848), (Map [((B #), (I 1))]))]) (Constr 2 [(Constr 0 [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1) (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2) (B #0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e) (I 1000)])]) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1) (B #) (B #0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e) (I 1000)])])])]))"
   },
   {
    "name": "FAILCLOSED-create-mint-unrendered",
    "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the CREATE mint handler accepts one script output with an inline unjoined datum, player1 signed, oracle distinct from player1, valid_before (bet.ak:38-60). Wave 3c: the Minting dispatch arm accepts (historical row name retained for cite stability)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1) (B #) (B #0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e) (I 1000)])]) (Constr 1 [])])]) (I 1) (Map [((B #48484848484848484848484848484848484848484848484848484848), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #48484848484848484848484848484848484848484848484848484848)])]))"
+  },
+  {
+   "name": "acc-create-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: one output at from_script(policy_id) (bet.ak:38-60) with an inline unjoined BetDatum, player1 signed, oracle distinct from player1, validity ending before expiration (bet.ak:38-60)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #49494949494949494949494949494949494949494949494949494949)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #) (B #0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f) (I 1000)])]) (Constr 1 [])])]) (I 1) (Map [((B #49494949494949494949494949494949494949494949494949494949), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #49494949494949494949494949494949494949494949494949494949)])]))"
+  },
+  {
+   "name": "rej-create-unsigned",
+   "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source accepts: the mint handler (CREATE) accepts exactly one script output with an inline unjoined datum, player1 signed, oracle != player1, valid_before (bet.ak:38-60); the spending-only artifact rejects every mint invocation at the SpendingScript cast",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1) (B #) (B #0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e) (I 1000)])]) (Constr 1 [])])]) (I 1) (Map [((B #48484848484848484848484848484848484848484848484848484848), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #48484848484848484848484848484848484848484848484848484848)])]))"
+   "why": "source rejects: player1 did not sign (bet.ak:38-60); artifact rejects at require(SignedBy(Ctx.TxInfo, NewDatum.Player1))",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #49494949494949494949494949494949494949494949494949494949)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #) (B #0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f) (I 1000)])]) (Constr 1 [])])]) (I 1) (Map [((B #49494949494949494949494949494949494949494949494949494949), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #49494949494949494949494949494949494949494949494949494949)])]))"
+  },
+  {
+   "name": "rej-create-joined",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: player2 is set, expected empty (bet.ak:38-60); artifact rejects at require(NewDatum.Player2 = '')",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #49494949494949494949494949494949494949494949494949494949)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2) (B #0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f) (I 1000)])]) (Constr 1 [])])]) (I 1) (Map [((B #49494949494949494949494949494949494949494949494949494949), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #49494949494949494949494949494949494949494949494949494949)])]))"
+  },
+  {
+   "name": "rej-create-oracle-is-player1",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: oracle equals player1 (bet.ak:38-60); artifact rejects at require(NewDatum.Oracle <> NewDatum.Player1)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #49494949494949494949494949494949494949494949494949494949)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #) (B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (I 1000)])]) (Constr 1 [])])]) (I 1) (Map [((B #49494949494949494949494949494949494949494949494949494949), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #49494949494949494949494949494949494949494949494949494949)])]))"
+  },
+  {
+   "name": "rej-create-late",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: validity upper bound is not before expiration, valid_before fails (bet.ak:38-60); artifact rejects at require(EndsBefore(Ctx.TxInfo.Validity, NewDatum.Expiration))",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #49494949494949494949494949494949494949494949494949494949)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #) (B #0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f) (I 1000)])]) (Constr 1 [])])]) (I 1) (Map [((B #49494949494949494949494949494949494949494949494949494949), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #49494949494949494949494949494949494949494949494949494949)])]))"
+  },
+  {
+   "name": "rej-create-two-script-outputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: two outputs at the script address, expected exactly one (bet.ak:38-60); artifact rejects at require(ContCount = 1)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #49494949494949494949494949494949494949494949494949494949)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #) (B #0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f) (I 1000)])]) (Constr 1 [])]) (Constr 0 [(Constr 0 [(Constr 1 [(B #49494949494949494949494949494949494949494949494949494949)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 2 [(Constr 0 [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #) (B #0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f) (I 1000)])]) (Constr 1 [])])]) (I 1) (Map [((B #49494949494949494949494949494949494949494949494949494949), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #49494949494949494949494949494949494949494949494949494949)])]))"
+  },
+  {
+   "name": "rej-create-hash-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the bet output carries a datum hash, expected InlineDatum (bet.ak:38-60); artifact rejects decoding ContOut.InlineDatum",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List []) (List []) (List [(Constr 0 [(Constr 0 [(Constr 1 [(B #49494949494949494949494949494949494949494949494949494949)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 100))]))]) (Constr 1 [(B #abababababababababababababababababababababababababababababababab)]) (Constr 1 [])])]) (I 1) (Map [((B #49494949494949494949494949494949494949494949494949494949), (Map [((B #), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #49494949494949494949494949494949494949494949494949494949)])]))"
   }
  ],
- "disclosure": "PARTIAL: JOIN and ANNOUNCE_WINNER exact on every source leg; disclosed fail-closed differences F1 (JOIN with a second same-script input rejects, spent TxOutRef not nameable) and F2 (mint CREATE handler unrendered); see unit header + LIMITATIONS.md ## pascard (lane w3a); live battery r37-batteries/CU-007.json",
- "reason": "Wave 3A re-expression over the compositional surface: every row where the source rejects is rejected by the artifact (no fail-open row); 2 disclosed fail-closed rows where the source accepts and the artifact rejects"
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the dual-purpose validator renders JOIN/ANNOUNCE_WINNER over the spent input selected by out-ref (bet.ak:72,82-86,115) and the CREATE mint handler (bet.ak:38-60); unmatched purposes fail closed at the dispatch tag; see unit header + LIMITATIONS.md ## pascard (lane w3c); live battery r37-batteries/CU-007.json",
+ "reason": "Wave 3c FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)"
 }

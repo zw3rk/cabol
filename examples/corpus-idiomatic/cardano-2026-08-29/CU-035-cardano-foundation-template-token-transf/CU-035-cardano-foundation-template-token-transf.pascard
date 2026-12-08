@@ -13,37 +13,42 @@
    reviewer: queued
 
 
-   Wave 3A re-expression (lane w3a, 2026-12-07): the locked-surface form
-   refused with [PASC-EP-E005] (RECORDED-GAP, r27: no typed receiver
-   parameter, no value inspection). The Wave 2 compositional surface
-   expresses the Aiken spend handler directly:
+   Wave 3c-2 FAITHFUL re-expression (lane w3c, 2026-12-08): the Wave 3A
+   PARTIAL form (retired form) is retired. The Wave 3c-2 compositional
+   surface names the spent UTxO exactly like the source
+   `find_input(inputs, utxo)` (token-transfer.ak:32): the artifact selects
+   it by `In.OutRef = Spend.TxOutRef` and requires exactly one such input,
+   so a missing out-ref rejects like the source `expect Some` (rows
+   rej-unknown-out-ref, rej-minting-purpose).
 
    - The three validator parameters (receiver, policy, assetName,
      token-transfer.ak:20-24) are typed script parameters valued per
      instance from a deployment sidecar (--params); the datum and
      redeemer are unread by the spend handler (token-transfer.ak:25-30).
-   - Every UTxO at the own script hash is checked (token-transfer.ak:32):
-     if its value holds the policy (token-transfer.ak:34-36) then the
-     asset name must be present under it (token-transfer.ak:66), the
-     receiver must have signed (token-transfer.ak:67) and no output at a
-     different full address may carry a policy other than the expected one
-     or a name other than assetName under it (token-transfer.ak:42-62);
-     otherwise the None arm is True
-     (token-transfer.ak:73). The
-     value maps are walked entry by entry (a Data map entry is a two-item
-     list) and addresses compare structurally as Data. Accepting rows
+   - The spent input's value is checked (token-transfer.ak:32): if its
+     value holds the policy (token-transfer.ak:34-36) then the asset name
+     must be present under it (token-transfer.ak:66), the receiver must
+     have signed (token-transfer.ak:67) and no output at a different full
+     address may carry a policy other than the expected one or a name
+     other than assetName under it (token-transfer.ak:42-62); otherwise
+     the None arm is True (token-transfer.ak:73). The value maps are
+     walked entry by entry (a Data map entry is a two-item list) and
+     addresses compare structurally as Data. Accepting rows
      acc-asset-present-receiver-signed, acc-relock-same-address,
-     acc-dust-no-policy-unsigned; the leak and signature rejects are rows
+     acc-dust-no-policy-unsigned, acc-dust-ada-only-unsigned,
+     acc-spent-dust-second-input and
+     FAILCLOSED-second-script-input-asset-unsigned (historical name
+     retained for cite stability; the retired form rejected it, the Wave
+     3c-2 form accepts exactly when the source accepts); the leak and
+     signature rejects are rows rej-asset-present-unsigned,
      rej-foreign-policy-leaves, rej-foreign-name-leaves,
-     rej-leak-to-staked-variant-of-input-address and
-     rej-asset-present-unsigned.
-   - Disclosed PARTIAL difference (value-proven, r37-batteries
-     CU-035.json, fail-closed): the surface cannot decompose the spent
-     TxOutRef, so the artifact checks the rule for every own-script input
-     of the transaction rather than for the spent one only; a transaction
-     that also spends a second UTxO of the same script which the source
-     would reject rejects the otherwise-accepted invocation (row
-     FAILCLOSED-second-script-input-asset-unsigned). No fail-open row.
+     rej-leak-to-staked-variant-of-input-address,
+     rej-spent-asset-unsigned-second-input and
+     rej-name-absent-from-policy.
+   - (retired form, superseded w3c) the retired Wave 3A form could not
+     decompose the spent TxOutRef, so it checked the rule for every
+     own-script input of the transaction rather than for the spent one
+     only.
    - else(_) { fail } (token-transfer.ak:77-79): other purposes reject at
      the SpendingScript cast (row rej-minting-purpose).
 *)
@@ -62,6 +67,8 @@ type
     Value   : map of Bytes to Data;
     Datum   : Data;
     RefScr  : Data;
+  end;
+  TNoStake = record [constr 1]
   end;
 
 { A map entry is Data [key, value]; read one side by position. }
@@ -187,19 +194,30 @@ end;
 params Ctx: TScriptContext; ReceiverKey: PaymentKeyHash; PolicyHash: PolicyId; TokenName: AssetName;
 
 var
-  Spend   : TSpendingScript;
-  OwnHash : TScriptHash;
-  In      : Data;
-  Bad     : Integer;
+  Spend      : TSpendingScript;
+  In         : Data;
+  SpentIn    : Data;
+  SpentCount : Integer;
+  Bad        : Integer;
 
 begin
-  Spend   := Ctx.ScriptInfo as TSpendingScript;
-  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
-  Bad := 0;
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  { find_input(inputs, utxo) (token-transfer.ak:32): the spent input is the
+    one UTxO named by the ScriptInfo out-ref; exactly one input must match,
+    like the source `expect Some(spent_input)`. A second UTxO of the same
+    script is simply not the spent one. }
+  SpentCount := 0;
+  SpentIn := TNoStake();
   for In in Ctx.TxInfo.Inputs do
-    if ((In as TTxIn).Resolved as TTxOut).ScriptHash = SomeScript(OwnHash) then
-      if InputBad(Ctx.TxInfo, In, ReceiverKey, PolicyHash, TokenName) then
-        Bad := Bad + 1;
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      SpentCount := SpentCount + 1;
+      SpentIn := In
+    end;
+  require(SpentCount = 1);
+  Bad := 0;
+  if InputBad(Ctx.TxInfo, SpentIn, ReceiverKey, PolicyHash, TokenName) then
+    Bad := 1;
   require(Bad = 0);
   accept
 end.

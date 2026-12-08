@@ -1,0 +1,94 @@
+(** Family CU-108 OpShin NFT minting policy: the classic UTxO-anchored
+    one-shot NFT mint (nft_minting_policy.py). The redeemer carries the
+    initial_spend TxOutRef (:17); under the own policy exactly one token
+    name must be minted at quantity exactly 1 (:18-23); the minted name
+    must equal derive_nft_name(initial_spend) = ref.id + bytes([ref.idx])
+    with ref.idx < 256 asserted (:5-7, :24-26); and that initial UTxO
+    must be among the transaction inputs (:28-30). At the Minting purpose
+    own_symbol = purpose.policy_id (:12-13); any other purpose asserts
+    False ("Invalid purpose", :15). Purpose stays minting; never swapped.
+
+    Expressible subset: the declared `purpose minting` is the structural
+    form of the isinstance-Minting-or-assert leg (a non-minting
+    invocation never reaches a purpose-minting program), and
+    Context.Tx.MintsExactlyOne() renders the :18-23 legs exactly - the
+    enrolled guard accepts iff, under the script's own CurrencySymbol
+    projected from ScriptInfo, the transaction mints exactly one
+    TokenName at quantity exactly one, skipping unrelated policies and
+    rejecting a second own-policy entry
+    (src/backend/residual_sc_fragment.ml:1680-1694) - the same
+    own-symbol projection, name cardinality and quantity the source
+    asserts, so this is not the CU-084 overconstrain case.
+
+    Below the expressive subset: the redeemer operand itself (an opshin
+    TxOutRef; this surface carries redeemer operands only through
+    predicate checks, PAS-13, and has no TxOutRef nominal type,
+    PAS-15(10); a minting endpoint has no datum to relocate the
+    parameter to, PAS-21(3) - nothing is fabricated), the name
+    derivation ref.id + bytes([ref.idx]) with its idx < 256 assert
+    (functions, byte concatenation and arithmetic - PAS-15(7), (11)),
+    the minted-name == derived-name equality on that computed byte
+    string, and the spent-input test: Context.Tx.AuthoritySpent accepts
+    iff a frozen compile-time (tx_id, index) literal is among the
+    inputs exactly once (residual_sc_fragment.ml:1905-1921; parsed as a
+    literal at v2_teaching_core.ml:209), while the source demands
+    membership of the redeemer-named reference - reusing it would pin a
+    concrete anchor the source never pins (the CU-104 objection).
+    Acceptance is identical for every redeemer value.
+
+    Posture: net acceptance relation vs the source is weaker - every
+    source-accepted mint passes (the two rendered legs match exactly)
+    and source-rejected mints whose token name is not the derived
+    anchor name or whose anchor UTxO is not spent also pass; no leg is
+    stronger. The source's failure messages are dropped ("Invalid
+    purpose"; "Minted ore than one NFT name" [sic]; "Minted one NFT";
+    "Minted NFT name does not match derived name"; "Initial spent is
+    not spent"): no reject channel exists (PAS-15(4)). The source has
+    no signers, deadlines, outputs, or datum; none is added.
+
+    unit-id: CU-108-opshin-example-nft-minting-policy
+    corpus-row: CC-0108
+    source-repo: OpShin/opshin
+    source-commit: 870817746fecf13ac7d0bdea99ff3f35702c38ae
+    source-path: examples/smart_contracts/nft_minting_policy.py
+    source-sha256: 32b859801c412cd70a4e19650948181233c24be78e51f0e025c3f61383f2e7a3
+    license: MIT
+    purpose: minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0108-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+    r27 lane-88 C6 refusal: the corpus body keeps only MintsExactlyOne and
+    drops the minted-name == derive(initial_spend) pin plus the spent-ref
+    check (nft_minting_policy.py:17-29; a wrong-named or unanchored +1 mint
+    the source rejects is accepted, value-proven by r27 battery
+    CU-108.prefail), so the unit refuses instead of shipping the weakened
+    singleton guard: the body keeps MintsExactlyOne and appends the honest
+    gate require(MintedNameMatchesSpentRef(ctx.TxInfo, ctx.Redeemer))
+    spelling the source's name-derivation-plus-spent check -- the redeemer
+    IS the source's initial_spend TxOutRef (:17), so no placeholder is
+    invented. `pascard parse` stays exit 0; `pascard check` and `pascard
+    compile` (default and -O1) refuse with the located [PASC-EP-E008]
+    unknown-predicate diagnostic (92:11) and no artifact is written.
+    Batteries: CU-108.prefail (fail-open proof) and CU-108 (refusal).
+*)
+program OpshinExampleNftMintingPolicy;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintsExactlyOne(ctx.TxInfo));
+  require(MintedNameMatchesSpentRef(ctx.TxInfo, ctx.Redeemer));
+  accept;
+end.

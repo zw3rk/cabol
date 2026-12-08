@@ -22,7 +22,7 @@
 - lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
 - verdict battery pairs-2.json CU-104-opshin-example-lp-minting-policy: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (10 contexts; verdict-2-20261113.txt).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-104.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: unbacked single and multi mints accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (88:11), no artifact. R27 battery CU-104.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3); retired form, superseded w3c): r27 battery CU-104.prefail value-proved the r22 bare-accept form wrong at default and -O1 (unbacked single and multi mints accepted) and the unit was refused at that time. Wave 3c FAITHFUL (2026-12-08): the compositional surface renders the per-name backing scan, so row rej-no-nft-input and row rej-second-name-unbacked of r37-batteries/CU-104.json now reject the unbacked mints and row acc-single-name-backed accepts the backed one (CLAIM-VERIFIED FAITHFUL at default and -O1).
 
 ## adabasic
 

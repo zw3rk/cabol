@@ -1,7 +1,7 @@
 (** Family CU-022 HTLC: hash time-locked contract (Cardano Foundation Scalus
     template, spend validator) under the locked PasCard surface, route
     register shell 2 (params-before-purpose, FC04 params/purpose order;
-    FC05 case dispatch; FC06 Sha256 redeemer predicate). The source datum
+    FC05 case dispatch; FC06 Sha3_256 redeemer predicate). The source datum
     Config is Constr 0 [committer, receiver, image, timeout] and the field
     order is preserved. image carries the sha3_256 digest of the secret
     preimage; it is typed Bytes, the raw-bytes field type, against the
@@ -40,10 +40,13 @@
     corners are value-proven in corpus-idiomatic/cardano-2026-08-29/r28-batteries/cu022_corner.r28.log
     (default and -O1 agree). An unbounded-upper tx fails closed on both
     (locked infinite-upper rule; source finiteOrFail).
-    Deviation on the hash family: the source hashes the preimage with
-    sha3_256, which is unexercised on this surface, so the evidenced
-    Sha256 predicate stands in — the preimage relation is preserved in
-    structure but not in hash function. Structural absorptions: the
+    Hash family (lane w3c): the Reveal leg renders the source's real
+    sha3_256 preimage check as Sha3_256(preimage) = D.image
+    (HtlcValidator.scala:66), pinned by new rows accept-reveal-sha3-match
+    (genuine sha3 pair: source and artifact accept) and
+    reject-reveal-sha3-mismatch (wrong preimage on a sha3 image: source
+    and artifact reject); the prior Sha256Of stand-in sentence is a
+    retired form. Structural absorptions: the
     ScriptInfo.SpendingScript guard with fail(MustBeSpending) is the
     purpose spending pinning of this artifact; the source's
     datum.getOrFail(InvalidDatum) Option unwrap is the typed Datum
@@ -51,16 +54,16 @@
     reject statement on this surface — a failed require aborts). Net
     acceptance relation against the source: the commit arm and the time
     dimension of the reveal arm are preserved on every ledger-shaped
-    bound; the reveal arm is neither weaker nor stronger on the preimage
-    (different hash family; battery rows reject-reveal-late,
-    reject-reveal-nosig, reject-reveal-badhash, reject-reveal-unbounded
-    agree). Time/signature divergences are the two
+    bound; the reveal arm uses the same hash function as the source
+    (battery rows accept-reveal-sha3-match, reject-reveal-sha3-mismatch,
+    reject-reveal-late, reject-reveal-nosig, reject-reveal-badhash,
+    reject-reveal-unbounded agree). Time/signature divergences are the two
     disclosed non-ledger corners (closed upper at timeout: artifact
     one tick stricter; open lower: artifact one tick looser per LD-A3)
     plus the degenerate timeout <= 0 corner, plus the decided
     strict-shape boundary below — so each accepts transactions the
-    other rejects across the sha3/sha256 substitution, those three
-    disclosed corners, and the strict-shape boundary rows (stated as
+    other rejects across those three disclosed corners and the
+    strict-shape boundary rows (stated as
     source-accept/artifact-reject), and the record claims no further
     divergence beyond the field-type accept-more below. The source
     states no value, output, or mint constraint and none is added.
@@ -104,7 +107,12 @@
     original's encoding (review r30 B3b) — the 9 original-shaped rows
     carry over and 6 strict-shape rows pin the decided boundary as
     source-accept/artifact-reject (r31-batteries/CU-022.json, 15 rows,
-    pinned pluc, default and -O1). *)
+    pinned pluc, default and -O1).
+    lane w3c (2026-12-08): sha3_256 rendered as Sha3_256(preimage) =
+    D.image (HtlcValidator.scala:66); the Sha256Of stand-in is a retired
+    form. New rows accept-reveal-sha3-match and
+    reject-reveal-sha3-mismatch pin the real preimage relation at default
+    and -O1; all 15 prior rows keep name+arg with unchanged verdicts. *)
 
 program CardanoFoundationTemplateHtlcScalus;
 uses PlutusV3;
@@ -132,7 +140,7 @@ begin
       accept;
     constr 1 (preimage: Bytes):
       require(SignedBy(ctx.TxInfo, D.receiver));
-      require(Sha256Of(ctx.TxInfo, preimage, D.image));
+      require(Sha3_256(preimage) = D.image);
       require(EndsBefore(ctx.TxInfo, D.timeout));
       accept;
   end;

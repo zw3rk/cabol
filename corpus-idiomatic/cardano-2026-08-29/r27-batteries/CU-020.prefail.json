@@ -1,7 +1,7 @@
 {
  "unit": "CU-020-cardano-foundation-template-factory-scal",
  "corpus_row": "CC-0020",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-020.retired.pascard",
  "artifact_sha256": "ce7c75eca53db682df97bd3854fdb1eb91e3c5bdd54c46bac2a9f64d2c0717d6",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",

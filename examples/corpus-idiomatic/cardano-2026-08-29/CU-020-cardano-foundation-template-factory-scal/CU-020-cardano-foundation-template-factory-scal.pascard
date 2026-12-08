@@ -1,103 +1,256 @@
-(** Family CU-020 factory: Scalus product-factory minting policy (Cardano
-    Foundation template, Factory.scala) under the locked PasCard surface,
-    route-register shell 2 per PAS-17 - the FC04 minting shape (program /
-    params / purpose / begin), guards from the route register only. Source
-    pattern: a minting policy with redeemer FactoryAction =
-    Create(tag, seedUtxo) | Destroy (Constr 0/1 in source order); creating a
-    product mints one unique NFT - name = blake2b_256(serialiseData(seedUtxo))
-    for a one-shot consumed seed UTxO - and locks a ProductDatum(tag, creator)
-    UTxO at the spending validator; Destroy burns it. The same object carries
-    validateSpend, the paired spending rule; the unit directory's driver
-    (FactoryExample.scala) compiles them as one combined minting+spending
-    script, so the source is dual-purpose. Purpose preservation: this
-    single-purpose artifact renders the minting leg - the pinned file's own
-    subject ("a minting policy acts as a factory", Factory.scala:37-45) - and
-    drops validateSpend as the disclosed alternative; the one-artifact lane
-    law (I-6) rules out the FC01/FC05 role-named sibling split (PAS-01),
-    following the same-repo dual-purpose precedents CU-005/CU-006/CU-008.
-    The spending leg is also the weaker candidate: its creator-sign check
-    reads the spent ProductDatum through a datum field that no route admits
-    outside the exact [beneficiary, deadline] teaching shortcut, and its
-    token and burn checks have no value or mint forms, so its expressible
-    content on this surface is nil.
+(** Factory minting policy (Cardano Foundation template, Factory.scala)
+   over the Wave 3c-2 compositional surface, dual-purpose
+   `case Ctx.ScriptInfo of Spending: ...; Minting: ... end` dispatch over
+   the original wire ABI; any other purpose fails closed at the dispatch
+   tag (row rej-rewarding-purpose), like the source which carries no other
+   endpoint.
 
-    Create's expressible subset: exactly 1 token minted under this policy
-    (Factory.scala:101-107) spelled Context.Tx.MintsExactlyOne() (FC04
-    idiom): the guard reads the script context's own CurrencySymbol and
-    demands exactly one token name at quantity exactly 1 under it.
-    Dropped Create legs: the one-shot seed consumption
-    tx.inputs.exists(_.outRef === seedUtxo) (:96) - seedUtxo is a redeemer
-    payload with no binding form (PAS-15(3), PAS-13) and no input-membership
-    predicate exists, and AuthoritySpent would need a pinned literal the
-    source never pins (none fabricated); the token-name derivation
-    blake2b_256(serialiseData(seedUtxo)) (:62-63) - blake2b and serialiseData
-    are unevidenced hash/codec forms (PAS-13), so the global-uniqueness
-    mechanism is unrendered and the minted name is unpinned; the
-    product-output check at spendingScriptHash carrying the NFT (:110-116) -
-    no output scan (PAS-12, PAS-15(6)), no address or value introspection
-    (PAS-15(11)/(12)), and the spendingScriptHash parameter has no surface
-    form; and the inline-datum decode with tag match and creator signature
-    (:121-126) - the ProductDatum lives on the MINTED output, unreachable
-    from a minting policy on this surface (the CU-008 wall), tag: ByteString
-    has no evidenced field type (PAS-15(10)), and the tag payload is
-    unbindable (PAS-13), so the creator-must-sign authorization cannot be
-    spelled in Create. ProductDatum is therefore declared nowhere: a minting
-    policy has no spent datum to bind.
+   unit-id: CU-020-cardano-foundation-template-factory-scal
+   corpus-row: CC-0020
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: factory/fullstack/scalus/Factory.scala
+   source-sha256: 610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846
+   license: MIT
+   purpose: minting+spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-09-27
+   lane: w3-cu-0020-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
 
-    Destroy (Factory.scala:145-154: exactly one token burned, qty = -1) has
-    no branch: case dispatch is canonical-Spending-only (PASC-P5-E013) and
-    the teaching route the minting purpose takes rejects V2_case, so no
-    FactoryAction declaration is emitted and the artifact discriminates no
-    redeemer shape - acceptance is redeemer-independent (the CU-019/CU-201
-    posture). No burn or quantity predicate exists (PAS-11 attests only
-    AuthoritySpent and MintsExactlyOne, and MintsExactlyOne demands quantity
-    +1, which would reject every source-valid burn). Net acceptance relation
-    vs the source minting policy: neither weaker nor stronger. Weaker
-    corners: a Create tx minting one arbitrary-name token passes without the
-    seed, name, product-output, datum, tag, or creator evidence, and any
-    redeemer label is accepted. Stronger corner: every source-valid Destroy
-    burn is rejected (liveness loss, disclosed); the one Destroy-side
-    fail-open corner is a tx minting exactly one token under the policy while
-    labeled Destroy, accepted here and rejected by the source. All
-    source-valid Creates pass the guard. The source's error strings
-    (:193-204) are dropped: a failed require aborts silently (no reject
-    channel, PAS-07). validateDestroy's note that Destroy authorization
-    flows through the spending validator's creator gate is a cross-purpose
-    dependency with no rendering once the spending leg is dropped. The
-    off-chain driver and tests are host scaffolding, not translated.
+   Wave 3c-2 FAITHFUL re-expression (lane w3c, 2026-12-08): the retired
+   form refused with [PASC-EP-E008] (RECORDED-GAP, r27) on the
+   MintedNameIsBlake2bOfConsumedSeed guard. The Wave 3c-2 surface supplies
+   the missing spellings -- MintQty, TxInputs scan via InOutRef
+   comparisons, Serialise, Blake2b_256 and SignedBy -- so the Create legs
+   render exactly (rows acc-create-valid, rej-create-wrong-name,
+   rej-create-seed-not-consumed, rej-create-unsigned).
 
-    unit-id: CU-020-cardano-foundation-template-factory-scal
-    corpus-row: CC-0020
-    source-repo: cardano-foundation/cardano-templates
-    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
-    source-path: factory/fullstack/scalus/Factory.scala
-    source-sha256: 610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846
-    license: MIT
-    purpose: minting/spending
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-27
-    lane: w3-cu-0020-pascard
-    reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-
-    RECORDED GAP (lane 88 r27 batch B2): the minting arm accepts any single qty-1 mint under the own policy, dropping the seed-consumption, blake2b token-name, product-output, and creator-signature checks; value-proven fail-open at default and -O1 (r27 battery CU-020.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-020.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-020.json (refusal, CLAIM-VERIFIED).
+   - Redeemer FactoryAction Create(tag, seedUtxo) constr 0 |
+     Destroy constr 1 in source order (Factory.scala:33-35); the Minting
+     arm dispatches on the raw redeemer
+     `case Ctx.Redeemer of constr 0 (Tag; Seed): ... constr 1: ... end`.
+     The spending validator hash is a typed script parameter
+     (SpendingHash, deployment sidecar); the own minting policy is
+     Mnt.Policy. The scriptCred Credential is spendingScriptHash
+     (Factory.scala:110).
+   - validateCreate (Factory.scala:88-127): the seed UTxO must be
+     consumed --
+     the TxInputs scan `In.OutRef = Seed` (Factory.scala:96; rows
+     acc-create-valid, rej-create-seed-not-consumed); the expected token
+     name is `Blake2b_256(Serialise(Seed))` (Factory.scala:62-63), pinned
+     by MintsExactlyOne together with
+     `MintQty(Ctx.TxInfo, Mnt.Policy, Expected) = 1` for the minted
+     quantity (Factory.scala:101-107; rows acc-create-valid,
+     rej-create-wrong-name, rej-create-wrong-qty, rej-create-second-token,
+     rej-create-zero-mint); the first product
+     output at the script address carrying the NFT (Factory.scala:110-116;
+     rows acc-create-valid, acc-create-first-output-skipped,
+     rej-create-no-product-output, rej-create-product-missing-nft); its
+     inline ProductDatum tag must match (Factory.scala:121-124; rows
+     acc-create-valid, rej-create-wrong-tag, rej-create-no-inline-datum)
+     and the datum creator must sign (Factory.scala:125; rows
+     acc-create-valid, rej-create-unsigned, rej-create-wrong-signer).
+   - Destroy (Factory.scala:145-155): exactly one mint entry under the own
+     policy with quantity -1, the name ignored exactly like the source
+     (rows acc-destroy-burn-one, acc-destroy-ignores-other-policy,
+     rej-destroy-burn-two, rej-destroy-mint-one, rej-destroy-no-mint,
+     rej-destroy-two-names, rej-destroy-wrong-policy-only).
+   - validateSpend (the Spending endpoint, Factory.scala:172-191): the spent
+     datum creator must sign (Factory.scala:179; rows
+     acc-spend-burn-creator-signed, rej-spend-unsigned,
+     rej-spend-wrong-signer).
+   - ownInputValue toSortedMap get factoryPolicyId, then a Cons pair Nil
+     match (Factory.scala:182-186): the artifact selects the own input by
+     the ScriptInfo out-ref and decodes its Value as the raw nested map,
+     requiring one token under the factory policy and reading its name
+     (rows rej-spend-no-factory-token, rej-spend-two-factory-tokens,
+     rej-spend-factory-token-other-policy,
+     acc-spend-extra-input-and-tokens).
+   - burnQty tx.mint.quantityOf factoryPolicyId tokenName must be -1
+     (Factory.scala:189-190): rows rej-spend-not-burned,
+     rej-spend-burn-qty-two, rej-spend-mint-plus-one,
+     rej-spend-burn-other-name and rej-spend-burn-foreign-policy reject;
+     acc-spend-burn-with-foreign-mint accepts a co-burned foreign token.
+     The factoryPolicyId argument of validateSpend is the typed script
+     parameter FactoryPolicy valued by the deployment sidecar.
+   - No disclosed difference remains: every battery row matches the source
+     verdict at both levels with zero fail-open rows, so the claim is
+     FAITHFUL (r37-batteries/CU-020.json with sidecar
+     CU-020.params.json, pinned pluc, both -O3/default and -O1).
 *)
 program CardanoFoundationTemplateFactoryScal;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+
+type
+  TProductDatum = record [constr 0]
+    Tag     : Bytes;
+    Creator : PaymentKeyHash;
+  end;
+  TScriptCred = record [constr 1]
+    Hash : Bytes;
+  end;
+  TNoStake = record [constr 1]
+  end;
+  TAddress = record [constr 0]
+    Payment : Data;
+    Stake   : Data;
+  end;
+  { A resolved TxOut with its Value kept as the raw nested map (policy to
+    token to quantity): TTxOut hides the value map behind AssetOf, but the
+    factory token name must be read out of it (Factory.scala:182-186). }
+  TRawOut = record [constr 0]
+    Address   : Data;
+    Value     : map of Bytes to map of Bytes to Integer;
+    Datum     : Data;
+    RefScript : Data;
+  end;
+  TMintEntry = record [constr 0]
+    Policy   : PolicyId;
+    Token    : AssetName;
+    Quantity : Integer;
+  end;
+
+{ the enterprise script address holding the products. }
+function ScriptAddress(const Hash: Bytes): Data;
+begin
+  ScriptAddress := TAddress(TScriptCred(Hash), TNoStake())
+end;
+
+params Ctx: TScriptContext; SpendingHash: ScriptHash; FactoryPolicy: PolicyId;
 
 var
-  Mint: PlutusV3.MintingScript;
+  Mnt           : TMintingScript;
+  Tag           : Bytes;
+  Seed          : Data;
+  Expected      : Bytes;
+  In            : Data;
+  Out           : TTxOut;
+  M             : TMintEntry;
+  ProdOut       : TTxOut;
+  ProdOutData   : Data;
+  ProdDatum     : TProductDatum;
+  ScriptAddr    : Data;
+  Spend         : TSpendingScript;
+  SpDatum       : TProductDatum;
+  OwnData       : Data;
+  OwnRaw        : TRawOut;
+  Tok           : Data;
+  PairItem      : Data;
+  TokNameData   : Data;
+  TokName       : Bytes;
+  PairIx        : Integer;
+  OwnFound, TokCount : Integer;
+  SeedCount, ProdFound, MintCount, BurnQty : Integer;
 
 begin
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  require(MintsExactlyOne(ctx.TxInfo));
-  require(MintedNameIsBlake2bOfConsumedSeed(ctx.TxInfo));
-  accept;
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := Ctx.ScriptInfo as TSpendingScript;
+        SpDatum := Spend.Datum as TProductDatum;
+        { validateSpend (Factory.scala:172-191): the creator from the product
+          datum must sign (Factory.scala:179). }
+        require(SignedBy(Ctx.TxInfo, SpDatum.Creator));
+        { The own input selected by the ScriptInfo out-ref. }
+        OwnFound := 0;
+        OwnData := TNoStake();
+        for In in Ctx.TxInfo.Inputs do
+          if In.OutRef = Spend.TxOutRef then
+          begin
+            OwnFound := OwnFound + 1;
+            OwnData := In.Output
+          end;
+        require(OwnFound = 1);
+        OwnRaw := OwnData as TRawOut;
+        { The factory policy must hold exactly one token in the own input
+          value (Factory.scala:182-186); its name is the burn target. }
+        case Lookup(OwnRaw.Value, FactoryPolicy) of
+          Some(Toks):
+            begin
+              TokCount := 0;
+              TokName := '';
+              TokNameData := TNoStake();
+              for Tok in Toks do
+              begin
+                TokCount := TokCount + 1;
+                { The map entry arrives as the Data pair [name, quantity]:
+                  its first item is the token name. }
+                PairIx := 0;
+                for PairItem in (Tok as list of Data) do
+                begin
+                  if PairIx = 0 then
+                    TokNameData := PairItem;
+                  PairIx := PairIx + 1
+                end
+              end;
+              require(TokCount = 1);
+              TokName := TokNameData as Bytes;
+              { The NFT must be burned (Factory.scala:189-190). }
+              require(MintQty(Ctx.TxInfo, FactoryPolicy, TokName) = -1);
+              accept
+            end;
+          None: reject
+        end
+      end;
+    Minting:
+      begin
+        Mnt := Ctx.ScriptInfo as TMintingScript;
+        case Ctx.Redeemer of
+          constr 0 (Tag: Bytes; Seed: Data):
+            begin
+              { The seed UTxO must be consumed (Factory.scala:96). }
+              SeedCount := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if In.OutRef = Seed then
+                  SeedCount := SeedCount + 1;
+              require(SeedCount >= 1);
+              { Token name = blake2b_256(serialiseData(seedUtxo))
+                (Factory.scala:62-63,99,106); exactly one token at
+                quantity 1 under this policy (Factory.scala:101-107). }
+              Expected := Blake2b_256(Serialise(Seed));
+              require(MintsExactlyOne(Ctx.TxInfo));
+              require(MintQty(Ctx.TxInfo, Mnt.Policy, Expected) = 1);
+              { First product output at the spending script carrying the
+                NFT (Factory.scala:110-116). }
+              ScriptAddr := ScriptAddress(SpendingHash);
+              ProdFound := 0;
+              ProdOutData := TNoStake();
+              for Out in Ctx.TxInfo.Outputs do
+                if ProdFound = 0 then
+                  if Out.Address = ScriptAddr then
+                    if AssetOf(Out.Value, Mnt.Policy, Expected) = 1 then
+                    begin
+                      ProdFound := 1;
+                      ProdOutData := Out
+                    end;
+              require(ProdFound = 1);
+              ProdOut := ProdOutData as TTxOut;
+              { Inline datum tag match; the datum creator must sign
+                (Factory.scala:121-126). }
+              ProdDatum := ProdOut.InlineDatum as TProductDatum;
+              require(ProdDatum.Tag = Tag);
+              require(SignedBy(Ctx.TxInfo, ProdDatum.Creator));
+              accept
+            end;
+          constr 1:
+            begin
+              { Exactly one burn under this policy, name ignored
+                (Factory.scala:145-154). }
+              MintCount := 0;
+              BurnQty := 0;
+              for M in Ctx.TxInfo.Mint do
+                if M.Policy = Mnt.Policy then
+                begin
+                  MintCount := MintCount + 1;
+                  BurnQty := M.Quantity
+                end;
+              require(MintCount = 1);
+              require(BurnQty = -1);
+              accept
+            end
+        end
+      end
+  end
 end.

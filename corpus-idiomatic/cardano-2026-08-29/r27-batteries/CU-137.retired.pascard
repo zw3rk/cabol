@@ -1,0 +1,74 @@
+(** Family CU-137 plutus-apps use case Currency: a custom currency whose
+    one-shot minting policy (Plutus.Contracts.Currency.curPolicy/checkPolicy,
+    Currency.hs:86-113) holds exactly when (C0) the pending transaction
+    mints precisely the parameterized expected value and (C1) it spends the
+    designated transaction output (refHash, refIdx). Purpose minting
+    preserved. The OneShotCurrency parameter (lifted at Currency.hs:60-71 and
+    Currency.hs:109-113) has no parameterization form on this locked surface
+    (PAS-21.3), so leg C1 is spelled with the FC04 idiom (PAS-11),
+    require Context.Tx.AuthoritySpent, over an all-zero 64-hex placeholder
+    TxId and index 0: an instantiation template, not a source value. A
+    deployment must substitute its actual output reference; until then every
+    mint rejects because no transaction spends the placeholder output
+    (fail-closed on the placeholder instance). Leg C0, the exact-value check
+    expected == txInfoMint (Currency.hs:92-99, built from
+    V2.ownCurrencySymbol and the curAmounts association map), is wholly
+    below the expressive subset: Value construction and comparison are
+    PAS-15(12) and a mint-field accessor is a PAS-11 DON'T, so the leg is
+    recorded as a capability gap, never silenced; its loss makes the
+    artifact fail-open on minted amounts and token names.
+    The source mints
+    k token names with per-name amounts and k may be 0 (Currency.hs:148-152); Context.Tx.MintsExactlyOne() is deliberately NOT added,
+    so a one-token count is a non-source leg that would overconstrain every
+    k != 1 instance while underconstraining amounts. Net acceptance relation
+    (PAS-19): neither weaker nor stronger than the source policy family —
+    the missing C0 weakens, C1 pinned to the placeholder reference
+    strengthens. The off-chain half (mintContract, mintCurrency and the
+    "Create native token" endpoint, Currency.hs:153-193) is wallet code with
+    no on-chain form on this surface and is not translated. The source
+    traceIfFalse "C0" (Currency.hs:99) and traceIfFalse "C1"
+    (Currency.hs:104-105) have no trace form
+    here; rejection diagnostics are route-fixed.
+
+    unit-id: CU-137-plutus-apps-use-case-currency
+    corpus-row: CC-0137
+    source-repo: IntersectMBO/plutus-apps
+    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+    source-path: plutus-use-cases/src/Plutus/Contracts/Currency.hs
+    source-sha256: 8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28
+    license: Apache-2.0
+    purpose: minting
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-09-27
+    lane: w3-cu-0137-pascard
+    reviewer: queued
+    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
+    spelling of the same checks (uses PlutusV3, params ctx:
+    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
+    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
+    battery pairs-5.json agrees (pinned pluc, default and -O1).
+    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
+    source-shaped scenarios (r27 battery CU-137.prefail, runner reports
+    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
+    The honest guard(s) below spell(s) the source check, but the operand is
+    inexpressible on the locked surface, so `pascard check` and
+    `pascard compile` (default and -O1) refuse with the located
+    unknown-predicate diagnostic and no artifact is written. Battery refs:
+    r27 battery CU-137.prefail (gap proof vs the current compiling form) and
+    CU-137.json (refusal, CLAIM-VERIFIED).
+*)
+program PlutusAppsUseCaseCurrency;
+uses PlutusV3;
+plutus v3;
+params ctx: PlutusV3.ScriptContext;
+
+var
+  Mint: PlutusV3.MintingScript;
+
+begin
+  Mint :=
+    ctx.ScriptInfo as PlutusV3.MintingScript;
+  require(MintedValueEqualsExpected(ctx.TxInfo));
+  require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
+  accept;
+end.

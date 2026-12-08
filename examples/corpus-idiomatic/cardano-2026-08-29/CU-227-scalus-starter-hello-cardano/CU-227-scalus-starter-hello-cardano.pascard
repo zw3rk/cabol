@@ -1,52 +1,47 @@
 (** Family CU-227 Scalus starter Hello Cardano: parameterized Scalus
-    minting policy (DataParameterizedValidator.mint) under the locked
-    PasCard surface. The source bakes a MintingConfig(adminPubKeyHash,
-    tokenName) into the script at deployment and states four rules:
-    (1) the transaction carries exactly one token entry under this
-    policy's own id, tx.mint.tokens(ownPolicyId) matched against
-    Cons((tokName, amount), Nil) (:81-94); (2) that entry's name equals
-    the configured tokenName (:87); (3) a mint (amount > 0) requires a
-    finite validity-interval upper bound at or before mintDeadline
-    1893456000000 ms = 2030-01-01T00:00:00Z (:90-92), a burn (negative
-    amount) staying allowed at any time; and (4) the transaction is
-    signed by the admin key (:97). The redeemer is unused (:114-122).
+    minting policy (DataParameterizedValidator.mint) over the Wave 3c
+    compositional surface. The source bakes a MintingConfig(adminPubKeyHash,
+    tokenName) into the script at deployment and states four rules: the
+    transaction carries exactly one token entry under this policy's own
+    id, read as mintedTokens and matched against Cons((tokName, amount),
+    Nil) (MintingPolicy.scala:79-86);
+    that entry's name equals the configured tokenName
+    (MintingPolicy.scala:85-87); a mint requires a finite
+    validity-interval upper bound through finiteOrFail at or before
+    mintDeadline (MintingPolicy.scala:88-92), a burn staying allowed at
+    any time; and the transaction is signed by the admin key through
+    isSignedBy (MintingPolicy.scala:96-97). The redeemer is unused: mint
+    decodes MintingConfig (MintingPolicy.scala:114-121) and never reads
+    the redeemer.
 
-    Translation: rule 1 maps to the canonical own-policy singleton guard
-    Context.Tx.MintsExactlyOne(); rule 4 maps to
-    Context.Tx.SignedBy(admin). Rule 2 is below the expressive subset:
-    the mint-entry name has no access or byte-string comparison form on
-    this surface (PAS-11 forbids invented mint accessors; only >= is
-    evidenced, PAS-15(11)) and TokenName has no declarable type
-    (PAS-15(10)), so the configured token name is dropped; its only use
-    was the dropped leg (the CU-048/CU-051 recorded-constant posture).
-    Rule 3 is below the expressive subset twice over: the only evidenced
-    validity views are the lower-bound StartsAtOrAfter/StartsAfter
-    (PAS-10; no upper-bound Ends* spelling exists in any pascard
-    artifact, grep-verified 2026-09-27), and the mint-only split needs
-    amount-sign inspection and if/then (PAS-15(5)), so mintDeadline
-    1893456000000 is recorded here, not instantiated.
+    Rendering: the minting arm reads the own policy id from the
+    ScriptInfo (Mnt.Policy), counts the flattened mint entries under it
+    and requires exactly one, probes the configured name with
+    MintQty(Tx,Pol,Tok) point queries that yield the entry quantity (0
+    when absent), gates a positive quantity on the strict EndsBefore
+    fence against literal 1893456000000 while a negative quantity skips
+    the fence, and requires the admin signature. Single-policy mints
+    and multi-quantity singleton mints accept (rows acc-mint-valid,
+    acc-mint-qty-two, acc-mint-open-upper-at-deadline); burns accept at
+    any time, unbounded and late (rows acc-burn-valid, acc-burn-late);
+    entries under other policies stay invisible (row
+    acc-mint-foreign-policy-ignored); the redeemer is never read, so
+    every redeemer value behaves identically (row acc-burn-valid carries
+    a non-empty redeemer). Wrong-name, missing and doubled entries
+    reject (rows rej-mint-wrong-name, rej-mint-missing,
+    rej-mint-two-entries, rej-burn-wrong-name); late and unbounded
+    mints reject (rows rej-mint-late, rej-mint-infinite-upper,
+    rej-mint-open-upper-past-deadline); unsigned mint and burn reject
+    (rows rej-mint-unsigned, rej-burn-unsigned).
 
-    adminPubKeyHash is a deployment parameter with no literal in the
-    source, so the const below is a 56-zero instantiation placeholder,
-    not a value taken from the source; instantiation moves admin
-    selection from deployment-parameter configuration to artifact-level
-    placeholder configuration (the CU-019/CU-051 disclosure). The
-    minting arm declares no datum, matching the source (which binds the
-    redeemer to _ and never inspects it); none is declared. The redeemer is
-    unused, so no redeemer declaration or dispatch is emitted and
-    acceptance is identical for every redeemer value (the
-    CU-019/CU-020/CU-201 posture). The source's error strings are
-    dropped: a failed require aborts silently (no reject channel,
-    PAS-07).
-
-    Net acceptance relation vs the source policy: neither weaker nor
-    stronger. Weaker corners: a mint after 2030-01-01 (or with an
-    unbounded validity upper bound) and a mint of a token name other
-    than the configured one pass the artifact without the source's
-    checks. Stronger corners: MintsExactlyOne pins the single entry's
-    quantity to exactly +1 (the CU-020/CU-051 attestation), so every
-    source-valid burn (negative amount, allowed at any time) and every
-    multi-quantity mint is rejected: a liveness loss, disclosed.
+    Disclosed differences, both fail-closed (live battery
+    r37-batteries/CU-227.json): (D1) the
+    strict fence rejects a mint whose closed validity upper bound is
+    exactly 1893456000000 where the source raw finiteOrFail bound
+    accepts (row FAILCLOSED-mint-closed-upper-at-deadline); (D2) a
+    present zero-quantity entry under the own policy with the configured
+    name is rejected (MintQty reads 0, indistinguishable from absent)
+    where the source accepts (row FAILCLOSED-mint-zero-qty).
 
     unit-id: CU-227-scalus-starter-hello-cardano
     corpus-row: CC-0227
@@ -60,32 +55,57 @@
     date: 2026-09-27
     lane: w3-cu-0227-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E5): the mint entry keeps its expressible legs plus the deadline upper fence spelled as the strict EndsBefore fence against literal 1893456000000 (:90-92), a value-proven fail-closed narrowing (r27 EndsBefore tick probe, CLAIM-VERIFIED) - but still accepts source-rejects: the token-name match (:81-94) is unread; the burn path additionally rejects source-accepts (disclosed liveness loss); value-proven fail-open at default and -O1 (r27 battery CU-227.prefail, CLAIM-NOT-VERIFIED). The guards cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guards below spell the source checks, but their predicates are inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-227.prefail (gap proof vs the compiling form, CLAIM-NOT-VERIFIED) and CU-227.json (refusal, CLAIM-VERIFIED).
-
+    Wave 3c conversion (lane w3c, 2026-12-08): the Wave 3c compositional
+    surface renders the minting policy over the original wire ABI. The
+    singleton mint shape is counted over the flattened mint and the
+    configured tokenName is probed with MintQty point queries; the
+    mint/burn amount-sign split is a plain if, and the deadline is the
+    strict EndsBefore fence. The retired r27 refusal form (unknown
+    mint-entry predicate, no artifact) and its gap-proof prefail battery
+    are superseded by the live r37 battery below.
 *)
 program ScalusStarterHelloCardano;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext;
+
+type
+  TMintEntry = record [constr 0]
+    Policy   : PolicyId;
+    Token    : AssetName;
+    Quantity : Integer;
+  end;
 
 const
-  admin: PaymentKeyHash =
+  admin : PaymentKeyHash =
     PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+  TokName : Bytes = 'HelloCardano';
+  Deadline : Integer = 1893456000000;
 
 var
-  Mint: PlutusV3.MintingScript;
+  Mnt      : TMintingScript;
+  E        : Data;
+  OwnCount : Integer;
+  Qty      : Integer;
 
 begin
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  require(MintsExactlyOne(ctx.TxInfo));
-  require(SignedBy(ctx.TxInfo, admin));
-  require(EndsBefore(ctx.TxInfo, 1893456000000));
-  require(MintEntryMatchesConfiguredName(ctx.TxInfo));
-  accept;
+  Mnt := Ctx.ScriptInfo as TMintingScript;
+  { Count the flattened mint entries under the own policy id. }
+  OwnCount := 0;
+  for E in Ctx.TxInfo.Mint do
+    if (E as TMintEntry).Policy = Mnt.Policy then
+      OwnCount := OwnCount + 1;
+  { Exactly one entry: the source singleton match. }
+  require(OwnCount = 1);
+  { The single entry's name equals the configured token: MintQty reads
+    its quantity, 0 when the name is absent under the own policy. }
+  Qty := MintQty(Ctx.TxInfo, Mnt.Policy, TokName);
+  require(Qty <> 0);
+  { A mint needs the finite upper bound before the deadline; a burn
+    skips the fence entirely. }
+  if Qty > 0 then
+    require(EndsBefore(Ctx.TxInfo.Validity, Deadline));
+  { The transaction is signed by the admin key. }
+  require(SignedBy(Ctx.TxInfo, admin));
+  accept
 end.

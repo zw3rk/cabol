@@ -1,0 +1,71 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-137.json
+unit: CU-137-plutus-apps-use-case-currency  corpus-row: CC-0137
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs", "fetched_blob_sha256": "8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28", "note": "w3c PARTIAL-narrowed rewrite: single-token SimpleMPS-shaped deployment instance (SimpleMPS Currency.hs:173-181, mintCurrency Currency.hs:187-193) over the original V3 wire shape; C0 exact-value leg (Currency.hs:92-99) via Tx.Mint count plus MintQty, C1 designated-spend leg (Currency.hs:101-105) via AuthoritySpent; verdicts read from the pinned Currency.hs (SOURCE.md sha256 verified)"}
+claim: PARTIAL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseCurrency
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-137-plutus-apps-use-case-currency/CU-137-plutus-apps-use-case-currency.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-137-plutus-apps-use-case-currency.params.json
+params sha256: 4af4623d082b0d903a10736bab2333ffbdd88de4531666097f240884ab349e16
+params body: {
+ "params": [
+  {
+   "data": "58201111111111111111111111111111111111111111111111111111111111111111",
+   "name": "RefTxId"
+  },
+  {
+   "data": "00",
+   "name": "RefIdx"
+  },
+  {
+   "data": "43544b4e",
+   "name": "TokName"
+  },
+  {
+   "data": "1864",
+   "name": "TokAmt"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x76 (post-opt x2, pre-opt x74); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 20 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-exact-spend                       expect=accept default=accept o1=accept OK
+  why: source accepts: minted == expected 100 TKN (Currency.hs:97-99, currencyValue Currency.hs:73-77) and the designated output is spent (Currency.hs:103-105, V2.spendsOutput)
+row acc-mint-exact-other-fee                   expect=accept default=accept o1=accept OK
+  why: source accepts: fee and outputs are not read by checkPolicy (Currency.hs:86-107); minted == expected and the designated output is spent
+row rej-empty-mint                             expect=reject default=reject o1=reject OK
+  why: source rejects: empty mint != expected 100 TKN, C0 fails (Currency.hs:97-99); the retired r27 form accepted this shape
+row rej-mint-wrong-qty                         expect=reject default=reject o1=reject OK
+  why: source rejects: minted 99 TKN != expected 100 TKN, C0 fails (Currency.hs:97-99)
+row rej-mint-extra-token                       expect=reject default=reject o1=reject OK
+  why: source rejects under the single-token instance: minted {TKN:100, OTH:1} != expected {TKN:100}, C0 fails (Currency.hs:92-99)
+row rej-mint-foreign-policy                    expect=reject default=reject o1=reject OK
+  why: source rejects: foreign-policy mint is not in the expected value, minted != expected (Currency.hs:92-99)
+row rej-mint-wrong-token                       expect=reject default=reject o1=reject OK
+  why: source rejects: minted OTH != expected TKN (Currency.hs:92-99); MintQty of TokName is 0
+row rej-mint-burn                              expect=reject default=reject o1=reject OK
+  why: source rejects: minted -100 TKN != expected 100 TKN (Currency.hs:97-99)
+row rej-no-designated-spend                    expect=reject default=reject o1=reject OK
+  why: source rejects: the designated output is not spent, C1 fails (Currency.hs:103-105, V2.spendsOutput)
+row rej-wrong-ref-index                        expect=reject default=reject o1=reject OK
+  why: source rejects: spendsOutput needs (refHash, refIdx), index 1 != 0 (Currency.hs:103-105)
+row rej-wrong-ref-hash                         expect=reject default=reject o1=reject OK
+  why: source rejects: spendsOutput needs (refHash, refIdx), wrong hash (Currency.hs:103-105)
+row rej-spending-purpose-twin                  expect=reject default=reject o1=reject OK
+  why: source rejects: a spending invocation never reaches the minting policy body (Currency.hs:86-107); the artifact fails the MintingScript cast fail-closed
+row FAILCLOSED-multi-token-instance            expect=reject default=reject o1=reject OK
+  why: source accepts under a two-token OneShotCurrency (Currency.hs:60-71, Currency.hs:148-152): minted {TKN:100, OTH:1} == expected and the designated output is spent; the artifact renders only the single-token instance and rejects (disclosed PARTIAL difference F1)
+rows_tested=13 accepts_matched=2 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED PARTIAL

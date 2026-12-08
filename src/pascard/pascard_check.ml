@@ -615,6 +615,8 @@ and elab_field ctx env (base : v) (f : ident) at : v =
   | Pseudo TxInfo -> (
       match key f.text with
       | "validity" | "validityrange" -> Pseudo Validity
+      | "fee" -> Ir (IR.ETxFee (sp at), IR.TInt)
+      | "txid" | "id" -> Ir (IR.ETxId (sp at), IR.THash32)
       | _ -> (
           match collection_of_field ctx at f.text with
           | Some c -> c
@@ -622,7 +624,9 @@ and elab_field ctx env (base : v) (f : ident) at : v =
   | Pseudo (Purpose p) -> (
       let subject () = IR.EScriptSubject (sp at) in
       match (p, key f.text) with
-      | SC.Spending, "txoutref" -> Pseudo OutRef
+      | SC.Spending, "txoutref" ->
+          need_purpose ctx at SC.Spending "Spend.TxOutRef";
+          Ir (IR.EOwnTxOutRef (sp at), IR.TOpaqueData)
       | SC.Spending, "datum" -> need_purpose ctx at SC.Spending "Spend.Datum"; Datum
       | SC.Minting, "policy" ->
           Ir
@@ -632,10 +636,12 @@ and elab_field ctx env (base : v) (f : ident) at : v =
       | SC.Voting, "voter" -> Ir (subject (), IR.TOpaqueData)
       | (SC.Certifying | SC.Proposing), "index" ->
           Ir (IR.EUnop (IR.DecodeData IR.TInt, subject (), sp at), IR.TInt)
-      | (SC.Certifying | SC.Proposing), ("certificate" | "proposal") ->
-          unsupported f.at
-            "the certificate/proposal payload is not exposed: loop over \
-             Tx.Certificates / Tx.Proposals and decode each element with 'as T'"
+      | SC.Certifying, "certificate" ->
+          need_purpose ctx at SC.Certifying "Cert.Certificate";
+          Ir (IR.EScriptInfoArg (IR.SICert, sp at), IR.TOpaqueData)
+      | SC.Proposing, "proposal" ->
+          need_purpose ctx at SC.Proposing "Prop.Proposal";
+          Ir (IR.EScriptInfoArg (IR.SIProposal, sp at), IR.TOpaqueData)
       | _ -> bad ())
   | Out o -> (
       let proj p ty = Ir (IR.ETxOutProj (p, o, sp at), ty) in
@@ -658,11 +664,27 @@ and elab_field ctx env (base : v) (f : ident) at : v =
       | "key" | "fst" -> Ir (IR.EProject (e, 0, sp at), k)
       | "value" | "snd" -> Ir (IR.EProject (e, 1, sp at), vt)
       | _ -> bad ())
-  | Ir (_, IR.TOpaqueData) ->
-      fail f.at
-        (Printf.sprintf
-           "Data has no field '%s': decode it first with 'as <record type>'"
-           f.text)
+  | Ir (e, IR.TOpaqueData) -> (
+      (* TxInInfo projections over a TxInputs/TxRefInputs element (fail
+         closed at runtime unless the Data is a TxInInfo). *)
+      let inproj p ty = Ir (IR.ETxInProj (p, e, sp at), ty) in
+      let out_e = IR.ETxInProj (IR.InOutput, e, sp at) in
+      match key f.text with
+      | "outref" -> inproj IR.InOutRef IR.TOpaqueData
+      | "outreftxid" -> inproj IR.InOutRefTxId IR.THash32
+      | "outrefidx" -> inproj IR.InOutRefIdx IR.TInt
+      | "output" | "resolved" -> Out out_e
+      | "lovelace" -> inproj (IR.InTxOut IR.OutLovelace) IR.TInt
+      | "inlinedatum" -> inproj (IR.InTxOut IR.OutInlineDatum) IR.TOpaqueData
+      | "hasinlinedatum" -> inproj (IR.InTxOut IR.OutHasInlineDatum) IR.TBool
+      | "paymentkeyhash" -> inproj (IR.InTxOut IR.OutPaymentPkh) IR.TBytes
+      | "paymentkey" -> View (Key, out_e)
+      | "scripthash" -> View (Script, out_e)
+      | _ ->
+          fail f.at
+            (Printf.sprintf
+               "Data has no field '%s': decode it first with 'as <record type>'"
+               f.text))
   | _ -> bad ()
 
 and elab_cast ctx env e' ty at : v =
@@ -925,11 +947,12 @@ and elab_builtin ctx env (name : ident) args at : v =
   | "ownscripthash" -> (
       arity 2;
       tx 0;
-      match el 1 with
-      | Pseudo OutRef ->
-          need_purpose ctx at SC.Spending "OwnScriptHash";
-          Ir (IR.EOwnScriptHash (sp at), IR.THash28)
-      | _ -> fail (at_arg 1) "expected the spent TxOutRef (Spend.TxOutRef)")
+      (match el 1 with
+      | Pseudo OutRef -> ()
+      | Ir (_, IR.TOpaqueData) -> ()
+      | _ -> fail (at_arg 1) "expected the spent TxOutRef (Spend.TxOutRef)");
+      need_purpose ctx at SC.Spending "OwnScriptHash";
+      Ir (IR.EOwnScriptHash (sp at), IR.THash28))
   | "valuepaidtoatleast" ->
       arity 3;
       tx 0;
@@ -965,7 +988,14 @@ and elab_builtin ctx env (name : ident) args at : v =
   | "blake2b_256" -> unop_bytes IR.Blake2b_256 ~out:IR.TBytes
   | "blake2b_224" -> unop_bytes IR.Blake2b_224 ~out:IR.TBytes
   | "keccak_256" -> unop_bytes IR.Keccak_256 ~out:IR.TBytes
-  | "length" | "bytelength" -> unop_bytes IR.ByteLength ~out:IR.TInt
+  | "length" | "bytelength" -> (
+      arity 1;
+      match el 0 with
+      | Ir (e, t) when IR.is_bytes_like t ->
+          Ir (IR.EUnop (IR.ByteLength, e, sp at), IR.TInt)
+      | Ir (e, IR.TList _) | Ir (e, IR.TOpaqueData) ->
+          Ir (IR.EListLen (e, sp at), IR.TInt)
+      | _ -> fail (at_arg 0) "Length needs Bytes or a list")
   | "complementbytes" -> unop_bytes IR.ComplementBytes ~out:IR.TBytes
   | "append" ->
       arity 2;
@@ -1078,6 +1108,130 @@ and elab_builtin ctx env (name : ident) args at : v =
       need_purpose ctx at SC.Rewarding "RewardCredIs";
       bool_
         (binop at IR.Eq (IR.EScriptSubject (sp at)) (cred_data ctx at (el 1)))
+  | "txfee" ->
+      arity 1;
+      tx 0;
+      Ir (IR.ETxFee (sp at), IR.TInt)
+  (* NOTE: no TxId() function: the TxId type name shadows function position
+     (types resolve before builtins in a call), so the id is read as the
+     [Ctx.TxInfo.TxId]/[Ctx.TxInfo.Id] field. *)
+  | "inoutref" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) -> Ir (IR.ETxInProj (IR.InOutRef, e, sp at), IR.TOpaqueData)
+      | _ -> fail (at_arg 0) "InOutRef needs a TxInputs element (Data)")
+  | "inoutreftxid" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) -> Ir (IR.ETxInProj (IR.InOutRefTxId, e, sp at), IR.THash32)
+      | _ -> fail (at_arg 0) "InOutRefTxId needs a TxInputs element (Data)")
+  | "inoutrefidx" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) -> Ir (IR.ETxInProj (IR.InOutRefIdx, e, sp at), IR.TInt)
+      | _ -> fail (at_arg 0) "InOutRefIdx needs a TxInputs element (Data)")
+  | "inoutput" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) -> Out (IR.ETxInProj (IR.InOutput, e, sp at))
+      | _ -> fail (at_arg 0) "InOutput needs a TxInputs element (Data)")
+  | "inlovelace" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          Ir (IR.ETxInProj (IR.InTxOut IR.OutLovelace, e, sp at), IR.TInt)
+      | _ -> fail (at_arg 0) "InLovelace needs a TxInputs element (Data)")
+  | "inasset" -> (
+      arity 3;
+      match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          let policy, _ = bytes 1 and token, _ = bytes 2 in
+          Ir (IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy; token }), e, sp at), IR.TInt)
+      | _ -> fail (at_arg 0) "InAsset needs a TxInputs element (Data)")
+  | "ininlinedatum" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          Ir (IR.ETxInProj (IR.InTxOut IR.OutInlineDatum, e, sp at), IR.TOpaqueData)
+      | _ -> fail (at_arg 0) "InInlineDatum needs a TxInputs element (Data)")
+  | "inhasinlinedatum" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          Ir (IR.ETxInProj (IR.InTxOut IR.OutHasInlineDatum, e, sp at), IR.TBool)
+      | _ -> fail (at_arg 0) "InHasInlineDatum needs a TxInputs element (Data)")
+  | "inpaymentkeyhash" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          Ir (IR.ETxInProj (IR.InTxOut IR.OutPaymentPkh, e, sp at), IR.TBytes)
+      | _ -> fail (at_arg 0) "InPaymentKeyHash needs a TxInputs element (Data)")
+  | "inscripthash" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          Ir (IR.ETxInProj (IR.InTxOut IR.OutScriptHash, e, sp at), IR.THash28)
+      | _ -> fail (at_arg 0) "InScriptHash needs a TxInputs element (Data)")
+  | "inpayskey" -> (
+      arity 2;
+      match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          let who, _ = bytes 1 in
+          bool_ (IR.ETxInProj (IR.InTxOut (IR.OutPaysPkh who), e, sp at))
+      | _ -> fail (at_arg 0) "InPaysKey needs a TxInputs element (Data)")
+  | "inpaysscript" -> (
+      arity 2;
+      match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          let who, _ = bytes 1 in
+          bool_ (IR.ETxInProj (IR.InTxOut (IR.OutPaysScript who), e, sp at))
+      | _ -> fail (at_arg 0) "InPaysScript needs a TxInputs element (Data)")
+  | "withdrawalof" ->
+      arity 2;
+      tx 0;
+      let cred =
+        match el 1 with
+        | Ir (_, IR.THash28) -> cred_data ctx at (el 1)
+        | Ir (e, IR.TOpaqueData) -> e
+        | _ -> fail (at_arg 1) "WithdrawalOf needs a credential (PaymentKeyHash or Data)"
+      in
+      Ir (IR.EWithdrawOf (cred, sp at), IR.TInt)
+  | "mintqty" ->
+      arity 3;
+      tx 0;
+      let policy, _ = bytes 1 and token, _ = bytes 2 in
+      Ir (IR.EMintQty (policy, token, sp at), IR.TInt)
+  | "serialise" | "serialize" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, t) when t = IR.TOpaqueData ->
+          Ir (IR.EUnop (IR.SerialiseData, e, sp at), IR.TBytes)
+      | Ir (e, t) when IR.is_data_ty t ->
+          Ir (IR.EUnop (IR.SerialiseData, IR.EUnop (IR.EncodeData t, e, sp at), sp at), IR.TBytes)
+      | _ -> fail (at_arg 0) "Serialise needs a Data value")
+  | "bitand" ->
+      arity 2;
+      Ir (binop at IR.BitAnd (bytes_e 0) (bytes_e 1), IR.TBytes)
+  | "bitor" ->
+      arity 2;
+      Ir (binop at IR.BitOr (bytes_e 0) (bytes_e 1), IR.TBytes)
+  | "bitxor" ->
+      arity 2;
+      Ir (binop at IR.BitXor (bytes_e 0) (bytes_e 1), IR.TBytes)
+  | "listcontains" | "listmem" -> (
+      arity 2;
+      match el 1 with
+      | Ir (l, IR.TList t) ->
+          let k = want ctx (at_arg 0) (el 0) t in
+          bool_ (IR.EListMem (k, l, sp at))
+      | Ir (l, IR.TOpaqueData) -> (
+          match el 0 with
+          | Ir (e, t) when t = IR.TOpaqueData ->
+              bool_ (IR.EListMem (e, l, sp at))
+          | Ir (e, t) when IR.is_data_ty t ->
+              bool_ (IR.EListMem (IR.EUnop (IR.EncodeData t, e, sp at), l, sp at))
+          | _ -> fail (at_arg 0) "ListContains needs a Data element for a Data list")
+      | _ -> fail (at_arg 1) "ListContains needs a list")
   | "certkindis" | "certcredis" | "voterkindis" | "votercredis"
   | "proposalactionis" | "proposaldepositatleast" ->
       unsupported name.at
