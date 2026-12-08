@@ -1,0 +1,167 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a3ac22133d6836cab/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-142.json
+unit: CU-142-plutus-apps-use-case-game-state-machine  corpus-row: CC-0142
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs", "fetched_blob_sha256": "379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a", "note": "Wave 3d-3 rewrite; verdicts derived from the pinned GameStateMachine.hs transition (:197-219), checkGuess (:176-177), GameState/GameInput wire shapes (:156-165, :180-184, :268-270) and the forwarding policy (:240-241); the state-machine framework validator (plutus-contract StateMachine/OnChain.hs:107-141: findOwnInput :117-118, final-state/continuation rules :122-139) and the constraint checker (Ledger.Tx.Constraints.OnChain.V2: mustPayToAddress leq over outputsAt, mustPayToTheScriptWithInlineDatum value+datum halves, mustMintCurrency n = valueOf = n, n = 0 is mempty) are plutus-apps library code outside the pinned blob, read as their documented meaning (family oracle assumption of CU-146/CU-147)"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseGameStateMachine
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a3ac22133d6836cab/examples/corpus-idiomatic/cardano-2026-08-29/CU-142-plutus-apps-use-case-game-state-machine/CU-142-plutus-apps-use-case-game-state-machine.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-142.params.json
+params sha256: e439918540cb0514c44f5c3361f0c109a13051faa99bbce93ff6814d1d0012b2
+params body: {
+ "params": [
+  {
+   "name": "validatorHash",
+   "data": "581c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1784 (post-opt x87, pre-opt x1697); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 253 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-token-relock                      expect=accept default=accept o1=accept OK
+  why: (Initialised, MintToken): mustMintCurrency mph tn 1 holds and the Locked successor is re-locked with the same value (:198-205)
+row rej-mint-token-nothing-minted              expect=reject default=reject o1=reject OK
+  why: mustMintCurrency mph tn 1 unmet, nothing minted (:199)
+row rej-mint-token-two-minted                  expect=reject default=reject o1=reject OK
+  why: valueOf mint = 2, not 1 (:199)
+row rej-mint-token-burn                        expect=reject default=reject o1=reject OK
+  why: valueOf mint = -1, not 1 (:199)
+row rej-mint-token-other-name                  expect=reject default=reject o1=reject OK
+  why: another token name minted: valueOf mph tn = 0 (:199)
+row rej-mint-token-other-policy                expect=reject default=reject o1=reject OK
+  why: the token name minted under another policy: valueOf mph tn = 0 (:199)
+row rej-mint-token-lovelace-short              expect=reject default=reject o1=reject OK
+  why: re-locked lovelace short of oldValue: S5 value half (StateMachine/OnChain.hs:132-139, stateValue = oldValue :202-204)
+row rej-mint-token-continuation-initialised    expect=reject default=reject o1=reject OK
+  why: continuation datum still Initialised, not Locked mph tn s: S5 datum half (:201-202, StateMachine/OnChain.hs:132-139)
+row rej-mint-token-continuation-other-hash     expect=reject default=reject o1=reject OK
+  why: continuation Locked carries another hash than the state's s (:202)
+row rej-mint-token-continuation-other-name     expect=reject default=reject o1=reject OK
+  why: continuation Locked carries another token name (:202)
+row rej-mint-token-no-continuation-datum       expect=reject default=reject o1=reject OK
+  why: no output carries the Locked inline datum: S5 datum half (StateMachine/OnChain.hs:132-139)
+row acc-mint-token-surplus-relocked            expect=accept default=accept o1=accept OK
+  why: surplus lovelace re-locked: the S5 value half is Value leq (StateMachine/OnChain.hs:132-139)
+row acc-mint-token-value-split                 expect=accept default=accept o1=accept OK
+  why: value split over two outputs at the address, datum on the first: outputsAt sums (V2/Contexts.hs outputsAt, StateMachine/OnChain.hs:132-139)
+row rej-mint-token-value-other-address         expect=reject default=reject o1=reject OK
+  why: value re-locked at another script address: the S5 value half is over the spent input's whole address (StateMachine/OnChain.hs:132-139)
+row acc-mint-token-datum-elsewhere             expect=accept default=accept o1=accept OK
+  why: datum half on a separate output of another address, value on the script output: SOME output carries the datum (StateMachine/OnChain.hs:132-139)
+row acc-mint-token-earlier-unrelated-datum     expect=accept default=accept o1=accept OK
+  why: an earlier output with an unrelated inline datum is skipped; the later Locked output satisfies the datum half (StateMachine/OnChain.hs:132-139)
+row rej-mint-token-spent-asset-dropped         expect=reject default=reject o1=reject OK
+  why: a spent extra asset not carried over: the S5 value half covers every asset of oldValue (StateMachine/OnChain.hs:132-139)
+row acc-mint-token-spent-asset-carried         expect=accept default=accept o1=accept OK
+  why: the spent extra asset carried over unchanged (StateMachine/OnChain.hs:132-139)
+row acc-mint-token-sibling-input-first         expect=accept default=accept o1=accept OK
+  why: a sibling input at the script is listed first; findOwnInput selects the input named by the out-ref (StateMachine/OnChain.hs:117-118)
+row rej-mint-token-from-locked                 expect=reject default=reject o1=reject OK
+  why: (Locked, MintToken) has no transition (:219)
+row rej-mint-token-from-finished               expect=reject default=reject o1=reject OK
+  why: (Finished, MintToken) has no transition (:219)
+row rej-guess-from-initialised                 expect=reject default=reject o1=reject OK
+  why: (Initialised, Guess) has no transition (:219)
+row acc-guess-take-3M                          expect=accept default=accept o1=accept OK
+  why: right word, take 3M, 7M re-locked under the next hash, token paid (:206-218)
+row rej-guess-wrong-word                       expect=reject default=reject o1=reject OK
+  why: sha2_256 clear <> stored hash: checkGuess False (:176-177, :207)
+row rej-guess-token-not-paid                   expect=reject default=reject o1=reject OK
+  why: mustPayToAddress recipient (token mph tn) unmet: no output pays the token (:208)
+row rej-guess-token-other-address              expect=reject default=reject o1=reject OK
+  why: token paid to another address than the recipient (:208)
+row rej-guess-token-recipient-other-staking    expect=reject default=reject o1=reject OK
+  why: token paid to the recipient key with another staking part: outputsAt matches the whole address (V2/Contexts.hs outputsAt, :208)
+row acc-guess-recipient-staked                 expect=accept default=accept o1=accept OK
+  why: a recipient with a staking part is paid at that whole address (outputsAt, :208)
+row acc-guess-token-two-units                  expect=accept default=accept o1=accept OK
+  why: token paid in two units: mustPayToAddress is a Value leq (V2.hs MustPayToAddress, :208)
+row acc-guess-token-split-outputs              expect=accept default=accept o1=accept OK
+  why: token units split over two recipient outputs: outputs at the address are summed (V2.hs MustPayToAddress, :208)
+row rej-guess-token-other-name                 expect=reject default=reject o1=reject OK
+  why: a token of another name paid: the guess token itself is not paid (:208)
+row rej-guess-relock-lovelace-short            expect=reject default=reject o1=reject OK
+  why: re-locked lovelace short of oldValue - taken (:210, StateMachine/OnChain.hs:132-139 value half)
+row acc-guess-surplus-relocked                 expect=accept default=accept o1=accept OK
+  why: surplus re-locked: Value leq (:210, StateMachine/OnChain.hs:132-139)
+row rej-guess-continuation-old-hash            expect=reject default=reject o1=reject OK
+  why: continuation carries the old hash instead of the next secret (:216)
+row rej-guess-continuation-third-hash          expect=reject default=reject o1=reject OK
+  why: continuation carries a hash that is not the redeemer's next secret (:216)
+row rej-guess-continuation-initialised         expect=reject default=reject o1=reject OK
+  why: continuation datum Initialised, not Locked (:216)
+row rej-guess-continuation-other-name          expect=reject default=reject o1=reject OK
+  why: continuation Locked under another token name (:216)
+row rej-guess-no-continuation                  expect=reject default=reject o1=reject OK
+  why: non-final successor with no continuing output: S5 unmet (:216, StateMachine/OnChain.hs:132-139)
+row acc-guess-take-nothing                     expect=accept default=accept o1=accept OK
+  why: taken empty: newValue = oldValue, still Locked, everything re-locked (:210)
+row acc-guess-take-9M                          expect=accept default=accept o1=accept OK
+  why: take 9M, 1M re-locked under the next hash (:216-217)
+row acc-guess-finished-no-continuation         expect=accept default=accept o1=accept OK
+  why: take all Ada: isZero (Ada part of newValue) so Finished (:213-214); final needs no continuation (S3 isZero, S4 checkScriptContext newConstraints, StateMachine/OnChain.hs:130-131)
+row acc-guess-finished-stray-locked-output     expect=accept default=accept o1=accept OK
+  why: Finished with a stray output carrying a Locked datum: final state requires no continuation (S3 isZero, S4 checkScriptContext newConstraints, StateMachine/OnChain.hs:130-131)
+row rej-guess-finished-token-not-paid          expect=reject default=reject o1=reject OK
+  why: Finished branch still needs the token payment (:208)
+row rej-guess-finished-asset-remains           expect=reject default=reject o1=reject OK
+  why: all Ada taken so Finished, but an asset remains in oldValue - taken: S3 isZero of the whole new value unmet (isZero newValue, S3, StateMachine/OnChain.hs:129-130)
+row acc-guess-finished-all-assets              expect=accept default=accept o1=accept OK
+  why: all Ada and the asset taken: whole new value zero (isZero newValue, S3, StateMachine/OnChain.hs:129-130)
+row rej-guess-finished-part-asset              expect=reject default=reject o1=reject OK
+  why: all Ada but only part of the asset taken: new value not zero (isZero newValue, S3, StateMachine/OnChain.hs:129-130)
+row acc-guess-asset-only-ada-stays             expect=accept default=accept o1=accept OK
+  why: take the asset only: Ada part of newValue nonzero so Locked (:213-216); the continuation holds all the Ada and no asset (:210)
+row rej-guess-asset-part-remainder-missing     expect=reject default=reject o1=reject OK
+  why: take part of the asset, the remainder is not re-locked: S5 value half (StateMachine/OnChain.hs:132-139)
+row acc-guess-asset-part-remainder-held        expect=accept default=accept o1=accept OK
+  why: take part of the asset, the remainder is re-locked (StateMachine/OnChain.hs:132-139)
+row acc-guess-taken-exceeds-spent-ada          expect=accept default=accept o1=accept OK
+  why: taken exceeds the spent Ada: newValue Ada -2M is nonzero so Locked, and the leq holds against the 1M re-locked (:210-217)
+row acc-guess-taken-unheld-asset-negative      expect=accept default=accept o1=accept OK
+  why: taken names an asset the machine does not hold with quantity -2: newValue gains x:2, covered by the continuation (:210)
+row rej-guess-negative-taken-not-relocked      expect=reject default=reject o1=reject OK
+  why: negative taken asset whose gain is not re-locked: S5 value half (StateMachine/OnChain.hs:132-139)
+row acc-guess-token-minted-same-tx             expect=accept default=accept o1=accept OK
+  why: the guess token minted in the same transaction: mustMintCurrency mph tn 0 is mempty (TxConstraints.hs mustMintCurrencyWithRedeemerAndReference, :209)
+row acc-guess-other-token-minted               expect=accept default=accept o1=accept OK
+  why: another token minted in the same transaction: the zero mint constraint is mempty, no mint condition (:209)
+row acc-guess-sibling-input-first              expect=accept default=accept o1=accept OK
+  why: a sibling input at the script is listed first; findOwnInput selects the input named by the out-ref (StateMachine/OnChain.hs:117-118)
+row rej-guess-from-finished                    expect=reject default=reject o1=reject OK
+  why: (Finished, Guess) has no transition (:219)
+row acc-guess-empty-word                       expect=accept default=accept o1=accept OK
+  why: empty clear word with its sha2_256 stored: checkGuess holds (:177)
+row rej-guess-hash-as-word                     expect=reject default=reject o1=reject OK
+  why: the stored hash offered as the clear word: sha2_256 hash <> hash (:177)
+row rej-redeemer-tag-2                         expect=reject default=reject o1=reject OK
+  why: GameInput has two constructors; Constr 2 is no GameInput (:180-184, :270)
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: an integer redeemer is no GameInput (:180-184)
+row rej-redeemer-taken-not-map                 expect=reject default=reject o1=reject OK
+  why: Guess carries a Value in its fourth field; an integer there does not decode (:183)
+row rej-datum-integer                          expect=reject default=reject o1=reject OK
+  why: an integer datum is no GameState (:156-165)
+row rej-datum-tag-3                            expect=reject default=reject o1=reject OK
+  why: GameState has three constructors; Constr 3 is no GameState (:156-165)
+row rej-datum-absent                           expect=reject default=reject o1=reject OK
+  why: the typed validator decodes the spent datum; an absent datum fails (:233-238)
+row acc-forward-input-at-validator             expect=accept default=accept o1=accept OK
+  why: forwarding policy: some input sits at the validator's script hash (:240-241, MonetaryPolicies forwardToValidator)
+row rej-forward-no-input-at-validator          expect=reject default=reject o1=reject OK
+  why: forwarding policy: no input at the validator (:240-241)
+row rej-forward-only-key-input                 expect=reject default=reject o1=reject OK
+  why: forwarding policy: only a key-address input (:240-241)
+rows_tested=67 accepts_matched=26 rejects_matched=41
+
+RESULT: CLAIM-VERIFIED FAITHFUL

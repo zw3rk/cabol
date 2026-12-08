@@ -1,0 +1,158 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-023.json
+unit: CU-023-cardano-foundation-template-lottery-aike  corpus-row: CC-0023
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "lottery/onchain/aiken/validators/lottery.ak", "fetched_blob_sha256": "06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a", "note": "Wave 3d-3 pass 2 (lane w3d3p2) FAITHFUL re-expression on the original wire shape: LotteryDatum Constr 0 [player1, player2, commit1, commit2, n1, n2, end_reveal, delta] inline on the own input (lottery.ak:18-32), LotteryRedeemer Reveal1/Reveal2/Timeout1/Timeout2/Settle = Constr 0..4 (lottery.ak:34-40); validator parameters policy_id and _game_index ride the --params sidecar (lottery.ak:42); row wire shapes shared with the sibling adabasic battery; verdicts re-derived from the pinned spend handler (lottery.ak:42-149) with the vodka helpers (key_signed, valid_after strict per vodka 0.1.23 as pinned family-wide, only_minted_token = the whole mint is that one entry, inputs_with_policy) and aiken int.from_utf8 not vendored in the fetched file (readings recorded in LIMITATIONS.md); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateLottery
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-023.params.json
+params sha256: 32a2e19dc6baea7590a7010a56fac18b5b65cbb7fc72d2498a553c6953cb4305
+params body: {"params": [{"name": "LotteryPolicy", "data": "581c6c6f74746572796c6c6f74746572796c6c6f74746572796c6c6f7474"}, {"name": "GameIndex", "data": "00"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x308 (post-opt x28, pre-opt x280); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 154 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row reveal1-accept                             expect=accept default=accept o1=accept OK
+  why: player1 reveals the preimage of commit1 with the state UTxO continuing; lottery.ak:81-84
+row reveal1-accept-two-continuations           expect=accept default=accept o1=accept OK
+  why: only the absence of a continuing output matters; two continuing outputs accept; lottery.ak:71-84
+row reveal1-reject-wrong-signer                expect=reject default=reject o1=reject OK
+  why: player2 cannot reveal for player1; lottery.ak:82-82
+row reveal1-reject-no-signer                   expect=reject default=reject o1=reject OK
+  why: no signature; lottery.ak:82-82
+row reveal1-reject-bad-preimage                expect=reject default=reject o1=reject OK
+  why: preimage hashing to another value; lottery.ak:82-84
+row reveal1-reject-empty-preimage              expect=reject default=reject o1=reject OK
+  why: an empty preimage is rejected before hashing; lottery.ak:82-82
+row reveal1-reject-already-revealed            expect=reject default=reject o1=reject OK
+  why: n1 is already set: not the first reveal; lottery.ak:82-82
+row reveal1-reject-state-consumed              expect=reject default=reject o1=reject OK
+  why: no continuing output: the lottery UTxO is closed out, Reveal1 needs it to continue; lottery.ak:71-84
+row reveal1-reject-continuation-other-stake    expect=reject default=reject o1=reject OK
+  why: the output at the same script hash but another stake part is a different full address: no continuation; lottery.ak:71-76
+row reveal2-accept                             expect=accept default=accept o1=accept OK
+  why: player2 reveals after player1; lottery.ak:89-92
+row reveal2-reject-before-player1              expect=reject default=reject o1=reject OK
+  why: n1 empty: P2 may not reveal first (anti-grinding); lottery.ak:90-90
+row reveal2-reject-wrong-signer                expect=reject default=reject o1=reject OK
+  why: player1 cannot reveal for player2; lottery.ak:90-90
+row reveal2-reject-bad-preimage                expect=reject default=reject o1=reject OK
+  why: preimage not matching commit2; lottery.ak:90-92
+row reveal2-reject-already-revealed            expect=reject default=reject o1=reject OK
+  why: n2 is already set; lottery.ak:90-90
+row reveal2-reject-state-consumed              expect=reject default=reject o1=reject OK
+  why: no continuing output; lottery.ak:90-92
+row timeout1-accept                            expect=accept default=accept o1=accept OK
+  why: player1 never revealed; player2 signs after end_reveal, closes the UTxO and burns the token; lottery.ak:96-105
+row timeout1-reject-at-deadline                expect=reject default=reject o1=reject OK
+  why: valid_after is strict: a lower bound equal to end_reveal rejects; lottery.ak:97-97
+row timeout1-reject-before-deadline            expect=reject default=reject o1=reject OK
+  why: before end_reveal; lottery.ak:97-97
+row timeout1-reject-unbounded-lower            expect=reject default=reject o1=reject OK
+  why: no finite lower bound; lottery.ak:97-97
+row timeout1-reject-player1-signs              expect=reject default=reject o1=reject OK
+  why: only player2 may claim; lottery.ak:97-100
+row timeout1-reject-already-revealed           expect=reject default=reject o1=reject OK
+  why: n1 is set: player1 did reveal; lottery.ak:97-97
+row timeout1-reject-state-continues            expect=reject default=reject o1=reject OK
+  why: an output at the own address remains; lottery.ak:100-100
+row timeout1-reject-no-burn                    expect=reject default=reject o1=reject OK
+  why: the lottery token is not burned; lottery.ak:100-105
+row timeout1-reject-burn-two                   expect=reject default=reject o1=reject OK
+  why: burning -2 is not exactly -1; lottery.ak:100-105
+row timeout1-reject-mint-instead               expect=reject default=reject o1=reject OK
+  why: minting +1 is not a burn; lottery.ak:100-105
+row timeout1-reject-burn-plus-extra-asset      expect=reject default=reject o1=reject OK
+  why: only_minted_token: the burn is the whole mint; an extra minted asset rejects; lottery.ak:100-105
+row timeout1-reject-burn-wrong-name            expect=reject default=reject o1=reject OK
+  why: burning another token name of the policy; lottery.ak:100-105
+row timeout1-reject-burn-other-policy          expect=reject default=reject o1=reject OK
+  why: burning the right name under another policy; lottery.ak:100-105
+row timeout2-accept                            expect=accept default=accept o1=accept OK
+  why: player1 revealed, player2 did not by end_reveal + delta; player1 claims and burns; lottery.ak:110-119
+row timeout2-reject-at-grace-end               expect=reject default=reject o1=reject OK
+  why: a lower bound equal to end_reveal + delta rejects (strict); lottery.ak:111-111
+row timeout2-reject-inside-grace               expect=reject default=reject o1=reject OK
+  why: inside the grace window (end_reveal, end_reveal + delta]; lottery.ak:111-111
+row timeout2-reject-player2-revealed           expect=reject default=reject o1=reject OK
+  why: n2 is set: player2 did reveal; lottery.ak:111-111
+row timeout2-reject-player1-never-revealed     expect=reject default=reject o1=reject OK
+  why: n1 empty: not Timeout2's state; lottery.ak:111-111
+row timeout2-reject-player2-signs              expect=reject default=reject o1=reject OK
+  why: only player1 may claim; lottery.ak:111-114
+row timeout2-reject-no-burn                    expect=reject default=reject o1=reject OK
+  why: no burn; lottery.ak:114-119
+row settle-odd-sum-player1-wins                expect=accept default=accept o1=accept OK
+  why: 7 + 4 = 11 is odd: player1 wins and signs; lottery.ak:125-143
+row settle-odd-sum-player2-signs-rejects       expect=reject default=reject o1=reject OK
+  why: 11 is odd: only player1 may settle; lottery.ak:130-137
+row settle-even-sum-player2-wins               expect=accept default=accept o1=accept OK
+  why: 3 + 5 = 8 is even: player2 wins and signs; lottery.ak:130-137
+row settle-even-sum-player1-signs-rejects      expect=reject default=reject o1=reject OK
+  why: 8 is even: player1 may not settle; lottery.ak:130-137
+row settle-multi-digit-numerals                expect=accept default=accept o1=accept OK
+  why: 12345678 + 1 is odd: player1 wins; the numerals are parsed as decimal strings; lottery.ak:127-135
+row settle-reject-n2-unrevealed                expect=reject default=reject o1=reject OK
+  why: n2 empty: int.from_utf8 yields None and the expect fails; lottery.ak:127-128
+row settle-reject-n1-unrevealed                expect=reject default=reject o1=reject OK
+  why: n1 empty; lottery.ak:127-128
+row settle-reject-non-numeral                  expect=reject default=reject o1=reject OK
+  why: n2 = x is no integer: from_utf8 yields None; lottery.ak:127-128
+row settle-reject-decimal-point                expect=reject default=reject o1=reject OK
+  why: n2 = 1.0 is no integer; lottery.ak:127-128
+row settle-reject-no-burn                      expect=reject default=reject o1=reject OK
+  why: no burn; lottery.ak:137-142
+row settle-reject-state-continues              expect=reject default=reject o1=reject OK
+  why: an output at the own address remains; lottery.ak:137-137
+row own-input-without-policy-token             expect=reject default=reject o1=reject OK
+  why: the spent input holds no lottery token: inputs_with_policy drops it and find_input fails; lottery.ak:52-53
+row own-input-hash-datum                       expect=reject default=reject o1=reject OK
+  why: the own input carries a datum hash, not an inline datum: expect InlineDatum fails; lottery.ak:54-54
+row datum-wrong-tag                            expect=reject default=reject o1=reject OK
+  why: inline datum Constr 1 [8 fields]: expect LotteryDatum fails on the constructor tag; lottery.ak:56-65
+row datum-fewer-fields                         expect=reject default=reject o1=reject OK
+  why: inline datum Constr 0 [6 B, I]: the eighth field is missing; the expect cast fails; lottery.ak:56-65
+row scriptinfo-datum-ignored                   expect=accept default=accept o1=accept OK
+  why: the ScriptInfo datum (_datum_opt) is never read; a bare integer there does not matter while the own input's inline datum is valid; lottery.ak:44-44; lottery.ak:54-54
+row redeemer-tag-5                             expect=reject default=reject o1=reject OK
+  why: a redeemer outside the five arms; the redeemer cast fails; lottery.ak:34-40
+row minting-purpose                            expect=reject default=reject o1=reject OK
+  why: the validator implements spend only; any other purpose hits else(_) fail; lottery.ak:147-149
+row datumless-scriptinfo                       expect=accept default=accept o1=accept OK
+  why: the source ignores the ScriptInfo datum (_datum_opt) and reads the inline datum of the own input; a spend whose ScriptInfo carries no datum accepts; lottery.ak:44-44; lottery.ak:54-54
+row two-script-inputs                          expect=accept default=accept o1=accept OK
+  why: two inputs at the script hash: the source finds its own input by reference and accepts; lottery.ak:52-53
+row settle-nine-digit-numeral                  expect=accept default=accept o1=accept OK
+  why: int.from_utf8 parses a numeral of any length: 123456789 + 1 is even, player2 wins; lottery.ak:127-135
+row settle-all-ten-digits                      expect=accept default=accept o1=accept OK
+  why: n1 = "9876543210" (every decimal digit, odd-or-even last digit 0 is even) and n2 = "1": the sum is odd, so player1 wins and signs; lottery.ak:127-135
+row settle-hundred-digit-numeral-odd           expect=accept default=accept o1=accept OK
+  why: n1 = one hundred digits "1...1" (odd) and n2 = "2": the sum is odd, so player1 wins and signs; int.from_utf8 parses a numeral of any length (arbitrary-precision Int); lottery.ak:127-135
+row settle-forty-digit-numeral                 expect=accept default=accept o1=accept OK
+  why: n1 = forty digits "1...1" and n2 = "2": the sum is odd, so player1 wins and signs; int.from_utf8 parses a numeral of any length (arbitrary-precision Int); lottery.ak:127-135
+row settle-hundred-digit-numeral-even          expect=reject default=reject o1=reject OK
+  why: n1 = one hundred digits ending in 1 and n2 = "1": the sum is even, so player2 is the winner and player1 signs (the base row signs player1): rejected; lottery.ak:130-137
+row settle-reject-colon-after-digit            expect=reject default=reject o1=reject OK
+  why: n2 = "1:" (0x3a is no decimal digit): int.from_utf8 yields None and the expect fails; lottery.ak:127-128
+row settle-reject-slash-after-digit            expect=reject default=reject o1=reject OK
+  why: n2 = "1/" (0x2f is no decimal digit): int.from_utf8 yields None; lottery.ak:127-128
+row settle-reject-space-in-numeral             expect=reject default=reject o1=reject OK
+  why: n1 = "12 4" (a space inside the numeral): int.from_utf8 yields None; lottery.ak:127-128
+row settle-reject-letter-in-numeral            expect=reject default=reject o1=reject OK
+  why: n1 = "12a4" (0x61 is no decimal digit): int.from_utf8 yields None; lottery.ak:127-128
+row settle-reject-high-bit-byte                expect=reject default=reject o1=reject OK
+  why: n2 = 0xb1 (not ASCII; no decimal digit): int.from_utf8 yields None; lottery.ak:127-128
+row settle-reject-late-nondigit-in-long-numeral expect=reject default=reject o1=reject OK
+  why: n1 = ninety-nine digits then "x": int.from_utf8 yields None for the whole numeral; lottery.ak:127-128
+rows_tested=66 accepts_matched=15 rejects_matched=51
+
+RESULT: CLAIM-VERIFIED FAITHFUL

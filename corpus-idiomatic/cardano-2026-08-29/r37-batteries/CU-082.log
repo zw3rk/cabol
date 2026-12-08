@@ -1,0 +1,182 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a90c3ac4b9e6d1a9f/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-082.json
+unit: CU-082-wingriders-parsing-comparison  corpus-row: CC-0082
+oracle: {"repo": "WingRiders/parsing-education", "commit": "017b4c25a9ddf97cc21518fe96fd2b0b5b694a6f", "path": "aiken/validators/pool.ak", "fetched_blob_sha256": "a3e4fc3d8b311f7e2c9b32b34129bdbc9f762e7464425b4caddf3d327a5353dd", "note": "Wave 3d-3 PasCard re-expression, original wire shape: validator pool(config) spend; datum Option<Data> = Some(PoolDatum Constr 0 [request_hash, a_policy_id, a_asset_name, b_policy_id, b_asset_name]); redeemer PoolRedeemer = Evolve Constr 0 [List<Int> request_indices]; request inputs carry a RequestDatum Constr 0 [beneficiary, owner_address, deadline, a_policy_id, a_asset_name, b_policy_id, b_asset_name, action] with RequestAction Swap 0 | AddLiquidity 1 | WithdrawLiquidity 2 | ExtractTreasury 3 | AddStakingRewards 4 (types.ak:18-89) inline or by datum hash through the witness datums (pool.ak:222-238). lib/utils.ak, lib/types.ak and lib/constants.ak at the same pinned commit supply zip, finite_tx_validity_range_timestamps, flat_assets_from_value and the oil constants. The PoolConfig parameter is the three sidecar params RewardPolicy (staking_rewards_policy_id, e1 x28), EnforcedHash (enforced_script_output_datum_hash, d3 x32) and Treasury (treasury_holder_script_hash, 7a x28); validity_policy_id reaches only the unused flt_shares quantity (utils.ak:28). Every verdict is read off the Aiken text (cites per row), not off the artifact."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: WingridersPool
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a90c3ac4b9e6d1a9f/examples/corpus-idiomatic/cardano-2026-08-29/CU-082-wingriders-parsing-comparison/CU-082-wingriders-parsing-comparison.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-082.params.json
+params sha256: f75451af43f894d86be6be76893b007c6b2b1ad7b074bdb0034223a1794a77b8
+params body: {"params": [{"data": "581ce1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1", "name": "RewardPolicy"}, {"data": "5820d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3", "name": "EnforcedHash"}, {"data": "581c7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a", "name": "Treasury"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x4 (post-opt x2, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 286 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row A1-single-request-key-beneficiary-swap     expect=accept default=accept o1=accept OK
+  why: pool.ak:62-93 the nine conjuncts of :165-184 all hold
+row A2-two-requests-indices-1-2                expect=accept default=accept o1=accept OK
+  why: pool.ak:62-71 two requests zip with the outputs after the first
+row A3-indices-reversed-2-1-compensations-in-redeemer-order expect=accept default=accept o1=accept OK
+  why: pool.ak:62-71 zip by redeemer position
+row A4-surplus-outputs-after-the-compensations-are-free expect=accept default=accept o1=accept OK
+  why: tail_list of transaction.outputs (pool.ak:70-71); zip with leftovers in the second list (utils.ak:77-91)
+row A5-first-output-the-pool-is-never-inspected expect=accept default=accept o1=accept OK
+  why: tail_list: the first output is the pool, the rest are compensations (pool.ak:70-71)
+row A6-unreferenced-extra-input-is-ignored     expect=accept default=accept o1=accept OK
+  why: pool.ak:62-69 only indexed inputs are read
+row A7-request-datum-by-hash-through-the-witness-set expect=accept default=accept o1=accept OK
+  why: pool.ak:222-233 DatumHash arm resolves through the witness datums
+row A8-script-beneficiary-enforced-datum-hash-on-the-compensation expect=accept default=accept o1=accept OK
+  why: pool.ak:139-142 script beneficiary expects DatumHash(enforced)
+row A9-ExtractTreasury-to-the-treasury-script  expect=accept default=accept o1=accept OK
+  why: pool.ak:150-152 treasury script hash matches
+row A10-AddStakingRewards-ADA-pool-reward-token-returned expect=accept default=accept o1=accept OK
+  why: pool.ak:153-163 authorized (:201-220)
+row A11-AddLiquidity-action-passes             expect=accept default=accept o1=accept OK
+  why: pool.ak:162 other actions are allowed
+row A12-WithdrawLiquidity-action-passes        expect=accept default=accept o1=accept OK
+  why: pool.ak:162 other actions are allowed
+row A13-non-ADA-pool-oil-exact-input-4000000-compensation-2000000 expect=accept default=accept o1=accept OK
+  why: both flat_assets_from_value calls (pool.ak:114-135) run the exact oil check qty_ada_without_oil == 0 (utils.ak:50)
+row A14-ADA-pool-surplus-lovelace-on-both-sides expect=accept default=accept o1=accept OK
+  why: both flat_assets_from_value calls (pool.ak:114-135) run the ADA oil check qty_ada_without_oil >= 0 (utils.ak:48)
+row A15-open-upper-bound-at-deadline-1-closure-ignored expect=accept default=accept o1=accept OK
+  why: pool.ak:57-58 raw Finite bounds, closure flags unread
+row A16-request-input-address-with-a-stake-part expect=accept default=accept o1=accept OK
+  why: pool.ak:137 payment credential only
+row A17-beneficiary-with-a-stake-part-compensation-at-the-same-address expect=accept default=accept o1=accept OK
+  why: pool.ak:167 whole Address equality
+row A18-unrelated-tokens-in-request-and-compensation-values expect=accept default=accept o1=accept OK
+  why: pool.ak:114-135 flat_assets_from_value looks up only the A, B and share quantities with quantity_of, so other tokens are ignored (utils.ak:25-29)
+row A19-owner-address-is-not-constrained-script-owner expect=accept default=accept o1=accept OK
+  why: owner_address is a RequestDatum field (types.ak:70-89) never read by the nine conjuncts (pool.ak:165-184)
+row B1-empty-request-indices                   expect=reject default=reject o1=reject OK
+  why: pool.ak:92 at least one processed request
+row B2-duplicated-index-1-1                    expect=reject default=reject o1=reject OK
+  why: pool.ak:60 contains_duplicate (utils.ak:119-133)
+row B3-non-adjacent-duplicate-1-2-1            expect=reject default=reject o1=reject OK
+  why: pool.ak:60 contains_duplicate (utils.ak:119-133), non-adjacent repeats included
+row B4-out-of-range-index-5                    expect=reject default=reject o1=reject OK
+  why: pool.ak:66 expect Some(input) = list.at
+row B5-negative-index-1                        expect=reject default=reject o1=reject OK
+  why: pool.ak:66 list.at of a negative index is None
+row B6-index-0-names-the-pool-input-itself     expect=reject default=reject o1=reject OK
+  why: pool.ak:66 the pool input is not at the request script (:171)
+row B7-no-compensation-output-at-all-only-the-pool-output expect=reject default=reject o1=reject OK
+  why: pool.ak:70-71 zip fails short (utils.ak:86)
+row B8-two-requests-one-compensation           expect=reject default=reject o1=reject OK
+  why: pool.ak:70-71 zip fails short (utils.ak:86)
+row B9-no-outputs-at-all                       expect=reject default=reject o1=reject OK
+  why: tail_list of transaction.outputs (pool.ak:71); an empty list makes the builtin fail
+row B10-indices-2-1-but-compensations-in-input-order expect=reject default=reject o1=reject OK
+  why: pool.ak:167 pairing by redeemer position
+row B11-second-request-invalid-first-valid     expect=reject default=reject o1=reject OK
+  why: pool.ak:110-195 every request must pass
+row B12-second-request-input-at-a-foreign-script expect=reject default=reject o1=reject OK
+  why: pool.ak:171 foreign request script
+row C1-compensation-to-another-key             expect=reject default=reject o1=reject OK
+  why: pool.ak:167 output address must be the beneficiary
+row C2-compensation-to-the-beneficiary-key-with-another-stake-part expect=reject default=reject o1=reject OK
+  why: pool.ak:167 whole Address equality
+row C3-deadline-equals-the-validity-end        expect=reject default=reject o1=reject OK
+  why: pool.ak:169 strict <
+row C4-deadline-before-the-validity-end        expect=reject default=reject o1=reject OK
+  why: tx_validity_end < request_datum.deadline (pool.ak:168-169); a deadline in the past fails
+row C5-no-finite-upper-validity-bound          expect=reject default=reject o1=reject OK
+  why: pool.ak:57-58 finite_tx_validity_range_timestamps; the upper_bound arm fails on a non-Finite bound (utils.ak:143-146)
+row C6-no-finite-lower-validity-bound          expect=reject default=reject o1=reject OK
+  why: pool.ak:57-58 both bounds forced (utils.ak:138-141)
+row C7-request-input-at-a-foreign-script-hash  expect=reject default=reject o1=reject OK
+  why: pool.ak:171 actual_validator_hash == request_hash
+row C8-request-input-at-a-key-credential       expect=reject default=reject o1=reject OK
+  why: pool.ak:137 script_hash_from_address of the input address; its expect Script(hash) fails on a key credential (utils.ak:66)
+row C9-pool-datum-names-another-request-hash   expect=reject default=reject o1=reject OK
+  why: pool.ak:171 request_hash differs
+row C10-request-a-policy-id-differs            expect=reject default=reject o1=reject OK
+  why: pool.ak:173 request A policy
+row C11-request-a-asset-name-differs           expect=reject default=reject o1=reject OK
+  why: pool.ak:175 request A asset name
+row C12-request-b-policy-id-differs            expect=reject default=reject o1=reject OK
+  why: pool.ak:177 request B policy
+row C13-request-b-asset-name-differs           expect=reject default=reject o1=reject OK
+  why: pool.ak:179 request B asset name
+row C14-key-beneficiary-inline-datum-on-the-compensation expect=reject default=reject o1=reject OK
+  why: pool.ak:139-146 key beneficiary expects NoDatum (:181)
+row C15-key-beneficiary-datum-hash-on-the-compensation expect=reject default=reject o1=reject OK
+  why: pool.ak:139-146 key beneficiary expects NoDatum (:181)
+row C16-script-beneficiary-no-datum-on-the-compensation expect=reject default=reject o1=reject OK
+  why: pool.ak:139-146 script beneficiary expects the enforced datum hash (:181)
+row C17-script-beneficiary-another-datum-hash  expect=reject default=reject o1=reject OK
+  why: pool.ak:139-146 script beneficiary expects the enforced datum hash (:181)
+row C18-script-beneficiary-inline-datum-on-the-compensation expect=reject default=reject o1=reject OK
+  why: pool.ak:139-146 script beneficiary expects the enforced datum hash (:181)
+row C19-ExtractTreasury-with-a-key-beneficiary expect=reject default=reject o1=reject OK
+  why: pool.ak:152 script_hash_from_address fails on a key credential (utils.ak:66)
+row C20-ExtractTreasury-to-a-foreign-script    expect=reject default=reject o1=reject OK
+  why: pool.ak:152 beneficiary is not the treasury script
+row C21-AddStakingRewards-on-a-non-ADA-pool    expect=reject default=reject o1=reject OK
+  why: pool.ak:216 ada_policy_id == a_policy_id
+row C22-AddStakingRewards-request-lacks-the-reward-token expect=reject default=reject o1=reject OK
+  why: pool.ak:210-211 has_reward_token
+row C23-AddStakingRewards-compensation-lacks-the-reward-token expect=reject default=reject o1=reject OK
+  why: pool.ak:212-213 did_return_reward_token
+row C24-AddStakingRewards-request-carries-two-reward-tokens expect=reject default=reject o1=reject OK
+  why: pool.ak:211 quantity == 1
+row C25-AddStakingRewards-reward-token-of-another-pool-id expect=reject default=reject o1=reject OK
+  why: pool.ak:209-213 the token name is the pool share class
+row C26-AddStakingRewards-reward-token-under-another-policy expect=reject default=reject o1=reject OK
+  why: pool.ak:208-213 the policy is staking_rewards_policy_id
+row D1-ADA-pool-request-input-short-of-the-4000000-oil expect=reject default=reject o1=reject OK
+  why: pool.ak:115-123 request_oil_ada + agent_fee_ada is the oil_ada argument for the request input. The ADA arm needs qty_ada_without_oil >= 0 (utils.ak:48)
+row D2-ADA-pool-compensation-short-of-the-2000000-oil expect=reject default=reject o1=reject OK
+  why: pool.ak:126-134 request_oil_ada is the oil_ada argument for the compensation. The ADA arm needs qty_ada_without_oil >= 0 (utils.ak:48)
+row D3-non-ADA-pool-request-input-above-the-exact-oil expect=reject default=reject o1=reject OK
+  why: pool.ak:115-123 request_oil_ada + agent_fee_ada is the oil_ada argument for the request input. A non-ADA oil must be exact (utils.ak:50)
+row D4-non-ADA-pool-compensation-above-the-exact-oil expect=reject default=reject o1=reject OK
+  why: pool.ak:126-134 request_oil_ada is the oil_ada argument for the compensation. A non-ADA oil must be exact (utils.ak:50)
+row E1-request-input-without-a-datum           expect=reject default=reject o1=reject OK
+  why: pool.ak:234 NoDatum -> fail
+row E2-datum-hash-with-no-witness-datum        expect=reject default=reject o1=reject OK
+  why: pool.ak:231 expect Some(d) = dict.get(datums, hash)
+row E3-request-datum-with-seven-fields         expect=reject default=reject o1=reject OK
+  why: pool.ak:236 expect RequestDatum is a strict cast
+row E4-request-action-tag-5                    expect=reject default=reject o1=reject OK
+  why: pool.ak:236 expect RequestDatum rejects action tag 5; RequestAction has tags 0..4 (types.ak:57-68)
+row E5-swap-direction-tag-2                    expect=reject default=reject o1=reject OK
+  why: pool.ak:236 expect RequestDatum rejects swap direction tag 2; SwapDirection has tags 0..1 (types.ak:50-55)
+row E6-request-deadline-is-bytes               expect=reject default=reject o1=reject OK
+  why: pool.ak:236 deadline is an Int
+row F1-pool-datum-absent                       expect=reject default=reject o1=reject OK
+  why: pool.ak:27 expect Some(datum_some) = datum
+row F2-pool-datum-with-four-fields             expect=reject default=reject o1=reject OK
+  why: pool.ak:28 expect PoolDatum is a strict cast (types.ak:23-36)
+row F3-redeemer-constructor-1                  expect=reject default=reject o1=reject OK
+  why: pool.ak:29 PoolRedeemer has the single constructor Evolve (types.ak:18-20)
+row F4-redeemer-payload-is-an-integer          expect=reject default=reject o1=reject OK
+  why: pool.ak:29-30 request_indices is a List<Int>
+row F5-redeemer-list-holds-a-bytestring        expect=reject default=reject o1=reject OK
+  why: pool.ak:29-30 List<Int> elements are integers
+row F6-redeemer-without-the-indices-field      expect=reject default=reject o1=reject OK
+  why: pool.ak:29-30 Evolve carries request_indices
+row F7-minting-purpose                         expect=reject default=reject o1=reject OK
+  why: pool.ak:34-36 else(_) fail
+row G1-owner-address-with-an-unknown-credential-tag expect=reject default=reject o1=reject OK
+  why: pool.ak:236 expect datum: RequestDatum is a strict cast over owner_address: Address (types.ak:70-89), whose Credential has tags 0..1
+row G2-beneficiary-stake-credential-with-an-unknown-tag expect=reject default=reject o1=reject OK
+  why: pool.ak:236 expect datum: RequestDatum is a strict cast over beneficiary: Address, whose stake Credential has tags 0..1 (the compensation output repeats the malformed address, so only the cast rejects)
+row G3-owner-address-with-a-stake-pointer      expect=accept default=accept o1=accept OK
+  why: pool.ak:236 expect RequestDatum accepts a Pointer stake reference (slot, tx index, cert index integers) in owner_address: Address; the field is otherwise unread (:165-184)
+row G4-swap-min-wanted-tokens-is-bytes         expect=reject default=reject o1=reject OK
+  why: pool.ak:236 expect RequestDatum fails on a bytes min_wanted_tokens; the declaration Swap { direction: SwapDirection, min_wanted_tokens: Int } (types.ak:59); the field is Int
+rows_tested=78 accepts_matched=20 rejects_matched=58
+
+RESULT: CLAIM-VERIFIED FAITHFUL

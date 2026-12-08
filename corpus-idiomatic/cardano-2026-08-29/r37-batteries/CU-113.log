@@ -1,0 +1,127 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a892f8c008e1fc6d2/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-113.json
+unit: CU-113-opshin-example-wrapped-token  corpus-row: CC-0113
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/wrapped_token.py", "fetched_blob_sha256": "e65a88646585a79c26909d1b4f6e1aa96105a7713c94d0dcd2026e4efb17c268", "note": "w3d3 FAITHFUL: verdicts hand-derived from wrapped_token.py validator (:67-98) instantiated with the sidecar token_policy_id cc*28, token_name MILK, wrapping_factor 1000000 (the three compile-time parameters, --force-three-params); each verdict is also cross-checked by an independent Python transcription of the source (g113.py ref)"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleWrappedToken
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a892f8c008e1fc6d2/examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-113.params.json
+params sha256: 0d86ce610b7f72aa3818e00769d1d9cb452a8cbb91deab97d1a3d3b88636d188
+params body: {
+ "params": [
+  {
+   "name": "TokenPolicyId",
+   "data": "581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  {
+   "name": "TokenName",
+   "data": "444d494c4b"
+  },
+  {
+   "name": "WrappingFactor",
+   "data": "1a000f4240"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x296 (post-opt x41, pre-opt x255); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 110 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-wrap-three                        expect=accept default=accept o1=accept OK
+  why: accept: Minting purpose; 3 MILK locked at Address(Script(own policy), NoStaking) with the inline datum b'' (:46-57), nothing unlocked, so (3-0)*1000000 = 3000000 = minted b'wMILK' under the own policy (:92,96-98)
+row acc-mint-burn-two                          expect=accept default=accept o1=accept OK
+  why: accept: 2 MILK unlocked from an input at the own address, none locked: (0-2)*1000000 = -2000000 = minted (:11-21,96-98)
+row acc-mint-lock-and-unlock-net               expect=accept default=accept o1=accept OK
+  why: accept: 5 locked, 2 unlocked: (5-2)*1000000 = 3000000 minted (:96-98)
+row acc-mint-outputs-summed                    expect=accept default=accept o1=accept OK
+  why: accept: two outputs at the own address, 1 + 2 MILK, mint 3000000 (:46-57 sums every output)
+row acc-mint-inputs-summed                     expect=accept default=accept o1=accept OK
+  why: accept: two inputs at the own address, 1 + 3 MILK, burn 4000000 (:11-21 sums every input)
+row acc-mint-nothing-moves                     expect=accept default=accept o1=accept OK
+  why: accept: no MILK locked or unlocked and no wMILK minted gives 0 == 0; the policy runs because another name is minted under it (:92,96-98)
+row acc-mint-foreign-outputs-ignored           expect=accept default=accept o1=accept OK
+  why: accept: outputs at other addresses and key addresses are neither counted nor datum-checked (:46-57)
+row acc-mint-other-token-at-address-not-counted expect=accept default=accept o1=accept OK
+  why: accept: only (token_policy_id, token_name) counts; another asset at the own address adds nothing (:52)
+row acc-mint-zero-token-output-needs-datum-but-has-it expect=accept default=accept o1=accept OK
+  why: accept: an output at the own address without MILK adds 0 and carries the required inline datum (:52-56)
+row acc-mint-staking-address-not-own           expect=accept default=accept o1=accept OK
+  why: accept: an output at the same script with a staking part is a different address, not counted and not datum-checked (:51)
+row rej-mint-wrong-amount-too-few              expect=reject default=reject o1=reject OK
+  why: reject: 3 locked needs 3000000 minted; 2999999 minted (:96-98)
+row rej-mint-wrong-amount-too-many             expect=reject default=reject o1=reject OK
+  why: reject: 3000001 minted for 3 locked (:96-98)
+row rej-mint-nothing-minted                    expect=reject default=reject o1=reject OK
+  why: reject: 3 locked but wMILK is not minted, 3000000 != 0 (:92,96-98)
+row rej-mint-wrong-sign-on-lock                expect=reject default=reject o1=reject OK
+  why: reject: locking 3 and burning 3000000 is the wrong sign (:96-98)
+row rej-mint-unwrapped-name                    expect=reject default=reject o1=reject OK
+  why: reject: the minted name must be b'w' + token_name; MILK itself does not count (:92)
+row rej-mint-burn-without-burning              expect=reject default=reject o1=reject OK
+  why: reject: unlocking 2 MILK needs -2000000 minted, nothing is (:96-98)
+row rej-mint-output-without-datum              expect=reject default=reject o1=reject OK
+  why: reject: an output at the own address with no datum fails the assert even when it carries no MILK (:52-56)
+row rej-mint-output-datum-hash                 expect=reject default=reject o1=reject OK
+  why: reject: a datum-hash output is not SomeOutputDatum(b'') (:54-56)
+row rej-mint-output-wrong-inline-datum         expect=reject default=reject o1=reject OK
+  why: reject: the inline datum b'00' differs from b'' (:54-56)
+row rej-mint-output-inline-unit-datum          expect=reject default=reject o1=reject OK
+  why: reject: an inline datum Constr 0 [] differs from b'' (:54-56)
+row rej-mint-second-output-without-datum       expect=reject default=reject o1=reject OK
+  why: reject: the first output is fine but a second one at the own address lacks the datum (:52-56)
+row rej-mint-lock-at-staking-address           expect=reject default=reject o1=reject OK
+  why: reject: 3 MILK at the same script with a staking part do not count, so 3000000 minted is unbacked (:51,96-98)
+row rej-mint-lock-at-other-script              expect=reject default=reject o1=reject OK
+  why: reject: tokens at another script are not locked here (:51)
+row rej-mint-wrong-base-policy                 expect=reject default=reject o1=reject OK
+  why: reject: locked tokens of another policy are not MILK (:52)
+row rej-mint-wrong-base-name                   expect=reject default=reject o1=reject OK
+  why: reject: locked tokens with another name are not MILK (:52)
+row rej-mint-wrapped-under-foreign-policy      expect=reject default=reject o1=reject OK
+  why: reject: the wrapped token must be minted under the own policy (:92)
+row rej-mint-unlock-foreign-input-not-counted  expect=reject default=reject o1=reject OK
+  why: reject: an input at another script is not unlocked from this contract, so the burn is unbacked (:11-21)
+row acc-spend-unwrap-six                       expect=accept default=accept o1=accept OK
+  why: accept: Spending purpose; own_pid is the script hash of the spent input (:33-37); 10 MILK unlocked, 4 locked back with the datum: (4-10)*1000000 = -6000000 minted (:78-82,96-98)
+row acc-spend-neutral-pass-through             expect=accept default=accept o1=accept OK
+  why: accept: everything unlocked is locked back, (10-10)*1000000 = 0 and nothing minted (:96-98)
+row acc-spend-wrap-while-spending              expect=accept default=accept o1=accept OK
+  why: accept: spending the contract input while locking 13: (13-10)*1000000 = 3000000 minted (:96-98)
+row acc-spend-own-address-with-staking-part    expect=accept default=accept o1=accept OK
+  why: accept: own_addr is the spent input's whole address incl. staking part (:82); outputs at it count and need the datum
+row acc-spend-no-staking-output-not-counted    expect=accept default=accept o1=accept OK
+  why: accept: with a staking-part own address, an output at the plain script address is not own and carries no datum requirement (:51,82)
+row acc-spend-second-contract-input-counted    expect=accept default=accept o1=accept OK
+  why: accept: every input at the own address is unlocked, 10 + 5 MILK, locked 0: -15000000 minted (:11-21)
+row rej-spend-burn-too-little                  expect=reject default=reject o1=reject OK
+  why: reject: (4-10)*1000000 = -6000000 but only -5000000 minted (:96-98)
+row rej-spend-unwrap-without-burn              expect=reject default=reject o1=reject OK
+  why: reject: unlocking 10 with nothing burned (:96-98)
+row rej-spend-output-missing-datum             expect=reject default=reject o1=reject OK
+  why: reject: a locked-back output without the inline b'' datum fails the assert (:52-56)
+row rej-spend-output-datum-hash                expect=reject default=reject o1=reject OK
+  why: reject: a datum-hash output fails (:54-56)
+row rej-spend-wrapped-minted-under-other-policy expect=reject default=reject o1=reject OK
+  why: reject: the burn is looked up under own_pid, the script hash of the spent input, not another policy (:92)
+row rej-spend-own-input-at-key-address         expect=reject default=reject o1=reject OK
+  why: reject: a key credential makes own_policy_id raise a NameError (:33-37)
+row rej-spend-own-input-missing                expect=reject default=reject o1=reject OK
+  why: reject: own_spent_utxo finds no input for the ScriptInfo out-ref, NameError (:24-30)
+row rej-spend-contract-at-staking-part-lock-elsewhere expect=reject default=reject o1=reject OK
+  why: reject: locking at the plain address while the own address has a staking part leaves 0 locked and 10 unlocked, nothing burned (:51,82,96-98)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: reject: a Rewarding purpose hits the final assert False (:83-84)
+row rej-certifying-purpose                     expect=reject default=reject o1=reject OK
+  why: reject: a Certifying purpose hits the final assert False (:83-84)
+rows_tested=43 accepts_matched=16 rejects_matched=27
+
+RESULT: CLAIM-VERIFIED FAITHFUL

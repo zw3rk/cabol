@@ -1,0 +1,203 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-118.json
+unit: CU-118-smart-contracts-for-ai-inference-payments  corpus-row: CC-0118
+oracle: {"repo": "unboundedmarket/Smart-Contracts-for-AI", "commit": "85fd9d2bf2632e517fcfc701291a37e3a7c84bf0", "path": "onchain/contract.py", "fetched_blob_sha256": "b11f066ab10c8bf878d0d15db6726811d8a637b9a96a117386cdcf41b42e2017", "note": "w3d3 FAITHFUL: verdicts hand-derived from the pinned contract.py (UpdateSubscription :68-73, UnlockPayment :75-116, PauseResumeSubscription :118-175, dispatch :66,:178-179) and the pinned sibling onchain/utils.py:3-22 (after_ext), each also cross-checked by an independent Python transcription of the source over the parsed row Data (SOURCE.md sha256 verified; the artifact was not run to derive verdicts). Datum and redeemer are read positionally and leniently (contract.py has no check_integrity). Stated readings outside the fetched files: (1) contract.py:131 `tx_info.valid_range.valid_range.lower_bound.time` does not type-check against the pinned utils.py (a POSIXTimeRange lower bound has `limit` and `closed`); the one defined reading, shared with the CardaLog sibling battery, is current_time = the time of a FINITE validity lower bound (closure unread), an infinite lower bound has no time and rejects; the pause/resume rows rest on it. (2) resolve_datum_unsafe (opshin prelude, outside the pinned files) is modelled as the inline datum, or the datum of the datum hash looked up in tx_info.data, failing otherwise; `output_datum == new_subscription_datum` is full Data equality."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SmartContractsForAiInferencePayments
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-118-smart-contracts-for-ai-inference-payments/CU-118-smart-contracts-for-ai-inference-payments.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1433 (post-opt x90, pre-opt x1343); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 728 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-update-owner-signed                    expect=accept default=accept o1=accept OK
+  why: UpdateSubscription: datum.owner_pubkeyhash in signatories (:71-73)
+row acc-update-owner-signed-paused             expect=accept default=accept o1=accept OK
+  why: owner signed on a paused datum: the update arm reads only the owner (:68-73)
+row acc-update-both-signed                     expect=accept default=accept o1=accept OK
+  why: owner among the signers (:71-73)
+row rej-update-model-owner-signed              expect=reject default=reject o1=reject OK
+  why: only the model owner signed: owner_is_updating false (:71-73)
+row rej-update-unsigned                        expect=reject default=reject o1=reject OK
+  why: no signatories (:71-73)
+row rej-update-foreign-signer                  expect=reject default=reject o1=reject OK
+  why: a stranger signed (:71-73)
+row acc-update-redeemer-extra-field            expect=accept default=accept o1=accept OK
+  why: source accepts: isinstance(redeemer, UpdateSubscription) tests the constructor id only and contract.py has no check_integrity (:68), the arm reads only the owner (:71-73); artifact dispatches on the redeemer tag and ignores the argument list
+row acc-update-datum-six-fields                expect=accept default=accept o1=accept OK
+  why: source accepts: owner_pubkeyhash is the first field, read positionally with no arity check (:71); artifact reads field 0 of the UpdateSubscription datum and no other
+row acc-update-datum-other-tag                 expect=accept default=accept o1=accept OK
+  why: source accepts: field access ignores the datum constructor id (:71); artifact never consults the datum tag
+row rej-redeemer-constr3                       expect=reject default=reject o1=reject OK
+  why: constructor 3 matches none of the three isinstance tests: assert False (:178-179)
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: an integer redeemer is not a constructor: the isinstance tests fail (:68,:75,:118,:178-179)
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: assert isinstance(purpose, Spending) (:66)
+row acc-unlock-honest                          expect=accept default=accept o1=accept OK
+  why: model owner signed (:82-85), not paused (:88), lower 1001 closed after 1000 (:92, utils.py:3-22), output 950 > 1000-100 (:99-100), inline output datum (:116)
+row acc-unlock-floor-boundary-901              expect=accept default=accept o1=accept OK
+  why: output 901 > 1000-100=900 (:100)
+row rej-unlock-floor-boundary-900              expect=reject default=reject o1=reject OK
+  why: output 900 > 900 is false: strict (:100)
+row rej-unlock-floor-below                     expect=reject default=reject o1=reject OK
+  why: output 899 < 900 (:100)
+row acc-unlock-output-grows                    expect=accept default=accept o1=accept OK
+  why: output above the input amount is fine (:100)
+row rej-unlock-token-absent-from-output        expect=reject default=reject o1=reject OK
+  why: amount_of_token_in_output defaults to 0 (:56): 0 > 900 false
+row acc-unlock-token-absent-both               expect=accept default=accept o1=accept OK
+  why: token absent from input and output: 0 > 0-100 (:56,:99-100)
+row rej-unlock-payment-amount-zero-equal       expect=reject default=reject o1=reject OK
+  why: payment_amount 0: output 1000 > 1000-0 is false (:99-100)
+row acc-unlock-payment-amount-zero-above       expect=accept default=accept o1=accept OK
+  why: payment_amount 0: output 1001 > 1000 (:99-100)
+row rej-unlock-model-owner-unsigned            expect=reject default=reject o1=reject OK
+  why: model owner did not sign (:82-85)
+row rej-unlock-only-owner-signed               expect=reject default=reject o1=reject OK
+  why: the subscription owner is not the model owner (:82-85)
+row acc-unlock-both-signed                     expect=accept default=accept o1=accept OK
+  why: model owner among the signers (:82-85)
+row rej-unlock-paused                          expect=reject default=reject o1=reject OK
+  why: assert not datum.is_paused (:88)
+row rej-unlock-lower-closed-equal              expect=reject default=reject o1=reject OK
+  why: after_ext: payment_time == lower limit with a CLOSED lower bound gives result 0, not 1 (:92, utils.py:8-15,:17-22)
+row acc-unlock-lower-open-equal                expect=accept default=accept o1=accept OK
+  why: after_ext: payment_time == lower limit with an OPEN lower bound gives result 1 (utils.py:11-14)
+row rej-unlock-lower-before                    expect=reject default=reject o1=reject OK
+  why: compare_extended on the limit (utils.py:7,:20), lower 999 < payment_time 1000 gives -1
+row acc-unlock-lower-after-closed              expect=accept default=accept o1=accept OK
+  why: compare_extended on the limit (utils.py:7,:20), lower 1001 closed > payment_time gives 1
+row rej-unlock-lower-open-before               expect=reject default=reject o1=reject OK
+  why: compare_extended on the limit (utils.py:7), lower 999 open is still before payment_time 1000
+row rej-unlock-lower-neginf                    expect=reject default=reject o1=reject OK
+  why: compare_extended on the limit (utils.py:7), NegInf lower gives compare_extended(Finite, NegInf) = -1; interval.py compare_extended
+row acc-unlock-lower-posinf                    expect=accept default=accept o1=accept OK
+  why: compare_extended on the limit (utils.py:7), PosInf lower gives compare_extended(Finite, PosInf) = 1; interval.py compare_extended
+row acc-unlock-upper-bound-irrelevant          expect=accept default=accept o1=accept OK
+  why: after_ext reads only the lower bound (utils.py:20)
+row acc-unlock-index-input1-output0            expect=accept default=accept o1=accept OK
+  why: own_input = inputs[1] holds 1000, own_output = outputs[0] holds 950: 950 > 900 (:78-79,:95-100)
+row rej-unlock-index-input1-output1            expect=reject default=reject o1=reject OK
+  why: own_output = outputs[1] holds 5: 5 > 900 false (:79,:98-100)
+row acc-unlock-index-input0-no-token           expect=accept default=accept o1=accept OK
+  why: own_input = inputs[0] has no token (0): 950 > 0-100 (:78,:95-100)
+row rej-unlock-input-index-out-of-range        expect=reject default=reject o1=reject OK
+  why: inputs[5] on a 2-input list raises (:78)
+row rej-unlock-output-index-out-of-range       expect=reject default=reject o1=reject OK
+  why: outputs[5] on a 2-output list raises (:79)
+row acc-unlock-redeemer-extra-field            expect=accept default=accept o1=accept OK
+  why: source accepts: redeemer.input_index/output_index are positional reads with no integrity check (:78-79), the third field is never read; artifact reads fields 0 and 1 of the redeemer only
+row rej-unlock-redeemer-missing-field          expect=reject default=reject o1=reject OK
+  why: redeemer.output_index (field 1) is absent: the positional read fails (:79)
+row rej-unlock-redeemer-index-bytes            expect=reject default=reject o1=reject OK
+  why: input_index must be an integer: tx_info.inputs[b'..'] cannot index (:78)
+row acc-update-datum-one-field                 expect=accept default=accept o1=accept OK
+  why: source accepts: UpdateSubscription reads only the first field, owner_pubkeyhash (:71-73), with no arity check; owner signed
+row rej-update-datum-empty                     expect=reject default=reject o1=reject OK
+  why: source rejects: owner_pubkeyhash is a positional read of field 0 of an empty field list (:71)
+row rej-update-datum-owner-integer             expect=reject default=reject o1=reject OK
+  why: source rejects: owner_pubkeyhash is read as bytes (:45, :71) and an Integer field fails the bytes read
+row rej-update-datum-not-constr                expect=reject default=reject o1=reject OK
+  why: source rejects: field access on an Integer datum has no constructor fields (:71)
+row acc-unlock-datum-trailing-field            expect=accept default=accept o1=accept OK
+  why: source accepts: the datum is read positionally with no arity check, a ninth field is never read (:82-100, :106-115); every unlock check passes as in acc-unlock-honest
+row acc-unlock-datum-other-tag                 expect=accept default=accept o1=accept OK
+  why: source accepts: field access ignores the datum constructor id (:83); every unlock check passes as in acc-unlock-honest
+row rej-unlock-datum-short-model-owner         expect=reject default=reject o1=reject OK
+  why: source rejects: model_owner_pubkeyhash (field 1) is absent from a one-field datum (:83)
+row rej-unlock-datum-short-token               expect=reject default=reject o1=reject OK
+  why: source rejects: is_paused (field 6) and payment_token (field 5) are absent from a five-field datum (:88, :95)
+row rej-unlock-datum-amount-bytes              expect=reject default=reject o1=reject OK
+  why: source rejects: payment_amount is an int (:49) and a bytes field fails the integer read in input_amount - datum.payment_amount (:99)
+row rej-unlock-datum-next-payment-integer      expect=reject default=reject o1=reject OK
+  why: reject: utils.py:7 compare_extended a.limit b.limit; next_payment_date must be a FinitePOSIXTime constructor, an Integer has none
+row rej-unlock-datum-token-name-integer        expect=reject default=reject o1=reject OK
+  why: source rejects: payment_token.token_name is read as bytes (:56) and an Integer field fails the bytes read
+row acc-pause-honest                           expect=accept default=accept o1=accept OK
+  why: accept: contract.py:121-124 model owner signed, :135 not paused, :137-146 new datum is_paused True with pause_start_time FinitePOSIXTime(current_time) (:131 finite lower bound 1500), :169-170 output datum equals it, :173-175 funds 1000 == 1000
+row acc-pause-lower-bound-closure-unread       expect=accept default=accept o1=accept OK
+  why: accept: contract.py:131 current_time lower_bound time; the closure is unread (open lower bound at 1500)
+row acc-pause-upper-bound-irrelevant           expect=accept default=accept o1=accept OK
+  why: accept: contract.py:131 current_time lower_bound time; the finite upper bound 9000 is unread
+row acc-pause-token-absent-both                expect=accept default=accept o1=accept OK
+  why: accept: contract.py:55-56,173-175 token absent from input and output: 0 == 0
+row acc-pause-output-datum-hash-resolved       expect=accept default=accept o1=accept OK
+  why: accept: contract.py:169-170 resolve_datum_unsafe resolves a datum hash through the transaction datums, equal to the expected paused datum
+row acc-pause-uses-first-input-and-output      expect=accept default=accept o1=accept OK
+  why: accept: contract.py:127 own_input = tx_info.inputs[0] and contract.py:128 own_output = tx_info.outputs[0], not the spent input: the first input holds 900, the first output 900 (the spent input at index 1 holds 1000)
+row rej-pause-model-owner-unsigned             expect=reject default=reject o1=reject OK
+  why: reject: contract.py:121-124 Required Model Owner Signature missing for pause/resume
+row rej-pause-subscription-owner-signed-instead expect=reject default=reject o1=reject OK
+  why: reject: contract.py:121-124 only the model owner may pause or resume, the subscription owner signed
+row rej-pause-already-paused                   expect=reject default=reject o1=reject OK
+  why: reject: contract.py:135 Subscription is already paused
+row rej-pause-funds-drained                    expect=reject default=reject o1=reject OK
+  why: reject: contract.py:173-175 Funds must remain the same: output 400 against input 1000
+row rej-pause-funds-grow                       expect=reject default=reject o1=reject OK
+  why: reject: contract.py:175 input_amount == output_amount is an equality: output 1001 against input 1000
+row rej-pause-first-output-not-own             expect=reject default=reject o1=reject OK
+  why: reject: contract.py:128 own_output = tx_info.outputs[0]; the first output holds 400 although the second holds 1000 (funds compared on line 174-175)
+row rej-pause-no-outputs                       expect=reject default=reject o1=reject OK
+  why: reject: contract.py:128 own_output = tx_info.outputs[0]; an empty outputs list raises
+row rej-pause-output-datum-pause-start-wrong   expect=reject default=reject o1=reject OK
+  why: reject: contract.py:170 output_datum == new_subscription_datum; pause_start_time must be FinitePOSIXTime(current_time) = 1500, the output says 1499 (line 145)
+row rej-pause-output-datum-not-paused          expect=reject default=reject o1=reject OK
+  why: reject: contract.py:170 output_datum == new_subscription_datum; is_paused must be True in the new datum (line 144)
+row rej-pause-output-datum-amount-changed      expect=reject default=reject o1=reject OK
+  why: reject: contract.py:170 output_datum == new_subscription_datum; payment_amount is copied unchanged: 101 against 100 (line 142)
+row rej-pause-output-datum-owner-changed       expect=reject default=reject o1=reject OK
+  why: reject: contract.py:170 output_datum == new_subscription_datum; owner_pubkeyhash is copied unchanged (line 138)
+row rej-pause-output-datum-next-date-changed   expect=reject default=reject o1=reject OK
+  why: reject: contract.py:170 output_datum == new_subscription_datum; next_payment_date is kept when pausing: 1001 against 1000 (line 140)
+row rej-pause-output-datum-extra-field         expect=reject default=reject o1=reject OK
+  why: reject: contract.py:170 output_datum == new_subscription_datum is full Data equality: a ninth field differs
+row rej-pause-output-no-datum                  expect=reject default=reject o1=reject OK
+  why: reject: contract.py:169 resolve_datum_unsafe on an output without a datum fails
+row rej-pause-output-datum-hash-unresolved     expect=reject default=reject o1=reject OK
+  why: reject: contract.py:169 resolve_datum_unsafe on a datum hash absent from the transaction datums fails
+row rej-pause-lower-bound-neginf               expect=reject default=reject o1=reject OK
+  why: reject: contract.py:131 current_time lower_bound time; a NegInf lower bound has no time (stated reading)
+row rej-pause-lower-bound-posinf               expect=reject default=reject o1=reject OK
+  why: reject: contract.py:131 current_time lower_bound time; a PosInf lower bound has no time (stated reading)
+row rej-pause-payload-not-bool                 expect=reject default=reject o1=reject OK
+  why: reject: contract.py:133 if redeemer.pause; the pause payload is a Bool constructor, an integer cannot be read (line 37)
+row rej-pause-payload-missing                  expect=reject default=reject o1=reject OK
+  why: reject: contract.py:30-37,133 PauseResumeSubscription has the pause field, Constr 2 [] has none
+row acc-resume-honest                          expect=accept default=accept o1=accept OK
+  why: accept: contract.py:149 paused, :152 pause_duration = 1500 - 1200, :155 extended_payment_date = 1000 + 300, :157-166 is_paused False and pause_start_time FinitePOSIXTime(0), :170 output datum equals it, :175 funds equal
+row acc-resume-zero-duration                   expect=accept default=accept o1=accept OK
+  why: accept: contract.py:152,155 paused at the resume time: duration 0, the next payment date stays 1000
+row acc-resume-output-datum-hash-resolved      expect=accept default=accept o1=accept OK
+  why: accept: contract.py:169-170 the expected resumed datum supplied through the transaction datums for a datum hash
+row rej-resume-not-paused                      expect=reject default=reject o1=reject OK
+  why: reject: contract.py:149 Subscription is not paused
+row rej-resume-model-owner-unsigned            expect=reject default=reject o1=reject OK
+  why: reject: contract.py:121-124 Required Model Owner Signature missing for pause/resume
+row rej-resume-date-not-extended               expect=reject default=reject o1=reject OK
+  why: reject: contract.py:170 output_datum == new_subscription_datum; the next payment date must be extended by the pause duration: 1000 against 1300 (line 155)
+row rej-resume-pause-start-not-reset           expect=reject default=reject o1=reject OK
+  why: reject: contract.py:170 output_datum == new_subscription_datum; pause_start_time must be FinitePOSIXTime(0), the output keeps 1200 (line 165)
+row rej-resume-output-still-paused             expect=reject default=reject o1=reject OK
+  why: reject: contract.py:170 output_datum == new_subscription_datum; is_paused must be False in the new datum (line 164)
+row rej-resume-funds-drained                   expect=reject default=reject o1=reject OK
+  why: reject: contract.py:173-175 Funds must remain the same: output 999 against input 1000
+row rej-resume-lower-bound-neginf              expect=reject default=reject o1=reject OK
+  why: reject: contract.py:131 current_time lower_bound time; a NegInf lower bound has no time (stated reading, also read on line 152)
+row acc-unlock-output-datum-hash-resolved      expect=accept default=accept o1=accept OK
+  why: accept: contract.py:116 resolve_datum_unsafe resolves a datum hash through the transaction datums; no equality is asserted on the result
+row rej-unlock-output-datum-hash-unresolved    expect=reject default=reject o1=reject OK
+  why: reject: contract.py:116 resolve_datum_unsafe on a datum hash absent from the transaction datums fails
+row rej-unlock-output-no-datum                 expect=reject default=reject o1=reject OK
+  why: reject: contract.py:116 resolve_datum_unsafe on an output without a datum fails
+rows_tested=90 accepts_matched=32 rejects_matched=58
+
+RESULT: CLAIM-VERIFIED FAITHFUL

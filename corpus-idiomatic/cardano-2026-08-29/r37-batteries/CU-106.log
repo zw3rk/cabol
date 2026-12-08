@@ -1,0 +1,155 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-106.json
+unit: CU-106-opshin-example-micropayments  corpus-row: CC-0106
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/micropayments.py", "fetched_blob_sha256": "907fc4eaa2c6dddf2410822436b8d069106fa9253521dd06b191fe59a39983e3", "note": "w3d2 PARTIAL: verdicts hand-derived from the pinned micropayments.py (TearDown :85-107, Micropayments :108-173, integrity :71,:76); the artifact was not run to derive them. Signatures are real Ed25519 (python cryptography) over str(amount)+str(nonce) encoded ASCII (:125,:133). Rows whose verdict depends on the opshin library helpers own_spent_utxo/resolve_datum_unsafe are not battery-pinned (outside the pinned file)."}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleMicropayments
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-106-opshin-example-micropayments/CU-106-opshin-example-micropayments.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x859 (post-opt x57, pre-opt x802); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 285 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-teardown-distinct-alice-signed         expect=accept default=accept o1=accept OK
+  why: TearDown: alice signed (:87-90), amount_alice 5M >= 5M, amount_bob 3M >= 3M (:101-106)
+row acc-teardown-bob-signed-split-outputs      expect=accept default=accept o1=accept OK
+  why: bob signed (:89); alice paid over two outputs, summed (+= per output, :97-98)
+row acc-teardown-both-signed                   expect=accept default=accept o1=accept OK
+  why: either-party disjunction (:87-90) holds with both signatures
+row acc-teardown-overpaid                      expect=accept default=accept o1=accept OK
+  why: amounts are >= the balances (:102,:105)
+row rej-teardown-bob-underpaid                 expect=reject default=reject o1=reject OK
+  why: amount_bob 2999999 < 3000000 (:104-106)
+row rej-teardown-alice-underpaid               expect=reject default=reject o1=reject OK
+  why: amount_alice 4999999 < 5000000 (:101-103)
+row rej-teardown-neither-signed                expect=reject default=reject o1=reject OK
+  why: neither alice nor bob in signatories (:87-90)
+row rej-teardown-no-signatories                expect=reject default=reject o1=reject OK
+  why: empty signatory list (:87-90)
+row acc-teardown-samekey-bob-zero              expect=accept default=accept o1=accept OK
+  why: alice==bob key: elif never credits bob so amount_bob=0 (:97-100); balance_bob 0: 0>=0 (:104-106), amount_alice 5M>=5M
+row rej-teardown-samekey-bob-positive          expect=reject default=reject o1=reject OK
+  why: alice==bob key: elif credits alice only, amount_bob=0 < 3000000 (:97-100,:104-106)
+row acc-teardown-negative-bob-balance          expect=accept default=accept o1=accept OK
+  why: balance_bob -1: amount_bob 0 >= -1 (:104-106)
+row rej-teardown-lovelace-only                 expect=reject default=reject o1=reject OK
+  why: only the lovelace entry counts (:98): 4M lovelace + 9 tokens < 5M
+row acc-teardown-alice-output-with-token       expect=accept default=accept o1=accept OK
+  why: lovelace 5M counted, an extra token is irrelevant (:98)
+row acc-teardown-script-cred-output            expect=accept default=accept o1=accept OK
+  why: credential_hash is read from the payment credential whether key or script (:96): a script-credential output whose hash equals alice's counts toward alice
+row rej-teardown-stranger-outputs              expect=reject default=reject o1=reject OK
+  why: outputs to other hashes credit nobody (:97-100): amounts 0 < 5000000
+row acc-teardown-zero-balances                 expect=accept default=accept o1=accept OK
+  why: balances 0: amounts 0 >= 0 (:101-106), signed
+row rej-teardown-redeemer-extra-field          expect=reject default=reject o1=reject OK
+  why: check_integrity(redeemer) rejects a TearDown that carries a field (:71)
+row rej-teardown-redeemer-unknown-constr       expect=reject default=reject o1=reject OK
+  why: ChannelAction has only Micropayments(0) and TearDown(1) (:65,:71,:174-176)
+row rej-teardown-redeemer-integer              expect=reject default=reject o1=reject OK
+  why: an integer is not a ChannelAction (:71)
+row rej-datum-wrong-arity                      expect=reject default=reject o1=reject OK
+  why: check_integrity(datum) (:76) rejects a 4-field PaymentChannel
+row rej-teardown-datum-nonce-bytes             expect=reject default=reject o1=reject OK
+  why: check_integrity(datum) (:76) rejects a bytes nonce (nonce: int, :21)
+row rej-datum-wrong-constructor                expect=reject default=reject o1=reject OK
+  why: check_integrity(datum) (:76): PaymentChannel is CONSTR_ID 0 (:16)
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: assert isinstance(purpose, Spending) (:73)
+row acc-micro-empty-list                       expect=accept default=accept o1=accept OK
+  why: Micropayments []: loop no-op (:114), continuing output at the own address with the same value and an inline datum equal to the unchanged channel (:145-172)
+row acc-micro-alice-pays-100                   expect=accept default=accept o1=accept OK
+  why: one Alice payment 100/nonce 8: 8>7 (:116), 100>0 (:119), Ed25519 over '1008' by alice's key (:123-127); balances 1000-100, 500+100, nonce 8 equal the continuing datum (:128-173)
+row acc-micro-bob-pays-100                     expect=accept default=accept o1=accept OK
+  why: one Bob payment 100/nonce 8: Ed25519 over '1008' by bob's key (:131-135); balances 1000+100, 500-100 (:136-137)
+row acc-micro-two-payments                     expect=accept default=accept o1=accept OK
+  why: Alice 100/8 then Bob 50/9: nonces strictly increase 7<8<9 (:116,:121), balances 1000-100+50=950, 500+100-50=550, nonce 9 (:128-137)
+row acc-micro-balance-goes-negative            expect=accept default=accept o1=accept OK
+  why: no non-negativity check on balances (:128-137): Alice pays 1500 from 1000 -> -500; continuing datum equal
+row acc-micro-cont-value-increased             expect=accept default=accept o1=accept OK
+  why: amount <= cont_tx_out.value[pid][tn] (:155-157): 12M lovelace >= 10M
+row acc-micro-token-preserved-and-extra        expect=accept default=accept o1=accept OK
+  why: locked token 5 <= 7 and an extra token in the continuing output are allowed (:153-157)
+row acc-micro-other-output-first               expect=accept default=accept o1=accept OK
+  why: cont_tx_out is the first output with the own address (:149-151); a foreign-address output before it is skipped
+row acc-micro-two-own-outputs-first-good       expect=accept default=accept o1=accept OK
+  why: [0] takes the FIRST own-address output (:149-151): the first carries the right datum, the second a wrong one is ignored
+row rej-micro-two-own-outputs-first-bad        expect=reject default=reject o1=reject OK
+  why: [0] takes the first own-address output (:149-151) whose datum is wrong (:167-173); the correct second is ignored
+row acc-micro-negative-nonce-str               expect=accept default=accept o1=accept OK
+  why: datum nonce -10, payment nonce -5 > -10 (:116); message str(100)+str(-5)='100-5' (:125)
+row acc-micro-zero-nonce-str                   expect=accept default=accept o1=accept OK
+  why: datum nonce -1, payment nonce 0 > -1; message '100'+'0' (:116,:125)
+row acc-micro-long-nonce-str                   expect=accept default=accept o1=accept OK
+  why: 13-digit nonce and amount: message str(amount)+str(nonce) (:125)
+row div-micro-huge-nonce-str                   expect=accept default=accept o1=accept OK
+  why: nonce 10**25 > 7 and a valid Ed25519 signature over str(1)+str(10**25) (:116,:125); the 32-digit decimal window covers this 26-digit nonce
+row rej-micro-replay-nonce-equal               expect=reject default=reject o1=reject OK
+  why: payment nonce 7 <= datum nonce 7: replay (:116-118)
+row rej-micro-replay-nonce-lower               expect=reject default=reject o1=reject OK
+  why: payment nonce 3 <= datum nonce 7 (:116-118)
+row rej-micro-second-nonce-not-increasing      expect=reject default=reject o1=reject OK
+  why: second payment nonce 8 <= running nonce 8 (:116,:121)
+row rej-micro-zero-amount                      expect=reject default=reject o1=reject OK
+  why: amount 0 not > 0 (:118-120)
+row rej-micro-negative-amount                  expect=reject default=reject o1=reject OK
+  why: amount -5 not > 0 (:118-120)
+row rej-micro-wrong-signer-key                 expect=reject default=reject o1=reject OK
+  why: Alice payment signed with bob's key: verify against pubkeyhash_alice fails (:123-127)
+row rej-micro-bob-payment-signed-by-alice      expect=reject default=reject o1=reject OK
+  why: Bob payment signed with alice's key: verify against pubkeyhash_bob fails (:131-135)
+row rej-micro-signed-other-amount              expect=reject default=reject o1=reject OK
+  why: signature is over '1018', the message is str(100)+str(8)='1008' (:125)
+row rej-micro-signed-swapped-order             expect=reject default=reject o1=reject OK
+  why: message is str(amount)+str(nonce) (:125): a signature over str(nonce)+str(amount)='8100' fails
+row rej-micro-garbage-signature                expect=reject default=reject o1=reject OK
+  why: a 64-byte garbage signature fails verification (:123-127)
+row rej-micro-short-signature                  expect=reject default=reject o1=reject OK
+  why: a 63-byte signature is a builtin error (:123-127)
+row rej-micro-28-byte-key                      expect=reject default=reject o1=reject OK
+  why: verify_ed25519_signature needs a 32-byte verification key; a 28-byte pubkeyhash value makes the builtin fail (:123-127)
+row rej-micro-datum-balances-unchanged         expect=reject default=reject o1=reject OK
+  why: continuing datum must equal the updated channel (:167-173): balances left at 1000/500 after a 100 payment
+row rej-micro-datum-nonce-not-updated          expect=reject default=reject o1=reject OK
+  why: continuing datum nonce 7 != updated nonce 8 (:167-173)
+row rej-micro-datum-key-changed                expect=reject default=reject o1=reject OK
+  why: continuing datum pubkeyhash_alice differs (:167-173)
+row rej-micro-empty-list-datum-changed         expect=reject default=reject o1=reject OK
+  why: empty payments: continuing datum must equal the unchanged channel (:167-173); balance 1001
+row rej-micro-cont-no-datum                    expect=reject default=reject o1=reject OK
+  why: cont datum must be SomeOutputDatum (inline) (:158-161): NoOutputDatum
+row rej-micro-cont-datum-hash                  expect=reject default=reject o1=reject OK
+  why: cont datum must be SomeOutputDatum, not an OutputDatumHash (:158-161)
+row rej-micro-cont-datum-malformed-arity       expect=reject default=reject o1=reject OK
+  why: check_integrity(cont_datum_content) (:165) rejects a 4-field PaymentChannel
+row rej-micro-cont-datum-bytes-nonce           expect=reject default=reject o1=reject OK
+  why: check_integrity(cont_datum_content) (:165) rejects a bytes nonce
+row rej-micro-no-continuing-output             expect=reject default=reject o1=reject OK
+  why: no output at the own address: [...][0] fails (:149-151)
+row rej-micro-cont-different-stake             expect=reject default=reject o1=reject OK
+  why: address equality includes the stake part (:150): the output has a stake credential, the own address does not
+row rej-micro-cont-lovelace-decreased          expect=reject default=reject o1=reject OK
+  why: locked lovelace 10M > 9999999 (:155-157)
+row rej-micro-cont-token-missing               expect=reject default=reject o1=reject OK
+  why: token present in the locked value is absent in cont_tx_out.value[pid]: KeyError (:156)
+row rej-micro-cont-token-decreased             expect=reject default=reject o1=reject OK
+  why: locked token 5 > 4 (:155-157)
+row rej-micro-payment-unknown-constr           expect=reject default=reject o1=reject OK
+  why: Micropayment is MicropaymentAlice(0)|MicropaymentBob(1) (:28,:39,:46): Constr 2 is malformed (check_integrity :71)
+row rej-micro-payment-extra-field              expect=reject default=reject o1=reject OK
+  why: check_integrity(redeemer) (:71) rejects a payment with a fourth field
+row rej-micro-payments-not-list                expect=reject default=reject o1=reject OK
+  why: Micropayments.payments must be a List (:54): an integer is malformed
+row rej-micro-mint-purpose-twin                expect=reject default=reject o1=reject OK
+  why: assert isinstance(purpose, Spending) (:73)
+rows_tested=66 accepts_matched=22 rejects_matched=44
+
+RESULT: CLAIM-VERIFIED FAITHFUL

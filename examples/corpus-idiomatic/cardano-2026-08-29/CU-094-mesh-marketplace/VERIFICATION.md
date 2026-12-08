@@ -36,14 +36,14 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: MeshMarketplace | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-4.json CU-094: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
-
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-094.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row: fee-less double buy accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (106:15), no artifact. R27 battery CU-094.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard parse`, `check` and `compile` (default and -O1, with --params r37-batteries/CU-094.params.json) exit 0. Battery r37-batteries/CU-094.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 35 rows (13 accepts, 22 rejects, e.g. rows acc-buy-exact and acc-close-seller-signed accept, rows rej-buy-price-only-no-stepup and rej-buy-double-script-input reject), default and -O1 agree on every row. Log: r37-batteries/CU-094.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: MeshMarketplace | params: [Context] | body: [case]
+- (retired form, superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-4.json CU-094: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-094.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row: fee-less double buy accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (106:15), no artifact. R27 battery CU-094.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R1 C2 provenance
 

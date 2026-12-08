@@ -1,64 +1,119 @@
 (** Family CU-037 upgradable proxy: Cardano Foundation Aiken template
-    (validator proxy, proxy.ak) under the locked PasCard surface, spending
-    purpose. The source is one dual-purpose Aiken validator: a mint handler
-    (ProxyMintRedeemer: INIT bootstraps the one-shot state token from the
-    seed utxo_ref parameter and locks the initial ProxyDatum at the script
-    address; MINT issues domain tokens under the delegation discipline) and
-    a spend handler (ProxySpendRedeemer: SPEND withdraws a non-state UTxO,
-    UPDATE rotates the logic pointer and optionally the owner on the state
-    UTxO). Purpose preservation: this single-purpose artifact renders the
-    spending leg — SPEND/UPDATE in source constructor order — and drops the
-    minting leg (INIT/MINT) as the disclosed alternative; the one-artifact
-    lane law (I-6) rules out the FC01/FC05-style role-named sibling split a
-    two-leg source would otherwise take (PAS-01), matching the sibling
-    precedents CU-005 and CU-001.
+    (proxy.ak), re-expressed over the compositional PasCard surface (Wave
+    3d-3) on the ORIGINAL wire shape. The source is ONE dual-purpose
+    validator, validator proxy(utxo_ref: OutputReference) (proxy.ak:37). It
+    has a mint handler (proxy.ak:38-148), a spend handler (proxy.ak:150-276)
+    and an else handler that fails every other purpose (proxy.ak:278-280). The artifact renders
+    both handlers in one program and dispatches on the ScriptInfo purpose.
+    The seed utxo_ref is a script parameter (Data, OutputReference = Constr 0
+    [txid, index], deployment sidecar r37-batteries/CU-037.params.json);
+    ProxyDatum = Constr 0 [script_pointer, script_owner] (proxy.ak:27-30);
+    ProxyMintRedeemer MINT = Constr 0, INIT = Constr 1 (proxy.ak:22-25);
+    ProxySpendRedeemer SPEND = Constr 0, UPDATE = Constr 1 (proxy.ak:32-35).
+    Constructor names carry a Proxy prefix; the wire indices are unchanged.
 
-    What survives of the spend leg: UPDATE's current-owner signature — the
-    source's key_signed(extra_signatories, old_script_owner) over the input
-    datum (proxy.ak:228-231) — spelled
-    Context.Tx.SignedBy(Datum.script_owner). Everything else is below the
-    expressive subset and recorded, not silenced. The state-token identity
-    sha3_256(seed txid ++ output index) is derived from the validator
-    parameter utxo_ref (proxy.ak:53-61, 175-181) and has no form here: no
-    validator-parameter construct exists, and the parameter is deliberately
-    NOT relocated into the datum because that would make the seed reference
-    owner-mutable and change the policy (PAS-21(3); CU-025 precedent); no
-    sha3_256, byte concatenation, int-to-string, or token-name inspection
-    is evidenced (PAS-13 names sha3_256 a gap). UPDATE's state-UTxO anchor
-    (!state_token_still_locked, proxy.ak:229) and its new-owner opt-in
-    (new_script_owner == old or the new owner co-signs, read from the
-    continuing output's inline datum, proxy.ak:231-234) are therefore
-    unenforceable — Update accepts a strict superset of the source's UPDATE
-    acceptance (weaker). SPEND's two conditions — the spent UTxO must NOT
-    carry the state token and a withdrawal from the datum-pointed logic
-    script must be included (proxy.ak:237-274) — are both inexpressible
-    (no token inspection of the spent value, no reference-input access, no
-    withdrawal access), and accepting would authorize unverified extraction
-    of proxy funds, so the branch takes the fail-closed rung (PAS-19(b)):
-    it requires the 56-zero const nobody to have signed, which no real key
-    satisfies, rejecting everything including source-valid delegated spends
-    (strictly stronger on SPEND; a liveness loss, not only strictness).
-    The ProxyDatum record preserves source field order (script_pointer,
-    script_owner, proxy.ak:27-30); ScriptHash is typed PaymentKeyHash — a
-    recorded nominal coarsening; the pointer is never dereferenced on this
-    surface — and VerificationKeyHash maps to PaymentKeyHash (CU-029
-    precedent). Redeemer ABI: type ProxySpendAction = (Spend, Update) keeps
-    source constructor order, so wire positions 0/1 keep their own policies
-    (PAS-18); the mint-side ProxyMintRedeemer (MINT=0, INIT=1) has no
-    rendering with the dropped leg. The source's else(_) { fail } for every
-    other purpose (proxy.ak:278-280) is implicit: a single-purpose spending
-    program never runs at other purposes on this surface. RECORDED GAP
-    (lane 88 r27, ADDENDUM 13(3)): the unit ships no artifact. The r22
-    Update arm is fail-OPEN (an owner-signed UPDATE without the
-    state-token anchor or continuing output is accepted here and rejected
-    by the source; value-proven by r27 battery CU-037.prefail), and the
-    anchor/continuation/opt-in guards are inexpressible on the locked
-    surface. The source's policy genuinely spans both purposes (the mint
-    endpoint INIT/MINT, proxy.ak:38-148, shares the proxy script with the
-    spend endpoint), so one file cannot host it (PAS-01): the unit
-    declares both honest casts and `pascard check` and `pascard compile`
-    (default and -O1) refuse with the located conflicting-purpose
-    diagnostic and no artifact is written.
+    The state token name is sha3_256(txid ++ int.to_string(index))
+    (proxy.ak:55-61): the decimal ASCII digits are built arithmetically, one
+    byte per digit, for 0 <= index < 10^10 (a transaction cannot carry that
+    many outputs). A negative or larger index instance is refused at run
+    time, a disclosed restriction of the parameter instance (the battery
+    instance is index 12; rows init-valid, init-token-name-wrong-index-text,
+    init-token-name-binary-index and init-token-name-next-index).
+
+    DECIDED, minting purpose:
+    - INIT (proxy.ak:67-100): the seed utxo_ref is among the inputs (rows
+      init-seed-not-spent, init-seed-wrong-index and init-seed-wrong-txid
+      reject, row init-valid-seed-among-inputs accepts); the outputs at
+      from_script(policy_id), a script address WITHOUT a stake part, that
+      hold the policy form outputs_to_script (proxy.ak:70-79; rows
+      init-valid-staked-script-output-ignored and
+      init-valid-script-output-without-policy accept, rows
+      init-no-script-output, init-only-staked-output and
+      init-output-lacks-policy reject); exactly one such output exists
+      (proxy.ak:96; row init-two-script-outputs rejects) and its inline
+      datum decodes (proxy.ak:83-84; rows init-output-datum-hash,
+      init-output-no-datum and init-datum-bare-integer reject); exactly one
+      token name is minted under the policy, the quantity is not read
+      (proxy.ak:86-95; rows init-valid-mint-quantity-two and
+      init-valid-other-policy-also-minted accept, rows
+      init-two-token-names-minted, init-nothing-minted and
+      init-only-other-policy-minted reject), it is the state token name
+      (proxy.ak:97; row init-wrong-token-name rejects) and the datum owner
+      signs (proxy.ak:98; rows init-valid-extra-signers accepts,
+      init-owner-unsigned and init-pointer-signs-not-owner reject).
+    - MINT (proxy.ak:105-146): the state token is not minted (proxy.ak:140;
+      rows mint-state-token-minted rejects,
+      mint-valid-state-name-under-other-policy and mint-valid-nothing-minted
+      accept); the FIRST reference input at from_script(policy_id) holding the
+      state token supplies the pointer (proxy.ak:114-135; rows
+      mint-valid-second-ref-input-unread and
+      mint-valid-unrelated-ref-input-first accept, rows
+      mint-no-reference-input, mint-ref-input-other-address,
+      mint-ref-input-staked-address, mint-ref-input-no-state-token,
+      mint-ref-input-state-name-other-policy, mint-ref-datum-hash,
+      mint-ref-no-datum, mint-ref-datum-not-proxy and
+      mint-first-ref-pointer-not-withdrawn reject); a withdrawal keyed by
+      Script(script_pointer) exists, the amount free (proxy.ak:137-144; rows
+      mint-valid, mint-valid-extra-withdrawals and
+      mint-valid-nonzero-withdrawal accept, rows mint-no-withdrawal,
+      mint-withdrawal-key-credential and mint-withdrawal-other-script
+      reject).
+
+    DECIDED, spending purpose:
+    - the spent input sits at a Script credential, whose hash is the policy
+      (proxy.ak:165-166; rows upd-spent-input-key-address,
+      spend-spent-input-key-address and spend-spent-input-missing reject);
+      the spend datum is unread (proxy.ak:150-155; rows
+      upd-valid-spend-datum-ignored and spend-valid-spent-datum-unread
+      accept).
+    - UPDATE (proxy.ak:194-236): the spent UTxO holds the state token
+      (proxy.ak:186-187,229; row upd-input-not-state-utxo rejects); the FIRST
+      output at from_script(policy_id) holding the state token carries an
+      inline ProxyDatum (proxy.ak:195-220; rows upd-valid,
+      upd-valid-unrelated-outputs-first and upd-valid-pointer-rotation
+      accept, rows upd-no-state-output, upd-state-output-staked-address,
+      upd-state-output-no-token, upd-state-output-datum-hash,
+      upd-state-output-no-datum, upd-state-output-datum-not-proxy and
+      upd-first-state-output-bad reject); the spent output datum is an
+      inline ProxyDatum (proxy.ak:222-226; rows upd-input-datum-hash,
+      upd-input-no-datum and upd-input-datum-not-proxy reject); the old owner
+      signs and a changed owner cosigns (proxy.ak:228-235; rows
+      upd-valid-owner-rotation-cosigned accepts, rows upd-unsigned,
+      upd-stranger-signs, upd-new-owner-only-signs and
+      upd-rotation-new-owner-unsigned reject).
+    - SPEND (proxy.ak:241-274): the spent UTxO does NOT hold the state token
+      (proxy.ak:267-273; rows spend-state-utxo rejects, spend-valid-plain-ada-utxo
+      and spend-valid-state-name-other-policy accept); the first state
+      reference input supplies the pointer (proxy.ak:242-263; rows
+      spend-no-reference-input, spend-ref-input-other-address,
+      spend-ref-input-staked-address, spend-ref-input-no-state-token,
+      spend-ref-datum-hash, spend-ref-no-datum, spend-ref-datum-not-proxy and
+      spend-first-ref-pointer-not-withdrawn reject, rows
+      spend-valid-second-ref-input-unread and
+      spend-valid-unrelated-ref-input-first accept); a withdrawal keyed by
+      Script(script_pointer) exists (proxy.ak:265-272; rows spend-valid,
+      spend-valid-extra-withdrawals and spend-valid-nonzero-withdrawal
+      accept, rows spend-no-withdrawal, spend-withdrawal-key-credential and
+      spend-withdrawal-other-script reject).
+    - an undecodable redeemer rejects (rows init-redeemer-third-constructor,
+      init-redeemer-bare-integer, mint-redeemer-third-constructor,
+      upd-redeemer-third-constructor and upd-redeemer-bare-integer) and every
+      other purpose fails (proxy.ak:278-280; rows purpose-rewarding-fails and
+      purpose-certifying-fails).
+
+    Claim: FAITHFUL on the 102-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-037.json, default
+    and -O1 under the pinned pluc): every row matches the source verdict (33
+    accepts, 69 rejects). Verdicts come from the pinned proxy.ak. Also
+    disclosed: (1) the artifact decodes ProxyDatum, the redeemers and the seed
+    parameter strictly; the source reads only script_owner on INIT
+    (proxy.ak:84), so a malformed pointer field on INIT is a corner no row
+    asserts; (2) the seed parameter instance is restricted to 0 <= index <
+    10^10 (see above); (3) error strings are not carried (a failed require
+    rejects without a message); (4) the withdrawal key is matched as the
+    Script credential Constr 1 [hash], like Script(script_pointer)
+    (proxy.ak:141-144; rows mint-withdrawal-key-credential and
+    spend-withdrawal-key-credential).
 
     unit-id: CU-037-cardano-foundation-template-upgradable-p
     corpus-row: CC-0037
@@ -69,48 +124,314 @@
     license: MIT
     purpose: spending/minting
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-037-pascard
+    date: 2026-12-08
+    lane: w3d3-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
 program CardanoFoundationTemplateUpgradableProxy;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; utxo_ref: Data;
 
 type
-  ProxyDatum = record
-    script_pointer: PaymentKeyHash;
-    script_owner: PaymentKeyHash;
+  TOutRef = record [constr 0]
+    Txid : Bytes;
+    Index : Integer;
   end;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+  TProxyDatum = record [constr 0]
+    ScriptPointer : Bytes;
+    ScriptOwner : Bytes;
+  end;
+
+  TMintAct = (
+    ProxyMint [constr 0],
+    ProxyInit [constr 1]
+  );
+
+  TSpendAct = (
+    ProxySpend [constr 0],
+    ProxyUpdate [constr 1]
+  );
+
+  TCredV = (
+    KeyCred [constr 0] (K: Bytes),
+    ScriptCred [constr 1] (S: Bytes)
+  );
+  TFullAddr = record [constr 0]
+    Cred : TCredV;
+    Stake : Data;
+  end;
+
+  TScriptCred = record [constr 1]
+    H : Bytes;
+  end;
+  TNoStake = record [constr 1]
+  end;
+  TScriptAddr = record [constr 0]
+    Cred : TScriptCred;
+    Stake : TNoStake;
+  end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  Mint: PlutusV3.MintingScript;
-  D: ProxyDatum;
+  Seed       : TOutRef;
+  Spend      : PlutusV3.SpendingScript;
+  Mnt        : PlutusV3.MintingScript;
+  MAct       : TMintAct;
+  SAct       : TSpendAct;
+  Policy     : Bytes;
+  Name       : Bytes;
+  Idx        : Integer;
+  ExpAddr    : Data;
+  ExpCred    : Data;
+  In         : Data;
+  Out        : TTxOut;
+  OwnAddr    : TFullAddr;
+  COut       : Data;
+  RefIn      : Data;
+  D          : TProxyDatum;
+  D2         : TProxyDatum;
+  Found      : Integer;
+  Hit        : Integer;
+  Held       : Integer;
+  Cnt        : Integer;
+  NScript    : Integer;
+  MName      : Bytes;
+  E          : Entry;
+  F          : Entry;
+  W          : Entry;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  D :=
-    Spend.Datum as ProxyDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.script_owner));
-      accept;
-  end;
+  { The state token name is sha3_256(txid ++ decimal(index)) of the seed
+    out-ref parameter (proxy.ak:55-61; int.to_string, string.to_bytearray).
+    The decimal ASCII digits are built arithmetically for 0 <= index < 10^10
+    (a transaction cannot carry that many outputs); a negative or larger index
+    instance is refused at run time. }
+  Seed := utxo_ref as TOutRef;
+  Idx := Seed.Index;
+  require(Idx >= 0);
+  require(Idx < 10000000000);
+  Name := Seed.Txid;
+  if Idx >= 1000000000 then
+    Name := Append(Name, IntegerToByteString(true, 1, 48 + (Idx div 1000000000) mod 10));
+  if Idx >= 100000000 then
+    Name := Append(Name, IntegerToByteString(true, 1, 48 + (Idx div 100000000) mod 10));
+  if Idx >= 10000000 then
+    Name := Append(Name, IntegerToByteString(true, 1, 48 + (Idx div 10000000) mod 10));
+  if Idx >= 1000000 then
+    Name := Append(Name, IntegerToByteString(true, 1, 48 + (Idx div 1000000) mod 10));
+  if Idx >= 100000 then
+    Name := Append(Name, IntegerToByteString(true, 1, 48 + (Idx div 100000) mod 10));
+  if Idx >= 10000 then
+    Name := Append(Name, IntegerToByteString(true, 1, 48 + (Idx div 10000) mod 10));
+  if Idx >= 1000 then
+    Name := Append(Name, IntegerToByteString(true, 1, 48 + (Idx div 1000) mod 10));
+  if Idx >= 100 then
+    Name := Append(Name, IntegerToByteString(true, 1, 48 + (Idx div 100) mod 10));
+  if Idx >= 10 then
+    Name := Append(Name, IntegerToByteString(true, 1, 48 + (Idx div 10) mod 10));
+  Name := Sha3_256(Append(Name, IntegerToByteString(true, 1, 48 + Idx mod 10)));
+
+  Found := 0;
+  Hit := 0;
+  Held := 0;
+  Cnt := 0;
+  NScript := 0;
+  MName := Hex('');
+  COut := TNoStake();
+  RefIn := TNoStake();
+  D := TProxyDatum(Hex(''), Hex(''));
+  D2 := D;
+  ExpCred := TNoStake();
+  ExpAddr := TNoStake();
+
+  case ctx.ScriptInfo of
+    Minting:
+      begin
+        Mnt := ctx.ScriptInfo as PlutusV3.MintingScript;
+        Policy := Mnt.Policy;
+        MAct := ctx.Redeemer as TMintAct;
+        ExpAddr := TScriptAddr(TScriptCred(Policy), TNoStake());
+        case MAct of
+          ProxyInit:
+            begin
+              { INIT (proxy.ak:67-100): the seed UTxO is spent (one-shot). }
+              for In in ctx.TxInfo.Inputs do
+                if In.OutRef = utxo_ref then
+                  Found := 1;
+              require(Found = 1);
+              { Outputs at from_script(policy) (no stake part) whose value
+                holds the policy; the first one carries the inline datum and
+                exactly one such output may exist (:70-84, :96). }
+              for Out in ctx.TxInfo.Outputs do
+                if Out.Address = ExpAddr then
+                begin
+                  Held := 0;
+                  for E in MapEntries(Out.ValueData) do
+                    if E.Key = Policy then
+                      Held := 1;
+                  if Held = 1 then
+                  begin
+                    NScript := NScript + 1;
+                    if NScript = 1 then
+                      COut := Out
+                  end
+                end;
+              require(NScript = 1);
+              require((COut as TTxOut).HasInlineDatum);
+              D := (COut as TTxOut).InlineDatum as TProxyDatum;
+              { Exactly one token name is minted under the policy (the
+                quantity is not read) and it is the state token name
+                (:86-97). }
+              for E in MapEntries(ctx.TxInfo.MintData) do
+                if E.Key = Policy then
+                  for F in MapEntries(E.Value) do
+                  begin
+                    Cnt := Cnt + 1;
+                    if Cnt = 1 then
+                      MName := F.Key
+                  end;
+              require(Cnt = 1);
+              require(MName = Name);
+              require(SignedBy(ctx.TxInfo, D.ScriptOwner));
+              accept
+            end;
+          ProxyMint:
+            begin
+              { MINT (proxy.ak:105-146): the state token is not minted. }
+              for E in MapEntries(ctx.TxInfo.MintData) do
+                if E.Key = Policy then
+                  for F in MapEntries(E.Value) do
+                    if F.Key = Name then
+                      Hit := 1;
+              require(Hit = 0);
+              { The pointer is read from the FIRST reference input that
+                carries the state token at from_script(policy) (:114-135). }
+              for In in ctx.TxInfo.ReferenceInputs do
+                if Found = 0 then
+                  if In.Output.Address = ExpAddr then
+                  begin
+                    Held := 0;
+                    for E in MapEntries(In.ValueData) do
+                      if E.Key = Policy then
+                        for F in MapEntries(E.Value) do
+                          if F.Key = Name then
+                            Held := 1;
+                    if Held = 1 then
+                    begin
+                      Found := 1;
+                      RefIn := In.Output
+                    end
+                  end;
+              require(Found = 1);
+              require((RefIn as TTxOut).HasInlineDatum);
+              D := (RefIn as TTxOut).InlineDatum as TProxyDatum;
+              { The pointed logic script is among the withdrawal keys
+                (:137-145). }
+              ExpCred := TScriptCred(D.ScriptPointer);
+              for W in ctx.TxInfo.Withdrawals do
+                if W.Key = ExpCred then
+                  Hit := 1;
+              require(Hit = 1);
+              accept
+            end
+        end
+      end;
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        SAct := ctx.Redeemer as TSpendAct;
+        { The spent input sits at a Script credential: its hash is the policy
+          (proxy.ak:165-166). }
+        for In in ctx.TxInfo.Inputs do
+          if Found = 0 then
+            if In.OutRef = Spend.TxOutRef then
+            begin
+              Found := 1;
+              OwnAddr := In.Output.Address as TFullAddr;
+              case OwnAddr.Cred of
+                ScriptCred(S): Policy := S;
+                KeyCred(K): reject
+              end;
+              for E in MapEntries(In.ValueData) do
+                if E.Key = Policy then
+                  for F in MapEntries(E.Value) do
+                    if F.Key = Name then
+                      Held := 1
+            end;
+        require(Found = 1);
+        ExpAddr := TScriptAddr(TScriptCred(Policy), TNoStake());
+        case SAct of
+          ProxyUpdate:
+            begin
+              { UPDATE (proxy.ak:194-236): the spent UTxO holds the state
+                token. }
+              require(Held = 1);
+              Found := 0;
+              for Out in ctx.TxInfo.Outputs do
+                if Found = 0 then
+                  if Out.Address = ExpAddr then
+                  begin
+                    Hit := 0;
+                    for E in MapEntries(Out.ValueData) do
+                      if E.Key = Policy then
+                        for F in MapEntries(E.Value) do
+                          if F.Key = Name then
+                            Hit := 1;
+                    if Hit = 1 then
+                    begin
+                      Found := 1;
+                      RefIn := Out
+                    end
+                  end;
+              require(Found = 1);
+              require((RefIn as TTxOut).HasInlineDatum);
+              D2 := (RefIn as TTxOut).InlineDatum as TProxyDatum;
+              for In in ctx.TxInfo.Inputs do
+                if In.OutRef = Spend.TxOutRef then
+                begin
+                  require(In.Output.HasInlineDatum);
+                  D := In.Output.InlineDatum as TProxyDatum
+                end;
+              require(SignedBy(ctx.TxInfo, D.ScriptOwner));
+              if D2.ScriptOwner <> D.ScriptOwner then
+                require(SignedBy(ctx.TxInfo, D2.ScriptOwner));
+              accept
+            end;
+          ProxySpend:
+            begin
+              { SPEND (proxy.ak:241-274): the spent UTxO is NOT the state
+                UTxO and the pointed logic script is withdrawn from. }
+              require(Held = 0);
+              Found := 0;
+              for In in ctx.TxInfo.ReferenceInputs do
+                if Found = 0 then
+                  if In.Output.Address = ExpAddr then
+                  begin
+                    Hit := 0;
+                    for E in MapEntries(In.ValueData) do
+                      if E.Key = Policy then
+                        for F in MapEntries(E.Value) do
+                          if F.Key = Name then
+                            Hit := 1;
+                    if Hit = 1 then
+                    begin
+                      Found := 1;
+                      RefIn := In.Output
+                    end
+                  end;
+              require(Found = 1);
+              require((RefIn as TTxOut).HasInlineDatum);
+              D := (RefIn as TTxOut).InlineDatum as TProxyDatum;
+              ExpCred := TScriptCred(D.ScriptPointer);
+              Hit := 0;
+              for W in ctx.TxInfo.Withdrawals do
+                if W.Key = ExpCred then
+                  Hit := 1;
+              require(Hit = 1);
+              accept
+            end
+        end
+      end
+  end
 end.

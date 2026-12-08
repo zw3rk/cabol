@@ -1,87 +1,302 @@
-(** Family CU-081 Cardano CTF bank_10_transfer: the bank spending validator
-    (Invariant-0/cardano-ctf bank.ak, Plutus V3 era) under the locked PasCard
-    surface. The source bank is a single UTxO holding all bank funds,
-    parameterized by config_policy_id; its spend leg ignores its own datum and
-    redeemer (bank.ak:15-18) and enforces, with no signer and no deadline
-    checks: the account script credential is read from a ConfigDatum found on
-    a reference input carrying the config policy's CONFIG token
-    (bank.ak:23-24, utils.ak:12-26); exactly one bank script input and one
-    bank script output must exist (bank.ak:29-35); account UTxOs are filtered
-    by that account_script_credential (bank.ak:40-58) and dispatched by count - two account
-    inputs: transfer flow (no account tokens minted, summed balance
-    conservation, fund_difference == 0, bank.ak:72-110); one: deposit or
-    withdraw (no account tokens minted, balance + fund_difference,
-    bank.ak:111-133); zero: account opening (exactly one "A" account token
-    minted under the account policy, fund_difference >= 0, balance ==
-    fund_difference, bank.ak:134-153); more than two account inputs fail
-    (bank.ak:154); finally balance >= 0 (bank.ak:160). The whole policy is
-    below the expressive subset: no reference-input access, token-quantity
-    predicate, or output scanning/counting form exists (PAS-15(6)/(8)/(12);
-    PAS-12 forbids manual output scans); lovelace arithmetic
-    bank_output_value bank_input_value. fund_difference
-    bank_output_value bank_input_value (bank.ak:63), and balance sums have
-    no operator (only the >= comparison is evidenced, PAS-15(11)); the
-    account datums sit on other outputs, so the evidenced own-datum access
-    (PAS-05) cannot read them, and the source ignores the bank's own datum;
-    dispatch is on transaction shape, not the redeemer, and the redeemer is
-    Void - case exists only over Context.Redeemer (PAS-06) and declaring
-    actions would fabricate a redeemer ABI; the mint name/quantity checks
-    under the account policy have no accessor (PAS-11) and
-    Context.Tx.MintsExactlyOne() is deliberately not reused: it would also
-    reject the source-legal deposit, withdraw and transfer flows that mint
-    nothing (the CU-084 recorded non-reuse). The validator parameter
-    config_policy_id is unrepresentable - no consuming form exists under
-    spending, no policy-id literal is fabricated, and datum relocation is
-    impossible (no byte-string datum field type, PAS-15(10)) - dropped and
-    recorded (PAS-21(3); CU-152 precedent). The source constants
-    account_token_name = "A" and config_token_name = "CONFIG" (types.ak:22-26)
-    have no expressible use and are not fabricated into checks. The
-    expressible subset is the spending program shell alone; its bare accept
-    failed OPEN (retired form) where the source rejects every accounting violation - a
-    recorded deviation, not a silence; the artifact's guard is strictly
-    weaker than the source's (its acceptance set strictly contains the
-    source-accepted spending set; PAS-19, no semantic-equivalence claim).
-    The Aiken else(_) fail (bank.ak:164-166) fails every other purpose and is
-    the purpose pinning of this artifact. The source has no signers and no
-    deadlines; none is added.
+(**
+   unit-id: CU-081-cardano-ctf-aiken-challenges
+   corpus-row: CC-0081
+   source-repo: https://github.com/Invariant-0/cardano-ctf
+   source-commit: 43de1e4186674f10563f30b29cc2bc1f743cf30d
+   source-path: bank_10_transfer/validators/bank.ak
+   source-sha256: 682a8305b27be887940bf44fc5f36f1623ffb4f92858f0d4af433ac0938dea76
+   license: GPL-3.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-12-08
+   lane: w3d3-pascard
+   reviewer: queued
 
-    unit-id: CU-081-cardano-ctf-aiken-challenges
-    corpus-row: CC-0081
-    source-repo: https://github.com/Invariant-0/cardano-ctf
-    source-commit: 43de1e4186674f10563f30b29cc2bc1f743cf30d
-    source-path: bank_10_transfer/validators/bank.ak
-    source-sha256: 682a8305b27be887940bf44fc5f36f1623ffb4f92858f0d4af433ac0938dea76
-    license: GPL-3.0
-    purpose: spending
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-30
-    lane: w7-cu-0081-pascard
-    reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-081-cardano-ctf-aiken-challenges
-    (pinned pluc, default and -O1).
-    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
-    balance-conservation guard shared by all bank flows (transfer
-    fund_difference == 0 with conserved balances :72-110, deposit/withdraw
-    balance update :111-133, open-account single-A mint :134-153, global
-    balance >= 0 :158-161); no output scan, value arithmetic, or mint
-    predicate exists on the surface. parse stays exit 0, check/compile
-    refuse located PASC-EP-E008, no artifact ships; batteries
-    CU-081.prefail (fail-open proof) and CU-081 (refusal).
+   Family CU-081 Cardano CTF bank_10_transfer: the bank spending
+   validator (Invariant-0/cardano-ctf bank.ak, Plutus V3), FAITHFUL on
+   the original wire shape (Wave 3d-3, lane w3d3): the r27 refusal form
+   is retired. The bank is a single UTxO holding all bank funds. Its
+   spend leg ignores its own datum and redeemer (_datum: Option<Data>,
+   _redeemer: Void, bank.ak:15-20; row acc-spent-datum-ignored) and
+   enforces no signer and no deadline. The validator parameter
+   config_policy_id rides as the typed script parameter
+   `ConfigPolicyId: PolicyId`, valued per instance from the deployment
+   sidecar r37-batteries/CU-081.params.json. The constants
+   account_token_name = "A" and config_token_name = "CONFIG" are the
+   literals 'A' and 'CONFIG' (the bank_10_transfer lib/types.ak at the
+   pinned commit).
+
+   get_config_datum (utils.ak:12-26), takes the first reference input
+   holding exactly one (config_policy_id, CONFIG) token and decodes its
+   inline ConfigDatum Constr 0 [bank_script_credential,
+   account_script_credential] (rows acc-withdraw-partial,
+   acc-config-not-first-reference-input and acc-config-quantity-two-skipped
+   accept; rows rej-config-missing, rej-config-wrong-policy,
+   rej-config-quantity-two-only, rej-config-in-regular-input-only,
+   rej-config-first-holder-without-inline-datum,
+   rej-config-datum-malformed reject). The spent input must sit at a
+   script credential and be the only input at it, with exactly one
+   output at it: expect Script(own_credential) and find_script_outputs
+   (bank.ak:25-35), select by credential only, a stake part is fine (rows
+   acc-bank-output-with-stake-part accepts; rows rej-spent-input-not-a-script,
+   rej-own-input-missing, rej-two-bank-inputs, rej-no-bank-output,
+   rej-two-bank-outputs reject). The account UTxOs are filtered by
+   account_script_credential (bank.ak:40-58), and the flow is dispatched
+   by the number of account inputs.
+
+   One account input is a deposit or withdrawal (bank.ak:111-133): the
+   account output balance equals the input balance plus fund_difference
+   (rows acc-deposit-existing-account, acc-withdraw-partial,
+   acc-withdraw-to-zero, acc-no-funds-moved,
+   acc-account-output-with-stake-part accept; rows
+   rej-deposit-balance-not-updated, rej-deposit-balance-too-high,
+   rej-oneinput-account-output-lacks-token,
+   rej-oneinput-account-input-lacks-token, rej-oneinput-second-account-output,
+   rej-oneinput-mints-account-token, rej-no-account-output,
+   rej-account-output-no-datum, rej-account-output-datum-hash,
+   rej-account-output-datum-malformed, rej-account-input-datum-malformed
+   reject), and the final account_output_datum.balance >= 0 (bank.ak:157-161)
+   rejects a withdrawal below zero (row rej-withdraw-below-zero). No
+   account input opens an account (bank.ak:134-153): exactly one account
+   token "A" is minted, it reaches the single account output, the bank
+   does not shrink and the balance equals fund_difference (rows
+   acc-open-account-deposit, acc-open-account-empty accept; rows
+   rej-open-no-mint, rej-open-mint-other-policy-only,
+   rej-open-mint-quantity-two, rej-open-mint-wrong-name,
+   rej-open-mint-two-names, rej-open-output-lacks-token,
+   rej-open-with-withdrawal, rej-open-balance-not-deposit,
+   rej-open-second-account-output reject). Two account inputs are a
+   transfer (bank.ak:73-110): exactly two account outputs, nothing minted,
+   all four carry the account token, the balances are conserved and the
+   bank does not move (rows acc-transfer-two-accounts,
+   acc-transfer-no-change accept; rows rej-transfer-balance-not-conserved,
+   rej-transfer-funds-moved, rej-transfer-mints-token,
+   rej-transfer-first-input-lacks-token, rej-transfer-second-input-lacks-token,
+   rej-transfer-first-output-lacks-token, rej-transfer-second-output-lacks-token,
+   rej-transfer-only-one-account-output, rej-transfer-three-account-outputs
+   reject). Three or more account inputs fail (bank.ak:154, row
+   rej-three-account-inputs). Like the source, only the first account
+   output is checked for a non-negative balance (row
+   acc-transfer-second-output-negative accepts a negative second balance;
+   row rej-transfer-first-output-negative rejects a negative first one).
+   A config datum naming another account credential rejects (row
+   rej-config-names-other-account-credential). The Aiken else(_) { fail }
+   arm (bank.ak:164-166) is the SpendingScript cast: Minting and Rewarding
+   purposes reject (rows rej-purpose-minting, rej-purpose-rewarding).
+
+   Disclosed out-of-battery corners: the bank_10_transfer lib files and
+   the stdlib functions (find_script_outputs, tokens) are not part of the
+   pinned source blob and were read from the same commit and from
+   aiken-lang/stdlib tag v2; the redeemer is read as nothing (the
+   source's unused _redeemer: Void) and no row varies it; the ConfigDatum
+   and AccountDatum records decode as exact two-field records where the
+   source reads only the fields it touches; a duplicated own out-ref
+   (ledger-unreachable) takes the first match like list.find.
+
+   (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): the
+   artifact appended the unknown predicate BankFundsConserved; the unit
+   refused with the located [PASC-EP-E008] diagnostic and shipped no
+   artifact.
 *)
 program CardanoCtfBank;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; ConfigPolicyId: PolicyId;
+
+type
+  TConfigDatum = record [constr 0]
+    BankScriptCredential: Bytes;
+    AccountScriptCredential: Bytes;
+  end;
+  TAccountDatum = record [constr 0]
+    Balance: Integer;
+    Owner: Bytes;
+  end;
+  TInner = map of Bytes to Integer;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Spend: PlutusV3.SpendingScript;
+  In: Data;
+  OwnIn: Data;
+  CfgIn: Data;
+  Out: TTxOut;
+  E: Entry;
+  Cfg: TConfigDatum;
+  OwnH: ScriptHash;
+  AccH: Bytes;
+  FoundCfg: Integer;
+  BankIns: Integer;
+  BankOuts: Integer;
+  BankInLov: Integer;
+  BankOutLov: Integer;
+  Fund: Integer;
+  AccIns: Integer;
+  AccOuts: Integer;
+  InD1: TAccountDatum;
+  InD2: TAccountDatum;
+  OutD1: TAccountDatum;
+  OutD2: TAccountDatum;
+  InQ1: Integer;
+  InQ2: Integer;
+  OutQ1: Integer;
+  OutQ2: Integer;
+  MintCount: Integer;
+  MintName: Bytes;
+  MintQty: Integer;
 
 begin
-  SpendScript :=
+  Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-  require(BankFundsConserved(ctx.TxInfo, ctx.Redeemer));
+
+  { get_config_datum (utils.ak:12-26): the first reference input holding
+    exactly one (config_policy_id, "CONFIG") token, with an inline
+    ConfigDatum. }
+  FoundCfg := 0;
+  for In in ctx.TxInfo.ReferenceInputs do
+    if (FoundCfg = 0)
+       and (AssetOf(In.Output.Value, ConfigPolicyId, 'CONFIG') = 1) then
+    begin
+      FoundCfg := 1;
+      CfgIn := In
+    end;
+  require(FoundCfg = 1);
+  require(CfgIn.HasInlineDatum);
+  Cfg := CfgIn.InlineDatum as TConfigDatum;
+  AccH := Cfg.AccountScriptCredential;
+
+  { expect Script(own_credential) = own_input.output.address
+    .payment_credential (bank.ak:25-27): the spent input must be a script
+    input; its credential is the bank credential. }
+  OwnH := OwnScriptHash(ctx.TxInfo, Spend.TxOutRef);
+  FoundCfg := 0;
+  for In in ctx.TxInfo.Inputs do
+    if (FoundCfg = 0) and (In.OutRef = Spend.TxOutRef) then
+    begin
+      FoundCfg := 1;
+      OwnIn := In
+    end;
+  require(FoundCfg = 1);
+
+  { expect [_bank_input] = find_script_outputs(inputs, own_credential) and
+    expect [bank_output] = find_script_outputs(outputs, own_credential)
+    (bank.ak:29-35): exactly one bank input and one bank output, by script
+    credential. }
+  BankIns := 0;
+  for In in ctx.TxInfo.Inputs do
+    if In.ScriptHash = SomeScript(OwnH) then
+      BankIns := BankIns + 1;
+  require(BankIns = 1);
+  BankOuts := 0;
+  BankOutLov := 0;
+  for Out in ctx.TxInfo.Outputs do
+    if Out.ScriptHash = SomeScript(OwnH) then
+    begin
+      BankOuts := BankOuts + 1;
+      BankOutLov := Out.Lovelace
+    end;
+  require(BankOuts = 1);
+  BankInLov := OwnIn.Lovelace;
+  Fund := BankOutLov - BankInLov;
+
+  { maybe_account_inputs (bank.ak:40-48): the inputs at the account script
+    credential, the first two with their datum and account token. }
+  AccIns := 0;
+  for In in ctx.TxInfo.Inputs do
+    if In.ScriptHash = SomeScript(AccH) then
+    begin
+      AccIns := AccIns + 1;
+      if AccIns = 1 then
+      begin
+        require(In.HasInlineDatum);
+        InD1 := In.InlineDatum as TAccountDatum;
+        InQ1 := AssetOf(In.Output.Value, AccH, 'A')
+      end;
+      if AccIns = 2 then
+      begin
+        require(In.HasInlineDatum);
+        InD2 := In.InlineDatum as TAccountDatum;
+        InQ2 := AssetOf(In.Output.Value, AccH, 'A')
+      end
+    end;
+
+  { expect [account_output, ..more_account_outputs] (bank.ak:49-59): at
+    least one output at the account credential; the first two are read. }
+  AccOuts := 0;
+  for Out in ctx.TxInfo.Outputs do
+    if Out.ScriptHash = SomeScript(AccH) then
+    begin
+      AccOuts := AccOuts + 1;
+      if AccOuts = 1 then
+      begin
+        require(Out.HasInlineDatum);
+        OutD1 := Out.InlineDatum as TAccountDatum;
+        OutQ1 := AssetOf(Out.Value, AccH, 'A')
+      end;
+      if AccOuts = 2 then
+      begin
+        require(Out.HasInlineDatum);
+        OutD2 := Out.InlineDatum as TAccountDatum;
+        OutQ2 := AssetOf(Out.Value, AccH, 'A')
+      end
+    end;
+  require(AccOuts >= 1);
+
+  { minted_account_tokens = mint |> tokens(account credential) |> to_pairs
+    (bank.ak:65-66). }
+  MintCount := 0;
+  MintName := '';
+  MintQty := 0;
+  case Lookup(ctx.TxInfo.MintData, AccH) of
+    Some(M):
+      for E in MapEntries(M) do
+      begin
+        MintCount := MintCount + 1;
+        MintName := E.Key;
+        MintQty := E.Value
+      end;
+    None:
+      MintCount := 0
+  end;
+
+  if AccIns = 2 then
+  begin
+    { transfer flow (bank.ak:73-110): exactly one more account output, no
+      minting, all four account tokens present, balances conserved, no
+      funds move. }
+    require(AccOuts = 2);
+    require(MintCount = 0);
+    require(InQ1 > 0);
+    require(InQ2 > 0);
+    require(OutQ1 > 0);
+    require(OutQ2 > 0);
+    require(InD1.Balance + InD2.Balance = OutD1.Balance + OutD2.Balance);
+    require(Fund = 0)
+  end
+  else if AccIns = 1 then
+  begin
+    { deposit / withdraw flow (bank.ak:111-133). }
+    require(AccOuts = 1);
+    require(MintCount = 0);
+    require(InQ1 > 0);
+    require(OutQ1 > 0);
+    require(OutD1.Balance = InD1.Balance + Fund)
+  end
+  else if AccIns = 0 then
+  begin
+    { account-opening flow (bank.ak:134-153): exactly one account token
+      minted, one account output, deposit only. }
+    require(AccOuts = 1);
+    require(MintCount = 1);
+    require(MintName = 'A');
+    require(MintQty = 1);
+    require(OutQ1 > 0);
+    require(Fund >= 0);
+    require(OutD1.Balance = Fund)
+  end
+  else
+    reject;
+
+  { account_output_datum.balance >= 0 (bank.ak:157-161). }
+  require(OutD1.Balance >= 0);
   accept
 end.

@@ -1,0 +1,81 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-105.json
+unit: CU-105-opshin-example-marketplace  corpus-row: CC-0105
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/marketplace.py", "fetched_blob_sha256": "3ee2cbec0196bd39d613381d05b49507fcbfb67558a77b1867b7a38d9d197952", "note": "w3d2 FAITHFUL re-expression: verdicts read from the pinned marketplace.py validator (:56-75), check_paid (:32-38), check_single_utxo_spent (:41-47) and check_owner_signed (:50-53); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleMarketplace
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x91 (post-opt x17, pre-opt x74); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 39 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-buy-honest                             expect=accept default=accept o1=accept OK
+  why: source accepts: one UTxO at the contract address, an output at the vendor address carries >= price (marketplace.py:41-47,32-38,70-71)
+row acc-buy-exact-price                        expect=accept default=accept o1=accept OK
+  why: source accepts: the check is >= price, exact price passes (marketplace.py:36)
+row acc-buy-overpay                            expect=accept default=accept o1=accept OK
+  why: source accepts: the correct amount paid to the vendor (or more) (marketplace.py:33); the check is >= price (marketplace.py:36)
+row acc-buy-zero-price                         expect=accept default=accept o1=accept OK
+  why: source accepts: price 0 is met by any vendor output with >= 0 lovelace (marketplace.py:36)
+row acc-buy-pays-vendor-among-other-outputs    expect=accept default=accept o1=accept OK
+  why: source accepts: the loop sets res for any matching output, other outputs are ignored (marketplace.py:35-37)
+row acc-buy-vendor-with-stake-part             expect=accept default=accept o1=accept OK
+  why: source accepts: txo.address == addr compares the whole Address, equal incl. the staking part (marketplace.py:36)
+row acc-buy-script-vendor                      expect=accept default=accept o1=accept OK
+  why: source accepts: vendor may be a script address, whole-address equality (marketplace.py:36)
+row acc-buy-without-owner-signature            expect=accept default=accept o1=accept OK
+  why: source accepts: the Buy arm does not read the owner or signatories (marketplace.py:70-71)
+row acc-buy-extra-key-input                    expect=accept default=accept o1=accept OK
+  why: source accepts: only inputs at the own address are counted, a key-address input is not (marketplace.py:44-47)
+row acc-buy-second-input-other-stake-part      expect=accept default=accept o1=accept OK
+  why: source accepts: check_single_utxo_spent compares the whole address (marketplace.py:45); an input at the same script hash with a staking part is a different address and is not counted
+row rej-buy-underpay-by-one                    expect=reject default=reject o1=reject OK
+  why: source rejects: the lovelace comparison against price is False (marketplace.py:36), so res stays False and the final assert fails (marketplace.py:38); 4999999 < 5000000
+row rej-buy-price-split-over-two-outputs       expect=reject default=reject o1=reject OK
+  why: source rejects: each output is checked on its own (marketplace.py:35-38), 3000000 < 5000000 twice, no sum
+row rej-buy-wrong-vendor-key                   expect=reject default=reject o1=reject OK
+  why: source rejects: the paid address is not the vendor address (marketplace.py:36)
+row rej-buy-vendor-stake-part-differs          expect=reject default=reject o1=reject OK
+  why: source rejects: the output has the vendor payment credential but no staking part, so txo.address != addr (marketplace.py:36)
+row rej-buy-vendor-key-vs-script-same-hash     expect=reject default=reject o1=reject OK
+  why: source rejects: a script credential with the vendor key hash is a different Address (marketplace.py:36)
+row rej-buy-nobody-paid                        expect=reject default=reject o1=reject OK
+  why: source rejects: no outputs at all, res stays False (marketplace.py:34-38)
+row rej-buy-two-contract-utxos                 expect=reject default=reject o1=reject OK
+  why: source rejects: count == 1 fails with two inputs at the contract address (marketplace.py:41-47,68)
+row acc-unlist-honest                          expect=accept default=accept o1=accept OK
+  why: source accepts: the owner is among the signatories (marketplace.py:50-53,72-73)
+row acc-unlist-no-payment                      expect=accept default=accept o1=accept OK
+  why: source accepts: Unlist reads no outputs, no vendor payment is needed (marketplace.py:72-73)
+row acc-unlist-owner-among-several-signers     expect=accept default=accept o1=accept OK
+  why: source accepts: owner in signatories finds it anywhere in the list (marketplace.py:51-52)
+row rej-unlist-no-signature                    expect=reject default=reject o1=reject OK
+  why: source rejects: owner not in the empty signatory list (marketplace.py:51-53)
+row rej-unlist-wrong-signer                    expect=reject default=reject o1=reject OK
+  why: source rejects: only a stranger signed (marketplace.py:51-53)
+row rej-unlist-vendor-signs-not-owner          expect=reject default=reject o1=reject OK
+  why: source rejects: the vendor key is not the owner key, only the owner field counts (marketplace.py:50-53)
+row rej-unlist-two-contract-utxos              expect=reject default=reject o1=reject OK
+  why: source rejects: the single-UTxO guard precedes both arms and fails with two contract inputs (marketplace.py:68-73)
+row rej-redeemer-tag-two                       expect=reject default=reject o1=reject OK
+  why: source rejects: ListingAction is Buy or Unlist (marketplace.py:29); check_integrity(redeemer) fails on tag two (marketplace.py:60-61); else assert False 'Wrong redeemer' (marketplace.py:74-75)
+row rej-datum-wrong-tag                        expect=reject default=reject o1=reject OK
+  why: source rejects: Listing is Constr 0, check_integrity(datum) fails on Constr 1 (marketplace.py:7-8,58-59)
+row rej-datum-missing-field                    expect=reject default=reject o1=reject OK
+  why: source rejects: check_integrity(datum) fails on a two-field value (marketplace.py:58-59); it declares price, vendor and owner (marketplace.py:10-14)
+row rej-no-datum                               expect=reject default=reject o1=reject OK
+  why: source rejects: own_datum_unsafe has no datum (marketplace.py:58)
+row rej-minting-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source rejects: assert isinstance(purpose, Spending) (marketplace.py:64)
+rows_tested=29 accepts_matched=13 rejects_matched=16
+
+RESULT: CLAIM-VERIFIED FAITHFUL

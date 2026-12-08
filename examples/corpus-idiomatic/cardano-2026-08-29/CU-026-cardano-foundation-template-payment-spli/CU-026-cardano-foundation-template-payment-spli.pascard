@@ -1,61 +1,87 @@
 (** Family CU-026 payment splitter: Cardano Foundation Scalus template
-    (NaivePaymentSplitterValidator.spend) under the locked PasCard surface,
-    spending purpose, minimal sanctioned shell with bare accept (CU-084
-    precedent; sibling CU-025 renders the same template's Aiken validator).
-    The source splits the contract UTxO lovelace equally among a
-    parameter-fixed payee set: the paying transaction may contain only
-    contract inputs, each lovelace-only via withoutLovelace
-    (PaymentSplitterValidator.scala:63-71), plus exactly one input from a
-    payee, the fee payer (Scala:56-62, 75-77); any other input fails
-    (Scala:72). Every output must go to a pubkey credential, script
-    outputs failing (Scala:85-87), and to a payee (Scala:98); all payees
-    must be paid (Scala:109); the non-fee-payer payees must each receive
-    one identical split (Scala:94-107); and for multi-payee payouts the
-    lovelace remainder sumContractInputs - (sumOutput - feePayerShare +
-    split) must lie in the half-open range [0, nPayed) (Scala:110-127).
-    The whole acceptance predicate is below the expressive subset: the
-    input partition, the output scan and the per-payee accumulation fold
-    are collection iteration and if/else (PAS-15(6), (5)); the lovelace
-    sums need Value operations (PAS-15(12)); the split equality needs an
-    equality operator (PAS-15(11) — `=` is evidenced per CU-022/CU-058
-    precedent; the retired wording claimed only >= (retired form,
-    superseded r32)); the remainder
-    bound needs + - < arithmetic (PAS-15(11)); the fee-payer, change and
-    split Option plumbing has no declared form (PAS-15(8)); runtime
-    payee-list membership and length are undeclarable (PAS-15(9), with
-    the per-payee AssocMap likewise); and the source's fail(...)
-    rejections have no channel on this surface (no reject statement,
-    PAS-15(4)). The expressible subset is therefore the spending program
-    shell alone; its bare accept failed OPEN (retired form) where the source accepts only
-    compliant equal splits and rejects everything else. Fail-closed
-    cannot be spelled either (no reject statement, PAS-15(4); no
-    always-false guard form), so the PAS-19 posture ruling is left for
-    the queued senior review. Net acceptance relation: strictly WEAKER
-    than the source, a recorded deviation, not a silence. The payees are
-    a validator parameter (payeesData: Data on a
-    DataParameterizedValidator, PaymentSplitterValidator.scala:37-49;
-    each splitter group bakes its own payee list into the script), the
-    surface exposes the validator-parameter construct (params form, CU-148
-   precedent; the retired wording denied it (retired form, superseded
-   r32)), and the artifact
-    neither instantiates it nor fabricates payee key hashes, and does not
-    relocate it into the datum: nothing on-chain consults it, no
-    expressible check could consume a runtime payee collection, and
-    binding a typed datum would tighten the source's accept-anything
-    datum (datum: Option[Data], Scala:41, never read) — the CU-025
-    sibling resolution, with the PAS-21(3) default considered and
-    declined. The datum and the redeemer (redeemer: Data, Scala:42) are
-    declared by the source but never consulted; both absent and present
-    datums pass in the source, so neither gates this artifact and no
-    decode or redeemer dispatch is added. The source policy demands no
-    explicit signature, deadline, or minimum amount (the fee payer
-    authorizes only because its input is key-locked at the ledger level);
-    none is added. The source's own-input credential lookup
-    (findOwnInputOrFail, Scala:51-52) has no self-inspection form here;
-    the spending purpose clause is the closest sanctioned pinning. The
-    naive-versus-optimized note and the meshjs reference in the source
-    doc comment (Scala:16-35) are off-surface commentary; this file
-    contains only the naive validator that the pinned source defines.
+    (NaivePaymentSplitterValidator, payment-splitter/fullstack/scalus),
+    re-expressed over the compositional PasCard surface (Wave 3d-3) on the
+    ORIGINAL wire shape. The payees are three PaymentKeyHash script
+    parameters p1..p3, the source's payeesData
+    (PaymentSplitterValidator.scala:47-49), a three-payee instance. Only
+    spend is overridden (PaymentSplitterValidator.scala:39-45).
+
+    DECIDED, the whole spend handler:
+    - the own input is resolved through the spent reference and its
+      absence fails; findOwnInputOrFail(ownRef)
+      (PaymentSplitterValidator.scala:51-52; row
+      rej-own-input-missing-from-inputs).
+    - inputs fold; payees.contains(input.resolved.address.credential)
+      (PaymentSplitterValidator.scala:59): a second payee input fails with
+      Already found a fee payer (PaymentSplitterValidator.scala:61-62; rows
+      rej-second-payee-input, rej-two-inputs-from-the-same-payee) and no
+      payee input fails with Fee payer not found in inputs
+      (PaymentSplitterValidator.scala:75-77; row rej-no-payee-input). Every
+      other input is a contract input at the own script credential, which
+      must hold only ADA, withoutLovelace.isZero
+      (PaymentSplitterValidator.scala:67-70; row
+      rej-contract-input-carries-token). The contract lovelace is
+      sumContractInputs + input.resolved.value.getLovelace
+      (PaymentSplitterValidator.scala:63-71; rows
+      acc-two-contract-inputs-15m-15m, acc-inputs-reordered-contract-first).
+      Any other input fails with Input not from the contract or payer
+      (PaymentSplitterValidator.scala:72; rows rej-input-at-foreign-script,
+      rej-input-from-non-payee-key). A payee reference input is not read
+      (row acc-payee-reference-input-ignored).
+    - outputs fold; an output at a script credential fails with Output to
+      script is not allowed (PaymentSplitterValidator.scala:87; row
+      rej-output-at-the-contract-script) and an output to a non-payee fails
+      with Output must be to a payee (PaymentSplitterValidator.scala:98;
+      row rej-output-to-non-payee-key). Lovelace is summed per payee
+      (PaymentSplitterValidator.scala:84), so a native token in an output is
+      ignored (row acc-payee-output-carries-token) and several outputs to
+      one payee add up (row acc-b-paid-by-two-outputs).
+    - every payee must be paid, payees.length === nPayed
+      (PaymentSplitterValidator.scala:109; rows rej-payee-c-unpaid,
+      rej-payer-a-unpaid); an output of zero lovelace still pays its payee
+      (row acc-zero-split-remainder-2).
+    - the non-fee-payer payees receive one identical split,
+      require(split === value) (PaymentSplitterValidator.scala:105; row
+      rej-unequal-split-b-10-5m-c-9-5m); the fee payer may be any payee
+      (PaymentSplitterValidator.scala:99-100; rows
+      acc-payer-is-last-payee-c, acc-payer-is-middle-payee-b).
+      The fee payer's own sum is unconstrained. payeeSumWithChange and
+      eqSumValue (PaymentSplitterValidator.scala:113-115; row
+      acc-payer-output-unconstrained-50m).
+    - the rounding remainder, contract inputs less n equal shares, must lie
+      in [0, nPayed): reminder >= BigInt(0) && reminder < nPayed
+      (PaymentSplitterValidator.scala:116-119; rows
+      acc-base-split-a-funds-10m-each, acc-remainder-2-below-payee-count
+      accept; rows rej-remainder-3-equals-payee-count,
+      rej-shares-too-low-9-9m, rej-shares-too-high-10-5m reject).
+    The datum and the redeemer are never read: datum: Option[Data], redeemer:
+    Data (PaymentSplitterValidator.scala:41-42), so any datum or redeemer
+    keeps the source verdict (rows acc-datum-and-redeemer-unread-data,
+    acc-datum-constr-redeemer-bytes, acc-redeemer-empty-map). Every other
+    purpose is rejected like the Validator base class default (rows
+    rej-base-split-under-minting-purpose,
+    rej-base-split-under-rewarding-purpose,
+    rej-base-split-under-certifying-purpose,
+    rej-base-split-under-voting-purpose,
+    rej-base-split-under-proposing-purpose). No signature, deadline or
+    minimum amount is added: the source demands none; the fee payer
+    authorizes only because its input is key-locked at the ledger level.
+
+    Claim: FAITHFUL on the 35-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-026.json, 15
+    accepts, 20 rejects, default and -O1 under the pinned pluc, zero
+    disclosed divergences). Verdicts come from the pinned
+    PaymentSplitterValidator.scala; the Scalus original was not executed on
+    the wire. Disclosed, instance-level: (1) the payee count is fixed at
+    three by the declared parameters, and the payees are required pairwise
+    distinct (require p1 <> p2 and so on), the way the source's
+    payees.length === nPayed forces distinct payees; the battery instance
+    holds three distinct payees, so no row exercises a repeated payee;
+    (2) the artifact is large (per-payee folds are unrolled over the three
+    payees), a compiler-size cost, not a verdict difference; (3) a contract
+    input is ADA-only when every asset-map entry is the empty policy with the
+    empty token name, the ledger-normalised form of withoutLovelace.isZero
+    (a zero-quantity token entry cannot occur on a ledger-built value).
 
     unit-id: CU-026-cardano-foundation-template-payment-spli
     corpus-row: CC-0026
@@ -66,35 +92,162 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-026-pascard
+    date: 2026-12-08
+    lane: w3d3-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-026-cardano-foundation-template-payment-spli
-    (pinned pluc, default and -O1).
 *)
 program CardanoFoundationTemplatePaymentSplitterScalus;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
-
-type
-  PayeesDatum = record
-    payees: list of PaymentKeyHash;
-  end;
+params ctx: PlutusV3.ScriptContext; p1: PaymentKeyHash; p2: PaymentKeyHash; p3: PaymentKeyHash;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
-  D: PayeesDatum;
+  Spend      : PlutusV3.SpendingScript;
+  OwnHash    : TScriptHash;
+  In         : Data;
+  Out        : TTxOut;
+  E          : Entry;
+  F          : Entry;
+  PayerN     : Integer;
+  PayerIdx   : Integer;
+  ContractIn : Integer;
+  NonAda     : Integer;
+  SumOut     : Integer;
+  S1         : Integer;
+  S2         : Integer;
+  S3         : Integer;
+  C1         : Integer;
+  C2         : Integer;
+  C3         : Integer;
+  HaveSplit  : Integer;
+  Split      : Integer;
+  PayerSum   : Integer;
+  Rem        : Integer;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    SpendScript.Datum as PayeesDatum;
+  { Only spend is overridden (Scala:39-45): the SpendingScript cast fails
+    closed on every other ScriptInfo, like the Validator base class. The
+    datum (Option[Data]) and the redeemer (Data) are never read
+    (Scala:41-42), so neither is decoded. OwnScriptHash resolves the own
+    input through the spent reference (findOwnInputOrFail, Scala:51-52) and
+    rejects when that input is absent. }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  OwnHash := OwnScriptHash(ctx.TxInfo, Spend.TxOutRef);
 
+  { The payee list is pairwise distinct (payees.length === nPayed, Scala:109). }
+  require(p1 <> p2);
+  require(p1 <> p3);
+  require(p2 <> p3);
 
+  PayerN := 0;
+  PayerIdx := 0;
+  ContractIn := 0;
+  NonAda := 0;
+  SumOut := 0;
+  S1 := 0; S2 := 0; S3 := 0;
+  C1 := 0; C2 := 0; C3 := 0;
+  HaveSplit := 0;
+  Split := 0;
+  PayerSum := 0;
+
+  { Inputs (Scala:56-73): exactly one payee-funded input (the fee payer), the
+    rest are ADA-only inputs at the own script credential; any other input
+    fails. }
+  for In in ctx.TxInfo.Inputs do
+    if (In.PaymentKey = SomeKey(p1)) or (In.PaymentKey = SomeKey(p2))
+       or (In.PaymentKey = SomeKey(p3)) then
+    begin
+      PayerN := PayerN + 1;
+      if In.PaymentKey = SomeKey(p1) then PayerIdx := 1;
+      if In.PaymentKey = SomeKey(p2) then PayerIdx := 2;
+      if In.PaymentKey = SomeKey(p3) then PayerIdx := 3
+    end
+    else
+      if In.ScriptHash = SomeScript(OwnHash) then
+      begin
+        { withoutLovelace.isZero (Scala:67-70): every asset-map entry is the
+          empty policy holding only the empty token name. }
+        for E in MapEntries(In.ValueData) do
+          for F in MapEntries(E.Value) do
+          begin
+            if E.Key <> '' then
+              NonAda := NonAda + 1;
+            if F.Key <> '' then
+              NonAda := NonAda + 1
+          end;
+        ContractIn := ContractIn + In.Lovelace
+      end
+      else
+        reject;
+  { A second payee input fails (Scala:61-62), no payee input fails
+    (Scala:75-77). }
+  require(PayerN = 1);
+  require(NonAda = 0);
+
+  { Outputs (Scala:79-92): every output is a payee key credential (script
+    outputs fail, Scala:87; non-payees fail, Scala:98); per-payee lovelace
+    sums and distinct-payee counts. }
+  for Out in ctx.TxInfo.Outputs do
+  begin
+    SumOut := SumOut + Out.Lovelace;
+    require((Out.PaymentKey = SomeKey(p1)) or (Out.PaymentKey = SomeKey(p2))
+      or (Out.PaymentKey = SomeKey(p3)));
+    if Out.PaymentKey = SomeKey(p1) then
+    begin
+      S1 := S1 + Out.Lovelace;
+      C1 := C1 + 1
+    end;
+    if Out.PaymentKey = SomeKey(p2) then
+    begin
+      S2 := S2 + Out.Lovelace;
+      C2 := C2 + 1
+    end;
+    if Out.PaymentKey = SomeKey(p3) then
+    begin
+      S3 := S3 + Out.Lovelace;
+      C3 := C3 + 1
+    end
+  end;
+
+  { All payees were paid (Scala:109). }
+  require(C1 > 0);
+  require(C2 > 0);
+  require(C3 > 0);
+
+  { Every non-fee-payer payee receives one identical split (Scala:99-106); the
+    fee payer's own sum is only kept for the remainder (Scala:100). }
+  if PayerIdx = 1 then
+    PayerSum := S1
+  else
+  begin
+    Split := S1;
+    HaveSplit := 1
+  end;
+  if PayerIdx = 2 then
+    PayerSum := S2
+  else
+    if HaveSplit = 1 then
+      require(S2 = Split)
+    else
+    begin
+      Split := S2;
+      HaveSplit := 1
+    end;
+  if PayerIdx = 3 then
+    PayerSum := S3
+  else
+    if HaveSplit = 1 then
+      require(S3 = Split)
+    else
+    begin
+      Split := S3;
+      HaveSplit := 1
+    end;
+
+  { Rounding remainder in [0, nPayed) (Scala:110-119): the contract inputs
+    less the n equal shares. }
+  Rem := ContractIn - (SumOut - PayerSum + Split);
+  require(Rem >= 0);
+  require(Rem < 3);
   accept
 end.

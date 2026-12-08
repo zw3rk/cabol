@@ -1,0 +1,197 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a9644eb4f2892536b/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-130.json
+unit: CU-130-spectrum-finance-cardano-dex  corpus-row: CC-0130
+oracle: {"repo": "spectrum-finance/cardano-dex-contracts", "commit": "c25c8ab7daf52871d29efd00d3dac236cc9d6a36", "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs", "fetched_blob_sha256": "d938ba79bff5c4fde578b48f73fbaf72f66757b85ead18d7ff69064b28a63391", "note": "w3d3 FAITHFUL: verdicts hand-derived from the pinned PPool.hs (poolValidatorT :186-281; PoolConfig :34-48; PoolAction :60-89; PoolRedeemer :91-100; readPoolState :141-162; findPoolOutput :165-175; poolCheckStakeChange :177-184). Constants maxLqCap (Contracts/Pool.hs:68), burnLqInitial (Contracts/Pool.hs:72), feeDen (PApi.hs pconstant 1000), token name 746e (PConstants.hs poolStakeChangeMintTokenName) and the helpers assetClassValueOf / pValueLength (PExtra/API.hs) were read from the same pinned commit. The source is a Plutarch script built for a V2 context that was not executed on the V3 wire: every verdict is a source-derived oracle fed through V3-shaped ScriptContexts; the artifact was not run to derive them (SOURCE.md sha256 verified). Rows not fed: a config, asset class or redeemer with another constructor tag or extra trailing fields (the source reads PDataRecord fields by position and examines no tag; the artifact decodes exact tag 0 and exact arity)."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: SpectrumFinanceCardanoDex
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a9644eb4f2892536b/examples/corpus-idiomatic/cardano-2026-08-29/CU-130-spectrum-finance-cardano-dex/CU-130-spectrum-finance-cardano-dex.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x530 (post-opt x50, pre-opt x480); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 116 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-deposit-proportional                   expect=accept default=accept o1=accept OK
+  why: PPool.hs:276-279 both proportionality bounds hold with equality
+row rej-deposit-one-lq-too-many                expect=reject default=reject o1=reject OK
+  why: PPool.hs:278 dlq * rx0 exceeds dx * lq0 (dlq 100001)
+row acc-deposit-no-lq-minted                   expect=accept default=accept o1=accept OK
+  why: PPool.hs:278 dlq = 0 satisfies both bounds
+row acc-redeem-redeemer-on-deposit-state       expect=accept default=accept o1=accept OK
+  why: PPool.hs:276-279 Redeem takes the same arm as Deposit
+row acc-redeem-proportional                    expect=accept default=accept o1=accept OK
+  why: PPool.hs:278 both bounds hold with equality (dx -1M, dy -500, dlq -100000)
+row rej-redeem-burns-one-too-few               expect=reject default=reject o1=reject OK
+  why: PPool.hs:278 dlq * rx0 exceeds dx * lq0 (dlq -99999)
+row acc-redeem-burns-one-more                  expect=accept default=accept o1=accept OK
+  why: PPool.hs:278 a larger burn only loosens the bounds (dlq -100001)
+row acc-deposit-dy-above-proportion            expect=accept default=accept o1=accept OK
+  why: PPool.hs:278 the Y bound is an inequality (dy 1000)
+row rej-deposit-y-leg-short                    expect=reject default=reject o1=reject OK
+  why: PPool.hs:278 dlq * ry0 exceeds dy * lq0 (dy 400)
+row rej-deposit-x-leg-short                    expect=reject default=reject o1=reject OK
+  why: PPool.hs:278 dlq * rx0 exceeds dx * lq0 (dx 999999)
+row rej-deposit-negative-dx-with-lq            expect=reject default=reject o1=reject OK
+  why: PPool.hs:278 dlq * rx0 exceeds a negative dx * lq0
+row rej-deposit-successor-adds-token           expect=reject default=reject o1=reject OK
+  why: PPool.hs:252-256 noMoreTokens compares the value lengths
+row acc-deposit-extra-token-both-sides-different expect=accept default=accept o1=accept OK
+  why: PPool.hs:252-256 only the entry counts are compared
+row rej-deposit-successor-other-address        expect=reject default=reject o1=reject OK
+  why: PPool.hs:258-261 scriptPreserved compares the whole address
+row rej-deposit-successor-staking-part-added   expect=reject default=reject o1=reject OK
+  why: PPool.hs:258-261 the staking credential must be preserved
+row rej-deposit-successor-datum-differs        expect=reject default=reject o1=reject OK
+  why: PPool.hs:246 confPreserved is selfD #== succD, the two inline datums
+row rej-deposit-successor-datum-hash           expect=reject default=reject o1=reject OK
+  why: PPool.hs:238-239 the successor datum must match POutputDatum
+row rej-deposit-self-datum-hash                expect=reject default=reject o1=reject OK
+  why: PPool.hs:238-239 the spent output datum must match POutputDatum
+row rej-deposit-self-no-datum                  expect=reject default=reject o1=reject OK
+  why: PPool.hs:238-239 NoOutputDatum fails the POutputDatum match
+row rej-deposit-no-nft-output                  expect=reject default=reject o1=reject OK
+  why: PPool.hs:165-175 findPoolOutput traps without an NFT output
+row rej-deposit-nft-output-holds-two           expect=reject default=reject o1=reject OK
+  why: PPool.hs:173 amt #== 1 fails for two NFTs
+row acc-deposit-scan-skips-two-nft-output      expect=accept default=accept o1=accept OK
+  why: PPool.hs:170-173 the scan skips an output whose NFT quantity is not 1
+row rej-deposit-first-exactly-one-nft-output-is-successor expect=reject default=reject o1=reject OK
+  why: PPool.hs:170-173 the FIRST exactly-1 NFT output is the successor and fails the LQ bound
+row acc-deposit-successor-after-unrelated-outputs expect=accept default=accept o1=accept OK
+  why: PPool.hs:165-175 findPoolOutput scans the whole output list
+row acc-deposit-spending-datum-differs-from-inline expect=accept default=accept o1=accept OK
+  why: PPool.hs:235-246 confPreserved compares the two outputs' inline datums, not the spending datum
+row acc-deposit-token-x-pool                   expect=accept default=accept o1=accept OK
+  why: PPool.hs:141-162 readPoolState reads poolX by asset class
+row rej-deposit-token-x-pool-x-short           expect=reject default=reject o1=reject OK
+  why: PPool.hs:153,278 the X reserve is the token quantity and the X bound fails
+row acc-swap-x-in                              expect=accept default=accept o1=accept OK
+  why: PPool.hs:269-272 the fee-adjusted constant-product bound holds (dx 100000, dy -49)
+row rej-swap-x-in-dy-minus-50                  expect=reject default=reject o1=reject OK
+  why: PPool.hs:272 -dy * (rx0 * feeDen + dxf) exceeds ry0 * dxf
+row acc-swap-y-in                              expect=accept default=accept o1=accept OK
+  why: PPool.hs:273 the second branch bound holds (dx -19900, dy 10)
+row rej-swap-y-in-dx-over-bound                expect=reject default=reject o1=reject OK
+  why: PPool.hs:273 -dx * (ry0 * feeDen + dyf) exceeds rx0 * dyf
+row acc-swap-dx0-dy0-second-branch             expect=accept default=accept o1=accept OK
+  why: PPool.hs:271-273 zero < dx fails so the second branch reads 0 <= 0
+row acc-swap-dx0-dy-plus5                      expect=accept default=accept o1=accept OK
+  why: PPool.hs:273 0 <= rx0 * dyf
+row rej-swap-dx0-dy-minus1                     expect=reject default=reject o1=reject OK
+  why: PPool.hs:273 0 <= rx0 * dyf fails for a negative dy
+row acc-swap-both-reserves-grow                expect=accept default=accept o1=accept OK
+  why: PPool.hs:272 -dy * (...) is negative
+row rej-swap-lq-plus-1                         expect=reject default=reject o1=reject OK
+  why: PPool.hs:274 dlq #== 0 fails
+row rej-swap-lq-minus-1                        expect=reject default=reject o1=reject OK
+  why: PPool.hs:274 dlq #== 0 fails
+row rej-swap-lqbound-above-2rx0                expect=reject default=reject o1=reject OK
+  why: PPool.hs:247 swapAllowed = lqBound #<= (rx0 * 2) fails for the bound 20000001
+row acc-swap-lqbound-exactly-2rx0              expect=accept default=accept o1=accept OK
+  why: PPool.hs:247 swapAllowed = lqBound #<= (rx0 * 2) is inclusive at 20000000
+row rej-swap-successor-adds-token              expect=reject default=reject o1=reject OK
+  why: PPool.hs:252-256 noMoreTokens fails
+row rej-swap-successor-other-address           expect=reject default=reject o1=reject OK
+  why: PPool.hs:258-261 scriptPreserved fails
+row rej-swap-successor-datum-differs           expect=reject default=reject o1=reject OK
+  why: PPool.hs:246 confPreserved is selfD #== succD and fails for differing datums
+row acc-swap-fee0-dy0                          expect=accept default=accept o1=accept OK
+  why: PPool.hs:267-272 with feeNum 0 both sides are 0
+row rej-swap-fee0-dy-minus1                    expect=reject default=reject o1=reject OK
+  why: PPool.hs:272 -dy * (rx0 * feeDen) exceeds 0
+row rej-swap-state-under-redeem                expect=reject default=reject o1=reject OK
+  why: PPool.hs:278 dlq * ry0 exceeds a negative dy * lq0
+row rej-deposit-state-under-swap               expect=reject default=reject o1=reject OK
+  why: PPool.hs:274 dlq #== 0 fails
+row rej-swap-successor-no-inline-datum         expect=reject default=reject o1=reject OK
+  why: PPool.hs:238-239 the successor datum must match POutputDatum
+row acc-destroy-lq-exactly-1000                expect=accept default=accept o1=accept OK
+  why: PPool.hs:215 lq0 #<= burnLqInitial
+row rej-destroy-lq-1001                        expect=reject default=reject o1=reject OK
+  why: PPool.hs:215 lq0 exceeds burnLqInitial
+row acc-destroy-lq-0                           expect=accept default=accept o1=accept OK
+  why: PPool.hs:215 lq0 = 0 <= 1000
+row acc-destroy-lq-negative                    expect=accept default=accept o1=accept OK
+  why: PPool.hs:155-156 negLq is the poolLq quantity and liquidity is maxLqCap - negLq (-5 here); PPool.hs:215 Destroy lq0 #<= burnLqInitial still holds
+row rej-destroy-default-pool                   expect=reject default=reject o1=reject OK
+  why: PPool.hs:215 lq0 = 1000000 exceeds burnLqInitial
+row acc-destroy-successor-ignored              expect=accept default=accept o1=accept OK
+  why: PPool.hs:215 Destroy reads no successor
+row acc-destroy-self-no-datum                  expect=accept default=accept o1=accept OK
+  why: PPool.hs:213-215 Destroy never reads the datum
+row acc-destroy-lqbound-bytes-unread           expect=accept default=accept o1=accept OK
+  why: PPool.hs:241-247 lqBound is read from conf in the non-Destroy arm and compared by swapAllowed; PPool.hs:215 Destroy lq0 #<= burnLqInitial never reads lqBound
+row acc-destroy-admin-list-empty-unread        expect=accept default=accept o1=accept OK
+  why: PPool.hs:180-182 policies and policyCS come from stakeAdminPolicy, which only ChangeStakingPool uses; PPool.hs:215 Destroy lq0 #<= burnLqInitial reads nothing more
+row acc-stake-head-admin-mints-one             expect=accept default=accept o1=accept OK
+  why: PPool.hs:177-184,275 the head admin policy mints one stake-change token
+row rej-stake-mint-quantity-2                  expect=reject default=reject o1=reject OK
+  why: PPool.hs:184 assetClassValueOf mint == 1 fails
+row rej-stake-nothing-minted                   expect=reject default=reject o1=reject OK
+  why: PPool.hs:184 quantity 0 is not 1
+row rej-stake-wrong-token-name                 expect=reject default=reject o1=reject OK
+  why: PPool.hs:182-183 mintedAc is assetClass of policyCS and poolStakeChangeMintTokenNameP, the 746e token name
+row rej-stake-only-second-admin-mints          expect=reject default=reject o1=reject OK
+  why: PPool.hs:180-182 policyCS takes phead of the stakeAdminPolicy list, so only the first admin policy counts
+row rej-stake-admin-list-empty                 expect=reject default=reject o1=reject OK
+  why: PPool.hs:180-182 phead of the empty stakeAdminPolicy list traps
+row acc-stake-action-5-is-change               expect=accept default=accept o1=accept OK
+  why: PPool.hs:87,275 every other integer is ChangeStakingPool
+row acc-stake-action-minus1-is-change          expect=accept default=accept o1=accept OK
+  why: PPool.hs:87,275 a negative integer is ChangeStakingPool
+row rej-stake-action-5-without-mint            expect=reject default=reject o1=reject OK
+  why: PPool.hs:184 the stake admin mint is required
+row acc-stake-successor-new-staking-address    expect=accept default=accept o1=accept OK
+  why: PPool.hs:275 the arm compares nothing about the successor
+row acc-stake-successor-datum-differs          expect=accept default=accept o1=accept OK
+  why: PPool.hs:275 the arm compares nothing about the successor
+row acc-stake-successor-reserves-drained       expect=accept default=accept o1=accept OK
+  why: PPool.hs:275 no reserve condition
+row acc-stake-successor-adds-token             expect=accept default=accept o1=accept OK
+  why: PPool.hs:275 no token-count condition
+row acc-stake-admin-mint-among-others          expect=accept default=accept o1=accept OK
+  why: PPool.hs:184 assetClassValueOf reads only the (policy, name) pair
+row rej-stake-no-nft-output                    expect=reject default=reject o1=reject OK
+  why: PPool.hs:165-175 findPoolOutput traps when no output holds the NFT; PPool.hs:221-222 successorOut is findPoolOutput of nft, run for every non-Destroy action, ChangeStakingPool included
+row rej-stake-successor-datum-hash             expect=reject default=reject o1=reject OK
+  why: PPool.hs:238-239 the datum matches run before the action dispatch
+row rej-stake-self-datum-hash                  expect=reject default=reject o1=reject OK
+  why: PPool.hs:238-239 the datum matches run before the action dispatch
+row acc-identity-pool-input-index-1            expect=accept default=accept o1=accept OK
+  why: PPool.hs:198-207 selfIn is inputs[selfIx] and its out-ref is the purpose's
+row rej-identity-selfix-points-at-wallet       expect=reject default=reject o1=reject OK
+  why: PPool.hs:205-207 selfIdentity compares the out-refs
+row rej-identity-selfix-past-end               expect=reject default=reject o1=reject OK
+  why: PPool.hs:197-198 selfIn' is pelemAt selfIx of the inputs, which traps past the list end
+row rej-identity-selfix-negative               expect=reject default=reject o1=reject OK
+  why: PPool.hs:197-198 pelemAt never reaches a negative selfIx
+row acc-identity-two-identical-pools-spent-one expect=accept default=accept o1=accept OK
+  why: PPool.hs:198-207 the out-ref match picks the spent copy
+row rej-identity-two-identical-pools-other-one expect=reject default=reject o1=reject OK
+  why: PPool.hs:205-207 the other copy has another out-ref
+row rej-identity-purpose-ref-absent            expect=reject default=reject o1=reject OK
+  why: PPool.hs:203-207 no input matches the purpose out-ref
+row rej-identity-purpose-wrong-index           expect=reject default=reject o1=reject OK
+  why: PPool.hs:205-207 the out-ref index differs
+row rej-identity-destroy-wrong-selfix          expect=reject default=reject o1=reject OK
+  why: PPool.hs:205-206 selfIdentity is selfRef #== selfInRef; PPool.hs:213-214 selfIdentity is conjoined with the action pmatch via #&&, before the Destroy arm
+row rej-purpose-minting                        expect=reject default=reject o1=reject OK
+  why: PPool.hs:201-203 PSpending selfRef' is the only pmatchC pattern on the purpose, so a Minting purpose traps
+row rej-redeemer-action-bytes                  expect=reject default=reject o1=reject OK
+  why: PPool.hs:62-66 PoolAction pfromDataImpl reads the action with pasInt, so bytes trap
+row rej-redeemer-bare-integer                  expect=reject default=reject o1=reject OK
+  why: PPool.hs:91-100,188-191 the redeemer is not a PDataRecord
+row rej-datum-bytes-destroy                    expect=reject default=reject o1=reject OK
+  why: PPool.hs:34-48 PoolConfig is a PDataRecord of seven fields; PPool.hs:141-148 readPoolState pletFieldsC-binds poolX, poolY and poolLq of its PoolConfig argument, so a bytes datum traps
+row rej-datum-pooly-integer-destroy            expect=reject default=reject o1=reject OK
+  why: PPool.hs:144-148 pletFieldsC binds poolX, poolY and poolLq of the config, so a poolY that is an integer traps in readPoolState
+rows_tested=87 accepts_matched=35 rejects_matched=52
+
+RESULT: CLAIM-VERIFIED FAITHFUL

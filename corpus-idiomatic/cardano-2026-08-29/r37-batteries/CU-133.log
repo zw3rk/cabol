@@ -1,0 +1,65 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-133.json
+unit: CU-133-plutus-cardano-samples  corpus-row: CC-0133
+oracle: {"repo": "ernius/plutus-cardano-samples", "commit": "3b5476e45725578622889114e1b36d9a6cf56535", "path": "src/MathBounty.hs", "fetched_blob_sha256": "b653bfd9f2cbc3f189321f9aff183c8c643292294e0e16bb2fc57ac0b9ff0f78", "note": "w3d2 FAITHFUL re-expression: verdicts read from the pinned MathBounty.hs validateSolution (:60-62: x*x == y) and the typed wrapValidator @MathBountyDatum @Integer (:76-85) whose unsafeFromBuiltinData casts are strict; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusCardanoSamplesMathBounty
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-133-plutus-cardano-samples/CU-133-plutus-cardano-samples.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x16 (post-opt x2, pre-opt x14); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-square-of-3-is-9                       expect=accept default=accept o1=accept OK
+  why: source accepts: 3*3 == 9 (MathBounty.hs:60-62)
+row acc-negative-root                          expect=accept default=accept o1=accept OK
+  why: source accepts: (-3)*(-3) == 9, Integer multiplication (MathBounty.hs:60-62)
+row acc-zero                                   expect=accept default=accept o1=accept OK
+  why: source accepts: 0*0 == 0 (MathBounty.hs:60-62)
+row acc-one                                    expect=accept default=accept o1=accept OK
+  why: source accepts: 1*1 == 1 (MathBounty.hs:60-62)
+row acc-large-square                           expect=accept default=accept o1=accept OK
+  why: source accepts: (2^40)*(2^40) == 2^80, unbounded Integer (MathBounty.hs:60-62)
+row acc-bounty-example-target-4-solution-2     expect=accept default=accept o1=accept OK
+  why: source accepts: 2*2 == 4, the emulator trace constants (MathBounty.hs:197-202; :60-62)
+row rej-wrong-guess                            expect=reject default=reject o1=reject OK
+  why: source rejects: 4*4 = 16 /= 9, traceIfFalse Wrong guess (MathBounty.hs:60-62)
+row rej-guess-is-target                        expect=reject default=reject o1=reject OK
+  why: source rejects: 9*9 = 81 /= 9 (MathBounty.hs:60-62)
+row rej-guess-off-by-one-low                   expect=reject default=reject o1=reject OK
+  why: source rejects: 2*2 = 4 /= 9 (MathBounty.hs:60-62)
+row rej-target-off-by-one-high                 expect=reject default=reject o1=reject OK
+  why: source rejects: 3*3 = 9 /= 10 (MathBounty.hs:60-62)
+row rej-target-off-by-one-low                  expect=reject default=reject o1=reject OK
+  why: source rejects: 3*3 = 9 /= 8 (MathBounty.hs:60-62)
+row rej-negative-target                        expect=reject default=reject o1=reject OK
+  why: source rejects: 2*2 = 4 /= -4, a square is never negative (MathBounty.hs:60-62)
+row rej-zero-guess-nonzero-target              expect=reject default=reject o1=reject OK
+  why: source rejects: 0*0 = 0 /= 1 (MathBounty.hs:60-62)
+row rej-large-wrong-square                     expect=reject default=reject o1=reject OK
+  why: source rejects: (2^40)^2 = 2^80 /= 2^80+1 (MathBounty.hs:60-62)
+row rej-redeemer-constr-wrapped                expect=reject default=reject o1=reject OK
+  why: source rejects: the typed wrapper decodes the redeemer as a bare Integer (RedeemerType = Integer, MathBounty.hs:76-85); a Constr redeemer fails unsafeFromBuiltinData
+row rej-redeemer-bytes                         expect=reject default=reject o1=reject OK
+  why: source rejects: the redeemer is not an Integer (MathBounty.hs:76-85)
+row rej-datum-wrong-tag                        expect=reject default=reject o1=reject OK
+  why: source rejects: MathBountyDatum is Constr 0 (unstableMakeIsData, MathBounty.hs:49-54); Constr 1 fails the typed decode
+row rej-datum-two-fields                       expect=reject default=reject o1=reject OK
+  why: source rejects: MathBountyDatum has exactly one field (MathBounty.hs:49-52); a two-field Constr 0 fails the typed decode
+row rej-datum-bare-integer                     expect=reject default=reject o1=reject OK
+  why: source rejects: the datum is MathBountyDatum, not a bare Integer (MathBounty.hs:49-54, :76-85)
+row rej-no-datum                               expect=reject default=reject o1=reject OK
+  why: source rejects: the typed validator needs a MathBountyDatum; a spend without datum has none to decode (MathBounty.hs:76-85)
+row rej-minting-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source rejects: it is a spending validator (mkTypedValidator, MathBounty.hs:81-85); a minting invocation carries no spent datum
+rows_tested=21 accepts_matched=6 rejects_matched=15
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -2,13 +2,14 @@
  "unit": "CU-136-plutus-apps-use-case-crowdfunding",
  "corpus_row": "CC-136",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard",
- "artifact_sha256": "f7ed7781b5cac172badfde941b20f367ad8605022f550dacc20abe94dbd65ca2",
+ "artifact_sha256": "9c419687f829b1ccbb476bd2e744f7ef5bad59cc0a46d1da8d1742b7eb5b992b",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
   "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs",
   "note": "Collect window [deadline, collectionDeadline) + owner sig (Crowdfunding.hs validCollection :155); Refund from collectionDeadline + contributor sig (validRefund :147-150); verified at pinned commit this session"
  },
+ "superseded_by": "r37-batteries/CU-136.json (Wave 3d-2 (lane w3d2): PARTIAL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

@@ -1,0 +1,75 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-129.json
+unit: CU-129-muesliswap-myield-contracts  corpus-row: CC-0129
+oracle: {"repo": "MuesliSwapTeam/muesliswap-myield-contracts", "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73", "path": "src/MuesliSwapMYield/Minting.hs", "fetched_blob_sha256": "0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616", "note": "w3d2 FAITHFUL re-expression: verdicts read from the pinned Minting.hs validateMint (:83-105) with the compile-time constants mkTokenName (:59), owner (:79) and deadline (:80); `after` is Plutus.V1.Ledger.Interval after h (Interval _ t) = upperBound h > t, so UpperBound (Finite deadline, True) is compared with the interval upper bound; SOURCE.md sha256 verified against /tmp/w3a/karda/originals (the original is absent from the pascard originals cache, fetch-failures.json)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MuesliswapMyieldContracts
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x93 (post-opt x5, pre-opt x88); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 36 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-burn-owner-post-deadline               expect=accept default=accept o1=accept OK
+  why: source accepts: n < 0 needs only signedByOwner, no deadline test (Minting.hs:86)
+row acc-burn-open-upper-posinf-validity        expect=accept default=accept o1=accept OK
+  why: source accepts: the burn arm never reads the validity range upper bound (Minting.hs:86)
+row acc-burn-with-other-policy-entry           expect=accept default=accept o1=accept OK
+  why: source accepts: Map.lookup ownSymbol sees only the own entry, other policies are invisible (Minting.hs:99,86)
+row rej-burn-unsigned                          expect=reject default=reject o1=reject OK
+  why: source rejects: n < 0 and signedByOwner is False -> error () (Minting.hs:86)
+row rej-burn-wrong-signer                      expect=reject default=reject o1=reject OK
+  why: source rejects: txSignedBy info mpOwnerPkh needs the owner key, a stranger signed (Minting.hs:86,105)
+row acc-mint-owner-pre-deadline                expect=accept default=accept o1=accept OK
+  why: source accepts: n >= 0, signed, upper bound D-1000 open < deadline so after holds (Minting.hs:88)
+row acc-mint-owner-among-signers               expect=accept default=accept o1=accept OK
+  why: source accepts: txSignedBy is membership over the signatories (Minting.hs:88,105)
+row acc-mint-upper-deadline-open               expect=accept default=accept o1=accept OK
+  why: source accepts: UpperBound(Finite D,True) > UpperBound(Finite D,False) (open compares below closed at an equal value) (Minting.hs:88)
+row acc-mint-upper-deadline-minus-one-closed   expect=accept default=accept o1=accept OK
+  why: source accepts: deadline > D-1 with a closed upper bound (Minting.hs:88)
+row acc-mint-lower-neginf-upper-pre-deadline   expect=accept default=accept o1=accept OK
+  why: source accepts: only the upper end of the interval is read by after (Minting.hs:88)
+row acc-mint-zero-quantity-pre-deadline        expect=accept default=accept o1=accept OK
+  why: source accepts: n = 0 is not < 0 so the otherwise arm applies; signed and pre-deadline (Minting.hs:86-88,97-102)
+row acc-mint-with-other-policy-entry           expect=accept default=accept o1=accept OK
+  why: source accepts: other policies are invisible to Map.lookup ownSymbol (Minting.hs:99,88)
+row acc-mint-arbitrary-redeemer                expect=accept default=accept o1=accept OK
+  why: source accepts: the redeemer is discarded by the wildcard (Minting.hs:85)
+row rej-mint-upper-deadline-closed             expect=reject default=reject o1=reject OK
+  why: source rejects: UpperBound(Finite D,True) > UpperBound(Finite D,True) is False (Minting.hs:88)
+row rej-mint-upper-deadline-plus-one-open      expect=reject default=reject o1=reject OK
+  why: source rejects: deadline > D+1 is False (Minting.hs:88)
+row rej-mint-post-deadline                     expect=reject default=reject o1=reject OK
+  why: source rejects: the interval ends after the deadline, after mpDeadline is False (Minting.hs:88)
+row rej-mint-upper-posinf                      expect=reject default=reject o1=reject OK
+  why: source rejects: Finite D > PosInf is False, an unbounded interval is not before the deadline (Minting.hs:88)
+row rej-mint-unsigned-pre-deadline             expect=reject default=reject o1=reject OK
+  why: source rejects: signedByOwner False -> error () (Minting.hs:88-90)
+row rej-mint-wrong-signer                      expect=reject default=reject o1=reject OK
+  why: source rejects: only a stranger signed (Minting.hs:88,105)
+row rej-mint-zero-quantity-post-deadline       expect=reject default=reject o1=reject OK
+  why: source rejects: n = 0 takes the otherwise arm, which also needs after deadline (Minting.hs:87-90)
+row rej-mint-extra-name-under-own-policy       expect=reject default=reject o1=reject OK
+  why: source rejects: the own policy's inner map is not the singleton [(MYIELD, n)], error () (Minting.hs:99-100)
+row rej-mint-foreign-name-only                 expect=reject default=reject o1=reject OK
+  why: source rejects: own map [(FOO,100)] /= Just (fromList [(MYIELD, 0)]) -> error () (Minting.hs:99-100)
+row rej-burn-extra-burn-name                   expect=reject default=reject o1=reject OK
+  why: source rejects: two names under the own policy, not the singleton, error () before the burn arm (Minting.hs:99-100,86)
+row rej-mint-under-other-policy-only           expect=reject default=reject o1=reject OK
+  why: source rejects: the own symbol is absent from the mint, lookup is Nothing -> error () (Minting.hs:99-100)
+row rej-mint-empty                             expect=reject default=reject o1=reject OK
+  why: source rejects: nothing minted at all, own symbol absent -> error () (Minting.hs:99-100)
+row rej-spending-purpose-twin                  expect=reject default=reject o1=reject OK
+  why: source rejects: ownCurrencySymbol errors for a non-Minting purpose (Minting.hs:94)
+rows_tested=26 accepts_matched=11 rejects_matched=15
+
+RESULT: CLAIM-VERIFIED FAITHFUL

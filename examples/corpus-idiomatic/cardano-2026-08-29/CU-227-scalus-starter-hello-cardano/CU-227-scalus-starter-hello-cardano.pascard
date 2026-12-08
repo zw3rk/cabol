@@ -1,47 +1,6 @@
 (** Family CU-227 Scalus starter Hello Cardano: parameterized Scalus
-    minting policy (DataParameterizedValidator.mint) over the Wave 3c
-    compositional surface. The source bakes a MintingConfig(adminPubKeyHash,
-    tokenName) into the script at deployment and states four rules: the
-    transaction carries exactly one token entry under this policy's own
-    id, read as mintedTokens and matched against Cons((tokName, amount),
-    Nil) (MintingPolicy.scala:79-86);
-    that entry's name equals the configured tokenName
-    (MintingPolicy.scala:85-87); a mint requires a finite
-    validity-interval upper bound through finiteOrFail at or before
-    mintDeadline (MintingPolicy.scala:88-92), a burn staying allowed at
-    any time; and the transaction is signed by the admin key through
-    isSignedBy (MintingPolicy.scala:96-97). The redeemer is unused: mint
-    decodes MintingConfig (MintingPolicy.scala:114-121) and never reads
-    the redeemer.
-
-    Rendering: the minting arm reads the own policy id from the
-    ScriptInfo (Mnt.Policy), counts the flattened mint entries under it
-    and requires exactly one, probes the configured name with
-    MintQty(Tx,Pol,Tok) point queries that yield the entry quantity (0
-    when absent), gates a positive quantity on the strict EndsBefore
-    fence against literal 1893456000000 while a negative quantity skips
-    the fence, and requires the admin signature. Single-policy mints
-    and multi-quantity singleton mints accept (rows acc-mint-valid,
-    acc-mint-qty-two, acc-mint-open-upper-at-deadline); burns accept at
-    any time, unbounded and late (rows acc-burn-valid, acc-burn-late);
-    entries under other policies stay invisible (row
-    acc-mint-foreign-policy-ignored); the redeemer is never read, so
-    every redeemer value behaves identically (row acc-burn-valid carries
-    a non-empty redeemer). Wrong-name, missing and doubled entries
-    reject (rows rej-mint-wrong-name, rej-mint-missing,
-    rej-mint-two-entries, rej-burn-wrong-name); late and unbounded
-    mints reject (rows rej-mint-late, rej-mint-infinite-upper,
-    rej-mint-open-upper-past-deadline); unsigned mint and burn reject
-    (rows rej-mint-unsigned, rej-burn-unsigned).
-
-    Disclosed differences, both fail-closed (live battery
-    r37-batteries/CU-227.json): (D1) the
-    strict fence rejects a mint whose closed validity upper bound is
-    exactly 1893456000000 where the source raw finiteOrFail bound
-    accepts (row FAILCLOSED-mint-closed-upper-at-deadline); (D2) a
-    present zero-quantity entry under the own policy with the configured
-    name is rejected (MintQty reads 0, indistinguishable from absent)
-    where the source accepts (row FAILCLOSED-mint-zero-qty).
+    minting policy (DataParameterizedValidator.mint) over the compositional
+    PasCard surface.
 
     unit-id: CU-227-scalus-starter-hello-cardano
     corpus-row: CC-0227
@@ -52,60 +11,113 @@
     license: unknown
     purpose: minting
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-27
-    lane: w3-cu-0227-pascard
-    reviewer: queued (a senior review is pending; you never self-accept)
-    Wave 3c conversion (lane w3c, 2026-12-08): the Wave 3c compositional
-    surface renders the minting policy over the original wire ABI. The
-    singleton mint shape is counted over the flattened mint and the
-    configured tokenName is probed with MintQty point queries; the
-    mint/burn amount-sign split is a plain if, and the deadline is the
-    strict EndsBefore fence. The retired r27 refusal form (unknown
-    mint-entry predicate, no artifact) and its gap-proof prefail battery
-    are superseded by the live r37 battery below.
-*)
+    date: 2026-12-08
+    lane: w3d2-cu-227-pascard
+    reviewer: queued
+
+    Wave 3d-2 re-expression (lane w3d2): the whole of mintingPolicy, from
+    mintedTokens to isSignedBy (MintingPolicy.scala:73-98), is rendered;
+    the two w3c fail-closed narrowings (D1, D2) are retired.
+
+    Parameters. The MintingConfig(adminPubKeyHash, tokenName) the source
+    decodes from its script parameter (MintingPolicy.scala:24-28, 120-121)
+    rides as the two typed script parameters `adminPubKeyHash` and
+    `tokenName`, valued per instance from the deployment sidecar
+    r37-batteries/CU-227.params.json; no key or name is invented. The
+    deadline is mintDeadline (MintingPolicy.scala:50), the source literal
+    1893456000000.
+
+    Rules. (1) The own-policy mint is a singleton: the flattened Tx.Mint
+    entries under this policy's own id number exactly one
+    (`tx.mint.tokens(ownPolicyId).toList` matched against
+    Cons((tokName, amount), Nil), :81-86); zero entries and two or more
+    entries fail (:93-94). (2) That entry's name equals tokenName (:87),
+    whatever its quantity, a present zero-quantity entry included. (3) A
+    positive quantity is a mint and needs the RAW validity upper bound
+    Finite and at most the deadline (finiteOrFail then `to <= mintDeadline`,
+    :90-92; the closure flag is not consulted, so a closed upper bound
+    exactly at the deadline passes, and an infinite upper bound fails); a
+    zero or negative quantity (a burn) skips the fence. (4) The
+    transaction is signed by the admin key (isSignedBy, :97). The redeemer
+    is never read (:114-121), so every redeemer value behaves alike. Any
+    purpose other than minting fails the MintingScript cast. Source error
+    strings are dropped: a failed require aborts silently. *)
+
 program ScalusStarterHelloCardano;
 uses PlutusV3;
 plutus v3;
-params Ctx: TScriptContext;
+params Ctx: TScriptContext; adminPubKeyHash: PaymentKeyHash; tokenName: Bytes;
 
 type
   TMintEntry = record [constr 0]
     Policy   : PolicyId;
-    Token    : AssetName;
+    Token    : Bytes;
     Quantity : Integer;
+  end;
+  { The raw validity Interval (Constr 0 [LowerBound, UpperBound]). }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+  TNone = record [constr 1]
   end;
 
 const
-  admin : PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
-  TokName : Bytes = 'HelloCardano';
-  Deadline : Integer = 1893456000000;
+  MintDeadline : Integer = 1893456000000;
+
+{ finiteOrFail on the raw upper bound, then `to <= mintDeadline`
+  (MintingPolicy.scala:91-92). }
+function BeforeDeadline(const Tx: TTxInfo): Boolean;
+var
+  Iv : TInterval;
+  Ok : Boolean;
+begin
+  Iv := Tx.Validity as TInterval;
+  Ok := false;
+  case Iv.Hi.Ext of
+    NegInf: Ok := false;
+    PosInf: Ok := false;
+    Finite(To): Ok := To <= MintDeadline
+  end;
+  BeforeDeadline := Ok
+end;
 
 var
   Mnt      : TMintingScript;
   E        : Data;
   OwnCount : Integer;
+  Tok      : Bytes;
   Qty      : Integer;
 
 begin
   Mnt := Ctx.ScriptInfo as TMintingScript;
-  { Count the flattened mint entries under the own policy id. }
+  { The own-policy mint entries: exactly one, the source singleton match. }
   OwnCount := 0;
+  Tok := '';
+  Qty := 0;
   for E in Ctx.TxInfo.Mint do
     if (E as TMintEntry).Policy = Mnt.Policy then
+    begin
       OwnCount := OwnCount + 1;
-  { Exactly one entry: the source singleton match. }
+      Tok := (E as TMintEntry).Token;
+      Qty := (E as TMintEntry).Quantity
+    end;
   require(OwnCount = 1);
-  { The single entry's name equals the configured token: MintQty reads
-    its quantity, 0 when the name is absent under the own policy. }
-  Qty := MintQty(Ctx.TxInfo, Mnt.Policy, TokName);
-  require(Qty <> 0);
-  { A mint needs the finite upper bound before the deadline; a burn
-    skips the fence entirely. }
+  require(Tok = tokenName);
+  { A mint (positive amount) needs a finite upper bound at or before the
+    deadline; a burn skips the fence. }
   if Qty > 0 then
-    require(EndsBefore(Ctx.TxInfo.Validity, Deadline));
+    require(BeforeDeadline(Ctx.TxInfo));
   { The transaction is signed by the admin key. }
-  require(SignedBy(Ctx.TxInfo, admin));
+  require(SignedBy(Ctx.TxInfo, adminPubKeyHash));
   accept
 end.

@@ -8,6 +8,7 @@
   "path": "contract/src/nebula/validators/nebula.ak",
   "note": "fetched at pinned commit 2026-11-24, sha256 match; Sell/Buy arms demand fee trail + protocol + counterparty value (nebula.ak)"
  },
+ "superseded_by": "r37-batteries/CU-048.json (Wave 3d-2 (lane w3d2): PARTIAL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate '(NebulaTradeSettlementComplete)'",
  "rows": [],

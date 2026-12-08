@@ -9,6 +9,7 @@
   "path": "crowdfund/onchain/aiken/validators/crowdfund.ak",
   "note": "spend DONATE/WITHDRAW/RECLAIM (crowdfund.ak:43-117); datum-less UTxOs unlock unconditionally (crowdfund.ak:119-121)"
  },
+ "superseded_by": "r37-batteries/CU-011.json (Wave 3d-2 (lane w3d2): PARTIAL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

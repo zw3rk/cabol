@@ -36,13 +36,14 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: GimbalabsHeliosFaucet | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): superseded — `pascard check` exited 0 at port time; the lane l88 r27 bullet below records the current state (check/compile exit 1, located E008, no artifact).
-- verdict battery pairs-2.json CU-207-gimbalabs-helios-faucet: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-207.prefail value-proves the pre-r27 form fail-open (bare accept: every SPV1..SPV6 rejection passes); conservation/output/datum legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (97:11 after the lane 88 r28 header update; 93:11 at r27), no artifact. R27 battery CU-207.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-207.json CLAIM-VERIFIED FAITHFUL (48/48 rows: 15 accepts e.g. acc-honest-withdraw, acc-sender-output-first, acc-extra-tokens-allowed; 33 rejects e.g. rej-two-contract-outputs, rej-contract-output-lacks-faucet-token, rej-datum-changed-amount, rej-redeemer-wrong-tag; pinned pluc, default and -O1 agree; r37-batteries/CU-207.log).
+- (superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (superseded w3d3) exit: 0
+- (superseded w3d3) mechanical state: parsed-clean
+- (superseded w3d3) diagnostic: name: GimbalabsHeliosFaucet | params: [Context] | body: [accept]
+- (superseded w3d3) lane l88 port (2026-11-13): superseded — `pascard check` exited 0 at port time; the lane l88 r27 bullet below records the current state (check/compile exit 1, located E008, no artifact).
+- (superseded w3d3) verdict battery pairs-2.json CU-207-gimbalabs-helios-faucet: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- (superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-207.prefail value-proves the pre-r27 form fail-open (bare accept: every SPV1..SPV6 rejection passes); conservation/output/datum legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (97:11 after the lane 88 r28 header update; 93:11 at r27), no artifact. R27 battery CU-207.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R4-P2 R4P2C provenance
 

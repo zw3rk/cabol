@@ -12,5 +12,6 @@
  "refusal_re": "KARD-E2905.*unknown function .CollectArmOwnerAndWindowAuthorize.",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1"
+ "reason": "fail-open path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
+ "superseded_by": "r37-batteries/CU-136.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

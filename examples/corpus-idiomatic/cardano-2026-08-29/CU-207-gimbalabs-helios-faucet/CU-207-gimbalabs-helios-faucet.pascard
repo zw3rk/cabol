@@ -1,57 +1,5 @@
 (** Family CU-207 Gimbalabs Helios faucet: token-drip spending validator
-    (Gimbalabs PPBL-2024 Helios example, spending purpose). No artifact
-    ships (RECORDED GAP, lane 88 r27 batch E4; see below). The retired
-    pre-r27 route-register form (PAS-17 shell 4 (CU-084-exact)) declared
-    the redeemer unconstrained (redeemer _). The source datum is [withdrawalAmount: Int, faucetTokenName:
-    ByteArray]; the redeemer is the single constructor Withdraw
-    {senderPkh: PubKeyHash, accessTokenName: ByteArray}; two
-    empty-ByteArray consts (ACCESS_TOKEN_SYMBOL, FAUCET_TOKEN_SYMBOL —
-    Helios '#' is the empty byte string) hold deployment-placeholder
-    currency symbols. The retired form's expressed subset was the spending
-    purpose; and the withdrawalAmount field, typed Integer but unread (its
-    only uses are the value-accounting legs, cf. CU-041's unread owner
-    field). The current body declares no datum record, so no field exists
-    to be unread. Dropped
-    as recorded capability gaps, never silenced: the redeemer dispatch —
-    the surface's case form requires an action type declaring at least
-    two constructors and the source enum has exactly one (Withdraw), so
-    no >=2-constructor action type can be formed without fabricating ABI
-    (PAS-18, A7); SPV6 (the source's redeemer.switch whose
-    else => false is "SPV6: wrong redeemer", faucet.hl:59) is therefore
-    a dropped capability gap — the unconstrained redeemer accepts every
-    redeemer value and the surface admits no reject statement
-    (PAS-15(4)); the redeemer constructor payloads (PAS-15(3) — the
-    withdrawer-supplied senderPkh and accessTokenName can no longer bind
-    behavior); faucetTokenName (no ByteArray field type on this surface,
-    so the retired form's record ABI was one field where the source has
-    two, cf. CU-005's dropped ByteArray fields; the current body declares
-    no record, so no ABI relation exists); the two symbol consts (no
-    ByteArray or MintingPolicyHash const form; placeholders, and no
-    symbol value is fabricated); tx.outputs_locked_by(vHash) with its
-    length == 1 continuing-output check and
-    tx.outputs_sent_to(senderPkh) with length >= 1 (no output
-    enumeration, no own-validator output filter, no collection length,
-    PAS-15(6)/(8); the only evidenced recipient form,
-    ValuePaidToAtLeast, is a lovelace-at-least check, not a token-exact
-    output filter); ctx.get_current_input().value and the asset-class
-    .get() legs SPV1/SPV2/SPV3 (no current-input value read, no Value
-    or asset-class operations, PAS-15(12); no subtraction, and the '='
-    comparison form ships (CU-058 precedent) though the value operands
-    stay out of its reach - only >= evidenced over arithmetic operands
-    (PAS-15(11)); and the SPV4 inline-datum decode
-    plus datum equality (no inline-datum inspection or record equality
-    on this surface). The trace labels SPV1..SPV6 are dropped (no trace
-    or reject-with-message form; a failed require aborts silently). The
-    source has no signer or validity-interval constraint; none is
-    added. The retired form was therefore a bare accept: the whole source
-    policy sat below the expressive subset, so it failed open where the
-    source fails closed — a recorded deviation, not a silence (cf.
-    CU-084). Net acceptance relation of the current unit: nothing ships
-    (no artifact), so the only cost is liveness; the retired form was
-    unconditionally strictly weaker than the source — every
-    source-accepted transaction was accepted, and every transaction the
-    source rejects through SPV1..SPV6 was accepted too; review sets the
-    posture (PAS-19).
+    (Gimbalabs PPBL-2024 Helios example, faucet.hl).
 
     unit-id: CU-207-gimbalabs-helios-faucet
     corpus-row: CC-0207
@@ -62,40 +10,213 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-207-pascard
+    date: 2026-12-08
+    lane: w3d3-pascard
     reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged at port time (the r27 batch-E4 recorded-gap refusal
-    below supersedes it); BASE-vs-HEAD verdict battery pairs-2.json CU-207-gimbalabs-helios-faucet
-    (pinned pluc, default and -O1).
 
-    RECORDED GAP (lane 88 r27 batch E4): the body is a bare accept: every transaction the source rejects via SPV1..SPV6 passes; Value-proven by r27
-    battery CU-207.prefail (CLAIM-NOT-VERIFIED: 3
-    accept-of-reject at default and -O1). The guard cannot be restored
-    on the locked surface, so the unit refuses instead of shipping it:
-    the honest guard(s) below spell the source check, but the operand
-    is inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery
-    refs: r27 battery CU-207.prefail (gap proof vs the current
-    form, CLAIM-NOT-VERIFIED) and CU-207.json (refusal, rows [],
-    CLAIM-VERIFIED).
- *)
+    Wave 3d-3 FAITHFUL re-expression (lane w3d3): the retired located
+    refusal (output filters, Value arithmetic and inline-datum equality were
+    inexpressible) is replaced by the validator itself, every branch of
+    main (faucet.hl:18-61). The wire shape is the source's: the Helios
+    struct Datum is a bare two-item list [withdrawalAmount,
+    faucetTokenName] decoded as `list of Data` and read by position, and
+    the single-variant Redeemer is Withdraw = Constr 0 [senderPkh,
+    accessTokenName], read the same way. The two symbol consts
+    ACCESS_TOKEN_SYMBOL and FAUCET_TOKEN_SYMBOL are the empty bytes of the
+    pinned source; ACCESS_TOKEN_SYMBOL, FAUCET_TOKEN_SYMBOL (faucet.hl:15-16), so both asset classes live under the
+    empty policy (the asset name comes from the datum and the redeemer);
+    nothing is invented.
+
+    false` (SPV6, rows => - Redeemer (faucet.hl:24-25); any constructor other than Withdraw
+      hits `else => false.trace` (SPV6, faucet.hl:59; rows => false` (SPV6, rows rej-redeemer-wrong-tag,
+      rej-redeemer-integer); a missing or ill-typed field is read and
+      errors (rows rej-redeemer-missing-access-name,
+      rej-redeemer-pkh-not-bytes). The datum fields are read the same way
+      (rows rej-datum-too-short, rej-datum-amount-not-integer,
+      rej-datum-name-not-bytes, rej-datum-constr-not-list). Any other
+      purpose has no current input and fails (row rej-minting-purpose).
+    - Own input and hash: get_current_input is the input
+      named by the spent out-ref and get_current_validator_hash is its
+      script credential; source: vHash = ctx.get_current_validator_hash() (faucet.hl:20) and
+      faucetAssetVal = ctx.get_current_input().value (faucet.hl:22); a key credential or an absent input fails (rows
+      rej-own-input-at-key-address, rej-own-input-missing).
+    - Output filters; outputs_locked_by(vHash) (faucet.hl:21), outputs_sent_to(red.senderPkh) (faucet.hl:37), and the SPV5 guard txOutputsContract.length == 1 && txOutputsPkh.length >= 1 (faucet.hl:38-39): outputs_locked_by tests
+      the script credential only and outputs_sent_to the pubkey credential
+      only, the staking part is ignored (rows
+      acc-contract-output-staking-part, acc-sender-output-staking-part,
+      rej-sender-hash-as-script-credential, rej-contract-output-at-other-script);
+      exactly one locked output and at least one sender output are required
+      (rows rej-two-contract-outputs, rej-no-contract-output,
+      rej-no-sender-output, rej-sender-output-at-other-key). Both heads
+      are the FIRST filtered output (rows rej-head-sender-output-incomplete,
+      acc-second-sender-output-ignored, acc-sender-output-first).
+    - Value.get (faucet.hl:40-43), get reads one quantity of an asset
+      class and ERRORS when the asset class is absent, which this artifact
+      reproduces with an absent-reject lookup over Out.ValueData / In.ValueData
+      (rows rej-contract-output-lacks-faucet-token,
+      rej-own-input-lacks-faucet-token, rej-sender-output-lacks-faucet-token,
+      rej-no-access-token). SPV1 in - out = withdrawalAmount (faucet.hl:44; rows
+      rej-contract-output-drains-too-much and
+      rej-contract-output-drains-too-little), SPV2 (faucet.hl:45) the sender head output
+      holds exactly withdrawalAmount of the faucet token (rows
+      rej-sender-gets-too-little, rej-sender-gets-too-much), SPV3 (faucet.hl:46) exactly one
+      access token (rows rej-two-access-tokens, rej-wrong-access-token-name);
+      nothing else in the value is compared (rows
+      acc-contract-output-ada-not-checked, acc-extra-tokens-allowed).
+    - SPV4 (faucet.hl:47-53); the continuing output carries an INLINE datum
+      data-equal to the spent datum (rows rej-datum-changed-amount,
+      rej-datum-changed-token-name, rej-continuing-output-datum-extra-field);
+      a datum-hash or datum-less output hits the else branch (rows
+      rej-continuing-output-datum-hash, rej-continuing-output-no-datum).
+    The honest withdrawal is row acc-honest-withdraw; the datum-driven asset
+    names are rows acc-different-token-name and
+    acc-redeemer-access-name-other. The trace labels SPV1 to SPV6 have no
+    surface form and are cosmetic.
+
+    Disclosed out-of-battery corners: (1) the source reads datum and
+    redeemer fields by position, so an extra trailing field would be
+    ignored, and the artifact reads positions the same way, but no row
+    asserts those wire shapes; (2) Value.get also succeeds on an asset
+    present with quantity zero, a shape the ledger never produces, so no row
+    instantiates it; (3) a duplicated own out-ref in the input list (ledger
+    unreachable) selects the first. All rows are proven by
+    r37-batteries/CU-207.json (pinned pluc, default and -O1).
+
+    (retired form, superseded w3d3) lane l88 r27 batch E4 (RECORDED GAP):
+    the located unknown-predicate refusal shipped no artifact.
+*)
 program GimbalabsHeliosFaucet;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
+type
+  TInner = map of Bytes to Integer;
+  TValue = map of Bytes to TInner;
+  { Not-yet-read field placeholder: fails every Integer or Bytes decode,
+    like a datum or redeemer list that is too short. }
+  TAbsent = record [constr 1]
+  end;
+
+{ Value.get(assetClass) (faucet.hl:40-43): the quantity, and an error when
+  the asset class is absent from the Value. }
+function GetQty(const V: TValue; const Pol: Bytes; const Tn: Bytes): Integer;
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Q: Integer;
+begin
+  Q := 0;
+  case Lookup(V, Pol) of
+    Some(Inner):
+      case Lookup(Inner, Tn) of
+        Some(N): Q := N;
+        None: reject
+      end;
+    None: reject
+  end;
+  GetQty := Q
+end;
+
+var
+  Spend    : PlutusV3.SpendingScript;
+  Fields   : list of Data;
+  RFields  : list of Data;
+  Red      : Data;
+  Item     : Data;
+  Ix       : Integer;
+  Amount   : Data;
+  FacName  : Data;
+  SenderPkh : Data;
+  AccName  : Data;
+  In       : Data;
+  OwnIn    : Data;
+  OwnCount : Integer;
+  VHash    : ScriptHash;
+  Out      : TTxOut;
+  HeadC    : Data;
+  HeadP    : Data;
+  NC       : Integer;
+  NP       : Integer;
+  FacIn    : Integer;
+  FacOut   : Integer;
+  FacPkh   : Integer;
+  AccPkh   : Integer;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-
-  require(WithdrawalConservesContractBalanceAndAccessToken(ctx.TxInfo));
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  { The Helios struct Datum (withdrawalAmount, faucetTokenName) is a bare
+    list. }
+  Fields := Spend.Datum as list of Data;
+  Amount := TAbsent();
+  FacName := TAbsent();
+  Ix := 0;
+  for Item in Fields do
+  begin
+    if Ix = 0 then Amount := Item;
+    if Ix = 1 then FacName := Item;
+    Ix := Ix + 1
+  end;
+  { Redeemer: Withdraw is constr 0 [senderPkh, accessTokenName]; any
+    other constructor is `else => false` (SPV6, faucet.hl:59). }
+  Red := ctx.Redeemer as Data;
+  require(UnConstrTag(Red) = 0);
+  RFields := UnConstrFields(Red) as list of Data;
+  SenderPkh := TAbsent();
+  AccName := TAbsent();
+  Ix := 0;
+  for Item in RFields do
+  begin
+    if Ix = 0 then SenderPkh := Item;
+    if Ix = 1 then AccName := Item;
+    Ix := Ix + 1
+  end;
+  { ctx.get_current_input() and get_current_validator_hash()
+    (faucet.hl:20,22); a key credential or an absent input fails. }
+  OwnCount := 0;
+  OwnIn := TAbsent();
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      if OwnCount = 0 then OwnIn := In;
+      OwnCount := OwnCount + 1
+    end;
+  require(OwnCount >= 1);
+  VHash := InScriptHash(OwnIn);
+  { outputs_locked_by(vHash) and outputs_sent_to(senderPkh)
+    (faucet.hl:21,37): each filter tests one credential only; the heads
+    are the first filtered outputs. }
+  NC := 0;
+  NP := 0;
+  HeadC := TAbsent();
+  HeadP := TAbsent();
+  for Out in ctx.TxInfo.Outputs do
+  begin
+    if Out.ScriptHash = SomeScript(VHash) then
+    begin
+      if NC = 0 then HeadC := Out;
+      NC := NC + 1
+    end;
+    if Out.PaymentKey = SomeKey(SenderPkh as Bytes) then
+    begin
+      if NP = 0 then HeadP := Out;
+      NP := NP + 1
+    end
+  end;
+  { SPV5 (faucet.hl:38-39,56): exactly one locked output, at least one
+    sender output. }
+  require(NC = 1);
+  require(NP >= 1);
+  { The four Value.get reads (faucet.hl:40-43); an absent asset errors.
+    Both symbols are the source's empty bytes (faucet.hl:15-16). }
+  FacIn := GetQty(OwnIn.ValueData, '', FacName as Bytes);
+  FacOut := GetQty((HeadC as TTxOut).ValueData, '', FacName as Bytes);
+  FacPkh := GetQty((HeadP as TTxOut).ValueData, '', FacName as Bytes);
+  AccPkh := GetQty((HeadP as TTxOut).ValueData, '', AccName as Bytes);
+  { SPV1 to SPV3 (faucet.hl:44-46). }
+  require(FacIn - FacOut = Amount as Integer);
+  require(FacPkh = Amount as Integer);
+  require(AccPkh = 1);
+  { SPV4 (faucet.hl:47-53): an inline datum equal to the spent datum. }
+  require((HeadC as TTxOut).HasInlineDatum);
+  require((HeadC as TTxOut).InlineDatum = (Spend.Datum as Data));
   accept
 end.

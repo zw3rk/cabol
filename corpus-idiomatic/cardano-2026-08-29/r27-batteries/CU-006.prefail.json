@@ -2,13 +2,14 @@
  "unit": "CU-006-cardano-foundation-template-auction-scal",
  "corpus_row": "CC-0006",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.pascard",
- "artifact_sha256": "c8b2bf1a4fe91c9d97bfab965820c3d46269c1cb4968591143b8d0b6b29c74f3",
+ "artifact_sha256": "60740ea6856cecb63dfccdea2829b3c1e6bbdb9df46161451f220b750395e58c",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "auction/fullstack/scalus/Auction.scala",
   "note": "spend Start(fail)/Bid/End (Auction.scala:107-365); Start spends always fail"
  },
+ "superseded_by": "r37-batteries/CU-006.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

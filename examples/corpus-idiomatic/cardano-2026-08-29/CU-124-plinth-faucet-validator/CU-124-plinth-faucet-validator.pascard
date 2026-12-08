@@ -8,114 +8,185 @@
    license: Apache-2.0
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-27
-   lane: w3-cu-0124-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
+   date: 2026-12-08
+   lane: w3d3-pascard
+   reviewer: queued
 
-   Plinth faucet validator (PPBL-2024 token-drip example) under the
-   locked PasCard surface, spending purpose - the untyped entry pulls
-   its datum from the SpendingScript script info
-   (FaucetValidator.hs:184-186); the purpose is never swapped. Shell 4
-   of style-guide PAS-17 (bare era+purpose minimal, the CU-084 shape),
-   which is also the shape of the two direct precedents for this
-   posture: the Gimbalabs Helios port of this same faucet contract
-   (CU-207) and the same-wave wrapped-token unit (CU-113). The body is
-   the bare accept of PAS-19(c): every policy leg of the source sits
-   below the expressive subset, recorded leg by leg below - a recorded
-   deviation, not a silence.
+   lley154 cardano-plinth-examples PPBL faucet validator (Plinth, a
+   spend validator), FAITHFUL on the original wire shape (Wave 3d-3,
+   lane w3d3): the r27 refusal form is retired. The single script
+   parameter FaucetParams Constr 0 [accessTokenSymbol, faucetTokenSymbol]
+   rides as the typed script parameter `faucetParams: Data` decoded as that record, valued per
+   instance from the deployment sidecar r37-batteries/CU-124.params.json.
+   The datum is FaucetDatum Constr 0 [withdrawalAmount, faucetTokenName]
+   and the redeemer FaucetRedeemer Constr 0 [senderPkh, accessTokenName]
+   (the three records of FaucetValidator.hs).
 
-   Parameters. FaucetParams accessTokenSymbol and faucetTokenSymbol
-   (FaucetValidator.hs:82-85) are compile-time parameters applied with
-   unsafeApplyCode (:194-197); the surface has no parameterization
-   form, and their only consumers are the inexpressible value legs
-   recorded below, so the PAS-21(3) datum-relocation default is
-   declined per the CU-113 precedent: relocating them would fabricate
-   datum fields nothing reads and move deployer configuration into
-   output-datum configuration for no fidelity gain. CurrencySymbol has
-   no field or const type on this surface (PAS-15(10)); no symbol
-   value is invented and the two parameters remain unconsumed.
+   The five traceIfFalse conjuncts (FaucetValidator.hs:171-175), are all
+   expressed. inputHasAccessToken (FaucetValidator.hs:122-126), holds when
+   the access policy is a currency symbol of the summed value of every
+   transaction input, the faucet input included and reference inputs
+   excluded (rows acc-withdraw-honest and
+   acc-withdraw-access-token-in-faucet-input accept; rows
+   rej-no-access-token-in-inputs and
+   rej-access-token-only-in-reference-input reject). valuePaidTo
+   (FaucetValidator.hs:128-135), sums the outputs at the PubKeyCredential
+   senderPkh, any staking part, and that sum must hold at least one named
+   access token and withdrawalAmount faucet tokens (rows
+   acc-withdraw-sender-paid-in-two-outputs, acc-withdraw-sender-address-staked,
+   acc-withdraw-sender-gets-more, acc-withdraw-zero-amount,
+   acc-withdraw-negative-amount accept; rows rej-access-token-not-returned,
+   rej-access-token-wrong-name, rej-access-token-to-other-address,
+   rej-sender-as-script-credential-does-not-count,
+   rej-faucet-tokens-short-by-one, rej-faucet-tokens-wrong-policy,
+   rej-faucet-tokens-wrong-name reject). findOwnInput (FaucetValidator.hs:137-140),
+   selects the input named by the ScriptInfo out-ref (row
+   rej-own-input-missing rejects) and getContinuingOutputs
+   (FaucetValidator.hs:143-146), must return exactly the one output at its
+   whole address (rows rej-no-continuing-output, rej-two-continuing-outputs,
+   rej-continuing-different-stake-part reject).
+   faucetContractGetsRemainingTokens (FaucetValidator.hs:154-157), demands
+   equality of input faucet tokens minus the withdrawal with the
+   continuing output's faucet tokens (row acc-withdraw-everything accepts;
+   rows rej-remaining-short and rej-remaining-excess reject). checkDatum
+   (FaucetValidator.hs:159-169), demands the same datum inline on that
+   output (rows rej-datum-amount-changed, rej-datum-token-name-changed,
+   rej-continuing-datum-missing, rej-continuing-datum-hash-only,
+   rej-continuing-datum-malformed reject). The untyped wrapper getDatum
+   (FaucetValidator.hs:182-186), is the SpendingScript cast with a datum
+   plus strict datum and redeemer decodes (rows rej-no-spent-datum,
+   rej-spent-datum-malformed, rej-redeemer-malformed, rej-purpose-minting,
+   rej-purpose-rewarding reject). Unrelated outputs and tokens are ignored
+   (rows acc-withdraw-extra-foreign-output, acc-withdraw-other-assets-ignored,
+   acc-withdraw-outputs-reordered, acc-withdraw-input-order-reordered
+   accept). The Plinth trace messages have no reject-message channel here;
+   a failed require aborts.
 
-   Datum and redeemer ABI. FaucetDatum (:92-95) is withdrawalAmount:
-   Integer plus faucetTokenName: TokenName; shell 4 states no datum
-   record, so the datum ABI is not carried. faucetTokenName has no
-   field type here (no ByteArray/TokenName among the evidenced field
-   types, PAS-15(10); CU-005 dropped ByteArray fields and the CU-207
-   sibling dropped this exact field), and withdrawalAmount's only uses
-   are the value-accounting legs below, so even a one-field record
-   would be inert - no predicate could consume it without inventing
-   policy. FaucetRedeemer (:105-108) is a single-constructor record
-   (senderPkh: PubKeyHash, accessTokenName: TokenName); constructor
-   payloads cannot bind (PAS-15(3), PAS-13), and case dispatch needs
-   an action enum whose fabricated constructors the source does not
-   declare (PAS-18; the CU-207 record for this same one-constructor
-   source shape), so the redeemer stays unconstrained: a redeemer
-   value the source's unsafeFromBuiltinData decode (:188-190) rejects
-   passes here.
+   Disclosed out-of-battery corners: the source decodes datum and
+   redeemer with generated unsafeFromBuiltinData while the artifact
+   decodes them as exact two-field records, so a datum or redeemer with
+   extra fields is outside the battery; a duplicated own out-ref
+   (ledger-unreachable) takes the first match like findOwnInput; the
+   source cannot reach ScriptInfo variants other than spending with a
+   datum, so Voting, Certifying and Proposing purposes are not
+   separately instantiated (the SpendingScript cast rejects them like
+   the Minting and Rewarding rows).
 
-   Dropped policy legs, each a recorded capability gap, never
-   silenced. (1) inputHasAccessToken (:122-126) reads the symbols of
-   the value spent and tests membership - no value-symbol enumeration
-   or membership form exists (PAS-15(6)/(12)); AuthoritySpent is not a
-   reading: it pins a concrete policy-and-index input the source never
-   pins (the CU-104/CU-113 precedent). (2) outputHasAccessToken
-   (:131-132) and (3) outputHasFaucetToken (:134-135) are
-   token-quantity floors - at least 1 access token, at least
-   withdrawalAmount faucet tokens - on the value paid to the
-   redeemer's senderPkh; the only evidenced recipient form,
-   ValuePaidToAtLeast, is a lovelace floor (PAS-12) and would
-   fabricate a lovelace condition the source never states, and the
-   recipient itself is a redeemer payload (PAS-15(3)). (4)
-   faucetContractGetsRemainingTokens (:148-157) needs subtraction and
-   equality (only the >= comparison is evidenced, PAS-15(11)) over
-   per-token value lookups (PAS-15(12)). (5) The own-input /
-   own-output resolution (:137-146), including the
-   exactly-one-continuing-output check, has no output-enumeration form
-   (PAS-15(6)/(8)). (6) checkDatum (:159-169) - the continuation
-   output must carry an inline datum decoding to a FaucetDatum equal
-   to the input datum (the Eq instance :99-101 is its plumbing) -
-   needs output-datum inspection with inline-vs-hash discrimination
-   and record equality (the PAS-15(8) family; the CU-012/CU-207
-   record); likewise the spending-datum presence requirement ("No
-   datum found", :182-186) is unenforceable without a datum-consuming
-   predicate. (7) The traceIfFalse labels (:171-175) are dropped - a
-   failed require aborts silently (PAS-07, PAS-15(4)) - and here no
-   require survives at all. The remaining declarations, deriving,
-   makeLift/makeIsDataSchemaIndexed, blueprint plumbing and the
-   compile wrappers (:34-112, :178-197) are encoding and compilation
-   plumbing, not policy.
-
-   Posture. Bare accept, documented fail-open (PAS-19(c); the CU-084,
-   CU-113 and CU-207 precedents): the retired form accepted every spending
-   invocation, where the source admits only transactions that carry
-   the access token, pay the access token and the withdrawn faucet
-   tokens back to the sender, leave the remaining faucet tokens at the
-   contract, and preserve the datum. The source states no signer,
-   validity-interval or mint constraint; none is added. Net acceptance
-   relation against the source: unconditionally strictly weaker -
-   every source-accepted spending transaction is accepted and every
-   source-rejected one is accepted too. Review sets the posture
-   (PAS-19).
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-124-plinth-faucet-validator
-    (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch F1): the bare accept is value-proven fail-open (r27 battery CU-124.prefail: token-less, no-return and datum-changing drips are accepted here while the source rejects them - every source condition lives in the spent value, the continuing output and its datum (FaucetValidator.hs:122-175), none of which the locked surface can express). The honest guards above spell those source checks, but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-124.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-124.json (refusal, rows [], runner reports CLAIM-VERIFIED).
+   (retired form, superseded w3d3) lane l88 r27 batch F1 (RECORDED
+   GAP): the bare accept was value-proven fail-open and the unit
+   refused with the located unknown-predicate diagnostic, shipping no
+   artifact.
 *)
 program PlinthFaucetValidator;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; faucetParams: Data;
+
+type
+  TFaucetParams = record [constr 0]
+    AccessTokenSymbol: Bytes;
+    FaucetTokenSymbol: Bytes;
+  end;
+  TFaucetDatum = record [constr 0]
+    WithdrawalAmount: Integer;
+    FaucetTokenName: Bytes;
+  end;
+  TFaucetRedeemer = record [constr 0]
+    SenderPkh: Bytes;
+    AccessTokenName: Bytes;
+  end;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Spend: PlutusV3.SpendingScript;
+  Fp: TFaucetParams;
+  D: TFaucetDatum;
+  R: TFaucetRedeemer;
+  OwnDatum: TFaucetDatum;
+  In: Data;
+  OwnIn: Data;
+  Out: TTxOut;
+  E: Entry;
+  Found: Integer;
+  HasAccess: Boolean;
+  AccessBack: Integer;
+  FaucetBack: Integer;
+  Continuing: Integer;
+  OutQty: Integer;
+  OutInlineOk: Boolean;
 
 begin
-  SpendScript :=
+  Fp :=
+    faucetParams as TFaucetParams;
+  Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as TFaucetDatum;
+  R :=
+    ctx.Redeemer as TFaucetRedeemer;
 
-  require(SpentInputCarriesAccessToken(ctx.TxInfo));
-  require(SenderReceivesAccessTokenAndFaucetTokens(ctx.TxInfo));
-  require(RemainingTokensReturnToContinuingOutputWithSameDatum(ctx.TxInfo));
+  { inputHasAccessToken (hs:122-126): the access policy is
+    among the currency symbols of valueSpent, the summed value of every
+    transaction input. }
+  HasAccess := false;
+  for In in ctx.TxInfo.Inputs do
+    for E in MapEntries(In.ValueData) do
+      if E.Key = Fp.AccessTokenSymbol then HasAccess := true;
+  require(HasAccess);
+
+  { outputHasAccessToken / outputHasFaucetToken (hs:128-135): valuePaidTo
+    the redeemer's sender, i.e. the outputs at the PubKeyCredential
+    senderPkh (any staking part), hold the named access token and
+    at least withdrawalAmount faucet tokens. }
+  AccessBack := 0;
+  FaucetBack := 0;
+  for Out in ctx.TxInfo.Outputs do
+    if Out.PaymentKey = SomeKey(R.SenderPkh) then
+    begin
+      AccessBack := AccessBack + AssetOf(Out.Value, Fp.AccessTokenSymbol, R.AccessTokenName);
+      FaucetBack := FaucetBack + AssetOf(Out.Value, Fp.FaucetTokenSymbol, D.FaucetTokenName)
+    end;
+  require(AccessBack >= 1);
+  require(FaucetBack >= D.WithdrawalAmount);
+
+  { ownInput = findOwnInput ctx (hs:137-140): the first input with the
+    spent out-ref. }
+  Found := 0;
+  for In in ctx.TxInfo.Inputs do
+    if (Found = 0) and (In.OutRef = Spend.TxOutRef) then
+    begin
+      Found := 1;
+      OwnIn := In
+    end;
+  require(Found = 1);
+
+  { ownOutput = getContinuingOutputs ctx, exactly one (hs:143-146): the
+    outputs at the own input's whole address. The remaining-tokens and
+    same-datum checks (hs:148-169) read that one output. }
+  Continuing := 0;
+  OutQty := 0;
+  OutInlineOk := false;
+  for Out in ctx.TxInfo.Outputs do
+    if Out.Address = OwnIn.Output.Address then
+    begin
+      Continuing := Continuing + 1;
+      OutQty := AssetOf(Out.Value, Fp.FaucetTokenSymbol, D.FaucetTokenName);
+      if Out.HasInlineDatum then
+      begin
+        OwnDatum := Out.InlineDatum as TFaucetDatum;
+        OutInlineOk :=
+          (OwnDatum.WithdrawalAmount = D.WithdrawalAmount)
+          and (OwnDatum.FaucetTokenName = D.FaucetTokenName)
+      end
+    end;
+  require(Continuing = 1);
+
+  { faucetContractGetsRemainingTokens (hs:154-157): input faucet tokens
+    minus the withdrawal equal the continuing output's faucet tokens. }
+  require(AssetOf(OwnIn.Output.Value, Fp.FaucetTokenSymbol, D.FaucetTokenName)
+          - D.WithdrawalAmount = OutQty);
+
+  { checkDatum (hs:159-169): the continuing output carries the same datum
+    inline. }
+  require(OutInlineOk);
   accept
 end.

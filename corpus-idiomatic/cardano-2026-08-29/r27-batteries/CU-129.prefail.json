@@ -2,13 +2,14 @@
  "unit": "CU-129-muesliswap-myield-contracts",
  "corpus_row": "CC-129",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.pascard",
- "artifact_sha256": "dc5f11f188d887d05eb90ed92380f5cf07d1d4af4ecc01479fc9b67a5eacde97",
+ "artifact_sha256": "96c863c245426856dbc81f354bb49f548bb9d6bc8b405f94576a7e47012fffb9",
  "oracle": {
   "repo": "MuesliSwapTeam/muesliswap-myield-contracts",
   "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73",
   "path": "src/MuesliSwapMYield/Minting.hs",
   "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (nOfMYield Minting.hs:97-102; burn/mint split :86-90; deadline after :88; signedByOwner :104-105)"
  },
+ "superseded_by": "r37-batteries/CU-129.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

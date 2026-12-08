@@ -2,13 +2,14 @@
  "unit": "CU-062-payment-subscription",
  "corpus_row": "CC-0062",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.pascard",
- "artifact_sha256": "f528f5ea216e0dbd8b614eb0e5e93c5ea5b45fb6fc8be35019f017a0dc9f0da8",
+ "artifact_sha256": "1f4099aaf66c9ca5e2970b05339299702c96ed0aa71186a45df636805383b76a",
  "oracle": {
   "repo": "Anastasia-Labs/payment-subscription",
   "commit": "b3bbba982d20610189c58cdddd39ef6e3554ee47",
   "path": "validators/payment-multi-validator.ak",
   "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md af07f756. spend arm (:48-144) dispatches Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw to validation legs; else fail (:146-148)"
  },
+ "superseded_by": "r37-batteries/CU-062.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

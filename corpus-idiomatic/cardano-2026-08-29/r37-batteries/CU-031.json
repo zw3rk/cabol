@@ -1,0 +1,186 @@
+{
+ "unit": "CU-031-cardano-foundation-template-simple-walle",
+ "corpus_row": "CC-0031",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.pascard",
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-031.params.json",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "simple-wallet/onchain/aiken/validators/funds.ak",
+  "fetched_blob_sha256": "1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019",
+  "note": "w3d2 FAITHFUL re-expression on the original wire shape: Action ExecuteTx/Withdraw constr 0/1 nullary (funds.ak:15-18), owner + wallet_script_hash params (funds.ak:20), Withdraw owner-only sweep (funds.ak:75), ExecuteTx intent flow (funds.ak:34-70); verdicts read from the pinned funds.ak (SOURCE.md sha256 verified)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the Withdraw arm is exact on the owner signature and the ExecuteTx arm is exact on intent selection, inline datum, exact payment, marker burn and owner signature; any other redeemer or purpose fails closed like the source else arm (funds.ak:79-81); see unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-031.json",
+ "reason": "Wave 3d-2 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-withdraw-owner-signed-nodatum",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: Withdraw needs only key_signed(owner) (funds.ak:75); _datum_opt Option<Data> (funds.ak:22). Here absent // artifact accepts: SignedBy(ctx.TxInfo, owner) holds; no datum is read",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-withdraw-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: key_signed false with no signatories (funds.ak:75) // artifact rejects at require(SignedBy(ctx.TxInfo, owner))",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-withdraw-wrong-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: signer is not the owner parameter (funds.ak:75) // artifact rejects at require(SignedBy(ctx.TxInfo, owner))",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-withdraw-owner-signed-anydatum",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: _datum_opt Option<Data> (funds.ak:22). A garbage Constr-9 payload is ignored like absence // artifact accepts: no datum is read",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 9 [B #00]]]]))"
+  },
+  {
+   "name": "acc-executetx-honest-flow",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: one intent input with the marker (funds.ak:35-36), inline PaymentIntent datum (funds.ak:37-38), exact 5 ADA payment to the recipient (funds.ak:65-67), marker burned -1 (funds.ak:62-63), owner signed (funds.ak:67-70) // artifact accepts: Count = 1, Paid = Amt, MintQty = -1, SignedBy(owner) all hold",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-executetx-no-owner",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: owner did not sign (funds.ak:67-70) // artifact rejects at require(SignedBy(ctx.TxInfo, owner))",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-executetx-no-intent",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: expect [intent_refin] fails with no intent input (funds.ak:35-36) // artifact rejects at require(Count = 1)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-executetx-no-payment",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: recipient paid 0 of 5 ADA, exact equality fails (funds.ak:65-67) // artifact rejects at require(Paid = Intent.Amt)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]]], List [], List [], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-executetx-no-burn",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: no (wallet, INTENT_MARKER, -1) mint entry (funds.ak:62-63) // artifact rejects at require(MintQty(...) = -1)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-redeemer-tag2",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: Action has only constrs 0,1 (funds.ak:15-18) // artifact rejects: no case arm matches constr 2",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-redeemer-int",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the redeemer is not an Action constr (funds.ak:15-18) // artifact rejects: the strict TAction as-cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 1, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-redeemer-withdraw-payload",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: strict Aiken cast, Withdraw is nullary (funds.ak:15-18) // artifact rejects: the strict TAction as-cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 5], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-redeemer-executetx-payload",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: strict Aiken cast, ExecuteTx is nullary (funds.ak:15-18) // artifact rejects: the strict TAction as-cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-mint-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: non-spend purpose hits else fail (funds.ak:79-81) // artifact rejects: the SpendingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #05050505050505050505050505050505050505050505050505050505]]))"
+  },
+  {
+   "name": "rej-executetx-overpayment",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: 5000001 != 5000000, exact equality not >= (funds.ak:65-67) // artifact rejects at require(Paid = Intent.Amt)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000001)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-executetx-two-intent-inputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: expect [x] fails on two intent inputs (funds.ak:35-36) // artifact rejects at require(Count = 1)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]], Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 1], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-executetx-no-inline-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: intent input carries no inline datum (funds.ak:37) // artifact rejects at require(InHasInlineDatum(IntentIn))",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-executetx-foreign-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: marker under a foreign policy, wallet re-check fails (funds.ak:35-36,46-49) // artifact rejects at require(Count = 1)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-executetx-marker-qty-two",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: marker quantity 2, inputs_with selects qty 1 (funds.ak:35-36) // artifact rejects at require(Count = 1)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 2)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-executetx-malformed-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: intent datum is not a PaymentIntent triple (funds.ak:38) // artifact rejects: the strict TPaymentIntent as-cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-executetx-extra-input",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: an extra plain input is not an intent input (funds.ak:34-70) // artifact accepts: Count stays 1 and every ExecuteTx leg holds",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 6000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I 1)])], Constr 2 [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], I 5000000, B #]], Constr 1 []]], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #77777777777777777777777777777777777777777777777777777777, Map [(B #494e54454e545f4d41524b4552, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  }
+ ]
+}

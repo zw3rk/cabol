@@ -1,149 +1,404 @@
-(**
-   unit-id: CU-210-helios-escrow
-   corpus-row: CC-0210
-   source-repo: PiotrNap/escrow-smart-contract
-   source-commit: e037ac7ea8543eae147bdcb7aedf35d3350062a7
-   source-path: src/Escrow/helios/EscrowContract.hl
-   source-sha256: 446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65
-   license: BSD-3-Clause
-   purpose: spending
-   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-210-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
+(** Family CU-210 Helios escrow: cancel / complete / recycle spending
+    validator (PiotrNap/escrow-smart-contract, EscrowContract.hl).
 
-   Helios two-party escrow (PiotrNap/escrow-smart-contract, spending
-   validator EscrowContract.hl) under the locked PasCard surface, route
-   register shell 2 of style-guide PAS-17 (CU-021/CU-039 params/purpose/
-   const + case shape). The source dispatches a three-constructor
-   redeemer — Cancel{txId, utxoIdx}=0, Complete{txOutIds}=1, Recycle=2
-   (EscrowContract.hl:21-30); the constructor order is the wire ABI and
-   is preserved exactly (PAS-18), while the constructor payloads and the
-   TxOutId struct have no surface form (PAS-15(3), PAS-15(9)) and the
-   input selection they drive is dropped as a recorded capability gap.
+    unit-id: CU-210-helios-escrow
+    corpus-row: CC-0210
+    source-repo: PiotrNap/escrow-smart-contract
+    source-commit: e037ac7ea8543eae147bdcb7aedf35d3350062a7
+    source-path: src/Escrow/helios/EscrowContract.hl
+    source-sha256: 446be0e8d4fe57858d08f580576e81a002746d45efcf5d15aef7c1e54ca01f65
+    license: BSD-3-Clause
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-12-08
+    lane: w3d3-pascard
+    reviewer: queued
 
-   now is tx.time_range.start (source :70), this surface's validity
-   lower bound — exact on closed bounds; one tick fail-open at the
-   fence boundary on the open-bound class (raw b vs effective b+1 ms;
-   recorded in LIMITATIONS). Cancel: the source's in-window signer
-   either/or —
-   benefactor-signed refund-plus-cancel-fee (:87-97) or beneficiary-
-   signed full refund (:98-99) — is flattened fail-closed to both
-   signatures (conjunction require-idiom, CU-017 recorded idiom;
-   disjunction spells through the or-require idiom and was not used
-   here), and the neither-signed in-window reject (:100-101)
-   has no reject form (PAS-15(4)). The window lower half
-   cancelWindowStart <= now is spelled StartsAtOrAfter (inclusive;
-   grounded in the pinned HeliosLang compiler: TimeRange::new constrData
-   builds closed bounds, makeRawFuncs.js:10695-10708, and contains is
-   inclusive on them, :10845-10903; PAS-16 inclusive family). The outer
-   conjunct cancelWindowEnd > now (:84), the containment upper half,
-   and with them all upper-bound time policy are dropped — no
-   upper-bound Validity predicate is evidenced on this surface
-   (CU-138/CU-139 precedent), so the cancel time gate is fail-open
-   above window start. The refund value_sent_to(benefactor) >= the
-   redeemer-referenced input's value (:91, :99, :104) and the cancel
-   fee to the beneficiary with its 2 ada floor (:88-97) are dropped:
-   no input lookup by txId/index (PAS-15(6)/(8)), no Value operations
-   (PAS-15(12)), no arithmetic beyond >= (PAS-15(11)), no if/else
-   (PAS-15(5)). Complete keeps the expressible legs — the beneficiary
-   signature (:118) and the strict lower bound now > releaseDate
-   (:120), spelled StartsAfter per the source's strict > — and drops
-   the folded escrow-value payout (:108-122) and the exact treasury
-   service-fee equality (:125, getServiceFeeAmnt :41-49 with the
-   beta-tester waiver :51-53 and the fee floors): computed-amount
-   value checks and exact-equality payment have no surface form.
-   Recycle keeps the treasury signature via the typed 56-hex const —
-   a real source value (TREASURY_PKH :32) — and drops the one-year age
-   gate now > createdAt + oneYearTime (:131; oneYearTime = 31,536,000,000
-   ms, :72; no time arithmetic, PAS-15(11), PAS-10). The
-   BETA_TESTER_MPH const (:35) is dropped: no input policy-membership
-   predicate exists (PAS-15(6)/(12)). The trace labels "1".."12" are
-   dropped (no trace form; a failed require aborts silently).
+    Wave 3d-3 FAITHFUL re-expression (lane w3d3): the retired located
+    refusal is replaced by the validator itself, all three redeemer arms of
+    main (EscrowContract.hl:67-133). The wire shape is the source's: the
+    Helios struct Datum is a bare eight-item list [beneficiaryPkh,
+    benefactorPkh, releaseDate, cancelFee, cancelWindowStart,
+    cancelWindowEnd, createdAt, paymentTokens] read by position; the enum
+    Redeemer is Cancel = Constr 0 [txId, utxoIdx], Complete = Constr 1
+    [txOutIds] and Recycle = Constr 2 [], where a Helios TxId is
+    Constr 0 [bytes] (the redeemer's TxId is compared with the input's
+    TxId bytes) and a TxOutId is the bare list [txId, utxoIdx]. The
+    treasury key and the beta-tester policy are the source constants
+    (:32-36).
 
-   The datum record keeps the source field order and the camelCase
-   style, the exact identifiers dropping the source's Pkh suffix
-   (beneficiaryPkh -> beneficiary, benefactorPkh -> benefactor;
-   CU-208 lockUntil precedent), for positions 0-6; Time fields are
-   Integer POSIX milliseconds (the surface PosixTime spelling,
-   PAS-15(10); no unit conversion). paymentTokens (String, datum
-   position 7, tail, unread
-   by the validator policy) is dropped — no String field type
-   (PAS-15(10)) — so fields 0-6 keep their wire positions;
-   cancelFee, cancelWindowEnd, and createdAt are carried unread (CU-139
-   paying precedent) because their consuming legs are the dropped
-   arithmetic, upper-bound, and age gates.
+    - now = tx.time_range.start (:70) is the RAW lower-bound value, open
+      or closed alike, read before the switch: an infinite lower bound has
+      no value to read and every arm rejects (rows acc-cancel-open-lower-bound-read-raw,
+      rej-cancel-neginf-lower-bound, rej-cancel-posinf-lower-bound,
+      rej-complete-neginf-lower-bound, rej-recycle-neginf-lower-bound).
+    - Cancel (:77-105): the input named by (txId, utxoIdx) must exist
+      (find, :79-82; rows rej-cancel-wrong-index, rej-cancel-wrong-txid,
+      acc-cancel-names-second-input, rej-cancel-named-input-needs-its-own-value)
+      and cancelWindowEnd must be strictly after now (:84; rows
+      rej-cancel-at-window-end, rej-cancel-after-window-end,
+      acc-cancel-last-tick-before-end). TimeRange::new is the CLOSED range
+      [cancelWindowStart, cancelWindowEnd] (rows acc-cancel-window-start-boundary,
+      acc-cancel-benefactor-in-window). Inside it the benefactor's signature
+      selects the fee arm (:87-96): the benefactor receives at least the
+      whole locked value, all assets (rows rej-cancel-benefactor-underpaid,
+      rej-cancel-token-not-returned, rej-cancel-token-partly-returned,
+      acc-cancel-with-token-returned, acc-cancel-benefactor-outputs-summed)
+      and the beneficiary at least max(2000000, lovelace * cancelFee / 100)
+      lovelace (rows acc-cancel-fee-exactly-two-ada, acc-cancel-fee-above-min,
+      rej-cancel-fee-below-min, rej-cancel-fee-above-min-underpaid,
+      rej-cancel-fee-missing, rej-cancel-both-sign-fee-unpaid,
+      acc-cancel-both-sign-fee-paid); otherwise the beneficiary's signature
+      needs only the full refund (:98-99; rows acc-cancel-beneficiary-signs,
+      rej-cancel-beneficiary-signs-benefactor-underpaid) and no signature at
+      all is false (rows rej-cancel-no-signature-in-window,
+      rej-cancel-third-party-signs). Before the window (now earlier than
+      cancelWindowStart) the else arm needs no signature, only the refund
+      (:103-104; rows acc-cancel-before-window-no-signature,
+      rej-cancel-before-window-benefactor-underpaid). value_sent_to sums the
+      outputs whose payment credential is the key (rows
+      rej-cancel-benefactor-hash-at-script-credential,
+      acc-cancel-staking-part-ignored).
+    - Complete (:107-126): the listed inputs are those named by some
+      txOutId (a filter, so an input counts once; rows
+      acc-complete-duplicate-id-counted-once, acc-complete-unmatched-id-ignored,
+      acc-complete-unlisted-input-not-owed, acc-complete-empty-id-list);
+      their values sum. The fee is zero with a beta-tester token on ANY
+      input (rows acc-complete-beta-token-fee-zero,
+      rej-complete-beta-token-treasury-paid), 3000000 when the payout/100 is
+      below 3000000, and otherwise payout * (3 / 100), which is payout * 0
+      in integer division, so zero (rows acc-complete-payout-just-below-300-ada,
+      acc-complete-payout-300-ada-fee-zero,
+      rej-complete-payout-300-ada-fee-charged,
+      rej-complete-below-300-ada-fee-skipped). The beneficiary signs (rows
+      rej-complete-no-signature, rej-complete-benefactor-signs-not-beneficiary),
+      now is strictly after releaseDate (rows rej-complete-at-release-date,
+      acc-complete-release-plus-one, rej-complete-before-release), the
+      beneficiary receives at least the summed value, every asset (rows
+      acc-complete-honest, acc-complete-with-token, rej-complete-token-missing,
+      acc-complete-two-listed-inputs, rej-complete-second-listed-input-unpaid,
+      rej-complete-beneficiary-underpaid, acc-complete-beneficiary-gets-more)
+      and the treasury receives EXACTLY the fee value (rows
+      acc-complete-treasury-two-outputs-sum, rej-complete-fee-short,
+      rej-complete-fee-over, rej-complete-fee-missing,
+      rej-complete-treasury-extra-token, acc-complete-treasury-zero-lovelace-output,
+      rej-complete-treasury-hash-at-script-credential).
+    - Recycle (:128-131): the treasury signs and now is strictly more than
+      createdAt + one year (rows acc-recycle-honest, rej-recycle-one-year-exactly,
+      rej-recycle-too-young, rej-recycle-no-signature,
+      rej-recycle-beneficiary-signs-not-treasury, acc-recycle-needs-no-outputs,
+      acc-recycle-extra-signers, acc-recycle-open-lower-bound-read-raw).
+    The trace labels 1 to 12 have no surface form and are cosmetic.
 
-   Net acceptance relation against the source (PAS-19): Cancel is
-   neither weaker nor stronger — stronger in that single-signature,
-   neither-signed, and pre-window cancels are rejected; weaker in that
-   both-signature cancels without the refund/fee legs or past the
-   window end are accepted. Complete is strictly weaker (signer +
-   release-date bound only; payout and fee legs lost). Recycle is
-   strictly weaker (treasury-signed recycle of a UTxO younger than one
-   year is accepted). Review sets the posture.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    Disclosed out-of-battery corners: (1) the source is a V2 script (no
+    ScriptContext parameter, purpose never inspected); the V3 artifact
+    needs a Spending ScriptInfo for the datum, and a Helios TxId in the
+    redeemer is read as its Constr 0 [bytes] wrapper against the V3 bare
+    TxId bytes of the inputs. (2) The Helios exhaustive switch has no else
+    arm and its last arm may be the fallback for an out-of-range redeemer
+    tag; the artifact decodes the redeemer strictly and no row asserts that
+    wire shape. (3) Datum and redeemer fields are read by position (a
+    short, over-long or ill-typed field list is read the same way where the
+    artifact reads it, and no row asserts which fields Helios would decode
+    eagerly). (4) Duplicate keys in a Value map and a duplicated out-ref
+    among the inputs (ledger unreachable) are not instantiated. All rows
+    are proven by r37-batteries/CU-210.json (pinned pluc, default and -O1),
+    each also cross-checked against an independent transcription of the
+    source.
 
-    RECORDED GAP (lane 88 r27 batch E4): past-window cancels, payout-less collects, and young-UTxO recycles pass the signer+lower-bound subset; Value-proven by r27
-    battery CU-210.prefail (CLAIM-NOT-VERIFIED: 2
-    accept-of-reject at default and -O1). The guard cannot be restored
-    on the locked surface, so the unit refuses instead of shipping it:
-    the honest guard(s) below spell the source check, but the operand
-    is inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery
-    refs: r27 battery CU-210.prefail (gap proof vs the current
-    form, CLAIM-NOT-VERIFIED) and CU-210.json (refusal, rows [],
-    CLAIM-VERIFIED).
- *)
+    (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): the located
+    refusal shipped no artifact.
+*)
 program HeliosEscrow;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  EscrowDatum = record
-    beneficiary: PaymentKeyHash;
-    benefactor: PaymentKeyHash;
-    releaseDate: Integer;
-    cancelFee: Integer;
-    cancelWindowStart: Integer;
-    cancelWindowEnd: Integer;
-    createdAt: Integer;
+  TInner = map of Bytes to Integer;
+  TValue = map of Bytes to TInner;
+  TDataList = list of Data;
+  { The raw validity interval (the ledger Interval as Data). }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
   end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+  { A Helios TxId is Constr 0 [bytes]. }
+  TTxId = record [constr 0]
+    H: Bytes;
+  end;
+  { Not-yet-read field placeholder: fails every decode, like a datum list
+    that is too short. }
+  TAbsent = record [constr 1]
+  end;
+  TAction = (
+    Cancel   [constr 0] (CTxId: TTxId; CIdx: Integer),
+    Complete [constr 1] (Ids: TDataList),
+    Recycle  [constr 2]
+  );
 
 const
-  treasury: PaymentKeyHash =
+  treasuryPkh: PaymentKeyHash =
     PaymentKeyHash('acae15d3719c18dc69683f3b4ffe7d83df06303a30ea3ebfaca434f5');
+  minServiceFeePercent = 3;
+  minServiceFeeLovelace = 3000000;
+  oneYear = 31536000000;
+
+{ The N-th item of a Data list (a Helios struct is a bare list). }
+function Nth(const L: Data; const N: Integer): Data;
+var
+  X: Data;
+  Idx: Integer;
+  Got: Data;
+begin
+  Idx := 0;
+  Got := TAbsent();
+  for X in (L as TDataList) do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  Nth := Got
+end;
+
+{ get_safe: the quantity of one asset in a Value, zero when absent. }
+function AmountOf(const V: TValue; const Pol: Bytes; const Tn: Bytes): Integer;
+var
+  Q: Integer;
+begin
+  Q := 0;
+  case Lookup(V, Pol) of
+    Some(Inner):
+      case Lookup(Inner, Tn) of
+        Some(N): Q := N;
+        None: Q := 0
+      end;
+    None: Q := 0
+  end;
+  AmountOf := Q
+end;
+
+{ One asset of tx.value_sent_to(pkh): the sum over the outputs whose
+  payment credential is the key. }
+function SentTo(const Tx: TTxInfo; const Who: PaymentKeyHash;
+                const Pol: Bytes; const Tn: Bytes): Integer;
+var
+  Out: TTxOut;
+  Total: Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      Total := Total + AmountOf(Out.ValueData, Pol, Tn);
+  SentTo := Total
+end;
+
+{ tx.value_sent_to(pkh) >= V: every quantity of V is covered (assets only
+  in the sent value are non-negative, so they never fail the comparison). }
+function Covers(const Tx: TTxInfo; const Who: PaymentKeyHash;
+                const V: TValue): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Ok: Boolean;
+begin
+  Ok := true;
+  for E in MapEntries(V) do
+    for F in MapEntries(E.Value) do
+      if SentTo(Tx, Who, E.Key, F.Key) < F.Value then Ok := false;
+  Covers := Ok
+end;
+
+{ tx.value_sent_to(pkh) == Value::lovelace(N): the lovelace total is N and
+  every other quantity is zero. }
+function SentExactLovelace(const Tx: TTxInfo; const Who: PaymentKeyHash;
+                           const N: Integer): Boolean;
+var
+  Out: TTxOut;
+  E: Entry;
+  F: Entry;
+  Ada: Integer;
+  Other: Integer;
+begin
+  Ada := 0;
+  Other := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Who) then
+      for E in MapEntries(Out.ValueData) do
+        for F in MapEntries(E.Value) do
+          begin
+            if (E.Key = '') and (F.Key = '') then
+              Ada := Ada + F.Value
+            else if F.Value <> 0 then
+              Other := Other + 1
+          end;
+  SentExactLovelace := (Other = 0) and (Ada = N)
+end;
+
+{ Some element of redeemer.txOutIds names this input
+  (txOutId.utxoIdx == txIn.output_id.index and the TxIds are equal). }
+function IsListed(const In: Data; const Ids: TDataList): Boolean;
+var
+  X: Data;
+  Got: Boolean;
+begin
+  Got := false;
+  for X in Ids do
+    if ((Nth(X, 1) as Integer) = In.OutRefIdx)
+       and ((Nth(X, 0) as TTxId).H = In.OutRefTxId) then
+      Got := true;
+  IsListed := Got
+end;
+
+{ One asset of the sum of the listed inputs' values. }
+function ListedSum(const Tx: TTxInfo; const Ids: TDataList;
+                   const Pol: Bytes; const Tn: Bytes): Integer;
+var
+  In: Data;
+  Total: Integer;
+begin
+  Total := 0;
+  for In in Tx.Inputs do
+    if IsListed(In, Ids) then
+      Total := Total + AmountOf(In.ValueData, Pol, Tn);
+  ListedSum := Total
+end;
+
+{ value_sent_to(pkh) >= the sum of the listed inputs' values. }
+function CoversListed(const Tx: TTxInfo; const Who: PaymentKeyHash;
+                      const Ids: TDataList): Boolean;
+var
+  In: Data;
+  E: Entry;
+  F: Entry;
+  Ok: Boolean;
+begin
+  Ok := true;
+  for In in Tx.Inputs do
+    if IsListed(In, Ids) then
+      for E in MapEntries(In.ValueData) do
+        for F in MapEntries(E.Value) do
+          if SentTo(Tx, Who, E.Key, F.Key) < ListedSum(Tx, Ids, E.Key, F.Key) then
+            Ok := false;
+  CoversListed := Ok
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: EscrowDatum;
+  Own      : PlutusV3.SpendingScript;
+  Iv       : TInterval;
+  Action   : TAction;
+  Fields   : TDataList;
+  In       : Data;
+  Now      : Integer;
+  Beta     : Boolean;
+  Found    : Boolean;
+  Hit      : Data;
+  Fee      : Integer;
+  Payout   : Integer;
+  Bn       : PaymentKeyHash;
+  Bf       : PaymentKeyHash;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as EscrowDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.benefactor));
-      require(SignedBy(ctx.TxInfo, D.beneficiary));
-      require(CancelWindowContainsNowAndRefundsInputValue(ctx.TxInfo));
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.cancelWindowStart));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.beneficiary));
-      require(CompletePaysEscrowValueAndExactServiceFee(ctx.TxInfo));
-      require(StartsAfter(ctx.TxInfo.Validity, D.releaseDate));
-      accept;
-    constr 2:
-      require(RecycledUtxoOlderThanOneYear(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, treasury));
-      accept;
+  Own := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  { The Helios struct Datum is a bare list [beneficiaryPkh, benefactorPkh,
+    releaseDate, cancelFee, cancelWindowStart, cancelWindowEnd, createdAt,
+    paymentTokens]; the two key hashes are read eagerly (EscrowContract.hl:68-69),
+    the other fields where each branch uses them. }
+  Fields := Own.Datum as TDataList;
+  Bn := Nth(Fields, 0) as PaymentKeyHash;
+  Bf := Nth(Fields, 1) as PaymentKeyHash;
+  { now = tx.time_range.start (EscrowContract.hl:70): the raw lower-bound value; an
+    infinite lower bound has no time to read. }
+  Iv := ctx.TxInfo.Validity as TInterval;
+  Now := 0;
+  case Iv.Lo.Ext of
+    Finite(T): Now := T;
+    NegInf: reject;
+    PosInf: reject
   end;
+  { betaTesterTokenPresent (EscrowContract.hl:51-53,71): some input holds the policy. }
+  Beta := false;
+  Fee := 0;
+  Payout := 0;
+  Found := false;
+  Hit := TAbsent();
+  for In in ctx.TxInfo.Inputs do
+    case Lookup(In.ValueData, Hex('481146d15d0c9bacc880254f88f944f6a88dba2e917d35fcbf92aa24')) of
+      Some(P): Beta := true;
+      None: Beta := Beta
+    end;
+  Action := ctx.Redeemer as TAction;
+  case Action of
+    Cancel(CTxId, CIdx):
+      begin
+        { redeemerTxOutValue: the first input with the named out-ref; a
+          missing input fails `find` (EscrowContract.hl:79-82). }
+        for In in ctx.TxInfo.Inputs do
+          if (In.OutRefIdx = CIdx) and (In.OutRefTxId = CTxId.H) then
+            if not Found then
+            begin
+              Found := true;
+              Hit := In
+            end;
+        require(Found);
+        { (cancelWindowEnd > now), then the window test (EscrowContract.hl:78,84-86). }
+        require((Nth(Fields, 5) as Integer) > Now);
+        if ((Nth(Fields, 4) as Integer) <= Now) and (Now <= (Nth(Fields, 5) as Integer)) then
+        begin
+          if SignedBy(ctx.TxInfo, Bf) then
+          begin
+            { cFeeLove = lovelace * cancelFee / 100 (EscrowContract.hl:88); the
+              benefactor gets everything back (EscrowContract.hl:91) and the beneficiary the
+              fee, at least 2 ada (:93-96). }
+            Fee := (AmountOf(Hit.ValueData, '', '') * (Nth(Fields, 3) as Integer)) div 100;
+            require(Covers(ctx.TxInfo, Bf, Hit.ValueData));
+            if Fee < 2000000 then
+              require(SentTo(ctx.TxInfo, Bn, '', '') >= 2000000)
+            else
+              require(SentTo(ctx.TxInfo, Bn, '', '') >= Fee)
+          end
+          else if SignedBy(ctx.TxInfo, Bn) then
+            require(Covers(ctx.TxInfo, Bf, Hit.ValueData))
+          else
+            reject
+        end
+        else
+          require(Covers(ctx.TxInfo, Bf, Hit.ValueData));
+        accept
+      end;
+    Complete(Ids):
+      begin
+        { getServiceFeeAmnt (EscrowContract.hl:41-49): zero with a beta token, three
+          ada below 300 ada of payout, else payout * (3 / 100) = 0. }
+        Payout := ListedSum(ctx.TxInfo, Ids, '', '');
+        if Beta then
+          Fee := 0
+        else if (Payout div 100) < minServiceFeeLovelace then
+          Fee := minServiceFeeLovelace
+        else
+          Fee := Payout * (minServiceFeePercent div 100);
+        { Checks 7 to 10 (EscrowContract.hl:118-125). }
+        require(SignedBy(ctx.TxInfo, Bn));
+        require(Now > (Nth(Fields, 2) as Integer));
+        require(CoversListed(ctx.TxInfo, Bn, Ids));
+        require(SentExactLovelace(ctx.TxInfo, treasuryPkh, Fee));
+        accept
+      end;
+    Recycle:
+      begin
+        { Checks 11 and 12 (EscrowContract.hl:129-131). }
+        require(SignedBy(ctx.TxInfo, treasuryPkh));
+        require(Now > (Nth(Fields, 6) as Integer) + oneYear);
+        accept
+      end
+  end
 end.

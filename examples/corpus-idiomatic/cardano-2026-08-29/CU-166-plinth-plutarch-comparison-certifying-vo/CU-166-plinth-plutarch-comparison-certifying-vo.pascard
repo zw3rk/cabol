@@ -1,22 +1,7 @@
 (** Plinth-Plutarch comparison certifying / vote delegation
     (seungheonoh/plinth-plutarch-comparison
-    src/Certifying/Contracts/Certifying.hs). mkCertifyingValidator takes
-    the sunset integer (expirationData) plus the script context, narrows
-    scriptInfo to PCertifyingScript (any other ScriptInfo perrors,
-    :88-90), and dispatches the carried certificate by constructor index
-    (pcertifyingValidator, :59-77): index 0 (registration) accepts
-    outright (:66); index 1 (deregistration) requires the transaction
-    validity range to lie entirely after the expiration (pisEntirelyAfter,
-    :30-40); indexes 2 and 3 (delegation, registration with delegation)
-    require a vote delegation to the abstain DRep (pisDelegateToAbstain,
-    :42-53); every other index fails (:77). The expiration is the typed
-    script parameter Expiration: Integer valued per instance from the
-    deployment sidecar r37-batteries/CU-166.params.json. The surface does
-    not expose the certificate payload of the ScriptInfo, so the
-    certificate is the element of Tx.Certificates at the ScriptInfo
-    index (the ledger builds the ScriptInfo certificate from exactly that
-    list entry), decoded with the user variant TCert; the legs are the
-    source's legs on that element.
+    src/Certifying/Contracts/Certifying.hs) over the compositional
+    PasCard surface.
 
     unit-id: CU-166-plinth-plutarch-comparison-certifying-vo
     corpus-row: CC-0166
@@ -27,15 +12,53 @@
     license: BSD-3-Clause
     purpose: certifying
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-29
-    lane: w5-cu-0166-pascard
+    date: 2026-12-08
+    lane: w3d2-cu-166-pascard
     reviewer: queued
-    Wave 3A re-expression (lane w3a, 2026-12-07): the earlier forms used
-    the retired CertKindIs verb (refused with [PASC-E2401]); the
-    certificate is decoded with a user variant, so the delegation legs
-    (missing before) are rendered too. Battery
-    r37-batteries/CU-166.json (pinned pluc, default and -O1).
-*)
+
+    Wave 3d-2 re-expression (lane w3d2). mkCertifyingValidator takes the
+    sunset integer (expirationData) plus the script context, narrows
+    scriptInfo to PCertifyingScript (any other ScriptInfo perrors,
+    Certifying.hs:88-90) and dispatches the certificate carried by the
+    ScriptInfo itself (certData, :88-89) by constructor index
+    (pcertifyingValidator, :59-77): index 0 (registration) accepts
+    outright (:66); index 1 (deregistration) requires the lower bound of
+    the transaction validity range to lie after the expiration
+    (pisEntirelyAfter, :30-40); indexes 2 and 3 (delegation, registration
+    with delegation) require a vote delegation to the abstain DRep
+    (pisDelegateToAbstain, :42-53); every other index fails (:77). The
+    expiration is the typed script parameter Expiration: Integer valued
+    per instance from the deployment sidecar
+    r37-batteries/CU-166.params.json.
+
+    The certificate is the certData of PCertifyingScript in the ScriptInfo
+    (Certifying.hs:88-89), read here as `Cert.Certificate`, not from the
+    Tx.Certificates list, so a context
+    whose ScriptInfo certificate differs from the list entry is judged on
+    the ScriptInfo certificate exactly like the source (the earlier
+    list-index reading, precondition F2, is retired).
+
+    pisEntirelyAfter reads the RAW lower bound (`Validity as TInterval`):
+    Finite t passes iff t > expiration when the bound is closed and
+    t >= expiration when it is open (:36-38, the closure flag is
+    consulted); a negative-infinite lower bound fails (:39) and a
+    positive-infinite one passes (:40). The earlier StartsAfter spelling
+    failed the positive-infinite bound (disclosed F1) and is retired. The
+    validity range is decoded only on the deregistration leg, like the
+    source.
+
+    pisDelegateToAbstain (:42-53): the delegatee is DelegVote (index 1)
+    whose DRep is DRepAlwaysAbstain (index 1); DelegStake, DelegStakeVote,
+    a DRep credential and no-confidence all fail.
+
+    Disclosed out-of-battery corners. The source reads only constructor
+    indexes and ignores field counts and unread field shapes (pasConstr,
+    :61-63, :44-51), where the typed TTxCert/TDelegatee/TDRep decodes
+    here demand the ledger's exact arities: a certificate or DRep built
+    with extra or missing fields rejects here and is accepted (or judged
+    on the index alone) by the source. The ledger never builds such
+    shapes, and no battery row instantiates them. *)
+
 program PlinthPlutarchComparisonCertifyingVo;
 uses PlutusV3;
 plutus v3;
@@ -62,6 +85,20 @@ type
     CertDelegStaking [constr 2] (Cred : Data; Deleg : TDelegatee),
     CertRegDeleg     [constr 3] (Cred : Data; Deleg : TDelegatee; Deposit : Integer)
   );
+  { The raw validity Interval (Constr 0 [LowerBound, UpperBound]). }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
 
 { Certifying.hs:42-53: the delegatee is a vote delegation to the abstain DRep. }
 function DelegatesToAbstain(const D: TDelegatee): Boolean;
@@ -84,6 +121,26 @@ begin
   DelegatesToAbstain := Ok = 1
 end;
 
+{ Certifying.hs:30-40: the raw lower bound against the threshold. }
+function EntirelyAfter(const Tx: TTxInfo; const Threshold: Integer): Boolean;
+var
+  Iv : TInterval;
+  Ok : Boolean;
+begin
+  Iv := Tx.Validity as TInterval;
+  Ok := false;
+  case Iv.Lo.Ext of
+    NegInf: Ok := false;
+    PosInf: Ok := true;
+    Finite(T):
+      if Iv.Lo.Closed then
+        Ok := T > Threshold
+      else
+        Ok := T >= Threshold
+  end;
+  EntirelyAfter := Ok
+end;
+
 { Certifying.hs:59-77 for the certificate carried by the ScriptInfo. }
 function CertAllowed(const Tx: TTxInfo; const Raw: Data; const Exp: Integer): Boolean;
 var
@@ -96,7 +153,7 @@ begin
     CertRegStaking(C, Dep):
       Ok := 1;
     CertUnRegStaking(C, Rf):
-      if StartsAfter(Tx.Validity, Exp) then
+      if EntirelyAfter(Tx, Exp) then
         Ok := 1;
     CertDelegStaking(C, Dg):
       if DelegatesToAbstain(Dg) then
@@ -109,28 +166,10 @@ begin
 end;
 
 var
-  Si    : TCertifyingScript;
-  C     : Data;
-  Idx   : Integer;
-  Found : Integer;
-  Good  : Integer;
+  Si : TCertifyingScript;
 
 begin
-  Si    := Ctx.ScriptInfo as TCertifyingScript;
-  Idx   := 0;
-  Found := 0;
-  Good  := 0;
-  for C in Ctx.TxInfo.Certificates do
-  begin
-    if Idx = Si.Index then
-    begin
-      Found := Found + 1;
-      if CertAllowed(Ctx.TxInfo, C, Expiration) then
-        Good := Good + 1
-    end;
-    Idx := Idx + 1
-  end;
-  require(Found = 1);
-  require(Good = 1);
+  Si := Ctx.ScriptInfo as TCertifyingScript;
+  require(CertAllowed(Ctx.TxInfo, Si.Certificate, Expiration));
   accept
 end.

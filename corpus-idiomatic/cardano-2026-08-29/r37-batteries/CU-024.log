@@ -1,0 +1,159 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-024.json
+unit: CU-024-cardano-foundation-template-lottery-scal  corpus-row: CC-0024
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "lottery/fullstack/scalus/LotteryValidator.scala", "fetched_blob_sha256": "11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3", "note": "Wave 3d-3 pass 2 (lane w3d3p2) FAITHFUL re-expression on the original wire shape: State Constr 0 [playerOneSecret, playerTwoSecret, revealDeadline, lotteryState] with lotteryState Empty / PlayerOneRevealed(length, pkh) / PlayerTwoRevealed(length, pkh) = Constr 0 / 1 / 2 (LotteryValidator.scala:14-26) and Action RevealPlayerOne / RevealPlayerTwo / Lose / Timeout = Constr 0..3 (scala:28-33); the validator takes no deployment parameters (scala:70-75); row wire shapes shared with the sibling adabasic battery, verdicts re-derived from the pinned spend handler (scala:70-296) and cross-checked by an independent Python transcription; the Scalus interval helpers isEntirelyBefore/isEntirelyAfter are library code outside the pinned file (strict on closed bounds, as CU-006); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateLotteryScal
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-024-cardano-foundation-template-lottery-scal/CU-024-cardano-foundation-template-lottery-scal.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x12 (post-opt x6, pre-opt x6); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 186 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row empty-reveal1-accept                       expect=accept default=accept o1=accept OK
+  why: P1 reveals the preimage of playerOneSecret; the single continuation output carries PlayerOneRevealed(len, pkh), P1 signed, secrets and deadline unchanged; LotteryValidator.scala:86-128
+row empty-reveal1-reject-bad-preimage          expect=reject default=reject o1=reject OK
+  why: preimage does not hash to playerOneSecret: Fraudulent attempt; LotteryValidator.scala:88-89
+row empty-reveal1-reject-no-continuation       expect=reject default=reject o1=reject OK
+  why: no output at the lottery address: Must have exactly one continuation output; LotteryValidator.scala:91-96
+row empty-reveal1-reject-two-continuations     expect=reject default=reject o1=reject OK
+  why: two outputs at the lottery address; LotteryValidator.scala:91-96
+row empty-reveal1-reject-continuation-other-stake expect=reject default=reject o1=reject OK
+  why: an output at the same script hash with another stake part is a different address: no continuation; LotteryValidator.scala:91-96
+row empty-reveal1-reject-no-inline-datum       expect=reject default=reject o1=reject OK
+  why: the continuation has no inline datum: continuation out must have an inline datum; LotteryValidator.scala:100-103
+row empty-reveal1-reject-hash-datum            expect=reject default=reject o1=reject OK
+  why: the continuation carries a datum hash, not an inline datum; LotteryValidator.scala:100-103
+row empty-reveal1-reject-wrong-next-state      expect=reject default=reject o1=reject OK
+  why: the continuation moves to PlayerTwoRevealed: Invalid state transition; LotteryValidator.scala:106-114
+row empty-reveal1-reject-empty-next-state      expect=reject default=reject o1=reject OK
+  why: the continuation stays Empty: Invalid state transition; LotteryValidator.scala:106-114
+row empty-reveal1-reject-length-mismatch       expect=reject default=reject o1=reject OK
+  why: the recorded length differs from the preimage length: Length mismatch; LotteryValidator.scala:107-108
+row empty-reveal1-reject-unsigned-pkh          expect=reject default=reject o1=reject OK
+  why: the revealed pkh is not a signatory: Must be signed by player one; LotteryValidator.scala:109-112
+row empty-reveal1-accept-any-signed-pkh        expect=accept default=accept o1=accept OK
+  why: the recorded pkh need only sign: a different key that signed is accepted; LotteryValidator.scala:107-112
+row empty-reveal1-reject-secret1-changed       expect=reject default=reject o1=reject OK
+  why: the continuation changes playerOneSecret; LotteryValidator.scala:117-120
+row empty-reveal1-reject-secret2-changed       expect=reject default=reject o1=reject OK
+  why: the continuation changes playerTwoSecret; LotteryValidator.scala:121-124
+row empty-reveal1-reject-deadline-changed      expect=reject default=reject o1=reject OK
+  why: the continuation changes the reveal deadline; LotteryValidator.scala:125-128
+row empty-reveal2-accept                       expect=accept default=accept o1=accept OK
+  why: P2 reveals the preimage of playerTwoSecret with a PlayerTwoRevealed continuation; LotteryValidator.scala:130-172
+row empty-reveal2-reject-wrong-next-state      expect=reject default=reject o1=reject OK
+  why: the continuation moves to PlayerOneRevealed; LotteryValidator.scala:150-158
+row empty-reveal2-reject-bad-preimage          expect=reject default=reject o1=reject OK
+  why: preimage does not hash to playerTwoSecret; LotteryValidator.scala:132-133
+row empty-reveal2-reject-deadline-changed      expect=reject default=reject o1=reject OK
+  why: the continuation changes the reveal deadline; LotteryValidator.scala:169-172
+row empty-lose-reject                          expect=reject default=reject o1=reject OK
+  why: Lose is impossible before a reveal: Too early to give up or claim a timeout; LotteryValidator.scala:174-175
+row empty-timeout-reject                       expect=reject default=reject o1=reject OK
+  why: Timeout is impossible before a reveal; LotteryValidator.scala:174-175
+row one-reveal1-reject                         expect=reject default=reject o1=reject OK
+  why: Player one already revealed; LotteryValidator.scala:188-189
+row one-reveal2-accept-even-total              expect=accept default=accept o1=accept OK
+  why: P2 reveals before the deadline and the total length 21 + 15 = 36 is even; LotteryValidator.scala:190-201
+row one-reveal2-reject-odd-total               expect=reject default=reject o1=reject OK
+  why: total length 21 + 14 = 35 is odd: Unlucky; LotteryValidator.scala:200-201
+row one-reveal2-reject-bad-preimage            expect=reject default=reject o1=reject OK
+  why: preimage does not hash to playerTwoSecret; LotteryValidator.scala:191-193
+row one-reveal2-reject-late                    expect=reject default=reject o1=reject OK
+  why: the upper bound is not before the deadline: Reveal too late; LotteryValidator.scala:196-199
+row one-reveal2-reject-upper-at-deadline       expect=reject default=reject o1=reject OK
+  why: isEntirelyBefore is strict for a closed bound: an upper bound equal to the deadline rejects; LotteryValidator.scala:196-199
+row one-reveal2-reject-unbounded-upper         expect=reject default=reject o1=reject OK
+  why: no finite upper bound: not entirely before the deadline; LotteryValidator.scala:196-199
+row one-reveal2-accept-no-signature-needed     expect=accept default=accept o1=accept OK
+  why: the winning reveal checks no signature; LotteryValidator.scala:190-201
+row one-timeout-accept                         expect=accept default=accept o1=accept OK
+  why: P1 claims after the deadline with the revealed preimage and a payout of the pot to P1; LotteryValidator.scala:221-237
+row one-timeout-accept-larger-payout           expect=accept default=accept o1=accept OK
+  why: a payout above the pot also satisfies paysAtLeast; LotteryValidator.scala:298-305
+row one-timeout-reject-before-deadline         expect=reject default=reject o1=reject OK
+  why: the lower bound is not after the deadline: Deadline not reached; LotteryValidator.scala:227-230
+row one-timeout-reject-lower-at-deadline       expect=reject default=reject o1=reject OK
+  why: isEntirelyAfter is strict for a closed bound: a lower bound equal to the deadline rejects; LotteryValidator.scala:227-230
+row one-timeout-reject-unbounded-lower         expect=reject default=reject o1=reject OK
+  why: no finite lower bound; LotteryValidator.scala:227-230
+row one-timeout-reject-pays-too-little         expect=reject default=reject o1=reject OK
+  why: the revealer is paid one lovelace below the pot: Timeout must pay the revealer; LotteryValidator.scala:234-237
+row one-timeout-reject-pays-someone-else       expect=reject default=reject o1=reject OK
+  why: the pot goes to a third party: Timeout must pay the revealer; LotteryValidator.scala:231-237
+row one-timeout-reject-script-payout           expect=reject default=reject o1=reject OK
+  why: the payout output is a script credential carrying the revealer's hash; a script credential is not a PubKeyCredential; LotteryValidator.scala:299-305
+row one-timeout-reject-wrong-preimage          expect=reject default=reject o1=reject OK
+  why: the other player's preimage does not hash to playerOneSecret; LotteryValidator.scala:223-225
+row one-lose-accept                            expect=accept default=accept o1=accept OK
+  why: P2 concedes: the preimage hashes to playerTwoSecret and output 0 pays P1 the whole pot; LotteryValidator.scala:203-219
+row one-lose-reject-wrong-winner               expect=reject default=reject o1=reject OK
+  why: output 0 pays a non-winner: Wrong winner; LotteryValidator.scala:210-214
+row one-lose-reject-bad-preimage               expect=reject default=reject o1=reject OK
+  why: preimage does not hash to playerTwoSecret; LotteryValidator.scala:205-207
+row one-lose-reject-index-out-of-range         expect=reject default=reject o1=reject OK
+  why: the output index is past the outputs; LotteryValidator.scala:210-210
+row one-lose-reject-underpay                   expect=reject default=reject o1=reject OK
+  why: output 0 pays P1 one lovelace below the pot: Insufficient payout; LotteryValidator.scala:216-219
+row one-lose-reject-script-winner-output       expect=reject default=reject o1=reject OK
+  why: output 0 is a script credential: Winner must be pubkey; LotteryValidator.scala:214-214
+row two-reveal2-reject                         expect=reject default=reject o1=reject OK
+  why: Player two already revealed; LotteryValidator.scala:243-244
+row two-reveal1-reject-odd-total               expect=reject default=reject o1=reject OK
+  why: total length 14 + 21 = 35 is odd: Unlucky; LotteryValidator.scala:256-257
+row two-reveal1-reject-late                    expect=reject default=reject o1=reject OK
+  why: the upper bound is not before the deadline; LotteryValidator.scala:252-255
+row two-timeout-accept                         expect=accept default=accept o1=accept OK
+  why: P2 claims after the deadline with the revealed preimage and the pot; LotteryValidator.scala:276-293
+row two-timeout-reject-before-deadline         expect=reject default=reject o1=reject OK
+  why: Deadline not reached; LotteryValidator.scala:283-286
+row two-timeout-reject-pays-player-one         expect=reject default=reject o1=reject OK
+  why: the pot goes to the other player: Timeout must pay the revealer; LotteryValidator.scala:287-293
+row two-timeout-reject-wrong-preimage          expect=reject default=reject o1=reject OK
+  why: P1's preimage does not hash to playerTwoSecret; LotteryValidator.scala:278-281
+row two-lose-accept                            expect=accept default=accept o1=accept OK
+  why: P1 concedes: the preimage hashes to playerOneSecret and output 1 pays P2 the whole pot; LotteryValidator.scala:259-274
+row two-lose-reject-wrong-winner               expect=reject default=reject o1=reject OK
+  why: output 0 pays a non-winner: Wrong winner; LotteryValidator.scala:265-270
+row scriptinfo-datum-missing                   expect=reject default=reject o1=reject OK
+  why: a spend whose ScriptInfo carries no datum: datum.getOrFail fails; LotteryValidator.scala:80-80
+row datum-fewer-fields                         expect=reject default=reject o1=reject OK
+  why: ScriptInfo datum Constr 0 [B, B, I]: the lotteryState field is missing; LotteryValidator.scala:15-21
+row redeemer-tag-4                             expect=reject default=reject o1=reject OK
+  why: a redeemer outside the four Action arms; the Action cast fails; LotteryValidator.scala:29-33
+row minting-purpose                            expect=reject default=reject o1=reject OK
+  why: the validator implements spend only; any other purpose fails; LotteryValidator.scala:67-75
+row two-script-inputs                          expect=accept default=accept o1=accept OK
+  why: two inputs at the script: the source finds its input by reference and accepts; LotteryValidator.scala:76-76
+row two-reveal1-accept-even-total              expect=accept default=accept o1=accept OK
+  why: state PlayerTwoRevealed(14, p2): player one reveals a 20-byte preimage hashing to playerOneSecret before the deadline; 14 + 20 = 34 is even; no signature is checked; LotteryValidator.scala:245-257
+row two-reveal1-reject-odd-total-nineteen      expect=reject default=reject o1=reject OK
+  why: state PlayerTwoRevealed(14, p2): the 19-byte preimage hashes to playerOneSecret and the upper bound is before the deadline, but 14 + 19 = 33 is odd: Unlucky; LotteryValidator.scala:256-257
+row two-reveal1-reject-bad-preimage            expect=reject default=reject o1=reject OK
+  why: state PlayerTwoRevealed(14, p2): the 20-byte preimage does not hash to playerOneSecret: Fraudulent attempt; LotteryValidator.scala:246-249
+row two-lose-reject-bad-preimage               expect=reject default=reject o1=reject OK
+  why: state PlayerTwoRevealed(14, p2): the preimage does not hash to playerOneSecret: Fraudulent attempt; LotteryValidator.scala:261-264
+row two-lose-reject-underpay                   expect=reject default=reject o1=reject OK
+  why: state PlayerTwoRevealed(14, p2): output 1 pays player two one lovelace below the pot (19999999 < 20000000): Insufficient payout; LotteryValidator.scala:271-274
+row two-lose-reject-index-out-of-range         expect=reject default=reject o1=reject OK
+  why: state PlayerTwoRevealed(14, p2): the winner output index 5 is past the two outputs; tx.outputs.at fails; LotteryValidator.scala:265-265
+row two-timeout-reject-lower-at-deadline       expect=reject default=reject o1=reject OK
+  why: state PlayerTwoRevealed(14, p2): a closed lower bound equal to the deadline 1000000 is not entirely after it: Deadline not reached; LotteryValidator.scala:283-286
+row two-timeout-reject-unbounded-lower         expect=reject default=reject o1=reject OK
+  why: state PlayerTwoRevealed(14, p2): no finite lower bound: not entirely after the deadline; LotteryValidator.scala:283-286
+row two-timeout-reject-pays-too-little         expect=reject default=reject o1=reject OK
+  why: state PlayerTwoRevealed(14, p2): the revealer is paid one lovelace below the pot: Timeout must pay the revealer; LotteryValidator.scala:290-293
+row empty-reveal1-accept-with-unrelated-output expect=accept default=accept o1=accept OK
+  why: the continuation is still the single output at the lottery address when an unrelated output at another address is present; LotteryValidator.scala:91-96
+rows_tested=68 accepts_matched=13 rejects_matched=55
+
+RESULT: CLAIM-VERIFIED FAITHFUL

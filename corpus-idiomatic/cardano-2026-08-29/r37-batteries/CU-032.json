@@ -1,0 +1,98 @@
+{
+ "unit": "CU-032-cardano-foundation-template-simple-walle",
+ "corpus_row": "CC-0032",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard",
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-032.params.json",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala",
+  "fetched_blob_sha256": "689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359",
+  "note": "w3d2 FAITHFUL re-expression on the original wire shape: the plain wallet needs no Plutus contract (:11-13) and the MultiSigWallet native script is Timelock.MOf(required, owners) (:49-59); verdicts read from the pinned SimpleWalletTransactions.scala (SOURCE.md sha256 verified)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the MOf threshold over the three enrolled owners is exact and the datum and redeemer stay unread like the native witness; any other purpose fails closed; see unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-032.json",
+ "reason": "Wave 3d-2 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-two-enrolled-sign",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: 2 of 3 enrolled owners signed, 2 >= required 2 (SimpleWalletTransactions.scala:55) // artifact accepts: Count = 2 >= required",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000001, B #00000000000000000000000000000000000000000000000000000002], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-three-enrolled-sign",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: 3 of 3 enrolled owners signed, 3 >= required 2 (SimpleWalletTransactions.scala:55) // artifact accepts: Count = 3 >= required",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000001, B #00000000000000000000000000000000000000000000000000000002, B #00000000000000000000000000000000000000000000000000000003], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-one-enrolled-signs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: only 1 of 3 enrolled owners signed, 1 < required 2 (SimpleWalletTransactions.scala:55) // artifact rejects at require(Count >= required)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000001], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-nobody-signs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: no owner signed, 0 < required 2 (SimpleWalletTransactions.scala:55) // artifact rejects at require(Count >= required)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-non-owner-signs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the stranger key is not enrolled, 0 < required 2 (SimpleWalletTransactions.scala:55) // artifact rejects at require(Count >= required)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-owner-plus-non-owner",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: only 1 enrolled owner signed, 1 < required 2 (SimpleWalletTransactions.scala:55) // artifact rejects at require(Count >= required)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000001, B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-datum-present",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the native MOf witness never reads a datum, 2 >= 2 (SimpleWalletTransactions.scala:11-15) // artifact accepts: no datum is read",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000001, B #00000000000000000000000000000000000000000000000000000002], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-minting-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the MOf policy guards spends only (SimpleWalletTransactions.scala:49-88) // artifact rejects: the SpendingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000001, B #00000000000000000000000000000000000000000000000000000002], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 0 [B #05050505050505050505050505050505050505050505050505050505]]))"
+  },
+  {
+   "name": "acc-owners-two-three-sign",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: owners 2 and 3 signed, 2 >= required 2 (SimpleWalletTransactions.scala:55) // artifact accepts: Count = 2 >= required",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000002, B #00000000000000000000000000000000000000000000000000000003], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-owners-one-three-sign",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: owners 1 and 3 signed, 2 >= required 2 (SimpleWalletTransactions.scala:55) // artifact accepts: Count = 2 >= required",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000001], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #00000000000000000000000000000000000000000000000000000001, B #00000000000000000000000000000000000000000000000000000003], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  }
+ ]
+}

@@ -15,13 +15,14 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-234.json CLAIM-VERIFIED FAITHFUL (20/20 rows: 7 accepts, 13 rejects; pinned pluc, default and -O1 agree; r37-batteries/CU-234.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: HebiExampleContracts | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-4.json CU-234: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-234.prefail value-proves the pre-r27 form fail-open Buy/Unlist arms (no exactly-one-own-input guard); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (106:15), no artifact. R27 battery CU-234.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: HebiExampleContracts | uses: [PlutusV3] | types: 3 | statements: 11
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-4.json CU-234: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-234.prefail value-proves the pre-r27 form fail-open Buy/Unlist arms (no exactly-one-own-input guard); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (106:15), no artifact. R27 battery CU-234.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

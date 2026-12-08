@@ -15,13 +15,14 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: CardanoAmbassadorToolValidators | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-064-cardano-ambassador-tool-validators: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-064.prefail value-proves the r22 fail-open (accept row matches, 2 reject rows accept-of-reject at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located `[PASC-EP-E008] unknown predicate 'ProposalTokenBurnt'`, no artifact. R27 battery CU-064.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard parse`, `check` and `compile` (default and -O1, with the oracleNft sidecar) exit 0. Battery r37-batteries/CU-064.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 43 rows (13 accepts, 30 rejects, e.g. rows acc-burn-proposal-token and acc-oracle-first-candidate-valid-second-bogus accept, rows rej-no-burn and rej-oracle-datum-hash and rej-minting-purpose reject), default and -O1 agree on every row. Log: r37-batteries/CU-064.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: CardanoAmbassadorToolValidators | params: [Context] | body: [accept]
+- (retired form, superseded w3d3) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-2.json CU-064-cardano-ambassador-tool-validators: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-064.prefail value-proves the r22 fail-open (accept row matches, 2 reject rows accept-of-reject at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located `[PASC-EP-E008] unknown predicate 'ProposalTokenBurnt'`, no artifact. R27 battery CU-064.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

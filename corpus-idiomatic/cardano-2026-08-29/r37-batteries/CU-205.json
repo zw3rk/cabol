@@ -1,0 +1,385 @@
+{
+ "unit": "CU-205-donation",
+ "corpus_row": "CC-0205",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.pascard",
+ "oracle": {
+  "repo": "lley154/helios-examples",
+  "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
+  "path": "donation/contracts/donation.hl",
+  "fetched_blob_sha256": "51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c",
+  "note": "w3d3 FAITHFUL: verdicts hand-derived from donation.hl (Datum = Helios list [orderAmount, orderId, adaUsdPrce]; Redeemer Spend = Constr 0, Refund = Constr 1; donation = max(minAda, orderAmt*10/100), merchant = orderAmt - donation; Value == is quantity-wise with absent = 0, HeliosLang makeRawFuncs value__compare); SOURCE.md sha256 verified"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; see unit header + LIMITATIONS.md ## pascard (lane w3d3); live battery r37-batteries/CU-205.json",
+ "reason": "Wave 3d-3 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-spend-10-ada-order",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: order 10000000: donation 1000000 (10%, not below minAda), merchant 9000000; admin signed; both head outputs exactly their lovelace (DN1-DN3, donation.hl:63-65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-50-ada-order",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: order 50000000: donation 5000000, merchant 45000000; getDonationAmt(orderAmt) (donation.hl:39-47); merchantAmt = orderAmt - donationAmt (donation.hl:57)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 50000000)])], Constr 2 [List [I 50000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 45000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 50000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-small-order-min-donation",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: order 5000000: 10% is 500000 < minAda so the donation is 1000000 and the merchant 4000000 (donation.hl:40-46)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [List [I 5000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 4000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-order-exactly-at-min",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: order 9999999: 10% = 999999 (integer division) < minAda so donation 1000000, merchant 8999999 (donation.hl:40-46)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 2 [List [I 9999999, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 8999999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 9999999, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-order-just-above-min",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: order 10000010: 10% = 1000001 >= minAda so donation 1000001, merchant 9000009 (donation.hl:40-46)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000010)])], Constr 2 [List [I 10000010, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000009)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000010, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-order-rounds-down",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: order 12345678: 10% = 1234567 (integer division), merchant 11111111; donationAmt = (orderAmt * (100 - SPLIT)) / 100 (donation.hl:40)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 12345678)])], Constr 2 [List [I 12345678, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 11111111)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1234567)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 12345678, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-output-order-swapped",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: outputs_sent_to filters by key, not by output position; merchOutTxs = tx.outputs_sent_to(merchantPkh) (donation.hl:60); donorOutTxs = tx.outputs_sent_to(donorPkh) (donation.hl:61)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-extra-change-output",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: other outputs are not inspected (donation.hl:60-65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #54, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-extra-signers",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: is_signed_by only asks for the admin key among the signatories (donation.hl:63)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #42424242424242424242424242424242424242424242424242424242, B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682, B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-staking-parts-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: outputs_sent_to tests the pubkey credential only, a staking part is ignored; merchOutTxs = tx.outputs_sent_to(merchantPkh) (donation.hl:60); donorOutTxs = tx.outputs_sent_to(donorPkh) (donation.hl:61)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 0 [Constr 0 [Constr 0 [B #67676767676767676767676767676767676767676767676767676767]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-second-merchant-output-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: only the HEAD merchant output is compared, a later one may carry anything (donation.hl:64)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 7)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-spend-datum-unread-fields",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: orderId and adaUsdPrce are never read, only orderAmount; orderId: ByteArray, adaUsdPrce: ByteArray (donation.hl:5-6); orderAmt: Int = datum.orderAmount (donation.hl:55)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #, B #]]]]))"
+  },
+  {
+   "name": "rej-spend-no-admin-signature",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN1 is_signed_by(adminPkh) fails with no signatories (donation.hl:63)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-merchant-signs-not-admin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN1 requires the admin key, the merchant's signature does not count (donation.hl:63)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-merchant-short-by-one",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN2 head value 8999999 != 9000000 (donation.hl:64)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 8999999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-merchant-over-by-one",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN2 Value == is exact, 9000001 != 9000000 (donation.hl:64)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000001)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-donor-short-by-one",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN3 head value 999999 != 1000000 (donation.hl:65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-donor-over-by-one",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN3 Value == is exact, 1000001 != 1000000 (donation.hl:65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-merchant-output-carries-token",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN2 equality with Value::lovelace(9000000) fails when the output also holds a token (donation.hl:64)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #54, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-donor-output-carries-token",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN3 equality with Value::lovelace(1000000) fails with an extra token (donation.hl:65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #54, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-no-merchant-output",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: head of the empty merchant list fails (donation.hl:64)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-no-donor-output",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: head of the empty donor list fails (donation.hl:65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-no-outputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: both heads are missing (donation.hl:64-65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-merchant-head-wrong-second-right",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: head is the FIRST merchant output; a correct later one does not help (donation.hl:64)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-donor-head-wrong-second-right",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: head is the FIRST donor output (donation.hl:65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-merchant-hash-at-script-credential",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: an output whose SCRIPT credential has the merchant hash is not sent to the pubkey; merchOutTxs = tx.outputs_sent_to(merchantPkh) (donation.hl:60)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-minimum-donation-not-applied",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: order 5000000 needs donation 1000000 (minAda floor), the raw 10% = 500000 is wrong for DN3 (donation.hl:40-46,65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [List [I 5000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 4500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 5000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-order-below-min-donation-merchant-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: order 500000: donation 1000000 > order, merchant -500000; no output equals a negative lovelace value; if (donationAmt < minAda) { minAda } (donation.hl:42-46); merchantAmtVal = Value::lovelace(merchantAmt) (donation.hl:59); merchOutTxs.head.value == merchantAmtVal (donation.hl:64)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 500000)])], Constr 2 [List [I 500000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 500000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 500000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-merchant-gets-donation-split-inverted",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: merchant 1000000 and donor 9000000 swaps the 90/10 split; merchantAmt = orderAmt - donationAmt (donation.hl:57); merchOutTxs.head.value == merchantAmtVal (donation.hl:64); donorOutTxs.head.value == donationAmtVal (donation.hl:65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-spend-datum-amount-not-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: orderAmount is read as an Int; orderAmt = datum.orderAmount (donation.hl:55)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [B #74656e, B #, B #]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [B #74656e, B #, B #]]]]))"
+  },
+  {
+   "name": "rej-spend-datum-empty-list",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: orderAmount is the head of the datum list and the list is empty; orderAmt = datum.orderAmount (donation.hl:55)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List []]]]))"
+  },
+  {
+   "name": "acc-refund-honest",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: admin signed and the refund key's head output holds exactly lovelace(orderAmount) (DN4, DN5, donation.hl:68-73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-refund-other-amount",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: refund of a 3 ada order (donation.hl:68-73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [List [I 3000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 3000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-refund-extra-outputs",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: other outputs are not inspected (donation.hl:68-73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #42424242424242424242424242424242424242424242424242424242], Constr 1 []], Map [(B #, Map [(B #, I 5)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-refund-no-merchant-or-donor",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: Refund does not touch merchant or donor (donation.hl:68-73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682, B #42424242424242424242424242424242424242424242424242424242], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "acc-refund-staking-part-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: outputs_sent_to ignores the staking part; refundOutTxs = tx.outputs_sent_to(refundPkh) (donation.hl:70)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 0 [Constr 0 [Constr 0 [B #66666666666666666666666666666666666666666666666666666666]]]], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-refund-no-admin-signature",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN4 is_signed_by(adminPkh) fails (donation.hl:72)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-refund-refund-key-signs-not-admin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN4 requires the admin key (donation.hl:72)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-refund-short-by-one",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN5 9999999 != 10000000 (donation.hl:73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-refund-over-by-one",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN5 Value == is exact, 10000001 != 10000000 (donation.hl:73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000001)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-refund-output-carries-token",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: DN5 equality with Value::lovelace fails with an extra token (donation.hl:73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #54, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-refund-no-refund-output",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: head of the empty refund list fails; refundOutTxs = tx.outputs_sent_to(refundPkh) (donation.hl:70); refundOutTxs.head.value == returnAmtVal (donation.hl:73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-refund-head-wrong-second-right",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: head is the FIRST refund output (donation.hl:73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-refund-hash-at-script-credential",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a script credential with the refund hash is not sent to the pubkey; refundOutTxs = tx.outputs_sent_to(refundPkh) (donation.hl:70)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #a0aab2573c3bf101740f6e860e35cb92eea0dd30e8117b30771029a9], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-refund-pays-merchant-instead",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the full order paid to the merchant satisfies neither DN5 nor sent_to(refundPkh); refundOutTxs = tx.outputs_sent_to(refundPkh) (donation.hl:70); refundOutTxs.head.value == returnAmtVal (donation.hl:73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  },
+  {
+   "name": "rej-redeemer-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: a non-constr redeemer cannot be switched on; redeemer.switch (donation.hl:53)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3d62bfdff66855d150b6cf97e4509ef78f5ea6245f642adf7629338c], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b2b0a5ceaf7bc9a56fe619819b8891e6bafeff5c2cb275e333f97a9f], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #0707070707070707070707070707070707070707070707070707070707070707, I 0], Constr 0 [List [I 10000000, B #6f726465722d31, B #7573643a302e3435]]]]))"
+  }
+ ]
+}

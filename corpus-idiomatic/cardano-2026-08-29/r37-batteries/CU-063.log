@@ -1,0 +1,71 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-063.json
+unit: CU-063-zklogin-aiken  corpus-row: CC-0063
+oracle: {"repo": "eryxcoop/zklogin-aiken", "commit": "315893c64eb782634906992d47191489eb0f01c8", "path": "backend/validators/zk_login.ak", "fetched_blob_sha256": "78bc5fb112c130180aa32f2f7d24eb64231896473a4e437ed2ff93cf0166f1d9", "note": "w3d3 FAITHFUL re-expression on the original wire shape: spend handler zk_login.ak:16-35 with script parameter zk_login_id (:15), redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [max_epoch, ephemeral_public_key], proofs] (:10-13, types.ak:3-6), Proof Constr 0 [piA, piB, piC] (:87-91); the accepting row is the upstream test_example context (:86-126) with its real proof and zkLoginId. Verdicts are hand-derived from the pinned zk_login.ak (SOURCE.md sha256 verified); the Groth16 equation is the ak_381 groth_verify (Modulo-P/ak-381 lib, outside the pin): e(A,B)=e(alpha,beta)e(vk_x,gamma)e(C,delta) with vk_x=IC0+sum(input_i*IC_i), consistent with the upstream test proof accepting; the original was not executed"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ZkLoginAiken
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-063.params.json
+params sha256: b4d1ffba4cfc7cee3ab81a5efe1fe25d525cea1a036804cccce7bee33e31886a
+params body: {
+ "params": [
+  {
+   "name": "ZkLoginId",
+   "data": "c2582071d89fe5c084c62932fc2ff46353170f9aea23773817ae796723af1d94415897"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x172 (post-opt x8, pre-opt x164); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 64 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-valid-zklogin-spend                 expect=accept default=accept o1=accept OK
+  why: source accepts: the upstream test_example context (zk_login.ak:86-126): redeemer key/epoch/proof as in test_proof_is_valid (:98-108), signer blake2b_224(key) (ephemeral_auth.ak:6-9), validity entirely_before(max_epoch) (:30), proof verifies over [high, low, id, epoch] (:32) // artifact accepts: all three legs hold
+row accept-datum-present-ignored               expect=accept default=accept o1=accept OK
+  why: source accepts any datum: _datum: Option<Data> (zk_login.ak:17), is never read // artifact accepts: the datum is never read
+row accept-extra-signers                       expect=accept default=accept o1=accept OK
+  why: source accepts: list.has(tx.extra_signatories, hashed_ephemeral_public_key) (ephemeral_auth.ak:8) is a membership test, other signers are irrelevant // artifact accepts: SignedBy is a membership test
+row accept-second-proof-ignored                expect=accept default=accept o1=accept OK
+  why: source accepts: only list.head(zk_redeemer.proofs) is verified (zk_login.ak:65); a trailing proof is never used // artifact accepts: only the first proof is read
+row reject-no-signer                           expect=reject default=reject o1=reject OK
+  why: source rejects: list.has(tx.extra_signatories, hashed_ephemeral_public_key) (ephemeral_auth.ak:8) is false with no signatory, so the && (zk_login.ak:34) is false // artifact rejects: SignedBy fails
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source rejects: list.has(tx.extra_signatories, hashed_ephemeral_public_key) (ephemeral_auth.ak:8) is false when only a different hash signs, so the && (zk_login.ak:34) is false // artifact rejects: SignedBy fails
+row reject-validity-upper-plus-one             expect=reject default=reject o1=reject OK
+  why: source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an upper bound of max_epoch+1 // artifact rejects: the Finite bound must equal max_epoch
+row reject-validity-upper-closed               expect=reject default=reject o1=reject OK
+  why: source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an inclusive upper bound (entirely_before makes it exclusive) // artifact rejects: Hi.Closed must be false
+row reject-validity-lower-finite               expect=reject default=reject o1=reject OK
+  why: source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for a finite lower bound (entirely_before has a NegativeInfinity lower bound) // artifact rejects: Lo.Ext must be NegInf
+row reject-validity-lower-open                 expect=reject default=reject o1=reject OK
+  why: source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an exclusive lower bound (entirely_before has it inclusive) // artifact rejects: Lo.Closed must be true
+row reject-validity-unbounded                  expect=reject default=reject o1=reject OK
+  why: source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an unbounded range (upper bound PosInf) // artifact rejects: the upper bound is PosInf, not Finite
+row reject-validity-upper-neginf               expect=reject default=reject o1=reject OK
+  why: source rejects: validity_range == entirely_before(max_epoch) (zk_login.ak:30), false for an upper bound of NegativeInfinity // artifact rejects: the upper bound is not Finite
+row reject-wrong-max-epoch                     expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer max_epoch differs from the epoch the proof commits to; validity and signer follow the new epoch so legs 1-2 hold, but the Groth16 public input [.., max_epoch] (zk_login.ak:32) changes and groth_verify fails (:75-81) // artifact rejects: the pairing equation fails
+row reject-wrong-ephemeral-key                 expect=reject default=reject o1=reject OK
+  why: source rejects: a different ephemeral key (signed for via its own blake2b_224) changes the split public inputs eph_pk_high/low (zk_login.ak:22-32), so groth_verify fails (:75-81) // artifact rejects: the pairing equation fails
+row reject-swapped-proof-points                expect=reject default=reject o1=reject OK
+  why: source rejects: piA and piC exchanged is not a valid Groth16 proof for the vk (zk_login.ak:75-81) // artifact rejects: the pairing equation fails
+row reject-valid-proof-second-only-first-bad   expect=reject default=reject o1=reject OK
+  why: source rejects: only list.head is verified (zk_login.ak:65), the valid proof in second position is never used and the head fails (:75-81) // artifact rejects: only the first proof is read
+row reject-empty-proof-list                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(proof) = list.head(zk_redeemer.proofs) fails on [] (zk_login.ak:65) // artifact rejects: no first proof
+row reject-malformed-g1-proof                  expect=reject default=reject o1=reject OK
+  why: source rejects: a 48-zero-byte piA is not a valid compressed G1 point so the uncompress inside groth_verify fails (zk_login.ak:75) // artifact rejects: BlsG1Uncompress fails
+row reject-minting-purpose                     expect=reject default=reject o1=reject OK
+  why: source rejects: the validator declares only a spend handler (zk_login.ak:16-35), any other purpose has no handler and fails // artifact rejects: the spending-purpose cast fails
+rows_tested=19 accepts_matched=4 rejects_matched=15
+
+RESULT: CLAIM-VERIFIED FAITHFUL

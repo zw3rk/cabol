@@ -15,14 +15,15 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplatePriceBet | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-027: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
+- lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-027.json CLAIM-VERIFIED FAITHFUL (95/95 rows: 29 accepts, 66 rejects; pinned pluc, default and -O1). Supersedes the r27 refusal battery CU-027.json and the r27 CU-027.prefail gap proof (retired history).
+- (retired form, superseded w3d2) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d2) exit: 0
+- (retired form, superseded w3d2) mechanical state: parsed-clean
+- (retired form, superseded w3d2) diagnostic: name: CardanoFoundationTemplatePriceBet | params: [Context] | body: [case]
+- (retired form, superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d2) verdict battery pairs-3.json CU-027: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-027.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row plus 1 reject-of-accept row on the disclosed fail-closed Join arm); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E013] (147:16), no artifact. R27 battery CU-027.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-027.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row plus 1 reject-of-accept row on the disclosed fail-closed Join arm); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E013] (147:16), no artifact. R27 battery CU-027.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

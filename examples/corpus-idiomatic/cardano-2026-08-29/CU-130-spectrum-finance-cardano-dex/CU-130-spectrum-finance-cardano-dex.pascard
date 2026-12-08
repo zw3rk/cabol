@@ -1,82 +1,4 @@
-(** Family CU-130 Spectrum Finance Cardano DEX: the Plutarch constant-product
-    AMM pool validator (PPool.hs, the ErgoDex PPool). The pool's state lives
-    in one continuing output carrying the pool NFT. The spending datum is the
-    7-field PoolConfig record (:34-48) - poolNft, poolX, poolY, poolLq asset
-    classes, feeNum, stakeAdminPolicy (a list of currency symbols), lqBound.
-    The redeemer is the two-field PoolRedeemer record (:91-100) - action (an
-    integer-coded enum Deposit=0, Redeem=1, Swap=2, Destroy=3,
-    ChangeStakingPool=4, :60-75) and selfIx, the index of the pool input.
-    readPoolState (:141-162) reads reservesX/reservesY off an output's value
-    and liquidity = maxLqCap - held LQ (the pool holds LQ negatively; PApi
-    maxLqCap = 0x7fffffffffffffff). The validator (:186-282) requires the
-    selfIx-selected input to be the one this script guards (:201-206);
-    Destroy accepts only when outstanding liquidity is at most
-    burnLqInitial = 1000 (:215); every other action requires a successor
-    output holding exactly one pool NFT (findPoolOutput :165-175) that
-    preserves the config datum (:246), the script address (:261) and the
-    value's token-set size (:256), then per action: Swap a
-    feeNum/feeDen(=1000) fee-adjusted constant-product bound with dlq = 0
-    and the lqBound <= 2*reservesX swap floor (:263-274); ChangeStakingPool
-    a mint of exactly one (head stakeAdminPolicy, token name "746e") asset
-    (:177-184, :275); Deposit/Redeem the dlq*rx0 <= dx*lq0 and
-    dlq*ry0 <= dy*lq0 proportional-reserve bounds (:277-279).
-
-    Expressible subset. The purpose leg becomes the `purpose spending`
-    clause - the PSpending match (:201) is structural: a non-spending
-    invocation never reaches a purpose-spending program, and the program
-    guards its own input, absorbing selfIdentity up to the selfIx
-    indirection. The redeemer dispatch becomes the five-arm case in source
-    constant order (PAS-18); an undeclared redeemer matches no arm and
-    rejects. The whole per-branch policy sits below the expressive subset:
-    the assetClassValueOf reserve and mint readings and the
-    maxLqCap - negLq liquidity arithmetic (PAS-15(12) Value operations,
-    (11) arithmetic beyond the evidenced comparison, >= and = per
-    CU-022/CU-058), the NFT scan over outputs with
-    early return (PAS-15(6)/(7)/(8)), the selfIx input indexing
-    (PAS-15(6)/(8)), the datum/address/length equalities and every <=
-    comparison (PAS-15(11)), the swap constant-product arithmetic
-    (:267-273), and the stake-change mint lookup with head-of-list
-    (PAS-15(12); PAS-11 forbids invented mint accessors - the CU-104/CU-113
-    precedent).
-
-    Datum ABI uncarried: PoolConfig's fields are asset classes, a currency
-    list and integers; the evidenced datum field types are PaymentKeyHash
-    and Integer only, with no nested-record or list form
-    (PAS-04/PAS-15(10)), and no field is consumed by any expressible guard,
-    so per the CU-016/CU-110 convention no datum record is declared and the
-    config-preservation leg drops with the policy. maxLqCap
-    (0x7fffffffffffffff), burnLqInitial (1000), feeDen (1000) and the
-    "746e" stake-change token name feed only inexpressible legs - nothing
-    is fabricated (PAS-21(3); the CU-110 fee_den precedent).
-
-    Redeemer ABI: the source redeemer is a two-field Constr record
-    (action, selfIx); the declared enum binds bare constructors to Constr
-    0..4 preserving the source action order (PAS-18), so the wire shape
-    changes and a source-ABI record redeemer does not decode into the
-    declared enum - a recorded ABI deviation whose fail direction is set by
-    senior review (the CU-107 wording). The source's own action decode
-    defaults every integer outside 0..3 to ChangeStakingPool (pmatch'
-    :77-89); those values match no arm here - the one sub-domain where the
-    artifact is stricter.
-
-    Posture: bare accept in every branch, documented fail-open (PAS-19(c),
-    the CU-084/CU-104/CU-110 precedents) - a recorded deviation, not a
-    silence; the whole policy is inexpressible, so review sets the posture.
-    Net acceptance relation vs the source: weaker. On the artifact's
-    decodable redeemer domain every source-accepted spending execution is
-    accepted - the artifact adds no value, datum, output, or arithmetic
-    constraint - and source-rejected executions pass here: a missing or
-    multi-NFT successor output, an altered config datum, a changed script
-    address, a changed token-set size, swaps off the fee-adjusted
-    constant-product invariant or below the lqBound floor, deposit/redeem
-    deltas off the proportional-reserve bounds, destroy with outstanding
-    liquidity above burnLqInitial, and stake-change transactions without
-    the single stake-policy mint. The source has no signers, validity
-    intervals, deadlines, or payment checks (containsSignature is imported
-    at :31 and unused in this validator), and none are added. The sibling
-    order validators (PSwap/PDeposit/PRedeem) and the stake-change mint
-    policy are separate corpus subjects, not this artifact's.
-
+(**
     unit-id: CU-130-spectrum-finance-cardano-dex
     corpus-row: CC-0130
     source-repo: spectrum-finance/cardano-dex-contracts
@@ -86,50 +8,277 @@
     license: CC0-1.0
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-28
-    lane: w4-cu-0130-pascard
-    reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
-    source-shaped scenarios (r27 battery CU-130.prefail, runner reports
-    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
-    The honest guard(s) below spell(s) the source check, but the operand is
-    inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery refs:
-    r27 battery CU-130.prefail (gap proof vs the current compiling form) and
-    CU-130.json (refusal, CLAIM-VERIFIED).
+    date: 2026-12-09
+    lane: w3d3-pascard
+    reviewer: queued
+
+    Spectrum Finance (ErgoDex) constant-product AMM pool validator
+    (poolValidatorT, PPool.hs:186-281), FAITHFUL on the original wire
+    shape (Wave 3d-3, lane w3d3): the r27 RECORDED GAP is retired. The
+    source is a Plutarch script built for a V2 context that was not
+    executed on this wire: every battery verdict is read from the cited
+    PPool.hs lines (and the helpers assetClassValueOf and pValueLength,
+    the constants maxLqCap, burnLqInitial, feeDen and the token name 746e
+    from the same pinned commit) and fed through V3-shaped ScriptContexts.
+
+    The spending datum is PoolConfig = Constr 0 [poolNft, poolX, poolY,
+    poolLq (AssetClass = Constr 0 [currency symbol, token name]), feeNum,
+    stakeAdminPolicy (a list of currency symbols), lqBound] (:34-48); the
+    redeemer is PoolRedeemer = Constr 0 [action, selfIx] (:91-100) with
+    Deposit 0, Redeem 1, Swap 2, Destroy 3 and every other integer,
+    negative ones included, read as ChangeStakingPool (:77-89). Both
+    decode as nested PasCard records.
+
+    Datum encoding: the 7-field Constr 0 PoolConfig record is exact-arity
+    on every accept row. The source declares data PoolConfig with seven
+    fields at cardano-dex-contracts-onchain/ErgoDex/Contracts/Pool.hs:17-28
+    and the Plutarch PDataRecord (:34-48) mirrors that declaration.
+
+    The own input is inputs[selfIx] and its out-ref must be the Spending
+    purpose's (:198-207; the acc-identity and rej-identity rows). s0 =
+    readPoolState of that output (:141-162): the poolX and poolY
+    quantities and liquidity = maxLqCap - the poolLq quantity. The state
+    is built strictly, so a mistyped poolX, poolY or poolLq traps in every
+    arm (row rej-datum-pooly-integer-destroy); the artifact reads each
+    value once to keep those decodes. Destroy (:215) accepts when that
+    liquidity is at most 1000 and reads nothing else (the
+    acc-destroy and rej-destroy rows).
+
+    Every other action first finds the first output holding exactly one
+    pool NFT (findPoolOutput :165-175; none traps), requires the spent
+    output and that successor to carry inline datums (:238-239) and reads
+    the successor's state. Swap (:263-274): equal (policy, token) entry
+    count, inline datum and whole address, lqBound <= 2 * reservesX,
+    liquidity unchanged, and the two-branch fee-adjusted constant-product
+    bound with feeNum / 1000 (dx = 0 takes the second branch). Deposit and
+    Redeem (:276-279): equal entry count, datum and address, and
+    dlq * rx0 <= dx * lq0, dlq * ry0 <= dy * lq0. ChangeStakingPool
+    (:177-184, :275): the transaction mints exactly one of (head of
+    stakeAdminPolicy, token name 746e); phead of an empty list traps and
+    nothing else about the successor is compared (the acc-stake
+    and rej-stake rows). The acc-deposit, rej-deposit, acc-swap and
+    rej-swap rows cover each leg flipped alone and the value boundaries.
+
+    Disclosed out-of-battery corners: a config, asset class or redeemer
+    with another constructor tag or extra trailing fields (the source
+    reads PDataRecord fields by position and examines no tag; the
+    artifact decodes tag 0 and exact arity); a malformed lqBound, feeNum
+    or stake admin element in an arm that does not decode it is not
+    witnessed (the artifact decodes lqBound and feeNum only in Swap, and
+    only the head admin policy); pelemAt is the PExtra library
+    definition, not part of the pinned file, and is read as the n-th list
+    item; trace strings are dropped.
+
+    (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): the
+    deposit, swap, destroy and stake-change guards were unknown predicates
+    and the unit refused with the located [PASC-EP-E008] diagnostic.
 *)
 program SpectrumFinanceCardanoDex;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
+const
+  { maxLqCap (Contracts/Pool.hs:68), burnLqInitial (Contracts/Pool.hs:72),
+    feeDen (PApi.hs, pconstant 1000). }
+  MaxLqCap = 9223372036854775807;
+  BurnLqInitial = 1000;
+  FeeDen = 1000;
+
+type
+  { AssetClass (PExtra/API.hs): Constr 0 [currencySymbol, tokenName]. }
+  TAsset = record [constr 0]
+    Cs: Bytes;
+    Tn: Bytes;
+  end;
+  { PoolConfig (PPool.hs:34-48), the spending datum. }
+  TPoolConfig = record [constr 0]
+    PoolNft: TAsset;
+    PoolX: TAsset;
+    PoolY: TAsset;
+    PoolLq: TAsset;
+    FeeNum: Integer;
+    StakeAdminPolicy: list of Data;
+    LqBound: Integer;
+  end;
+  { PoolRedeemer (PPool.hs:91-100): the action integer and the own input
+    index. Deposit 0, Redeem 1, Swap 2, Destroy 3, any other integer is
+    ChangeStakingPool (pmatch', PPool.hs:77-89). }
+  TRedeemer = record [constr 0]
+    Action: Integer;
+    SelfIx: Integer;
+  end;
+
+{ pValueLength (PExtra/API.hs): the number of (policy, token) entries. }
+function ValueLen(const V: map of Bytes to map of Bytes to Integer): Integer;
+var
+  P: Entry;
+  T: Entry;
+  N: Integer;
+begin
+  N := 0;
+  for P in MapEntries(V) do
+    for T in MapEntries(P.Value) do
+      N := N + 1;
+  ValueLen := N
+end;
+
 var
   Spend: PlutusV3.SpendingScript;
+  Conf: TPoolConfig;
+  Red: TRedeemer;
+  PX: TAsset;
+  PY: TAsset;
+  PLq: TAsset;
+  PNft: TAsset;
+  In: Data;
+  SelfIn: Data;
+  SelfOut: TTxOut;
+  Out: TTxOut;
+  Succ: TTxOut;
+  A: Data;
+  Pol: Bytes;
+  Ix: Integer;
+  Found: Integer;
+  Got: Integer;
+  Act: Integer;
+  RX0: Integer;
+  RY0: Integer;
+  LQ0: Integer;
+  RX1: Integer;
+  RY1: Integer;
+  LQ1: Integer;
+  DX: Integer;
+  DY: Integer;
+  DLQ: Integer;
+  DXF: Integer;
+  DYF: Integer;
+  Kept: Boolean;
+  ValidSwap: Boolean;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(DepositPreservesPoolSuccessor(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(RedeemKeepsProportionalReserves(ctx.TxInfo));
-      accept;
-    constr 2:
-      require(SwapHoldsConstantProductInvariant(ctx.TxInfo));
-      accept;
-    constr 3:
-      require(DestroyBurnsAboveLockedFloor(ctx.TxInfo));
-      accept;
-    constr 4:
-      require(StakeChangeMintsAdminToken(ctx.TxInfo));
-      accept;
+  { poolValidatorT is applied to the datum PoolConfig, the redeemer and the
+    context (PValidators.hs:28-36). }
+  Conf :=
+    Spend.Datum as TPoolConfig;
+  Red :=
+    ctx.Redeemer as TRedeemer;
+  { selfIn = pelemAt selfIx inputs, and selfIdentity requires its out-ref to
+    be the Spending purpose's (PPool.hs:198-207); an index outside the list
+    traps in pelemAt. }
+  Ix := 0;
+  Found := 0;
+  for In in ctx.TxInfo.Inputs do
+  begin
+    if (Ix = Red.SelfIx) and (In.OutRef = Spend.TxOutRef) then
+    begin
+      Found := 1;
+      SelfIn := In
+    end;
+    Ix := Ix + 1
   end;
+  require(Found = 1);
+  SelfOut :=
+    SelfIn.Output;
+  { s0 = readPoolState conf selfInput (PPool.hs:141-162, :210): the poolX and
+    poolY quantities and liquidity = maxLqCap - the poolLq quantity (the pool
+    holds its LQ tokens negatively). The state is built strictly, so a
+    mistyped poolX/poolY/poolLq asset class traps in every arm; reading each
+    value once keeps those decodes. }
+  PX := Conf.PoolX;
+  PY := Conf.PoolY;
+  PLq := Conf.PoolLq;
+  RX0 := AssetOf(SelfOut.Value, PX.Cs, PX.Tn);
+  RY0 := AssetOf(SelfOut.Value, PY.Cs, PY.Tn);
+  LQ0 := MaxLqCap - AssetOf(SelfOut.Value, PLq.Cs, PLq.Tn);
+  require((RX0 >= RX0) and (RY0 >= RY0) and (LQ0 >= LQ0));
+  Act :=
+    Red.Action;
+  if Act = 3 then
+  begin
+    { Destroy (:215): all tokens except the permanently locked ones are
+      removed; nothing else is read. }
+    require(LQ0 <= BurnLqInitial);
+    accept
+  end
+  else
+  begin
+    { findPoolOutput (:165-175, :221): the first output holding exactly one
+      pool NFT; none traps. }
+    PNft := Conf.PoolNft;
+    Found := 0;
+    for Out in ctx.TxInfo.Outputs do
+      if (Found = 0) and (AssetOf(Out.Value, PNft.Cs, PNft.Tn) = 1) then
+      begin
+        Found := 1;
+        Succ := Out
+      end;
+    require(Found = 1);
+    { Both the spent output and the successor must carry inline datums
+      (POutputDatum matches, :238-239). }
+    require(SelfOut.HasInlineDatum);
+    require(Succ.HasInlineDatum);
+    { s1 = readPoolState conf successorOut (:225-233). }
+    RX1 := AssetOf(Succ.Value, PX.Cs, PX.Tn);
+    RY1 := AssetOf(Succ.Value, PY.Cs, PY.Tn);
+    LQ1 := MaxLqCap - AssetOf(Succ.Value, PLq.Cs, PLq.Tn);
+    DX := RX1 - RX0;
+    DY := RY1 - RY0;
+    DLQ := LQ1 - LQ0;
+    { confPreserved (:246), noMoreTokens (:252-256), scriptPreserved (:261). }
+    Kept :=
+      (SelfOut.InlineDatum = Succ.InlineDatum) and
+      (ValueLen(SelfOut.ValueData) = ValueLen(Succ.ValueData)) and
+      (SelfOut.Address = Succ.Address);
+    if Act = 2 then
+    begin
+      { Swap (:263-274): fee-adjusted constant-product bound with feeNum /
+        feeDen, dlq = 0, lqBound <= 2 * reservesX; dx = 0 takes the second
+        branch (zero < dx fails). }
+      DXF := DX * Conf.FeeNum;
+      DYF := DY * Conf.FeeNum;
+      if 0 < DX then
+        ValidSwap :=
+          (0 - DY) * (RX0 * FeeDen + DXF) <= RY0 * DXF
+      else
+        ValidSwap :=
+          (0 - DX) * (RY0 * FeeDen + DYF) <= RX0 * DYF;
+      require(Kept);
+      require(Conf.LqBound <= RX0 * 2);
+      require(DLQ = 0);
+      require(ValidSwap);
+      accept
+    end
+    else if (Act = 0) or (Act = 1) then
+    begin
+      { Deposit / Redeem (:276-279): proportional-reserve bounds. }
+      require(Kept);
+      require(DLQ * RX0 <= DX * LQ0);
+      require(DLQ * RY0 <= DY * LQ0);
+      accept
+    end
+    else
+    begin
+      { ChangeStakingPool (:177-184, :275): the transaction mints exactly one
+        of (head of stakeAdminPolicy, token name 746e); phead of an empty
+        list traps. Nothing else about the successor is compared. }
+      Ix := 0;
+      Got := 0;
+      Pol := '';
+      for A in Conf.StakeAdminPolicy do
+      begin
+        if Ix = 0 then
+        begin
+          Got := 1;
+          Pol := UnBData(A)
+        end;
+        Ix := Ix + 1
+      end;
+      require(Got = 1);
+      require(MintQty(ctx.TxInfo, Pol, Hex('746e')) = 1);
+      accept
+    end
+  end
 end.

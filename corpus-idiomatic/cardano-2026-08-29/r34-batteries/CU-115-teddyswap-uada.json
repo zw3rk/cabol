@@ -11,6 +11,7 @@
   "repo": "teddy-swap/uada-contracts",
   "sha256": "2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a"
  },
+ "superseded_by": "r37-batteries/CU-115.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "reason": "standing refusal; no artifact ships",
  "refusal_re": "KARD-E2832.*purpose combinator",
  "rows": [],

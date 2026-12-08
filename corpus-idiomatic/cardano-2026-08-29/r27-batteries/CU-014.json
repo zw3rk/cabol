@@ -8,6 +8,7 @@
   "path": "decentralized-identity/fullstack/DecentralizedIdentityValidator.scala",
   "note": "spend TransferOwnership/RevokeDelegate/RevokeAttribute; token return, datum update, burns dropped (DecentralizedIdentityValidator.scala:257-337)"
  },
+ "superseded_by": "r37-batteries/CU-014.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'TransferReturnsTokenWithNewOwnerDatum'",
  "rows": [],

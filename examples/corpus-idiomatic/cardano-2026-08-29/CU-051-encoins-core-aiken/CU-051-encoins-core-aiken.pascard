@@ -1,135 +1,414 @@
-(** Family CU-051 ENCOINS core: Aiken minting policy encoinsPolicyCheck
-    (encryptedcoins/encoins-core-aiken, validators/encoins.ak) under the
-    locked PasCard surface, route-register shell 2 per PAS-17 - the FC04
-    minting shape (program / params / purpose / const / begin; the CU-019
-    placeholder-const shape), guards from the route register only, in the
-    source's own conjunct order (encoins.ak:164). Source pattern: a
-    privacy/tokenization protocol whose minting policy authorizes ENCS
-    mint/burn under an off-chain verifier's ed25519 signature over the
-    redeemer hash and a seven-condition conjunction: the minted token list
-    equals the redeemer-declared list and only this policy mints (cond0,
-    :84-85), the verifier signature verifies (cond1, :88), a reference
-    input at the Ledger address holds the beacon token (cond2, :91-100),
-    Wallet/Ledger-mode value conservation at the Ledger address (cond3/4,
-    :127/:130), the produced ledger outputs' shape - one main output
-    >= minMaxAdaTxOutInLedger with <= 2 assets, then 2-asset 4-ADA
-    deposit outputs (cond5, :45-63/:132), fees plus Ledger-mode deposits
-    paid to the change address (cond6, :135-151), and every minted
-    quantity |1| (cond7, :154-161).
+(**
+   unit-id: CU-051-encoins-core-aiken
+   corpus-row: CC-0051
+   source-repo: encryptedcoins/encoins-core-aiken
+   source-commit: 76f05275cf4bf9aae78916ce74a4f9826acabe0a
+   source-path: validators/encoins.ak
+   source-sha256: a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb
+   license: MIT
+   purpose: minting/spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-12-09
+   lane: w3d3-pascard
+   reviewer: queued
 
-    Dual-purpose source: the same file also defines the companion spending
-    validator ledgerValidatorCheck (:168-184) whose only policy is
-    has_key(rdmrs, Mint(policyId)) (:180-182) - the Ledger UTxOs may move
-    only in a transaction that also runs this policy. Purpose preservation:
-    this single-purpose artifact renders the minting leg - the file's
-    substantive policy (signers, hashes, amounts, mint logic) - and drops
-    ledgerValidatorCheck as the disclosed alternative; the one-artifact
-    lane law (I-6) rules out the FC01/FC05 role-named sibling split
-    (PAS-01), following the dual-purpose precedents CU-020/CU-050. The
-    spending leg is also the weaker candidate: it has no redeemer-list or
-    purpose-membership form on this surface (PAS-13, PAS-11), so its
-    expressible content is nil and a rendering would be a bare fail-open
-    accept.
+   ENCOINS core (encoins.ak), FAITHFUL on the original wire shape (Wave
+   3d-3, lane w3d3): the r27 refusal form is retired. One dual-purpose
+   script carries both source validators, dispatched on the script
+   purpose: the minting policy encoinsPolicyCheck (encoins.ak:65-165) and
+   the Ledger spending validator ledgerValidatorCheck (encoins.ak:172-183).
+   Script parameters, valued per instance from the deployment sidecar
+   r37-batteries/CU-051.params.json: beacon (the Value of the policy
+   parameter par = (beacon Value, verifierPKH), encoins.ak:21-22, as
+   Data), verifier (its ed25519 key hash bytes) and ledgerParams
+   (EncoinsLedgerValidatorParams { policyId } = Constr 0 [policyId],
+   encoins.ak:168-170, as Data).
 
-    Expressed subset, both guards fail closed: the one-shot mint guard
-    Context.Tx.MintsExactlyOne() (FC04 idiom; the CU-020 reading - the
-    guard reads the script context's own CurrencySymbol and demands
-    exactly one token name at quantity exactly 1 under it) carries
-    cond0's own-policy fragment and folds cond7's |quantity| = 1 for the
-    single asset; the verifier gate Context.Tx.SignedBy(verifier) carries
-    cond1 (:88) fail-closed - every accepting path demands verifier
-    evidence - but the evidence is weaker than the source's: a
-    transaction-level witness by the verifier key, not the source's
-    ed25519 signature over sha2_256(serialise_data((params, input,
-    proofHash))) bound to the exact redeemer contents (hashRedeemer,
-    :40-43; serialise_data has no surface form, PAS-13). verifier is the
-    PAS-21(3) typed 56-zero instantiation placeholder, not a source
-    value: the source's verifierPKH is a validator parameter
-    (EncoinsPolicyParams, :21-22) with no literal anywhere in the file
-    and no parameterization form on this surface; its ByteArray type is
-    nominally coarsened to PaymentKeyHash (no ByteArray identity type,
-    PAS-15(10), the CU-050 coarsening).
+   MINTING. The redeemer is the Aiken 4-tuple (TxParams, EncoinsInputOnChain,
+   ProofHash, ProofSignature) (encoins.ak:24-38), a Data list
+   [[ledgerAddr, changeAddr, fees], [v, deposit map], proofHash, signature],
+   the deposits being a Data map of token name to quantity. Every conjunct
+   of encoins.ak:164 is spelled, in the source order:
+    - cond0 (:84-85): the mint holds exactly one policy, the own one, and
+      its token map equals the redeemer deposit map pair by pair, in order.
+    - cond1 (:40-43, :88): ed25519 over sha2_256(serialise_data((params,
+      input, proofHash))); a non-empty Data list serialises as 0x9f, each
+      element's CBOR, 0xff, so the signed bytes are rebuilt from the three
+      wire elements.
+    - cond2 (:91-100): some reference input at the ledger address holds at
+      least the beacon (isNonnegativeValue over merge(value, negate(beacon))
+      keeps every beacon key at or above its quantity).
+    - cond3 / cond4 (:103-130): Wallet and Ledger mode. Aiken compares two
+      canonical Values with ==; here that is equality of the per-(policy,
+      token) totals (Balanced and KeyCode) over every key that occurs in the
+      Void-datum outputs at the ledger address (:117-124), in the ledger
+      inputs that keep at least 4000000 lovelace (:103-115), in the mint
+      (Ledger mode only), and as the ADA term v * 1000000 (+ deposits *
+      4000000 in Ledger mode).
+    - cond5 (:45-63, :132): the first produced ledger output has at most two
+      assets and at least 1000000000 lovelace; every later one has exactly
+      two assets and exactly 4000000 lovelace (outputs are counted in list
+      order, so byte-identical outputs both count).
+    - cond6 (:76, :135-151): the protocol skim v*1e6 + abs(fees)*1e6 +
+      depositsOrZero*4e6 is non-negative or some output at changeAddr covers
+      it (depositsOrZero is the deposits only when cond4 holds, :135-140).
+    - cond7 (:154-161): every minted or burnt quantity has abs == 1.
 
-    Dropped legs, every one below the surface: cond0's
-    actual == inputs - the minted list must equal the redeemer-declared
-    (asset, quantity) list (:84-85) - no list equality or redeemer-payload
-    binding (PAS-13, PAS-15(11)); cond2's beacon-in-reference-input
-    (:91-100) - no reference-input access, address comparison, or Value
-    arithmetic (PAS-15(11)/(12)); cond3/cond4 conservation - vIn ==
-    vOut + val, plus vMint and deposits*minAda in Ledger mode
-    (:103-130) - no input/output scanning (PAS-12), no merge/negate/
-    from_lovelace or value equality, and the deposits fold (:79) plus
-    the ADA multiplier (:77-78) are loops/arithmetic (PAS-15(6)/(11));
-    cond5's output-shape recursion (:45-63) - functions and recursion
-    (PAS-15(7)); cond6's fees-and-deposits payment to the change address
-    (:135-151) - the amounts are redeemer payload (feesWithSign, :75-76)
-    with abs/arithmetic (PAS-15(11)) and an if/else arm (PAS-15(5)) and
-    no output scan (PAS-12); the own-policy symbol equality
-    expect Mint(encoinsSymb) = context.purpose (:73) - no OwnPolicyId
-    form (PAS-11) and the policy's own symbol is a validator parameter
-    with no surface parameterization. The redeemer EncoinsRedeemerOnChain
-    is a 4-tuple, not an enum, so there is no constructor order to
-    preserve (PAS-18 does not apply); its payload has no binding form,
-    so no redeemer declaration or dispatch is emitted and acceptance is
-    redeemer-independent (the CU-019/CU-020/CU-201 posture). The minting
-    purpose has no datum; none is declared. Source constants
-    minAdaTxOutInLedger = 4000000 and minMaxAdaTxOutInLedger = 1000000000
-    lovelace (:16/:18) are recorded here, not instantiated: the dropped
-    legs are their only uses (the CU-048 precedent).
+   SPENDING. ledgerValidatorCheck ignores its Void datum and Void redeemer
+   and accepts when the transaction redeemers map holds the key
+   Mint(policyId) = Constr 0 [policyId] (:181-182), looked up with
+   TxRedeemerOf. Other purposes reject.
 
-    Net acceptance relation vs the source minting policy, on the
-    artifact's re-spelled evidence: neither weaker nor stronger. Weaker
-    corners: a transaction minting exactly one token at quantity 1 under
-    the policy, witnessed by the verifier key, passes without the
-    redeemer-list match, the beacon evidence, both conservation modes,
-    the ledger output shapes, or the fees/deposit payment, and any
-    redeemer value is accepted. Stronger corners: every source-valid
-    burn (MintsExactlyOne demands quantity +1, the CU-020 attestation)
-    and every multi-asset source-valid mint (:154-161 allows N tokens
-    each |1|) is rejected - liveness loss, disclosed - and the artifact
-    demands a tx-level verifier witness the source does not. Source
-    note: at the pinned commit the policy body's encoinsSymb (:73/:85)
-    is declared only on the sibling validator (:172), so the symbol is
-    read here as the policy's own id by intent. The source's error
-    strings are dropped: a failed require aborts silently (no reject
-    channel, PAS-07).
+   Disclosed out-of-battery corners: Aiken Value equality needs both sides
+   in canonical form; ledger Values are, so equality of per-key totals is the
+   same relation. A transaction whose ADA term is exactly zero depends on the
+   stdlib merge of zero entries and is not asserted. isNonnegativeValue
+   (value_extra.ak, read at the pinned commit, not in the pinned blob) is
+   applied to ledger OUTPUT values, whose quantities the ledger keeps
+   positive: the artifact checks the entries the arithmetic adjusts (the ADA
+   term of a spent input, of a change output, and every beacon key) and does
+   not re-check the other entries for negativity, a state no ledger output
+   value reaches. The original is built against a V2 context: every
+   verdict is a source-derived oracle fed through V3 contexts, whose mint has
+   no zero ADA entry. The redeemer is decoded by position where it is read
+   (the proof hash and signature are forced to bytes, the fees and v to
+   integers); extra list elements and the shape of the two addresses beyond
+   equality are not asserted by any row. The parameter tuple par rides as two
+   parameters (beacon, verifier).
 
-    unit-id: CU-051-encoins-core-aiken
-    corpus-row: CC-0051
-    source-repo: encryptedcoins/encoins-core-aiken
-    source-commit: 76f05275cf4bf9aae78916ce74a4f9826acabe0a
-    source-path: validators/encoins.ak
-    source-sha256: a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb
-    license: MIT
-    purpose: minting/spending
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-27
-    lane: w3-cu-0051-pascard
-    reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-   RECORDED GAP (lane 88 r27, C4): cond1 ed25519-over-sha2_256(serialise) replaced by a tx-witness stand-in plus an unsatisfiable zero-key (vacuous: rejects every source-shaped input). The prior body is kept except that the
-   inexpressible guard is spelled honestly as require(EncoinsProofSignatureValid) - an unknown predicate,
-   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
-   [PASC-EP-E008] unknown-predicate diagnostic naming 'EncoinsProofSignatureValid' (measured line:col recorded
-   in CU-051.verification.md), `pascard parse` still exits 0, and no artifact ships.
-   Batteries: CU-051.json (refusal) + CU-051.prefail.json (conversion evidence).
+   (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): cond1
+   ed25519-over-sha2_256(serialise) was replaced by a tx-witness stand-in
+   and the guard spelled as the unknown predicate
+   EncoinsProofSignatureValid; the unit refused with the located
+   [PASC-EP-E008] diagnostic and shipped no artifact.
 *)
 program EncoinsCoreAiken;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; beacon: Data; verifier: Bytes; ledgerParams: Data;
+
+type
+  TDataList = list of Data;
+  TDeposits = map of Bytes to Integer;
+  TValue = map of Bytes to map of Bytes to Integer;
+  TLedgerParams = record [constr 0]
+    PolicyId: Bytes;
+  end;
+  TMintKey = record [constr 0]
+    Policy: Bytes;
+  end;
+
+{ Item N of a Data tuple (a Data list); a missing item fails like the
+  source's tuple destructuring (encoins.ak:75). }
+function Nth(const L: TDataList; const N: Integer): Data;
+var
+  X: Data;
+  Got: Data;
+  Idx: Integer;
+begin
+  Got := IData(0);
+  Idx := 0;
+  for X in L do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  require(Idx > N);
+  Nth := Got
+end;
+
+{ length(flatten(v)): the (policy, token) entries of a Value. }
+function EntryCount(const V: TValue): Integer;
+var
+  E: Entry;
+  F: Entry;
+  N: Integer;
+begin
+  N := 0;
+  for E in MapEntries(V) do
+    for F in MapEntries(E.Value) do
+      N := N + 1;
+  EntryCount := N
+end;
+
+{ x.address == ledgerAddr && x.datum == InlineDatum(Void) (encoins.ak:117-121). }
+function Produced(const O: TTxOut; const LA: Data): Boolean;
+begin
+  Produced := false;
+  if O.Address = LA then
+    if O.HasInlineDatum then
+      { 0xd87980 is the CBOR of Constr 0 [], the Void datum. }
+      if Serialise(O.InlineDatum) = Hex('d87980') then Produced := true
+end;
+
+{ x.address == ledgerAddr && isNonnegativeValue(add(x.value, ada, -4000000))
+  (encoins.ak:104-112): the ledger inputs that keep at least minAdaTxOutInLedger. }
+function Spent(const O: TTxOut; const LA: Data): Boolean;
+begin
+  Spent := (O.Address = LA) and (O.Lovelace >= 4000000)
+end;
+
+{ One key of the value equalities cond3 and cond4: the produced total of
+  (P, T) minus the spent total. The result is 1 when the Wallet-mode
+  equation (encoins.ak:127) holds for the key, plus 2 when the Ledger-mode
+  equation (encoins.ak:130) holds (the mint and the Ledger ADA adjustment
+  enter only there). }
+function KeyCode(const Tx: TTxInfo; const LA: Data; const P: Bytes; const T: Bytes; const Adj3: Integer; const Adj4: Integer): Integer;
+var
+  Out: TTxOut;
+  In: Data;
+  InT: Integer;
+  OutT: Integer;
+  Net: Integer;
+  Mt: Integer;
+  Code: Integer;
+begin
+  InT := 0;
+  OutT := 0;
+  for Out in Tx.Outputs do
+    if Produced(Out, LA) then
+    begin
+      if Length(P) = 0 then InT := InT + Out.Lovelace
+      else InT := InT + AssetOf(Out.Value, P, T)
+    end;
+  for In in Tx.Inputs do
+    if Spent(InOutput(In), LA) then
+    begin
+      if Length(P) = 0 then OutT := OutT + InLovelace(In)
+      else OutT := OutT + InAsset(In, P, T)
+    end;
+  Net := InT - OutT;
+  Mt := MintQty(Tx, P, T);
+  Code := 0;
+  if Length(P) = 0 then
+  begin
+    if Net = Adj3 then Code := 1;
+    if Net = Mt + Adj4 then Code := Code + 2
+  end
+  else
+  begin
+    if Net = 0 then Code := 1;
+    if Net = Mt then Code := Code + 2
+  end;
+  KeyCode := Code
+end;
+
+{ cond3 and cond4 together: Values compare equal when every key that occurs
+  in the produced outputs, the spent inputs, the mint, or as ADA balances.
+  The result is 1 when Wallet mode holds, plus 2 when Ledger mode holds. }
+function Balanced(const Tx: TTxInfo; const LA: Data; const Adj3: Integer; const Adj4: Integer): Integer;
+var
+  Out: TTxOut;
+  In: Data;
+  E: Entry;
+  F: Entry;
+  C: Integer;
+  W: Boolean;
+  L: Boolean;
+begin
+  C := KeyCode(Tx, LA, '', '', Adj3, Adj4);
+  W := (C = 1) or (C = 3);
+  L := C >= 2;
+  for Out in Tx.Outputs do
+    if Produced(Out, LA) then
+      for E in MapEntries(Out.ValueData) do
+        for F in MapEntries(E.Value) do
+        begin
+          C := KeyCode(Tx, LA, E.Key, F.Key, Adj3, Adj4);
+          W := W and ((C = 1) or (C = 3));
+          L := L and (C >= 2)
+        end;
+  for In in Tx.Inputs do
+    if Spent(InOutput(In), LA) then
+      for E in MapEntries(In.ValueData) do
+        for F in MapEntries(E.Value) do
+        begin
+          C := KeyCode(Tx, LA, E.Key, F.Key, Adj3, Adj4);
+          W := W and ((C = 1) or (C = 3));
+          L := L and (C >= 2)
+        end;
+  for E in MapEntries(Tx.MintData) do
+    for F in MapEntries(E.Value) do
+    begin
+      C := KeyCode(Tx, LA, E.Key, F.Key, Adj3, Adj4);
+      W := W and ((C = 1) or (C = 3));
+      L := L and (C >= 2)
+    end;
+  C := 0;
+  if W then C := 1;
+  if L then C := C + 2;
+  Balanced := C
+end;
 
 var
+  Spend: PlutusV3.SpendingScript;
   Mint: PlutusV3.MintingScript;
+  Pol: PolicyId;
+  Red: TDataList;
+  PL: TDataList;
+  IL: TDataList;
+  ParamsD: Data;
+  InputD: Data;
+  ProofD: Data;
+  LA: Data;
+  CA: Data;
+  Sig: Bytes;
+  FeesWithSign: Integer;
+  Fees: Integer;
+  V: Integer;
+  Deps: TDeposits;
+  Deposits: Integer;
+  Pr: Entry;
+  E: Entry;
+  F: Entry;
+  T: Entry;
+  Policies: Integer;
+  OwnSeen: Boolean;
+  Tokens: Integer;
+  Matched: Integer;
+  Held: Boolean;
+  Short: Boolean;
+  R: Data;
+  Mode: Integer;
+  Seen: Integer;
+  Ok: Boolean;
+  Out: TTxOut;
+  Skim: Integer;
+  DepositsOrZero: Integer;
+  Found: Boolean;
+  Units: Boolean;
 
 begin
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  require(MintsExactlyOne(ctx.TxInfo));
-  require(EncoinsProofSignatureValid(ctx.TxInfo));
-  accept;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        { ledgerValidatorCheck (encoins.ak:172-183): _datum and _redeemer are
+          never read; the tx redeemers map must hold Mint(policyId). }
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        case TxRedeemerOf(ctx.TxInfo, TMintKey((ledgerParams as TLedgerParams).PolicyId)) of
+          Some(RD): accept;
+          None: reject
+        end
+      end;
+    Minting:
+      begin
+        Mint := ctx.ScriptInfo as PlutusV3.MintingScript;
+        Pol := Mint.Policy;
+
+        { Destructuring the redeemer tuple (encoins.ak:75). }
+        Red := ctx.Redeemer as TDataList;
+        ParamsD := Nth(Red, 0);
+        InputD := Nth(Red, 1);
+        ProofD := Nth(Red, 2);
+        Sig := UnBData(Nth(Red, 3));
+        require(Length(UnBData(ProofD)) >= 0);
+        PL := ParamsD as TDataList;
+        LA := Nth(PL, 0);
+        CA := Nth(PL, 1);
+        FeesWithSign := UnIData(Nth(PL, 2));
+        IL := InputD as TDataList;
+        V := UnIData(Nth(IL, 0));
+        Deps := Nth(IL, 1) as TDeposits;
+        Fees := FeesWithSign;
+        if FeesWithSign < 0 then Fees := 0 - FeesWithSign;
+
+        { deposits = foldr(map(inputs, snd_pair), 0, add_integer) (:79). }
+        Deposits := 0;
+        for Pr in Deps do
+        begin
+          require(Length(Pr.Key) >= 0);
+          Deposits := Deposits + Pr.Value
+        end;
+
+        { cond0 (:84-85): the mint holds exactly one policy, the own one, and
+          its token map equals the redeemer deposit list entry by entry. }
+        Policies := 0;
+        OwnSeen := false;
+        for E in MapEntries(ctx.TxInfo.MintData) do
+        begin
+          Policies := Policies + 1;
+          if E.Key = Pol then
+          begin
+            OwnSeen := true;
+            require(E.Value = Deps)
+          end
+        end;
+        require(Policies = 1);
+        require(OwnSeen);
+
+        { cond1 (:40-43, :88): ed25519 over sha2_256(serialise_data((params,
+          input, proofHash))); a non-empty Data list serialises as 0x9f, each
+          element, 0xff. }
+        require(VerifyEd25519(verifier,
+          Sha2_256(Append(Append(Append(Append(Hex('9f'), Serialise(ParamsD)), Serialise(InputD)), Serialise(ProofD)), Hex('ff'))),
+          Sig));
+
+        { cond2 (:91-100): some reference input at the ledger address holds at
+          least the beacon: isNonnegativeValue(merge(value, negate(beacon)))
+          keeps every beacon key at or above its quantity (the other entries
+          of a ledger output value are positive and are not re-checked). }
+        Held := false;
+        for R in ctx.TxInfo.ReferenceInputs do
+          if InOutput(R).Address = LA then
+          begin
+            Short := false;
+            for E in MapEntries(beacon as TValue) do
+              for F in MapEntries(E.Value) do
+                if Length(E.Key) = 0 then
+                begin
+                  if InLovelace(R) < F.Value then Short := true
+                end
+                else
+                  if InAsset(R, E.Key, F.Key) < F.Value then Short := true;
+            if not Short then Held := true
+          end;
+        require(Held);
+
+        { cond3 or cond4 (:127-130). }
+        Mode := Balanced(ctx.TxInfo, LA, V * 1000000, V * 1000000 + Deposits * 4000000);
+        require(Mode > 0);
+
+        { cond5 (:45-63, :132): checkLedgerOuputValue1 over the produced values. }
+        Seen := 0;
+        Ok := true;
+        for Out in ctx.TxInfo.Outputs do
+          if Produced(Out, LA) then
+          begin
+            if Seen = 0 then
+            begin
+              if EntryCount(Out.ValueData) > 2 then Ok := false;
+              if Out.Lovelace < 1000000000 then Ok := false
+            end
+            else
+            begin
+              if EntryCount(Out.ValueData) <> 2 then Ok := false;
+              if Out.Lovelace <> 4000000 then Ok := false
+            end;
+            Seen := Seen + 1
+          end;
+        require(Ok);
+
+        { cond6 (:135-151): the protocol skim is non-negative or some output at
+          changeAddr covers it. }
+        DepositsOrZero := 0;
+        if Mode >= 2 then DepositsOrZero := Deposits;
+        Skim := V * 1000000 + Fees * 1000000 + DepositsOrZero * 4000000;
+        Found := false;
+        if Skim < 0 then
+        begin
+          for Out in ctx.TxInfo.Outputs do
+            if Out.Address = CA then
+              if Out.Lovelace + Skim >= 0 then Found := true;
+          require(Found)
+        end;
+
+        { cond7 (:154-161): every minted or burnt quantity has abs == 1. }
+        Units := true;
+        for E in MapEntries(ctx.TxInfo.MintData) do
+          for F in MapEntries(E.Value) do
+            if not ((F.Value = 1) or (F.Value = 0 - 1)) then Units := false;
+        require(Units);
+        accept
+      end
+  end
 end.

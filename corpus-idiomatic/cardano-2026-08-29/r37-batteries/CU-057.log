@@ -1,48 +1,83 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-057.json
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-057.json
 unit: CU-057-fluidswaps  corpus-row: CC-0057
-oracle: {"repo": "FluidTokens/ft-cardano-fluidswaps-sc", "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56", "path": "validators/swap.ak", "fetched_blob_sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02", "note": "w3a PARTIAL rewrite: hashed_password, owner, deadline and external_user_chain_pubkey as typed script parameters (swap.ak:12-18); the accepting Claim row replays the source's own test vector (swap.ak:103-129); verdicts read from the pinned swap.ak (SOURCE.md sha256 verified)"}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "FluidTokens/ft-cardano-fluidswaps-sc", "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56", "path": "validators/swap.ak", "fetched_blob_sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02", "note": "w3d2 FAITHFUL: verdicts read from swap.ak (spend handler :19-50, validate_swap_expired :57-63, framings :65-97, verifier :99-101; magic_btc/magic_eth from lib/constants.ak at the pinned commit); battery key pair and password are generated for the sidecar, the framing code is cross-checked against the source test vector (swap.ak:103-129); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: Fluidswaps
 check exit=0
-  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-057-fluidswaps/CU-057-fluidswaps.pascard
 params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-057.params.json
-params sha256: 07375103a3a85173aa206c75860d9d241287604a42a445d3b8240f1870b332f4
-params body: {"params": [{"name": "HashedPassword", "data": "582015e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225"}, {"name": "Owner", "data": "581c50505050505050505050505050505050505050505050505050505050"}, {"name": "Deadline", "data": "1903e8"}, {"name": "ExtPubKey", "data": "582103b965b721e56c9cb4148fd25476484c43a94efbba97a8ab70df37b6f6ac7f5be2"}]}
+params sha256: 797d0fe2e111d6c507836e5d74bcb0735c4783bd80dd5db85d7ba94bcbf6cb01
+params body: {
+ "params": [
+  {
+   "name": "HashedPassword",
+   "data": "58204c123914d51d1825173bc2642b0cc3d8e259293813516ffd138c42aba54529e3"
+  },
+  {
+   "name": "Owner",
+   "data": "581c50505050505050505050505050505050505050505050505050505050"
+  },
+  {
+   "name": "Deadline",
+   "data": "1903e8"
+  },
+  {
+   "name": "ExtPubKey",
+   "data": "5821025557f6a71149ebf00891a72ad194af9d26b5683f45bce0617b66140541439ea0"
+  }
+ ]
+}
 compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x52 (post-opt x6, pre-opt x46); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x55 (post-opt x4, pre-opt x51); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 23 substitutions
+  CPS optimizations: 38 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-row acc-claim-source-test-vector               expect=accept default=accept o1=accept OK
-  why: source accepts: sha2_256(preimage) == hashed_password and the signature verifies over the Bitcoin-framed hash, the source's own test validation() (swap.ak:103-129); Claim needs no validity range and no signature of the transaction
+row acc-claim-btc-framed                       expect=accept default=accept o1=accept OK
+  why: source accepts: sha2_256(preimage) == hashed_password (swap.ak:29) and the signature verifies over the Bitcoin-framed hash #18 ++ magic_btc ++ length byte ++ preimage, double sha2_256 (swap.ak:65-81,99-101,30-35)
+row acc-claim-eth-framed                       expect=accept default=accept o1=accept OK
+  why: source accepts: the first or-alternative fails (Bitcoin hash, swap.ak:31-35) but the signature verifies over the Ethereum-framed hash #19 ++ magic_eth ++ ascii-decimal length ++ preimage, keccak_256 (swap.ak:83-97,36-40)
+row acc-claim-datum-present                    expect=accept default=accept o1=accept OK
+  why: source accepts: the datum is never read; _datum: Option<Data> (swap.ak:20)
 row rej-claim-wrong-preimage                   expect=reject default=reject o1=reject OK
-  why: source rejects: sha2_256(preimage) differs from hashed_password (swap.ak:29)
-row rej-claim-tampered-signature               expect=reject default=reject o1=reject OK
-  why: source rejects: the signature verifies under neither framing, expect or fails (swap.ak:30-41)
-row rej-claim-signature-by-other-key           expect=reject default=reject o1=reject OK
-  why: source rejects: a valid signature over the framed preimage hash by a key other than external_user_chain_pubkey (swap.ak:30-41)
+  why: source rejects: sha2_256(preimage) differs from hashed_password even with a valid signature over that preimage's Bitcoin framing (swap.ak:29)
+row rej-claim-tampered-btc-signature           expect=reject default=reject o1=reject OK
+  why: source rejects: the flipped signature verifies under neither framing, expect or fails (swap.ak:30-41)
+row rej-claim-tampered-eth-signature           expect=reject default=reject o1=reject OK
+  why: source rejects: the flipped Ethereum signature verifies under neither framing (swap.ak:30-41)
+row rej-claim-btc-signature-by-other-key       expect=reject default=reject o1=reject OK
+  why: source rejects: a valid Bitcoin-framed signature by a key other than external_user_chain_pubkey (swap.ak:31-35,99-101)
+row rej-claim-eth-signature-by-other-key       expect=reject default=reject o1=reject OK
+  why: source rejects: a valid Ethereum-framed signature by a key other than external_user_chain_pubkey (swap.ak:36-40,99-101)
+row rej-claim-unframed-signature               expect=reject default=reject o1=reject OK
+  why: source rejects: a signature over the bare double sha2_256 of the preimage matches neither framing (swap.ak:65-97)
+row rej-claim-btc-single-sha                   expect=reject default=reject o1=reject OK
+  why: source rejects: the Bitcoin framing is sha2_256 applied twice (swap.ak:80); a signature over the single hash matches neither framing
+row rej-claim-eth-with-sha256                  expect=reject default=reject o1=reject OK
+  why: source rejects: the Ethereum framing hashes with keccak_256 (swap.ak:96); a signature over the sha2_256 of the Ethereum-framed bytes matches neither framing
 row rej-claim-short-signature                  expect=reject default=reject o1=reject OK
   why: source rejects: a 63-byte signature is not a valid signature, the verifier fails (swap.ak:99-101)
 row rej-claim-empty-signature                  expect=reject default=reject o1=reject OK
   why: source rejects: an empty signature is not a valid signature, the verifier fails (swap.ak:99-101)
 row acc-cancel-after-deadline-signed           expect=accept default=accept o1=accept OK
-  why: source accepts: the closed lower bound lies after the deadline, begin > deadline (swap.ak:60), and the owner is among the signatories (swap.ak:47)
+  why: source accepts: the closed lower bound 1001 is Finite(begin) with begin > deadline 1000 (swap.ak:59-60) and the owner is among the signatories (swap.ak:47)
 row acc-cancel-owner-among-signers             expect=accept default=accept o1=accept OK
   why: source accepts: list.has finds the owner among several signatories (swap.ak:47)
 row acc-cancel-open-lower-bound-above-deadline expect=accept default=accept o1=accept OK
-  why: source accepts: the open lower bound 1001 is above the deadline, begin > deadline (swap.ak:60); the ledger builds only closed lower bounds (LD-A3)
+  why: source accepts: the open lower bound 1001 is above the deadline; the source tests the raw bound begin > deadline and never reads the closure (swap.ak:60)
 row rej-cancel-at-deadline                     expect=reject default=reject o1=reject OK
-  why: source rejects: a lower bound equal to the deadline is not after it, begin > deadline fails (swap.ak:60)
+  why: source rejects: a closed lower bound equal to the deadline is not after it, begin > deadline fails (swap.ak:60)
+row rej-cancel-open-lower-bound-at-deadline    expect=reject default=reject o1=reject OK
+  why: source rejects: the open lower bound 1000 equals the deadline; the raw bound is tested, begin > deadline fails (swap.ak:60)
 row rej-cancel-before-deadline                 expect=reject default=reject o1=reject OK
-  why: source rejects: the lower bound lies before the deadline, begin > deadline fails (swap.ak:60)
+  why: source rejects: the lower bound 999 lies before the deadline, begin > deadline fails (swap.ak:60)
 row rej-cancel-no-lower-bound                  expect=reject default=reject o1=reject OK
   why: source rejects: an unbounded lower bound is not Finite, the default arm is False (swap.ak:59-62)
 row rej-cancel-posinf-lower-bound              expect=reject default=reject o1=reject OK
@@ -55,8 +90,6 @@ row rej-unknown-redeemer-constructor           expect=reject default=reject o1=r
   why: source rejects: SwapRedeemer has the two constructors Claim and Cancel (swap.ak:25-49); constructor 2 matches neither
 row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
   why: source rejects: the else handler is fail for every other purpose (swap.ak:52-54), a minting-purpose context
-row DIFF-LD-A3-cancel-open-lower-bound-at-deadline expect=accept default=accept o1=accept OK
-  why: source rejects: the open lower bound 1000 equals the deadline, the raw bound is tested, begin > deadline fails (swap.ak:60); the ledger builds only closed lower bounds (LD-A3), the artifact reads the open bound as 1001 and accepts
-rows_tested=18 accepts_matched=4 rejects_matched=13
+rows_tested=25 accepts_matched=6 rejects_matched=19
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

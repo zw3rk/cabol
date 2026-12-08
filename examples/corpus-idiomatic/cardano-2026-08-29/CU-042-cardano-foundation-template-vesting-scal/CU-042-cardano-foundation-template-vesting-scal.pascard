@@ -1,37 +1,82 @@
-(** Family CU-042 vesting: Scalus linear-vesting spend validator (Cardano
-    Foundation template) in the PasCard route register, shell 2 per the
-    vesting siblings CU-041/CU-112 (params/purpose, datum record,
-    route-register guards). Source: spending validator over datum Config
-    [beneficiary: PubKeyHash, startTimestamp: PosixTime, duration:
-    PosixTime, initialAmount: Lovelace] and redeemer Action [amount:
-    Lovelace]. Expressed prefix: the spend purpose and
-    findOwnInputOrFail become the purpose spending clause with the implicit
-    Datum binding; datum.getOrFail becomes that binding; isSignedBy(beneficiary)
-    becomes SignedBy(Datum.beneficiary); and the earliest-claim gate of
-    linearVesting becomes StartsAfter(Datum.startTimestamp):
-    linearVesting is 0 for t <= start and exactly 0 at t = start, so while
-    the contract holds no more than initialAmount (released >= 0) no
-    positive withdrawal is available at or before start. RECORDED GAP
-    (lane 88 r27): the unit ships no artifact. The r22 form carried the
-    expressible prefix above plus require(SignedBy(nobody)), which is
-    VACUOUS: it rejects every source-shaped transaction, including the
-    source-accepted releases (a beneficiary-signed, post-start,
-    within-cap withdrawal (requestedAmount under the linearvesting cap)
-    with well-formed remainder is accepted by the
-    source per VestingValidator.scala:51,75-81,124-131 and rejected by the
-    artifact — value-proven on source-shaped data at default and -O1,
-    r27 battery CU-042.prefail). The guard cannot be restored on the
-    locked surface — the redeemer's amount payload has no sanctioned
-    predicate for require(amount > 0) or the cap requested <= available,
-    and the linear schedule needs if/then/else and * - arithmetic — so
-    the unit refuses instead of shipping the vacuous compile: the honest
-    cap guard below spells the source's requested <= availableAmount
-    check (VestingValidator.scala:78-81), but the schedule/cap has no
-    surface predicate, so `pascard check` and `pascard compile`
-    (default and -O1) refuse with the located unknown-predicate
-    diagnostic and no artifact is written (the redeemer stands in as a
-    shape placeholder; the refusal is the unknown predicate itself,
-    independent of the operands).
+(** Family CU-042 vesting: Cardano Foundation Scalus template
+    (VestingValidator.scala), re-expressed over the compositional PasCard
+    surface (Wave 3d-3) on the ORIGINAL wire shape, spending purpose. The
+    source is a single-purpose spend validator (VestingValidator.spend,
+    VestingValidator.scala:41-46). The datum is Config = Constr 0
+    [beneficiary, startTimestamp, duration, initialAmount]
+    (VestingValidator.scala:14-20) and the redeemer is Action = Constr 0
+    [amount] (VestingValidator.scala:23). All four datum fields and the
+    amount are raw (ByteString / Integer).
+
+    DECIDED (VestingValidator.scala:47-121):
+    - the datum is required and the datum and redeemer decode strictly
+      (scala:47-49; rows rej-no-spent-datum, rej-datum-bare-int,
+      rej-redeemer-bare-int, rej-redeemer-no-fields reject); a non-spending
+      purpose rejects (row rej-minting-purpose).
+    - the requested amount is positive (scala:51; rows rej-amount-zero,
+      rej-amount-negative reject).
+    - the spent input is named by the out-ref (scala:53; row
+      rej-own-input-missing rejects) and exactly one input sits at the own
+      payment credential (scala:59-62; rows rej-two-vesting-inputs and
+      rej-two-vesting-inputs-other-stake-part reject).
+    - the validity start is the raw finite lower bound (getValidityStartTime,
+      scala:68; row rej-no-lower-bound rejects, row acc-lower-bound-open
+      accepts an open finite bound). linearVesting (scala:124-131) is
+      nothing before the start (row rej-before-start), everything from
+      start + duration (rows acc-full-withdraw-after-end,
+      acc-full-withdraw-at-end-boundary) and initialAmount * (t - start) /
+      duration in between, floored (rows acc-partial-half,
+      acc-partial-exactly-available-floored accept, row
+      rej-partial-one-lovelace-over-floored rejects), minus what earlier
+      withdrawals released, initialAmount - contract amount (scala:70-72;
+      rows acc-partial-after-previous-release accepts,
+      rej-released-reduces-available rejects).
+    - the beneficiary signs (scala:74-77; rows rej-unsigned and
+      rej-stranger-signs reject, row acc-signed-among-others accepts) and
+      the request is at most the available amount (scala:78-81; rows
+      rej-exceeds-available-by-one and rej-full-withdraw-exceeds-available
+      reject, row acc-partial-less-than-available accepts).
+    - the ada paid to the beneficiary key credential equals request +
+      beneficiary input ada - fee, exactly (scala:83-97; rows
+      rej-beneficiary-output-one-short, rej-beneficiary-output-one-over,
+      rej-beneficiary-output-missing and rej-beneficiary-input-not-credited
+      reject, rows acc-partial-with-beneficiary-input and
+      acc-partial-split-beneficiary-outputs accept).
+    - a request equal to the contract amount needs nothing more (scala:99;
+      rows acc-full-withdraw-with-contract-output and
+      acc-full-withdraw-token-utxo accept).
+    - otherwise exactly one output sits at the own credential (scala:101;
+      rows rej-continuing-output-missing and rej-two-contract-outputs
+      reject), at the full own address (scala:108; row
+      rej-continuing-stake-part-differs rejects), holding the own Value
+      minus the requested lovelace, native tokens included (scala:113-116;
+      rows acc-partial-preserves-token and acc-partial-preserves-two-tokens
+      accept, rows rej-continuing-value-one-short,
+      rej-continuing-value-one-over, rej-continuing-strips-token,
+      rej-continuing-token-quantity-changed, rej-continuing-extra-token,
+      rej-continuing-other-token-name and
+      rej-continuing-drops-one-of-two-tokens reject) and carrying the spent
+      datum inline (scala:118-121; rows rej-continuing-datum-different,
+      rej-continuing-datum-hash and rej-continuing-no-datum reject).
+
+    Claim: FAITHFUL on the 51-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-042.json, default
+    and -O1 under the pinned pluc): every row matches the source verdict (16
+    accepts, 35 rejects). Row wire data is shared with the sibling karda lane
+    battery; verdicts come from the pinned VestingValidator.scala spend
+    entry. Also disclosed: (1) the Scalus library source is not in the
+    fetched file, so three library reads are assumed and asserted by no row
+    beyond the canonical shapes: getValidityStartTime is the raw finite lower
+    bound, Value equality and subtraction agree on canonical ledger Values
+    (the artifact compares the Values per (policy, token) entry in both
+    directions), and Utils.getAdaFromInputs / getAdaFromOutputs sum the
+    lovelace of the credential-matched inputs and outputs (rows
+    acc-partial-split-beneficiary-outputs, acc-partial-with-beneficiary-input);
+    (2) the artifact decodes datum and redeemer strictly and rejects
+    extra-field and wrong-tag shapes (the pinned derivation source is not in
+    the cache); (3) the continuation datum is compared field by field, which
+    equals Data equality on a strictly decoded Config; (4) error strings are
+    not carried (a failed require rejects without a message).
 
     unit-id: CU-042-cardano-foundation-template-vesting-scal
     corpus-row: CC-0042
@@ -42,13 +87,9 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-042-pascard
-    reviewer: queued
-    r27 lane-88-b4 refusal: replaced the vacuous nobody-key fail-closed
-    body with the honest cap guard; parse stays exit 0, check/compile
-    refuse located PASC-EP-E008, no artifact ships; batteries
-    CU-042.prefail (vacuous proof) and CU-042 (refusal).
+    date: 2026-12-08
+    lane: w3d3-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
 *)
 program CardanoFoundationTemplateVestingScalus;
 uses PlutusV3;
@@ -56,24 +97,180 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  VestingConfig = record
-    beneficiary: PaymentKeyHash;
-    startTimestamp: Integer;
-    duration: Integer;
-    initialAmount: Integer;
+  TConfig = record [constr 0]
+    Beneficiary : Bytes;
+    StartTimestamp : Integer;
+    Duration : Integer;
+    InitialAmount : Integer;
+  end;
+
+  TAction = record [constr 0]
+    Amount : Integer;
+  end;
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
+  TNoStake = record [constr 1]
   end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: VestingConfig;
-
+  Spend : PlutusV3.SpendingScript;
+  Cfg : TConfig;
+  NewCfg : TConfig;
+  Act : TAction;
+  Iv : TInterval;
+  OwnHash : TScriptHash;
+  In : Data;
+  Out : TTxOut;
+  OwnAddr : Data;
+  OwnLovelace : Integer;
+  COut : Data;
+  Nin : Integer;
+  Nout : Integer;
+  T : Integer;
+  Vested : Integer;
+  Available : Integer;
+  AdaIn : Integer;
+  AdaOut : Integer;
+  Bad : Integer;
+  Want : Integer;
+  Got : Integer;
+  E : Entry;
+  F : Entry;
+  G : Entry;
+  H : Entry;
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as VestingConfig;
-  require(SignedBy(ctx.TxInfo, D.beneficiary));
-  require(StartsAfter(ctx.TxInfo.Validity, D.startTimestamp));
-  require(VestingCapAvailable(ctx.TxInfo, D.startTimestamp, ctx.Redeemer));
-  accept;
+  { Strict decode of datum and redeemer (scala:47-49); a non-spending
+    ScriptInfo fails the cast like the Validator base class default. }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Cfg := Spend.Datum as TConfig;
+  Act := ctx.Redeemer as TAction;
+  require(Act.Amount > 0);
+  { findOwnInputOrFail and the double-satisfaction guard (scala:53-62):
+    the spent input is named by the out-ref and exactly one input sits at the
+    own payment credential. }
+  OwnHash := OwnScriptHash(ctx.TxInfo, Spend.TxOutRef);
+  OwnAddr := TNoStake();
+  OwnLovelace := 0;
+  COut := TNoStake();
+  NewCfg := Cfg;
+  Nout := 0;
+  Bad := 0;
+  Want := 0;
+  Got := 0;
+  Nin := 0;
+  for In in ctx.TxInfo.Inputs do
+  begin
+    if In.Output.ScriptHash = SomeScript(OwnHash) then
+      Nin := Nin + 1;
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      OwnAddr := In.Output.Address;
+      OwnLovelace := In.Output.Lovelace
+    end
+  end;
+  require(Nin = 1);
+  { getValidityStartTime (scala:68): the RAW finite lower bound; its
+    closure flag is not consulted and a non-finite start rejects. }
+  Iv := ctx.TxInfo.Validity as TInterval;
+  T := 0;
+  case Iv.Lo.Ext of
+    Finite(X): T := X;
+    NegInf: reject;
+    PosInf: reject
+  end;
+  { linearVesting (scala:124-131) minus what earlier withdrawals released
+    (scala:70-72). The quotient truncates like Scala BigInt division. }
+  if T < Cfg.StartTimestamp then
+    Vested := 0
+  else if T >= Cfg.StartTimestamp + Cfg.Duration then
+    Vested := Cfg.InitialAmount
+  else
+    Vested := Cfg.InitialAmount * (T - Cfg.StartTimestamp) div Cfg.Duration;
+  Available := Vested - (Cfg.InitialAmount - OwnLovelace);
+  require(SignedBy(ctx.TxInfo, Cfg.Beneficiary));
+  require(Act.Amount <= Available);
+  { Beneficiary legs (scala:83-97): ada paid to the beneficiary key credential
+    equals request + beneficiary input ada - fee. }
+  AdaIn := 0;
+  for In in ctx.TxInfo.Inputs do
+    if In.Output.PaymentKey = SomeKey(Cfg.Beneficiary) then
+      AdaIn := AdaIn + In.Output.Lovelace;
+  AdaOut := 0;
+  for Out in ctx.TxInfo.Outputs do
+    if Out.PaymentKey = SomeKey(Cfg.Beneficiary) then
+      AdaOut := AdaOut + Out.Lovelace;
+  require(AdaOut = Act.Amount + AdaIn - ctx.TxInfo.Fee);
+  { A request equal to the contract amount needs nothing more (scala:99);
+    otherwise exactly one output at the own credential keeps the own address,
+    the remaining Value and the spent datum inline (scala:101-121). The Value
+    check runs per (policy, token) entry in both directions, with the ada
+    entry reduced by the request. }
+  if Act.Amount <> OwnLovelace then
+  begin
+    for Out in ctx.TxInfo.Outputs do
+      if Out.ScriptHash = SomeScript(OwnHash) then
+      begin
+        Nout := Nout + 1;
+        COut := Out
+      end;
+    require(Nout = 1);
+    require((COut as TTxOut).Address = OwnAddr);
+    for In in ctx.TxInfo.Inputs do
+      if In.OutRef = Spend.TxOutRef then
+      begin
+        for E in MapEntries(In.ValueData) do
+          for F in MapEntries(E.Value) do
+          begin
+            Want := F.Value;
+            if E.Key = '' then
+              if F.Key = '' then
+                Want := Want - Act.Amount;
+            Got := 0;
+            for G in MapEntries((COut as TTxOut).ValueData) do
+              if G.Key = E.Key then
+                for H in MapEntries(G.Value) do
+                  if H.Key = F.Key then
+                    Got := Got + H.Value;
+            if Got <> Want then
+              Bad := Bad + 1
+          end;
+        for G in MapEntries((COut as TTxOut).ValueData) do
+          for H in MapEntries(G.Value) do
+          begin
+            Want := H.Value;
+            if G.Key = '' then
+              if H.Key = '' then
+                Want := Want + Act.Amount;
+            Got := 0;
+            for E in MapEntries(In.ValueData) do
+              if E.Key = G.Key then
+                for F in MapEntries(E.Value) do
+                  if F.Key = H.Key then
+                    Got := Got + F.Value;
+            if Got <> Want then
+              Bad := Bad + 1
+          end
+      end;
+    require(Bad = 0);
+    require((COut as TTxOut).HasInlineDatum);
+    NewCfg := (COut as TTxOut).InlineDatum as TConfig;
+    require(NewCfg.Beneficiary = Cfg.Beneficiary);
+    require(NewCfg.StartTimestamp = Cfg.StartTimestamp);
+    require(NewCfg.Duration = Cfg.Duration);
+    require(NewCfg.InitialAmount = Cfg.InitialAmount)
+  end;
+  accept
 end.

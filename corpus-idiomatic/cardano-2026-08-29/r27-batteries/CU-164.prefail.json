@@ -2,7 +2,7 @@
  "unit": "CU-164-plinth-plutarch-comparison-vesting-spend",
  "corpus_row": "CC-0164",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.pascard",
- "artifact_sha256": "df5b46a2d436a20f2127aa1ec4f5960e28c13e6ec9fc3ebb761e7b858b3700ea",
+ "artifact_sha256": "4e2a57325170327ab8ab909d1b206e10ed08dbc56a35d6ce76fdf9b206f6d0e2",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as the fail-open/vacuous conversion evidence for the RECORDED-GAP refusal",
+ "superseded_by": "r37-batteries/CU-164.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

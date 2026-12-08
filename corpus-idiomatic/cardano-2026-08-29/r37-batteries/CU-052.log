@@ -1,0 +1,226 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-acc9bf1d200f3a43a/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-052.json
+unit: CU-052-cip-113-programmable-tokens-core  corpus-row: CC-0052
+oracle: {"repo": "cardano-foundation/cip113-programmable-tokens", "commit": "9db7e0629a1509cc9d41d069f0ef0ed251601173", "path": "validators/issuance_mint.ak", "fetched_blob_sha256": "eb9a07bafcdcd004fae48f8146981b799c95af083b5f4002606f37c62b0e982b", "note": "w3d3 FAITHFUL re-expression on the original wire shape: validator issuance_mint(programmable_logic_base: Credential, registry_node_cs: PolicyId, minting_logic_cred: Credential, params_policy: PolicyId) mint(redeemer: MintingRegistryProof, own_policy, self) (issuance_mint.ak:20-39), MintingRegistryProof RefInput{index} Constr 0 / OutputIndex{index} Constr 1 (types.ak:115-118), TransferRedeemer Constr 0 [params_idx, proofs] with RegistryProof TokenExists Constr 0 / TokenDoesNotExist Constr 1 (types.ak:10-31), ThirdPartyRedeemer Constr 0 [params_idx, registry_node_idx, outputs_start_idx] (types.ak:53-60), coordination datum fields 2 and 3 as Credentials (params.ak:131-143); the library files registry_node.ak (RegistryNode Constr 0 [key, next, four Credentials, global_state_cs]), assets.ak (is_seizable_output_shape: no datum hash, no reference script) and utils.ak (expect_inline_datum) and the stdlib v3.1.0 assets.has_nft_strict / assets.tokens are not in the pinned source blob and were read from the same repo commit and aiken-lang/stdlib v3.1.0 by the sibling CardaLog lane; its 100 verdicts were also confirmed there by running the original compiled with aiken 1.1.24 and stdlib v3.1.0 under the pinned pluc (row verdicts here are the source-derived verdicts, never the artifact's); the four validator parameters are bound from r37-batteries/CU-052.params.json"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Cip113ProgrammableTokensCore
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-acc9bf1d200f3a43a/examples/corpus-idiomatic/cardano-2026-08-29/CU-052-cip-113-programmable-tokens-core/CU-052-cip-113-programmable-tokens-core.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-052.params.json
+params sha256: 8b5d2a6b57489060e0f6b42b9795abc96734c63aa985491538a63693be406822
+params body: {"params": [{"data": "d87a81581cabababababababababababababababababababababababababababab", "name": "programmableLogicBase"}, {"data": "581cc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1", "name": "registryNodeCs"}, {"data": "d87a81581ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "name": "mintingLogicCred"}, {"data": "581cc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2", "name": "paramsPolicy"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x6 (post-opt x3, pre-opt x3); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 356 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-o01-outputindex-node-0-plb-output-holds expect=accept default=accept o1=accept OK
+  why: source accepts: OutputIndex: node at 0, PLB output holds the mint, withdrawal present; issuance_mint.ak:87-105, issuance_mint.ak:128-135 // artifact accepts the same shape
+row rej-o02-outputindex-no-withdrawal-all      expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: no withdrawal at all; issuance_mint.ak:45-51, issuance_mint.ak:133 // artifact rejects the same shape
+row rej-o03-outputindex-withdrawal-keyed-by-another-credential expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: withdrawal keyed by another credential; issuance_mint.ak:48-50 // artifact rejects the same shape
+row rej-o04-outputindex-minting-logic-key-credential-constr expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: minting-logic key credential (Constr 0) not the Script parameter; issuance_mint.ak:49 // artifact rejects the same shape
+row acc-o05-outputindex-several-withdrawals-logic-credential-second expect=accept default=accept o1=accept OK
+  why: source accepts: OutputIndex: several withdrawals, the logic credential second; issuance_mint.ak:45-51 // artifact accepts the same shape
+row rej-o06-outputindex-index-beyond-outputs   expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: index beyond the outputs; issuance_mint.ak:101-102 // artifact rejects the same shape
+row rej-o07-outputindex-negative-index         expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: negative index; issuance_mint.ak:101-102 // artifact rejects the same shape
+row rej-o08-outputindex-index-names-plb-output-not expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: index names the PLB output, not the node; issuance_mint.ak:103, issuance_mint.ak:194 // artifact rejects the same shape
+row rej-o09-outputindex-node-nft-asset-name-another expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node NFT asset name is another policy id; issuance_mint.ak:194 // artifact rejects the same shape
+row rej-o10-outputindex-node-nft-under-another-registry expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node NFT under another registry policy; issuance_mint.ak:194 // artifact rejects the same shape
+row rej-o11-outputindex-node-nft-quantity-2    expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node NFT quantity 2; issuance_mint.ak:194 // artifact rejects the same shape
+row rej-o12-outputindex-node-holds-second-token-under expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node holds a second token under the registry policy; issuance_mint.ak:194 // artifact rejects the same shape
+row rej-o13-outputindex-node-holds-token-another-policy expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node holds a token of another policy as well; issuance_mint.ak:194 // artifact rejects the same shape
+row rej-o14-outputindex-node-datum-key-another-policy expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node datum key is another policy id; issuance_mint.ak:196-197 // artifact rejects the same shape
+row rej-o15-outputindex-node-has-no-datum      expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node has no datum; issuance_mint.ak:195 // artifact rejects the same shape
+row rej-o16-outputindex-node-datum-by-hash     expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node datum by hash; issuance_mint.ak:195 // artifact rejects the same shape
+row rej-o17-outputindex-node-datum-not-registrynode-bad expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node datum is not a RegistryNode (bad credential tag); issuance_mint.ak:196 // artifact rejects the same shape
+row rej-o18-outputindex-node-datum-with-only-six expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node datum with only six fields; issuance_mint.ak:196 // artifact rejects the same shape
+row rej-o19-outputindex-node-datum-key-an-integer expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node datum key is an integer; issuance_mint.ak:196-197 // artifact rejects the same shape
+row acc-o20-outputindex-burn-only-no-output-holds expect=accept default=accept o1=accept OK
+  why: source accepts: OutputIndex: burn only, no output holds the policy; issuance_mint.ak:162-175 // artifact accepts the same shape
+row rej-o21-outputindex-minted-tokens-key-address expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: minted tokens at a key address; issuance_mint.ak:172 // artifact rejects the same shape
+row rej-o22-outputindex-escape-on-later-output-after expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: escape on a later output after a clean PLB output; issuance_mint.ak:162-174 // artifact rejects the same shape
+row rej-o23-outputindex-identical-escaping-outputs-are-both expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: identical escaping outputs are both counted; issuance_mint.ak:162-164 // artifact rejects the same shape
+row rej-o24-outputindex-plb-output-without-stake-credential expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: PLB output without a stake credential; issuance_mint.ak:166 // artifact rejects the same shape
+row rej-o25-outputindex-plb-output-with-pointer-stake expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: PLB output with a pointer stake credential; issuance_mint.ak:166 // artifact rejects the same shape
+row rej-o26-outputindex-plb-output-with-datum-hash expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: PLB output with a datum hash; issuance_mint.ak:170 // artifact rejects the same shape
+row acc-o27-outputindex-plb-output-with-an-inline expect=accept default=accept o1=accept OK
+  why: source accepts: OutputIndex: PLB output with an inline datum; issuance_mint.ak:170 // artifact accepts the same shape
+row rej-o28-outputindex-plb-output-with-reference-script expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: PLB output with a reference script; issuance_mint.ak:170 // artifact rejects the same shape
+row rej-o29-outputindex-key-credential-address-with-plb expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: key-credential address with the PLB hash is not the PLB; issuance_mint.ak:165, issuance_mint.ak:172 // artifact rejects the same shape
+row acc-o30-outputindex-key-address-output-with-pointer expect=accept default=accept o1=accept OK
+  why: source accepts: OutputIndex: key-address output with a pointer stake and no policy tokens; issuance_mint.ak:171-173 // artifact accepts the same shape
+row acc-o31-outputindex-key-address-output-with-datum expect=accept default=accept o1=accept OK
+  why: source accepts: OutputIndex: key-address output with a datum hash and reference script, no policy tokens; issuance_mint.ak:171-173 // artifact accepts the same shape
+row acc-o32-outputindex-plb-output-with-script-stake expect=accept default=accept o1=accept OK
+  why: source accepts: OutputIndex: PLB output with a Script stake credential; issuance_mint.ak:166 // artifact accepts the same shape
+row rej-o33-outputindex-two-plb-outputs-second-without expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: two PLB outputs, the second without a stake credential; issuance_mint.ak:165-170 // artifact rejects the same shape
+row rej-o34-outputindex-delegate-redeemers-do-not-relax expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: delegate redeemers do not relax the output path; issuance_mint.ak:88-105 // artifact rejects the same shape
+row rej-o35-outputindex-node-datum-next-field-an expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node datum next field is an integer; issuance_mint.ak:196 // artifact rejects the same shape
+row rej-o36-outputindex-node-datum-unfracking-credential-has expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node datum unfracking credential has a bytes tag; issuance_mint.ak:196 // artifact rejects the same shape
+row rej-o37-outputindex-node-datum-global-state-cs expect=reject default=reject o1=reject OK
+  why: source rejects: OutputIndex: node datum global_state_cs is an integer; issuance_mint.ak:196 // artifact rejects the same shape
+row acc-f01-refinput-node-ref-0-no-coordination expect=accept default=accept o1=accept OK
+  why: source accepts: RefInput: node at ref 0, no coordination UTxO, clean custody; issuance_mint.ak:107-124, issuance_mint.ak:229-240 // artifact accepts the same shape
+row rej-f02-refinput-no-coordination-utxo-minted-tokens expect=reject default=reject o1=reject OK
+  why: source rejects: RefInput: no coordination UTxO, minted tokens at a key address; issuance_mint.ak:123, issuance_mint.ak:172 // artifact rejects the same shape
+row rej-f03-refinput-no-withdrawal             expect=reject default=reject o1=reject OK
+  why: source rejects: RefInput: no withdrawal; issuance_mint.ak:45-51, issuance_mint.ak:133 // artifact rejects the same shape
+row rej-f04-refinput-index-beyond-reference-inputs expect=reject default=reject o1=reject OK
+  why: source rejects: RefInput: index beyond the reference inputs; issuance_mint.ak:109-110 // artifact rejects the same shape
+row acc-f05-refinput-node-reference-input-index-1 expect=accept default=accept o1=accept OK
+  why: source accepts: RefInput: node reference input at index 1; issuance_mint.ak:109-112 // artifact accepts the same shape
+row rej-f06-refinput-index-0-names-plain-reference expect=reject default=reject o1=reject OK
+  why: source rejects: RefInput: index 0 names a plain reference input, node at 1; issuance_mint.ak:110-112, issuance_mint.ak:194 // artifact rejects the same shape
+row rej-f07-refinput-node-nft-name-another-policy expect=reject default=reject o1=reject OK
+  why: source rejects: RefInput: node NFT name is another policy id; issuance_mint.ak:194 // artifact rejects the same shape
+row rej-f08-refinput-node-datum-key-another-policy expect=reject default=reject o1=reject OK
+  why: source rejects: RefInput: node datum key is another policy id; issuance_mint.ak:196-197 // artifact rejects the same shape
+row rej-f09-refinput-node-reference-input-has-datum expect=reject default=reject o1=reject OK
+  why: source rejects: RefInput: node reference input has a datum hash; issuance_mint.ak:195 // artifact rejects the same shape
+row rej-f10-refinput-negative-index            expect=reject default=reject o1=reject OK
+  why: source rejects: RefInput: negative index; issuance_mint.ak:109-110 // artifact rejects the same shape
+row acc-d01-delegate-withdraw-transfer-with-tokenexists-0 expect=accept default=accept o1=accept OK
+  why: source accepts: delegate (a): Withdraw(transfer) with TokenExists(0) covers an escaping mint; issuance_mint.ak:247-253, issuance_mint.ak:343-350 // artifact accepts the same shape
+row rej-d02-delegate-proofs-name-another-node-index expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): proofs name another node index, escaping mint; issuance_mint.ak:343-350, issuance_mint.ak:123 // artifact rejects the same shape
+row acc-d03-delegate-proofs-name-another-node-index expect=accept default=accept o1=accept OK
+  why: source accepts: delegate (a): proofs name another node index, clean custody; issuance_mint.ak:343-350, issuance_mint.ak:123 // artifact accepts the same shape
+row rej-d04-delegate-tokendoesnotexist-0-not-tokenexists-0 expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): TokenDoesNotExist(0) is not TokenExists(0), escaping mint; issuance_mint.ak:348-349 // artifact rejects the same shape
+row acc-d05-delegate-tokenexists-0-among-several-proofs expect=accept default=accept o1=accept OK
+  why: source accepts: delegate (a): TokenExists(0) among several proofs, escaping mint; issuance_mint.ak:349 // artifact accepts the same shape
+row rej-d06-delegate-empty-proofs-escaping-mint expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): empty proofs, escaping mint; issuance_mint.ak:349 // artifact rejects the same shape
+row acc-d07-delegate-empty-proofs-clean-custody expect=accept default=accept o1=accept OK
+  why: source accepts: delegate (a): empty proofs, clean custody; issuance_mint.ak:349, issuance_mint.ak:123 // artifact accepts the same shape
+row rej-d08-delegate-transfer-validator-not-invoked-escaping expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): the transfer validator is not invoked, escaping mint; issuance_mint.ak:228-264 // artifact rejects the same shape
+row rej-d09-delegate-redeemer-sits-under-key-credential expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): the redeemer sits under a key-credential Withdraw purpose; issuance_mint.ak:319-322 // artifact rejects the same shape
+row rej-d10-delegate-redeemer-sits-under-another-credential expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): the redeemer sits under another credential; issuance_mint.ak:319-326 // artifact rejects the same shape
+row rej-d11-delegate-redeemer-sits-under-spend-purpose expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): the redeemer sits under a Spend purpose, not Withdraw; issuance_mint.ak:326 // artifact rejects the same shape
+row acc-d12-delegate-another-entry-first-then-covering expect=accept default=accept o1=accept OK
+  why: source accepts: delegate (a): another entry first, then the covering Withdraw entry; issuance_mint.ak:317-326 // artifact accepts the same shape
+row rej-d13-delegate-malformed-proof-constr-2-in expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): malformed proof (Constr 2) in the transfer redeemer, clean custody; issuance_mint.ak:321 // artifact rejects the same shape
+row rej-d14-delegate-malformed-proof-after-matching-one expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): malformed proof after a matching one, escaping mint; issuance_mint.ak:321 // artifact rejects the same shape
+row rej-d15-delegate-transfer-redeemer-without-proofs-field expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): transfer redeemer without the proofs field, clean custody; issuance_mint.ak:321 // artifact rejects the same shape
+row rej-d16-delegate-proofs-field-not-list-clean expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): proofs field not a list, clean custody; issuance_mint.ak:321 // artifact rejects the same shape
+row rej-d17-delegate-proof-index-not-an-integer expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): proof index not an integer, clean custody; issuance_mint.ak:321 // artifact rejects the same shape
+row rej-d18-delegate-transfer-redeemer-not-constr-clean expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): transfer redeemer is not a Constr, clean custody; issuance_mint.ak:321 // artifact rejects the same shape
+row rej-d19-delegate-params-idx-transfer-redeemer-not expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a): params_idx of the transfer redeemer is not an integer, clean custody; issuance_mint.ak:321 // artifact rejects the same shape
+row acc-p01-delegate-b-third-party-registry-node expect=accept default=accept o1=accept OK
+  why: source accepts: delegate (b): third_party registry_node_idx == index, escaping mint; issuance_mint.ak:273-282 // artifact accepts the same shape
+row rej-p02-delegate-b-registry-node-idx-names expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (b): registry_node_idx names another node, escaping mint; issuance_mint.ak:280-281 // artifact rejects the same shape
+row acc-p03-delegate-b-registry-node-idx-names expect=accept default=accept o1=accept OK
+  why: source accepts: delegate (b): registry_node_idx names another node, clean custody; issuance_mint.ak:281, issuance_mint.ak:123 // artifact accepts the same shape
+row rej-p04-delegate-b-third-party-validator-not expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (b): the third_party validator is not invoked, escaping mint; issuance_mint.ak:292-306 // artifact rejects the same shape
+row acc-p05-delegate-b-after-misses-transfer-proofs expect=accept default=accept o1=accept OK
+  why: source accepts: delegate (b) after (a) misses: transfer proofs elsewhere, third_party covers; issuance_mint.ak:247-262 // artifact accepts the same shape
+row rej-p06-delegate-b-third-party-redeemer-with expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (b): third_party redeemer with two fields, clean custody; issuance_mint.ak:298 // artifact rejects the same shape
+row rej-p07-delegate-b-third-party-redeemer-with expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (b): third_party redeemer with a bytes field, clean custody; issuance_mint.ak:298 // artifact rejects the same shape
+row acc-p08-delegate-covers-malformed-third-party-redeemer expect=accept default=accept o1=accept OK
+  why: source accepts: delegate (a) covers: a malformed third_party redeemer is never read; issuance_mint.ak:247-262 // artifact accepts the same shape
+row rej-p09-delegate-misses-malformed-third-party-redeemer expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (a) misses, malformed third_party redeemer, clean custody; issuance_mint.ak:298 // artifact rejects the same shape
+row rej-p10-delegate-b-third-party-redeemer-not expect=reject default=reject o1=reject OK
+  why: source rejects: delegate (b): third_party redeemer is not a Constr, no transfer redeemer, clean custody; issuance_mint.ak:298 // artifact rejects the same shape
+row rej-c01-coordination-nft-has-an-extra-token expect=reject default=reject o1=reject OK
+  why: source rejects: coordination NFT has an extra token (not strict), delegate redeemer present, escaping mint; issuance_mint.ak:229-238 // artifact rejects the same shape
+row rej-c02-coordination-nft-quantity-2-not-strict expect=reject default=reject o1=reject OK
+  why: source rejects: coordination NFT quantity 2 (not strict), escaping mint; issuance_mint.ak:229-238 // artifact rejects the same shape
+row rej-c03-coordination-nft-under-another-name-not expect=reject default=reject o1=reject OK
+  why: source rejects: coordination NFT under another name (not located), escaping mint; issuance_mint.ak:229-238 // artifact rejects the same shape
+row acc-c04-coordination-nft-another-policy-not-located expect=accept default=accept o1=accept OK
+  why: source accepts: coordination NFT of another policy (not located), clean custody; issuance_mint.ak:229-240, issuance_mint.ak:123 // artifact accepts the same shape
+row acc-c05-coordination-utxo-ref-0-and-node   expect=accept default=accept o1=accept OK
+  why: source accepts: coordination UTxO at ref 0 and node at ref 1 (index 1), delegate covers; issuance_mint.ak:229-238, issuance_mint.ak:343-350 // artifact accepts the same shape
+row rej-c06-only-first-coordination-utxo-counts-its expect=reject default=reject o1=reject OK
+  why: source rejects: only the FIRST coordination UTxO counts: its delegate has no redeemer, escaping mint; issuance_mint.ak:229-241 // artifact rejects the same shape
+row acc-c07-first-coordination-utxo-s-delegate-covers expect=accept default=accept o1=accept OK
+  why: source accepts: first coordination UTxO's delegate covers (second ignored); issuance_mint.ak:229-253 // artifact accepts the same shape
+row rej-c08-coordination-datum-datum-hash-clean-custody expect=reject default=reject o1=reject OK
+  why: source rejects: coordination datum is a datum hash, clean custody; issuance_mint.ak:242 // artifact rejects the same shape
+row rej-c09-coordination-has-no-datum-clean-custody expect=reject default=reject o1=reject OK
+  why: source rejects: coordination has no datum, clean custody; issuance_mint.ak:242 // artifact rejects the same shape
+row rej-c10-coordination-datum-an-integer-unconstr-fields expect=reject default=reject o1=reject OK
+  why: source rejects: coordination datum is an integer (unconstr_fields), clean custody; issuance_mint.ak:242 // artifact rejects the same shape
+row rej-c11-coordination-datum-with-two-fields-transfer expect=reject default=reject o1=reject OK
+  why: source rejects: coordination datum with two fields (transfer_cred missing), clean custody; issuance_mint.ak:248 // artifact rejects the same shape
+row acc-c12-coordination-datum-with-three-fields-covers expect=accept default=accept o1=accept OK
+  why: source accepts: coordination datum with three fields, (a) covers (field 3 never read); issuance_mint.ak:247-253 // artifact accepts the same shape
+row rej-c13-coordination-datum-with-three-fields-misses expect=reject default=reject o1=reject OK
+  why: source rejects: coordination datum with three fields, (a) misses (field 3 missing), clean custody; issuance_mint.ak:257-261 // artifact rejects the same shape
+row rej-c14-transfer-cred-field-an-integer-clean expect=reject default=reject o1=reject OK
+  why: source rejects: transfer_cred field is an integer, clean custody; issuance_mint.ak:248 // artifact rejects the same shape
+row rej-c15-transfer-cred-field-has-an-invalid expect=reject default=reject o1=reject OK
+  why: source rejects: transfer_cred field has an invalid credential tag, clean custody; issuance_mint.ak:248 // artifact rejects the same shape
+row acc-c16-third-party-cred-field-invalid-but expect=accept default=accept o1=accept OK
+  why: source accepts: third_party_cred field is invalid but (a) covers (field 3 never read); issuance_mint.ak:247-253 // artifact accepts the same shape
+row rej-c17-third-party-cred-field-invalid-and expect=reject default=reject o1=reject OK
+  why: source rejects: third_party_cred field is invalid and (a) misses, clean custody; issuance_mint.ak:257-261 // artifact rejects the same shape
+row acc-c18-delegate-inspection-needs-no-params-ref expect=accept default=accept o1=accept OK
+  why: source accepts: delegate inspection needs no params ref input at the node's own path (OutputIndex ignores it); issuance_mint.ak:88-105 // artifact accepts the same shape
+row rej-n01-delegate-covers-but-node-key-wrong expect=reject default=reject o1=reject OK
+  why: source rejects: delegate covers but the node key is wrong; issuance_mint.ak:111-112 // artifact rejects the same shape
+row rej-n02-delegate-covers-but-no-minting-logic expect=reject default=reject o1=reject OK
+  why: source rejects: delegate covers but no minting-logic withdrawal; issuance_mint.ak:133 // artifact rejects the same shape
+row rej-x01-redeemer-tag-2-neither-proof-constructor expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer tag 2 (neither proof constructor); issuance_mint.ak:87-126 // artifact rejects the same shape
+row rej-x02-redeemer-bare-integer              expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer is a bare integer; issuance_mint.ak:39, issuance_mint.ak:87 // artifact rejects the same shape
+row rej-x03-redeemer-outputindex-without-index-field expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer OutputIndex without the index field; issuance_mint.ak:88, issuance_mint.ak:101 // artifact rejects the same shape
+row rej-x04-spending-purpose-else-fail         expect=reject default=reject o1=reject OK
+  why: source rejects: spending purpose (else fail); issuance_mint.ak:138-140 // artifact rejects the same shape
+rows_tested=100 accepts_matched=24 rejects_matched=76
+
+RESULT: CLAIM-VERIFIED FAITHFUL

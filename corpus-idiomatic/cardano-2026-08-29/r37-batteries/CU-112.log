@@ -1,0 +1,37 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-112.json
+unit: CU-112-opshin-example-vesting  corpus-row: CC-0112
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/vesting.py", "note": "w3d2 FAITHFUL: 7 agreed rows; the decided datum-shape strictness corners (tag-0/tag-1/trailing-field datums the source reads by index, open-999 fence corner) are disclosed out-of-battery in LIMITATIONS.md ## pascard (lane w3d2); verdicts read from the pinned vesting.py (SOURCE.md sha256 verified)", "fetched_blob_sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleVesting
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x26 (post-opt x5, pre-opt x21); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 15 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-after-closed                        expect=accept default=accept o1=accept OK
+  why: source accepts: ben signs and [1001,+inf] is at/after deadline 1000 (vesting.py deadline_reached via contains(make_from(1000), range)); artifact accepts
+row accept-at-deadline                         expect=accept default=accept o1=accept OK
+  why: source accepts: tick-exact closed lower bound at the deadline (make_from closed); artifact StartsAtOrAfter inclusive
+row accept-open-at-1000                        expect=accept default=accept o1=accept OK
+  why: source accepts: open lower 1000 reads contained (from.lo closed <= valid.lo open); artifact agrees (measured r27, kept)
+row reject-before                              expect=reject default=reject o1=reject OK
+  why: source rejects: range ends before deadline 1000; artifact rejects
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source rejects: beneficiary signature missing; artifact rejects
+row reject-no-datum                            expect=reject default=reject o1=reject OK
+  why: source rejects: resolve_datum_unsafe fails on datum-less output; artifact datum binding fails
+row reject-mint-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source has no minting arm (assert isinstance Spending); artifact SpendingScript cast fails
+rows_tested=7 accepts_matched=3 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -1,0 +1,132 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-abc6fe50a484854ee/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-138.json
+unit: CU-138-plutus-apps-use-case-escrow  corpus-row: CC-0138
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs", "fetched_blob_sha256": "90e4568558ca3669da822dabb467b2da2a15c4d6881485a87e231025282ff371", "note": "Wave 3d-3 rows in the ORIGINAL wire shape: datum = bare PaymentPubKeyHash bytes (Escrow.hs:180), redeemer Action Redeem=Constr 0 [] / Refund=Constr 1 [] (Escrow.hs:175,182), EscrowParams {escrowDeadline, escrowTargets :: [EscrowTarget DatumHash]} (Escrow.hs:143-151, :219-222) bound as deployment parameters: deadline 2000, targets [PaymentPubKeyTarget a1.. (3000000 lovelace + 2 CUR/TOK), PaymentPubKeyTarget b2.. (1000000 lovelace), ScriptTarget 5c.. d1..(32 bytes) (2000000 lovelace + 1 CUR/TOK2)]. Verdicts derived by reading Escrow.hs validate (:207-215) and meetsTarget (:195-204), Interval.hs after/before (:424-432) with the Ord instances through inclusiveUpperBound/inclusiveLowerBound (:219-232, :253-282), and the PlutusLedgerApi V2 valuePaidTo / scriptOutputsAt definitions (public ledger API) - not by running the artifact."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseEscrow
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-abc6fe50a484854ee/examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-138.params.json
+params sha256: 123b371abaf173960f67c8e9789e1932eeb03da90bb57cb2e59b630253e8fbd3
+params body: {"params": [{"data": "1907d0", "name": "Deadline"}, {"data": "83d87982581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a240a1401a002dc6c0581cc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1a143746f6b02d87982581cb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2a140a1401a000f4240d87a83581c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5820d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1a240a1401a001e8480581cc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1a144746f6b3201", "name": "Targets"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x560 (post-opt x32, pre-opt x528); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 114 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-redeem-all-targets-met-upper-closed-1999 expect=accept default=accept o1=accept OK
+  why: Redeem: upper Finite 1999 closed, 2000 > 1999 true // escrowDeadline `after` txInfoValidRange (Escrow.hs:210-211), upperBound h > t (Interval.hs:430-431); key a1 paid 3000000+2 CUR/TOK, key b2 1000000, script 5c.. has exactly one output with hash d1.. and 2000000+1 (meetsTarget :195-204); no signature is read (:210-212)
+row acc-redeem-upper-open-2000                 expect=accept default=accept o1=accept OK
+  why: Redeem: open upper 2000 -> inclusiveUpperBound Finite 1999 (Interval.hs:253-266), 2000 > 1999 true // upperBound h > t (Interval.hs:430-431), escrowDeadline-after (:211)
+row acc-redeem-upper-neginf                    expect=accept default=accept o1=accept OK
+  why: Redeem: upper NegInf: Finite 2000 > NegInf true // upperBound h > t (Interval.hs:430-431); Ord Extended derived, so after holds (:211)
+row acc-redeem-upper-closed-0                  expect=accept default=accept o1=accept OK
+  why: Redeem: upper Finite 0 closed, 2000 > 0 true (:211)
+row acc-redeem-key-overpaid                    expect=accept default=accept o1=accept OK
+  why: Redeem: excess funds tolerated // meetsTarget comment on excess funds (Escrow.hs:186-190), valuePaidTo ptx (unPaymentPubKeyHash pkh) (Escrow.hs:197-198) // a1 paid 5000000+9 CUR/TOK
+row acc-redeem-key-paid-across-two-outputs     expect=accept default=accept o1=accept OK
+  why: Redeem: valuePaidTo sums EVERY output of the key credential (mconcat of pubKeyOutputsAt in the ledger-API Contexts module, outside the pinned file); the key target calls valuePaidTo ptx (unPaymentPubKeyHash pkh) (Escrow.hs:197-198) // a1 gets 1000000+1 CUR/TOK and 2000000+1 CUR/TOK in two outputs, summed 3000000+2
+row acc-redeem-key-paid-with-staking-part      expect=accept default=accept o1=accept OK
+  why: Redeem: valuePaidTo matches on Address (PubKeyCredential pk) _ in the ledger-API Contexts module, so the staking part is ignored; the key target calls valuePaidTo ptx (unPaymentPubKeyHash pkh) (Escrow.hs:197-198) // a1 paid at a base address
+row acc-redeem-key-assets-split-across-outputs expect=accept default=accept o1=accept OK
+  why: Redeem: per-asset sums across outputs (valuePaidTo mconcat then geq, :198): a1 lovelace in one output, tokens in another
+row acc-redeem-script-output-overpaid          expect=accept default=accept o1=accept OK
+  why: Redeem: script output value geq vl tolerates excess (Escrow.hs:203 vl' `geq` vl): 3000000+4 CUR/TOK2+1 CUR/TOK extra
+row acc-redeem-extra-unrelated-outputs         expect=accept default=accept o1=accept OK
+  why: Redeem: outputs to other keys and other scripts are not examined (valuePaidTo/scriptOutputsAt filter by credential, :198, :200)
+row acc-redeem-ignores-signatories             expect=accept default=accept o1=accept OK
+  why: Redeem: no txSignedBy leg on this branch (:210-212); an unrelated signer is irrelevant
+row acc-redeem-output-order-irrelevant         expect=accept default=accept o1=accept OK
+  why: Redeem: targets are found by credential, not position (:198, :200)
+row acc-redeem-script-credential-twin-of-key-ignored expect=accept default=accept o1=accept OK
+  why: Redeem: an output at a SCRIPT credential whose hash bytes equal key a1 does not count for the key target (PubKeyCredential only) but a real a1 output also exists, so the key target holds (:198)
+row rej-redeem-upper-closed-2000               expect=reject default=reject o1=reject OK
+  why: Redeem: upper Finite 2000 closed: 2000 > 2000 false // upperBound h > t (Interval.hs:430-431), escrowDeadline-after fails (:211)
+row rej-redeem-upper-open-2001                 expect=reject default=reject o1=reject OK
+  why: Redeem: open upper 2001 -> inclusive 2000: 2000 > 2000 false (:211, Interval.hs:253-266)
+row rej-redeem-upper-closed-5000               expect=reject default=reject o1=reject OK
+  why: Redeem: upper 5000 closed is after the deadline (:211)
+row rej-redeem-upper-posinf                    expect=reject default=reject o1=reject OK
+  why: Redeem: upper PosInf: Finite 2000 > PosInf false // upperBound h > t (Interval.hs:430-431), unbounded range fails (:211)
+row rej-redeem-key-a-short-lovelace            expect=reject default=reject o1=reject OK
+  why: Redeem: a1 paid 2999999 < 3000000 lovelace: geq fails (:198), all meetsTarget false (:212)
+row rej-redeem-key-a-short-token               expect=reject default=reject o1=reject OK
+  why: Redeem: a1 paid 1 CUR/TOK < 2: geq fails per asset (:198)
+row rej-redeem-key-a-wrong-token-name          expect=reject default=reject o1=reject OK
+  why: Redeem: a1 paid CUR/TOK2 instead of CUR/TOK: CUR/TOK sum is 0 < 2 (:198)
+row rej-redeem-key-b-unpaid                    expect=reject default=reject o1=reject OK
+  why: Redeem: key b2 receives nothing: valuePaidTo = 0 < 1000000 (:198), all fails (:212)
+row rej-redeem-key-b-short-by-one              expect=reject default=reject o1=reject OK
+  why: Redeem: b2 paid 999999 < 1000000 (:198)
+row rej-redeem-key-paid-at-script-credential   expect=reject default=reject o1=reject OK
+  why: Redeem: key a1 value sits at a SCRIPT credential with the same hash bytes: valuePaidTo needs PubKeyCredential (:198), so a1 gets 0
+row rej-redeem-script-target-missing           expect=reject default=reject o1=reject OK
+  why: Redeem: scriptOutputsAt 5c.. = [] -> `_ -> False` (Escrow.hs:204)
+row rej-redeem-script-target-two-outputs       expect=reject default=reject o1=reject OK
+  why: Redeem: scriptOutputsAt 5c.. has TWO matching outputs (each fine alone): the single-element pattern [(d', v')] fails, `_ -> False` (:200-204)
+row rej-redeem-script-target-wrong-datum-hash  expect=reject default=reject o1=reject OK
+  why: Redeem: datum hash d2.. /= d1..: dataValue' == OutputDatumHash dataValue false (:201-202)
+row rej-redeem-script-target-inline-datum      expect=reject default=reject o1=reject OK
+  why: Redeem: OutputDatum is an inline datum, not OutputDatumHash dh: equality false (:202)
+row rej-redeem-script-target-no-datum          expect=reject default=reject o1=reject OK
+  why: Redeem: NoOutputDatum /= OutputDatumHash (:202)
+row rej-redeem-script-target-short-lovelace    expect=reject default=reject o1=reject OK
+  why: Redeem: script output value 1999999 < 2000000: vl' `geq` vl false (:203)
+row rej-redeem-script-target-short-token       expect=reject default=reject o1=reject OK
+  why: Redeem: script output lacks the CUR/TOK2 token: geq false (:203)
+row rej-redeem-script-target-paid-at-key-credential expect=reject default=reject o1=reject OK
+  why: Redeem: the script target value sits at a key credential 5c..: scriptOutputsAt matches ScriptCredential only (:200), so the list is []
+row rej-redeem-no-outputs                      expect=reject default=reject o1=reject OK
+  why: Redeem: no outputs at all: every target unmet (:198, :204)
+row rej-redeem-late-and-short                  expect=reject default=reject o1=reject OK
+  why: Redeem: both legs fail (:211, :212)
+row rej-redeem-datum-not-bytes                 expect=reject default=reject o1=reject OK
+  why: DatumType Escrow = PaymentPubKeyHash (Escrow.hs:179-180) // the typed validator decodes the datum as PaymentPubKeyHash bytes BEFORE the Redeem branch runs (:219-222 mkUntypedValidator): an integer datum aborts, Redeem included
+row rej-redeem-datum-absent                    expect=reject default=reject o1=reject OK
+  why: DatumType Escrow = PaymentPubKeyHash (Escrow.hs:179-180) // the typed validator is applied to a datum: a spend without a datum has none to decode
+row rej-redeemer-unknown-constr-2              expect=reject default=reject o1=reject OK
+  why: Action = Redeem | Refund (Escrow.hs:175) // two constructors, so Constr 2 [] does not decode as Action (:182)
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: Action decodes Constr only (:182): an integer redeemer fails
+row rej-minting-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: Escrow is a spending (typed) validator (:217-222): run as a minting purpose with the same transaction it never validates
+row acc-refund-lower-closed-2000               expect=accept default=accept o1=accept OK
+  why: Refund: lower Finite 2000 closed, 1999 < 2000 true // (escrowDeadline - 1) `before` txInfoValidRange (Escrow.hs:213-214), lowerBound h < f (Interval.hs:425-426); contributor signs (:215)
+row acc-refund-lower-closed-2500               expect=accept default=accept o1=accept OK
+  why: Refund: lower 2500 closed after the deadline, contributor signs (:214-215)
+row acc-refund-lower-open-1999                 expect=accept default=accept o1=accept OK
+  why: Refund: open lower 1999 -> inclusiveLowerBound Finite 2000 (Interval.hs:226-232): 1999 < 2000 true (:214, :426)
+row acc-refund-lower-posinf                    expect=accept default=accept o1=accept OK
+  why: Refund: lower PosInf: Finite 1999 < PosInf true // lowerBound h < f (Interval.hs:425-426), contributor signs (:214-215)
+row acc-refund-contributor-among-signers       expect=accept default=accept o1=accept OK
+  why: Refund: txSignedBy is membership in the signatories (:215)
+row acc-refund-ignores-targets                 expect=accept default=accept o1=accept OK
+  why: Refund: no meetsTarget leg on this branch (:213-215): no outputs at all
+row acc-refund-ignores-upper-bound             expect=accept default=accept o1=accept OK
+  why: Refund: only the range lower bound is read (:214): upper 9000
+row rej-refund-lower-closed-1999               expect=reject default=reject o1=reject OK
+  why: Refund: lower 1999 closed: 1999 < 1999 false (:214) // lowerBound h < f (Interval.hs:425-426)
+row rej-refund-lower-open-1998                 expect=reject default=reject o1=reject OK
+  why: Refund: open lower 1998 -> inclusive 1999: 1999 < 1999 false (:214, Interval.hs:226-232)
+row rej-refund-lower-neginf                    expect=reject default=reject o1=reject OK
+  why: Refund: lower NegInf: Finite 1999 < NegInf false (:214) // lowerBound h < f (Interval.hs:425-426)
+row rej-refund-lower-zero                      expect=reject default=reject o1=reject OK
+  why: Refund: lower 0 is far before the deadline (:214)
+row rej-refund-unsigned                        expect=reject default=reject o1=reject OK
+  why: Refund: time leg holds but the contributor does not sign: txSignedBy false (:215)
+row rej-refund-other-signer                    expect=reject default=reject o1=reject OK
+  why: Refund: signed by someone other than the datum contributor (:215)
+row rej-refund-signed-but-early                expect=reject default=reject o1=reject OK
+  why: Refund: contributor signs but the lower bound is before the deadline (:214)
+row rej-refund-datum-not-bytes                 expect=reject default=reject o1=reject OK
+  why: Refund: an integer datum cannot decode as PaymentPubKeyHash (:180)
+rows_tested=53 accepts_matched=20 rejects_matched=33
+
+RESULT: CLAIM-VERIFIED FAITHFUL

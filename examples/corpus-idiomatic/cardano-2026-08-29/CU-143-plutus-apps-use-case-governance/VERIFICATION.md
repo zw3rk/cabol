@@ -15,13 +15,15 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: PlutusAppsUseCaseGovernance | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-143: BASE-vs-HEAD agree (pinned pluc, default and -O1, 19 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-143.prefail value-proves the pre-r27 form vacuous fail-closed (corpus form rejects every source-accepted transition); transition legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (158:15), no artifact. R27 battery CU-143.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-09): `pascard check` exit 0, `pascard compile` exit 0 at default and -O1 (frozen pascard_main.exe); value battery r37-batteries/CU-143.json CLAIM-VERIFIED FAITHFUL (100/100 rows, pinned pluc at default and -O1: 33 accepts e.g. acc-mint-two-holders, acc-addvote-existing-name-replaced-in-place, acc-finish-threshold-met-law-replaced; 67 rejects e.g. rej-mint-duplicate-name-minted-once, rej-addvote-upper-closed-4999, rej-finish-threshold-met-law-kept, rej-check-in-voting-state; r37-batteries/CU-143.log), sidecar r37-batteries/CU-143.params.json.
+
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: PlutusAppsUseCaseGovernance | params: [Context] | body: [case]
+- (retired form, superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-3.json CU-143: BASE-vs-HEAD agree (pinned pluc, default and -O1, 19 contexts).
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-143.prefail value-proves the pre-r27 form vacuous fail-closed (corpus form rejects every source-accepted transition); transition legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (158:15), no artifact. R27 battery CU-143.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

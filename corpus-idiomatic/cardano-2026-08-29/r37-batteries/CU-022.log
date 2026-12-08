@@ -1,0 +1,87 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-022.json
+unit: CU-022-cardano-foundation-template-htlc-scalus  corpus-row: CC-0022
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "htlc/fullstack/scalus/HtlcValidator.scala", "fetched_blob_sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049", "note": "w3d3 rebuild over the ORIGINAL wire shape: datum Config = Constr 0 [committer, receiver, image, timeout], redeemer Timeout = Constr 0 [] / Reveal = Constr 1 [preimage]; the artifact now reads datum and redeemer with the lenient Data surface (UnConstrTag/UnConstrFields, positional UnBData/UnIData) like the derived FromData readers, so the four former strict-shape rows are accept/accept; raw-bound rows (closed upper at timeout, open lower below timeout, non-finite lower with timeout<=0) unchanged; verdicts read from HtlcValidator.scala:56-66 and Contexts.scala:138-143; decode corners from FromDataMacros.scala:54-62,91-100,166-171,186-197"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateHtlcScalus
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-022-cardano-foundation-template-htlc-scalus/CU-022-cardano-foundation-template-htlc-scalus.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x165 (post-opt x10, pre-opt x155); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 115 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-timeout-at-bound                    expect=accept default=accept o1=accept OK
+  why: source accepts: 1000<=from(1000) and committer signs (HtlcValidator.scala:56-60)
+row reject-timeout-early                       expect=reject default=reject o1=reject OK
+  why: source rejects: from(999)<1000 InvalidCommitterTimePoint (HtlcValidator.scala:57-59)
+row reject-timeout-nosig                       expect=reject default=reject o1=reject OK
+  why: source rejects: UnsignedCommitterTransaction (HtlcValidator.scala:60)
+row accept-timeout-open-lower-at-timeout       expect=accept default=accept o1=accept OK
+  why: source accepts: closure never read, raw 1000<=1000 (HtlcValidator.scala:57-59, Contexts.scala:138-143)
+row reject-timeout-open-lower-one-below        expect=reject default=reject o1=reject OK
+  why: source rejects: raw finite 999 ignores the open flag, 1000<=999 false (HtlcValidator.scala:57-59, Contexts.scala:138-143)
+row accept-timeout-neginf-lower-timeout0       expect=accept default=accept o1=accept OK
+  why: source accepts: the timeout 0 <= 0 and the committer signs (HtlcValidator.scala:59-60); validFrom = from.finite(0) (HtlcValidator.scala:57), a non-finite lower bound defaults to 0
+row accept-timeout-posinf-lower-timeout0       expect=accept default=accept o1=accept OK
+  why: source accepts: any non-Finite extended maps to default 0 and 0<=0; from.finite(0) (HtlcValidator.scala:57, Contexts.scala:138-143)
+row reject-timeout-neginf-lower-timeout1000    expect=reject default=reject o1=reject OK
+  why: source rejects: lower defaults to 0 and 1000<=0 is false (HtlcValidator.scala:57-59)
+row accept-reveal-sha3-match                   expect=accept default=accept o1=accept OK
+  why: source accepts: validTo(1000)<=1000, receiver signs, sha3_256(secret-preimage)==image (HtlcValidator.scala:62-66)
+row accept-reveal-closed-upper-at-timeout      expect=accept default=accept o1=accept OK
+  why: source accepts: closure never read, raw validTo 1000<=1000 (HtlcValidator.scala:62-64, Contexts.scala:138-143)
+row reject-reveal-late                         expect=reject default=reject o1=reject OK
+  why: source rejects: validTo(1001)>1000 InvalidReceiverTimePoint (HtlcValidator.scala:62-64)
+row reject-reveal-nosig                        expect=reject default=reject o1=reject OK
+  why: source rejects: UnsignedReceiverTransaction (HtlcValidator.scala:65)
+row reject-reveal-badhash                      expect=reject default=reject o1=reject OK
+  why: source rejects: InvalidReceiverPreimage, image is not the sha3 of the preimage (HtlcValidator.scala:66)
+row reject-reveal-sha3-mismatch                expect=reject default=reject o1=reject OK
+  why: source rejects: InvalidReceiverPreimage, wrong preimage against a sha3 image (HtlcValidator.scala:66)
+row reject-reveal-unbounded                    expect=reject default=reject o1=reject OK
+  why: source rejects: a PosInf upper bound; to.finiteOrFail(ValidRangeMustBeBound) (HtlcValidator.scala:62, Contexts.scala:138-143)
+row reject-reveal-neginf-upper                 expect=reject default=reject o1=reject OK
+  why: source rejects: a NegInf upper bound; to.finiteOrFail (HtlcValidator.scala:62, Contexts.scala:138-143)
+row reject-minting-purpose                     expect=reject default=reject o1=reject OK
+  why: source rejects: ScriptInfo is not SpendingScript, fail(MustBeSpending) (HtlcValidator.scala:40-43)
+row reject-bad-redeemer-tag                    expect=reject default=reject o1=reject OK
+  why: source rejects: the Action decode of Constr 5 matches no tag and throws the Invalid tag exception (FromDataMacros.scala:186-197)
+row reject-redeemer-reveal-nofield             expect=reject default=reject o1=reject OK
+  why: source rejects: Reveal head of [] fails (FromDataMacros.scala:91-100)
+row accept-datum-tag1-timeout                  expect=accept default=accept o1=accept OK
+  why: source accepts: the derived Config reader takes only unConstrData(d).snd, so the datum tag is unread (FromDataMacros.scala:54-62); the timeout leg then passes (HtlcValidator.scala:56-60); artifact reads the datum positionally with UnConstrFields and never checks the tag
+row accept-datum-5field-timeout                expect=accept default=accept o1=accept OK
+  why: source accepts: trailing datum field unread (FromDataMacros.scala:91-100); the timeout leg passes (HtlcValidator.scala:56-60); artifact takes fields 0..3 by position and ignores the fifth
+row accept-redeemer-timeout-payload            expect=accept default=accept o1=accept OK
+  why: source accepts: a nullary case lambda ignores the BuiltinList of Data args, so a payload on Timeout is unread (FromDataMacros.scala:166-171); artifact reads only the redeemer tag on the Timeout arm
+row accept-redeemer-reveal-extra               expect=accept default=accept o1=accept OK
+  why: source accepts: trailing Reveal field unread (FromDataMacros.scala:91-100), window and preimage ok (HtlcValidator.scala:62-66); artifact takes only field 0 of the Reveal args
+row accept-reveal-datum-tag2-extra-field       expect=accept default=accept o1=accept OK
+  why: source accepts: the derived reader takes only unConstrData(d).snd and reads each field by head and tail position, so the tag and a trailing field are never read (FromDataMacros.scala:54-62, 91-100); window, receiver signature and sha3 image all pass (HtlcValidator.scala:62-66)
+row reject-datum-3field-timeout                expect=reject default=reject o1=reject OK
+  why: source rejects: the Config reader takes head of an exhausted list for the timeout field and fails (FromDataMacros.scala:91-100)
+row reject-datum-3field-reveal                 expect=reject default=reject o1=reject OK
+  why: source rejects: the Config reader fails on the missing timeout field before the Reveal arm runs (FromDataMacros.scala:91-100, HtlcValidator.scala:54)
+row reject-datum-timeout-field-bytes           expect=reject default=reject o1=reject OK
+  why: source rejects: the timeout field is read as an Integer (PosixTime) and a byte string fails the integer decode, and the timeout leg reads it (HtlcValidator.scala:57-59)
+row reject-datum-not-constr                    expect=reject default=reject o1=reject OK
+  why: source rejects: unConstrData of an Integer datum fails (FromDataMacros.scala:54-62)
+row reject-no-datum                            expect=reject default=reject o1=reject OK
+  why: source rejects: datum.getOrFail(InvalidDatum) on a spend without a datum (HtlcValidator.scala:48-54)
+row reject-redeemer-reveal-int-preimage        expect=reject default=reject o1=reject OK
+  why: source rejects: the Reveal preimage is a ByteString read by unBData and an Integer field fails (FromDataMacros.scala:91-100)
+row reject-redeemer-not-constr                 expect=reject default=reject o1=reject OK
+  why: source rejects: unConstrData of an Integer redeemer fails (FromDataMacros.scala:186-197)
+row accept-redeemer-reveal-two-extra           expect=accept default=accept o1=accept OK
+  why: source accepts: Reveal takes only the head of its args, the rest is unread (FromDataMacros.scala:91-100); window, signature and image pass (HtlcValidator.scala:62-66)
+rows_tested=32 accepts_matched=12 rejects_matched=20
+
+RESULT: CLAIM-VERIFIED FAITHFUL

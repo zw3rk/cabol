@@ -1,0 +1,110 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-019.json
+unit: CU-019-cardano-foundation-template-factory-aike  corpus-row: CC-0019
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "factory/onchain/aiken/validators/factory.ak", "fetched_blob_sha256": "da24a7a4e1d048a877dfd3113ae598259b80f22b44931ff225202c312d497b9d", "note": "w3d2 FAITHFUL re-expression of the whole factory spend validator (CreateProduct, factory.ak:21-67) on the original wire shape (redeemer :17-19, owner and factory_marker_policy parameters :21); verdicts read from the pinned factory.ak (SOURCE.md sha256 verified); the Aiken stdlib/vodka helpers (has_nft_strict, outputs_at, outputs_with, only_minted_token) are not in the source cache and are read as aiken-lang/stdlib v3.1.0 and sidan-lab/vodka 0.1.23 define them"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateFactory
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-019-cardano-foundation-template-factory-aike/CU-019-cardano-foundation-template-factory-aike.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-019.params.json
+params sha256: ddb7fec958e233faabc50c66ce1227e4930c5b134586a7d624157ede7884fdce
+params body: {"params": [{"data": "581c07070707070707070707070707070707070707070707070707070707", "name": "Owner"}, {"data": "581c05050505050505050505050505050505050505050505050505050505", "name": "MarkerPolicy"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x385 (post-opt x25, pre-opt x360); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 130 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-owner-signs-marker-carried-product-minted expect=accept default=accept o1=accept OK
+  why: source accepts: own input found by out-ref (factory.ak:32), strict marker value (:37-42), one continuing marker output (:46-49), exactly the product token minted (:51-52), inline FactoryDatum listing the product policy (:54-60), owner signed (:62)
+row acc-products-list-other-policies-around    expect=accept default=accept o1=accept OK
+  why: source accepts: list.has with no ordering (factory.ak:57-60)
+row acc-products-list-duplicate-entry          expect=accept default=accept o1=accept OK
+  why: source accepts: the comment says ordering and duplicates are not enforced (factory.ak:57-59)
+row acc-spent-output-carries-factory-datum     expect=accept default=accept o1=accept OK
+  why: source accepts: _datum_opt (factory.ak:23); the spent datum is never read and the spent output carries an inline FactoryDatum
+row acc-spending-datum-absent                  expect=accept default=accept o1=accept OK
+  why: source accepts: _datum_opt (factory.ak:23), unused; no datum in the script info
+row acc-owner-among-other-signers              expect=accept default=accept o1=accept OK
+  why: source accepts: key_signed is list membership (factory.ak:62)
+row acc-unrelated-input-first                  expect=accept default=accept o1=accept OK
+  why: source accepts: find_input matches by output reference (factory.ak:32)
+row acc-bystander-output-beside-continuing     expect=accept default=accept o1=accept OK
+  why: source accepts: only marker outputs at the address are counted (factory.ak:46-49)
+row acc-script-address-output-without-marker   expect=accept default=accept o1=accept OK
+  why: source accepts: outputs_with filters on the marker (factory.ak:49)
+row acc-continuing-extra-lovelace-and-foreign-token expect=accept default=accept o1=accept OK
+  why: source accepts: only the marker is tested on the output (factory.ak:49)
+row acc-continuing-address-with-stake-same-as-input expect=accept default=accept o1=accept OK
+  why: source accepts: outputs_at compares the full address; input and output share the staked address (factory.ak:48)
+row rej-owner-does-not-sign                    expect=reject default=reject o1=reject OK
+  why: source rejects: key_signed(extra_signatories, owner) fails (factory.ak:62)
+row rej-stranger-signs                         expect=reject default=reject o1=reject OK
+  why: source rejects: key_signed fails for another key (factory.ak:62)
+row rej-spent-input-no-marker                  expect=reject default=reject o1=reject OK
+  why: source rejects: has_nft_strict fails without the marker (factory.ak:37-42)
+row rej-spent-input-marker-other-policy        expect=reject default=reject o1=reject OK
+  why: source rejects: the marker policy differs (factory.ak:37-42)
+row rej-spent-input-marker-other-name          expect=reject default=reject o1=reject OK
+  why: source rejects: has_nft_strict compares the marker asset name FACTORY_MARKER (factory.ak:37-42)
+row rej-spent-input-marker-quantity-two        expect=reject default=reject o1=reject OK
+  why: source rejects: an NFT has quantity one (factory.ak:37-42)
+row rej-spent-input-marker-plus-foreign-token  expect=reject default=reject o1=reject OK
+  why: source rejects: has_nft_strict (stdlib) allows no other asset besides Ada (factory.ak:37-42)
+row rej-spent-input-marker-plus-second-name    expect=reject default=reject o1=reject OK
+  why: source rejects: has_nft_strict (stdlib) allows no second name under the policy (factory.ak:37-42)
+row rej-spent-input-missing                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(own_input) = find_input fails (factory.ak:32)
+row rej-no-continuing-output                   expect=reject default=reject o1=reject OK
+  why: source rejects: expect [continuing_output] fails with none (factory.ak:46)
+row rej-marker-forked-over-two-outputs         expect=reject default=reject o1=reject OK
+  why: source rejects: expect [continuing_output] needs exactly one (factory.ak:44-46)
+row rej-marker-moved-to-another-script         expect=reject default=reject o1=reject OK
+  why: source rejects: outputs_at the spent address finds none (factory.ak:48)
+row rej-marker-output-at-other-stake           expect=reject default=reject o1=reject OK
+  why: source rejects: outputs_at compares the full address including staking (factory.ak:48)
+row rej-continuing-no-datum                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum(raw_datum_new) fails (factory.ak:54)
+row rej-continuing-datum-hash                  expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not InlineDatum (factory.ak:54)
+row rej-continuing-datum-not-factory-datum     expect=reject default=reject o1=reject OK
+  why: source rejects: expect FactoryDatum { products } fails on an integer (factory.ak:55)
+row rej-product-policy-missing-from-list       expect=reject default=reject o1=reject OK
+  why: source rejects: list.has(products, product_policy_id) (factory.ak:60); the call fails
+row rej-products-list-empty                    expect=reject default=reject o1=reject OK
+  why: source rejects: list.has(products, product_policy_id) (factory.ak:60); the empty products list fails
+row rej-nothing-minted                         expect=reject default=reject o1=reject OK
+  why: source rejects: only_minted_token fails with an empty mint (factory.ak:51-52)
+row rej-product-minted-quantity-two            expect=reject default=reject o1=reject OK
+  why: source rejects: the quantity must be one (factory.ak:52)
+row rej-product-burned                         expect=reject default=reject o1=reject OK
+  why: source rejects: quantity -1 is not one (factory.ak:52)
+row rej-other-product-token-minted             expect=reject default=reject o1=reject OK
+  why: source rejects: policy mismatch with the redeemer (factory.ak:52)
+row rej-product-policy-other-name              expect=reject default=reject o1=reject OK
+  why: source rejects: asset name mismatch with the redeemer (factory.ak:52)
+row rej-product-plus-second-policy-minted      expect=reject default=reject o1=reject OK
+  why: source rejects: only_minted_token covers the whole mint (factory.ak:51-52)
+row rej-product-plus-second-name-minted        expect=reject default=reject o1=reject OK
+  why: source rejects: only_minted_token covers the whole mint (factory.ak:51-52)
+row rej-redeemer-names-unminted-product        expect=reject default=reject o1=reject OK
+  why: source rejects: the CreateProduct redeemer (factory.ak:30) feeds only_minted_token (factory.ak:52); redeemer names another product
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: source rejects: the redeemer is not a CreateProduct (factory.ak:30)
+row rej-redeemer-one-field-short               expect=reject default=reject o1=reject OK
+  why: source rejects: CreateProduct has two fields (factory.ak:17-19); product_id is needed by the mint check (factory.ak:52)
+row rej-redeemer-unknown-tag                   expect=reject default=reject o1=reject OK
+  why: source rejects: the only constructor is CreateProduct = Constr 0 (factory.ak:17-19)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) fail (factory.ak:65-67)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) fail (factory.ak:65-67)
+rows_tested=42 accepts_matched=11 rejects_matched=31
+
+RESULT: CLAIM-VERIFIED FAITHFUL

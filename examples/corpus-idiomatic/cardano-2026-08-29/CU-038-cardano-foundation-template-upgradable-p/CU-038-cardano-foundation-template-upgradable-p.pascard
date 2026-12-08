@@ -1,46 +1,80 @@
 (** Family CU-038 upgradable proxy: Cardano Foundation Scalus template
-    (UpgradeableProxyValidator.scala) under the locked PasCard surface,
-    spending purpose. The source is a single-purpose spend validator
-    (inline override def spend, UpgradeableProxyValidator.scala:43-48) for
-    the upgradeable-proxy pattern: the proxy UTxO carries
-    ProxyDatum(logicHash: ValidatorHash, owner: PubKeyHash)
-    (UpgradeableProxyValidator.scala:26) and the ProxyRedeemer enum
-    Call | Upgrade(newLogicHash: ValidatorHash)
-    (UpgradeableProxyValidator.scala:28-31) selects between continuing
-    under the delegated logic stake script and rotating the delegated
-    logic hash. Purpose preservation: the source defines only the spend
-    entry, so the artifact is a single spending program; the pattern's
-    stake-side "logic" script is a separate validator not contained in
-    this source file and is not rendered — its invocation is only
-    OBSERVED by the source, via the withdrawals check recorded below as
-    a capability gap.
+    (UpgradeableProxyValidator.scala), re-expressed over the compositional
+    PasCard surface (Wave 3d-3) on the ORIGINAL wire shape, spending
+    purpose. The source is a single-purpose spend validator
+    (ProxyValidator.spend, UpgradeableProxyValidator.scala:43-48). The datum
+    is ProxyDatum = Constr 0 [logicHash, owner] (scala:26), both raw
+    ByteStrings; the redeemer is ProxyRedeemer = Call (Constr 0 []) |
+    Upgrade (Constr 1 [newLogicHash]) (scala:28-31). Call is a reserved word
+    of the PasCard lexer, so the constructor is spelled CallLogic at wire
+    index 0; the wire ABI is unchanged.
 
-    Expressible subset: datum presence/shape (source :49, enforced
-    where a datum field is read — the Upgrade branch; the Call branch
-    reads none) and Upgrade's owner gate (:88,
-    Context.Tx.SignedBy(Datum.owner)); every other leg is recorded in
-    LIMITATIONS §pascard with its source line.
+    DECIDED (UpgradeableProxyValidator.scala:49-92), common to both arms
+    (rows acc-call-valid and acc-upgrade-valid accept):
+    - the spending datum and the redeemer decode strictly (scala:49-50); a
+      datum-less spend, a bare-integer datum, a datum missing the owner
+      field, a third redeemer constructor, a bare-integer redeemer and an
+      Upgrade without its hash all reject (rows rej-no-input-datum,
+      rej-datum-bare-integer, rej-datum-missing-owner,
+      rej-redeemer-third-constructor, rej-redeemer-bare-integer,
+      rej-redeemer-upgrade-without-hash); a non-spending purpose rejects
+      (row rej-minting-purpose).
+    - exactly one input sits at the own payment credential
+      (findOwnInputsByCredential(...).length === 1, scala:56-59; rows
+      rej-call-two-proxy-inputs, rej-upgrade-two-proxy-inputs,
+      rej-call-second-input-other-stake reject, row
+      acc-call-unrelated-key-input accepts: a key input rides along).
+    - the continuation is the FIRST output at the FULL address of the spent
+      input, stake part included (filter(...).headOption, scala:61-65); a
+      later own-address output is never read (rows
+      acc-call-second-own-output-ignored,
+      acc-upgrade-second-own-output-ignored accept; row
+      rej-call-first-own-output-bad rejects; row acc-call-staked-address
+      accepts a staked proxy address, row
+      rej-call-continuation-other-stake rejects a different stake part, rows
+      rej-call-no-continuation and rej-upgrade-no-continuation reject a
+      missing one).
+    - the continuation carries an inline ProxyDatum (scala:67-69; rows
+      rej-call-continuation-datum-hash, rej-call-continuation-no-datum,
+      rej-call-continuation-datum-not-proxy,
+      rej-upgrade-continuation-no-inline-datum reject).
+    - the continuation Value equals the spent input Value exactly
+      (scala:71-74; rows acc-call-value-with-token accepts, rows
+      rej-call-value-less, rej-call-value-more, rej-call-token-dropped,
+      rej-call-token-added, rej-upgrade-value-changed reject). The artifact
+      compares the two Value maps as ledger Data; canonical ledger values
+      are the only reachable shapes, and no row asserts the source's
+      reading of a non-canonical Value (zero entries, reordered maps).
+    - Call (scala:77-84): a withdrawal keyed by ScriptCredential(logicHash)
+      is present, the withdrawn amount is free (rows acc-call-extra-withdrawal,
+      acc-call-nonzero-withdrawal accept; rows rej-call-no-withdrawal,
+      rej-call-withdrawal-other-script and rej-call-withdrawal-key-credential
+      reject); the continuation keeps logicHash and owner (rows
+      rej-call-logic-changed and rej-call-owner-changed reject); no
+      signature is read (row acc-call-owner-also-signs accepts).
+    - Upgrade (scala:86-92): the owner signs (rows acc-upgrade-valid,
+      acc-upgrade-other-signers-too accept; rows rej-upgrade-unsigned and
+      rej-upgrade-wrong-signer reject); the continuation logicHash is
+      newLogicHash, which may equal the current hash (rows
+      acc-upgrade-same-logic accepts, rej-upgrade-logic-mismatch rejects);
+      the owner is unchanged (row rej-upgrade-owner-changed rejects); a
+      logic withdrawal is allowed but not required (row
+      acc-upgrade-with-withdrawal accepts).
 
-    Posture (PAS-19): Call fail-closed (rung (b), the 56-zero const
-    nobody — rejects all, including source-valid Calls; strictly
-    stronger), Upgrade keeps its expressible owner gate (rung (a);
-    strictly weaker); net relation vs the source spend entry: neither
-    weaker nor stronger overall — detail in LIMITATIONS §pascard.
-
-    Nominal coarsenings (recorded): ValidatorHash is typed
-    PaymentKeyHash for logic_hash (no script-hash field type on this
-    surface; the 28-byte hash typed as the evidenced key-hash type;
-    CU-037 sibling precedent) and PubKeyHash is typed PaymentKeyHash
-    for owner (CU-029 precedent); both are 56-hex 28-byte values. The
-    ProxyDatum record preserves source field order (logicHash, owner;
-    UpgradeableProxyValidator.scala:26) with snake_case multiword field
-    spelling (CU-005 convention). Redeemer ABI: type ProxyAction =
-    (Invoke, Upgrade) preserves source constructor order, so wire
-    positions 0/1 keep their own policies (PAS-18); the source
-    constructor (UpgradeableProxyValidator.scala:29) is unspellable on
-    this surface. Call is a reserved word of the PasCard lexer
-    (src/pascard/lexer.mll:38) — rendered Invoke at declaration
-    position 0; the wire ABI (Call=0, Upgrade=1) is unchanged.
+    Claim: FAITHFUL on the 46-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-038.json, default
+    and -O1 under the pinned pluc): every row matches the source verdict (14
+    accepts, 32 rejects). Row wire data is shared with the sibling karda
+    lane battery; verdicts come from the pinned
+    UpgradeableProxyValidator.scala spend entry. Also disclosed: (1) the
+    artifact decodes the datum and redeemer strictly and rejects
+    extra-field and wrong-tag shapes; the pinned Scalus derivation source is
+    not in the cache, so no row asserts the source's reading of those
+    corners beyond the recorded malformed rows (rows rej-datum-bare-integer,
+    rej-datum-missing-owner, both sides reject); (2) error strings are not
+    carried (a failed require rejects without a message); (3) the stake-side
+    logic script is a separate validator, only OBSERVED here through the
+    withdrawal (rows acc-call-valid, rej-call-no-withdrawal).
 
     unit-id: CU-038-cardano-foundation-template-upgradable-p
     corpus-row: CC-0038
@@ -51,14 +85,9 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-23
-    lane: w1-cu-038-pascard
+    date: 2026-12-08
+    lane: w3d3-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
 program CardanoFoundationTemplateUpgradableProxy;
 uses PlutusV3;
@@ -66,30 +95,111 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  ProxyDatum = record
-    logic_hash: PaymentKeyHash;
-    owner: PaymentKeyHash;
+  TProxy = record [constr 0]
+    Logic : Bytes;
+    Owner : Bytes;
   end;
-
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
-
+  TAct = (
+    CallLogic [constr 0],
+    Upgrade [constr 1] (NewLogic: Bytes)
+  );
+  TCred = (
+    KeyCred [constr 0] (K: Bytes),
+    ScriptCred [constr 1] (S: Bytes)
+  );
+  TNoStake = record [constr 1]
+  end;
 var
-  Spend: PlutusV3.SpendingScript;
-  D: ProxyDatum;
-
+  Spend : PlutusV3.SpendingScript;
+  D : TProxy;
+  Act : TAct;
+  C : TProxy;
+  OwnHash : TScriptHash;
+  In : Data;
+  Out : TTxOut;
+  OwnAddr : Data;
+  OwnVal : Data;
+  COut : Data;
+  Found : Integer;
+  Nin : Integer;
+  Hit : Integer;
+  W : Entry;
+  Cr : TCred;
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as ProxyDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 1 (newLogicHash: ValidatorHash):
-      require(SignedBy(ctx.TxInfo, D.owner));
-      accept;
+  { The datum and the redeemer decode strictly (scala:49-50); a non-spending
+    ScriptInfo fails the cast, like the Validator base class default. }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D := Spend.Datum as TProxy;
+  Act := ctx.Redeemer as TAct;
+  OwnHash := OwnScriptHash(ctx.TxInfo, Spend.TxOutRef);
+  Nin := 0;
+  { Sentinels: every one is overwritten before it is read on an accepting
+    path (the census below pins exactly one own input, and that input is the
+    one named by the spent out-ref). }
+  OwnAddr := TNoStake();
+  OwnVal := TNoStake();
+  COut := TNoStake();
+  { findOwnInputsByCredential(...).length === 1 (scala:56-59): inputs are
+    counted by payment credential, a stake part does not matter. The spent
+    input (findOwnInputOrFail, scala:51) supplies the FULL address (scala:63)
+    and the Value (scala:72). }
+  for In in ctx.TxInfo.Inputs do
+  begin
+    if In.Output.ScriptHash = SomeScript(OwnHash) then
+      Nin := Nin + 1;
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      OwnAddr := In.Output.Address;
+      OwnVal := In.ValueData
+    end
   end;
+  require(Nin = 1);
+  { Continuation (scala:61-69): the FIRST output at the full own address
+    (filter(...).headOption), so later own-address outputs are never read; it
+    needs an inline ProxyDatum, and its Value equals the spent input's
+    (scala:71-74). }
+  Found := 0;
+  for Out in ctx.TxInfo.Outputs do
+    if Found = 0 then
+      if Out.Address = OwnAddr then
+      begin
+        Found := 1;
+        COut := Out
+      end;
+  require(Found = 1);
+  require((COut as TTxOut).HasInlineDatum);
+  C := (COut as TTxOut).InlineDatum as TProxy;
+  require((COut as TTxOut).ValueData = OwnVal);
+  case Act of
+    CallLogic:
+      begin
+        { A withdrawal keyed by ScriptCredential(logicHash) is present
+          (scala:79-80); the withdrawn amount is free. A key credential with
+          the same bytes is a different key and does not count. }
+        Hit := 0;
+        for W in ctx.TxInfo.Withdrawals do
+        begin
+          Cr := W.Key as TCred;
+          case Cr of
+            ScriptCred(S):
+              if S = D.Logic then Hit := 1;
+            KeyCred(K):
+              Hit := Hit
+          end
+        end;
+        require(Hit = 1);
+        require(C.Logic = D.Logic);
+        require(C.Owner = D.Owner);
+        accept
+      end;
+    Upgrade(NewLogic):
+      begin
+        { Owner signs, the continuation carries the new logic hash and the
+          same owner (scala:87-92); no withdrawal is needed. }
+        require(SignedBy(ctx.TxInfo, D.Owner));
+        require(C.Logic = NewLogic);
+        require(C.Owner = D.Owner);
+        accept
+      end
+  end
 end.

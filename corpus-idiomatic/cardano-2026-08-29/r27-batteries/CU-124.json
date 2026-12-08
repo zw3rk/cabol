@@ -8,6 +8,7 @@
   "path": "src/FaucetValidator.hs",
   "note": "spend faucet drip: inputHasAccessToken :122-126 + outputHasAccessToken :131-132 + outputHasFaucetToken :134-135 + exactly-one continuing output :137-146 + remaining-tokens equality :154-157 + datum preserved :159-175; datum presence required :182-186"
  },
+ "superseded_by": "r37-batteries/CU-124.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'SpentInputCarriesAccessToken'",
  "rows": [],

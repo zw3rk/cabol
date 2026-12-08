@@ -2,7 +2,7 @@
  "unit": "CU-031-cardano-foundation-template-simple-walle",
  "corpus_row": "CC-031",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.pascard",
- "artifact_sha256": "8f14b5b8a52dc4a55c04dd796678ef01eabbdc3e26f519c085033d601c27006e",
+ "artifact_sha256": "c7bae997d0e0b7d9ca6166c926f050974d81e7b1cc85fe62fa6571b1f10a9266",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",

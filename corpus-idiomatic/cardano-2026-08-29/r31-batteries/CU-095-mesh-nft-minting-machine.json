@@ -8,6 +8,7 @@
   "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak",
   "note": "minting NFT policy: token-name mint view unspellable (E2801); no locked minting combinator use"
  },
+ "superseded_by": "r37-batteries/CU-095.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "KARD-E2801.*expected the token name string in the mint view",
  "rows": [],

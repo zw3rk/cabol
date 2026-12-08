@@ -1,0 +1,75 @@
+{
+ "unit": "CU-148-plutus-apps-use-case-pubkey",
+ "corpus_row": "CC-0148",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/PubKey.hs",
+  "note": "w3d2 FAITHFUL: unit datum plus strict unit redeemer; the plutus-tx index-only datum quirk and the V2/V3 mint twin are disclosed out-of-battery in LIMITATIONS.md ## pascard (lane w3d2); verdicts read from the pinned PubKey.hs (SOURCE.md sha256 verified)",
+  "fetched_blob_sha256": "c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188"
+ },
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-148.params.json",
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-owner-signed",
+   "expect": "accept",
+   "why": "source accepts: instance owner signed (PubKey.hs:38-39 txSignedBy); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-owner-among-others",
+   "expect": "accept",
+   "why": "source accepts: owner among signatories (PubKey.hs:38-39); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222, B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "rej-nonunit-redeemer-int",
+   "expect": "reject",
+   "why": "source rejects: non-unit redeemer fails the V2 () decode (PubKey.hs:44-45); artifact rejects: the strict UnitRedeemer as-cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-nonunit-redeemer-constr1",
+   "expect": "reject",
+   "why": "source rejects: Constr 1 [] fails the () decode (PubKey.hs:44-45); artifact rejects: the strict UnitRedeemer as-cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-unsigned",
+   "expect": "reject",
+   "why": "source rejects: no owner signature (PubKey.hs:38-39); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "why": "source rejects: signer is not the instance owner; artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-malformed-datum-tag1",
+   "expect": "reject",
+   "why": "source rejects: UTxO datum Constr 1 [] fails the () decode (DatumType PubKeyContract, PubKey.hs:44-45); artifact rejects (UnitDatum tag-0 arity-0)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; owner signature exact on the unit datum and strict unit redeemer; any other purpose fails closed; the TH datum quirk and V2/V3 twin are disclosed out-of-battery (see unit header + LIMITATIONS.md ## pascard, lane w3d2); live battery r37-batteries/CU-148.json",
+ "reason": "Wave 3d-2 FAITHFUL: every row where the source accepts is accepted and every row where the source rejects is rejected (no fail-open row, no fail-closed row)"
+}

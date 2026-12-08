@@ -15,17 +15,18 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean (controller re-gate 2026-09-30)
-- diagnostic: name: TeddySwapUada | params: [Context] | body: [case]
+- lane w3d3 (FAITHFUL, 2026-12-09): `pascard parse`, `check` and `compile` (default and -O1) exit 0 (script parameter via r37-batteries/CU-115.params.json). Battery r37-batteries/CU-115.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 77 rows (26 accepts, 51 rejects, e.g. rows mint-withdrawal-present and reward-payout-index-1-last-output accept, rows mint-withdrawal-absent and reward-redeemer-withdraw reject), default and -O1 agree on every row. Log: r37-batteries/CU-115.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean (controller re-gate 2026-09-30)
+- (retired form, superseded w3d3) diagnostic: name: TeddySwapUada | params: [Context] | body: [case]
 
-- controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the
+- (retired form, superseded w3d3) controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the
   stale wording): this artifact's A1 header passed the r1 gate AS AUTHORED — no key-block move was
   performed on this file (an earlier version of this note wrongly claimed one).
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-115: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-115.prefail value-proves the pre-r27 form fail-open (guard-free arms accept withdraw-less/NFT-less spends and wrong-arm redeemers); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (124:15), no artifact. R27 battery CU-115.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-3.json CU-115: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-115.prefail value-proves the pre-r27 form fail-open (guard-free arms accept withdraw-less/NFT-less spends and wrong-arm redeemers); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (124:15), no artifact. R27 battery CU-115.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

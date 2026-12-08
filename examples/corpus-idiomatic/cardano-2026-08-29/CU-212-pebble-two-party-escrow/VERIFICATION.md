@@ -38,9 +38,11 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PebbleTwoPartyEscrow | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-4.json CU-212: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts).
-- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): rewritten artifact — `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with sidecar r32-batteries/CU-212.params.json, artifacts to /tmp. Batteries r32-batteries/CU-212.json (11 rows) + spec2 recover rows (2 rows). The r27 refusal and fail-open history stays recorded below (superseded).
+- (superseded w3d3) lane w3d2: `pascard check` exit 0; `pascard compile --params r37-batteries/CU-212.params.json` exit 0 at default and -O1; value battery r37-batteries/CU-212.json CLAIM-VERIFIED PARTIAL (42 rows: 13 accepts and 26 rejects agree with the source; 3 disclosed source-accept/artifact-reject recover rows div-recover-*).
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-212.params.json` exit 0 at default and -O1; `python3 -I scripts/test/pascard/run_battery.py corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-212.json` (pinned pluc, frozen compiler) RESULT: CLAIM-VERIFIED FAITHFUL, log r37-batteries/CU-212.log: 49 rows, 22 accepts and 27 rejects match the source, zero disclosed-difference rows. The recover fallback now accepts (rows div-recover-datum-wrong-tag, div-recover-datum-tag-seven, div-recover-missing-datum, acc-recover-datum-hash-wrong-tag, acc-recover-datum-integer), and rows rej-refund-state-datum-by-hash-unsigned and rej-redeemer-endpoint-3 still reject.
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-4.json CU-212: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts).
+- (superseded w3d2) lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): rewritten artifact — `pascard check` exit 0; `pascard compile` (default and -O1) exit 0 with sidecar r32-batteries/CU-212.params.json, artifacts to /tmp. Batteries r32-batteries/CU-212.json (11 rows) + spec2 recover rows (2 rows). The r27 refusal and fail-open history stays recorded below (superseded).
 - (retired form, superseded r32) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-212.prefail value-proves the pre-r27 form fail-open accept arm (no exactly-one-input or payment-pin guards) plus one-tick fail-open refund arm; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (111:15), no artifact. R27 battery CU-212.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R1 K3 provenance

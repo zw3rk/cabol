@@ -1,85 +1,6 @@
-(** Family CU-110 OpShin pool validator: a constant-product AMM pool
-    state machine (pool_validator.py) whose state lives in one
-    continuing pool output. The spending datum is a 6-tuple
-    Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int, int]
-    (:68-71) - token_a, token_b, pool_nft, lp_token, the accumulated
-    minted_lp_tokens, swap_fee - where AssetClass is a record of
-    PolicyId and TokenName (:6-11). The redeemer is an int with
-    constants DexRedeemerSwap = 0, DexRedeemerDepositLiquidity = 1,
-    DexRedeemerWithdrawLiquidity = 2 (:13-15). The source pins the
-    purpose once: isinstance(purpose, Spending), else assert False
-    "Invalid purpose" (:62-65).
-
-    Expressible subset. The purpose leg becomes the `purpose spending`
-    clause - a non-spending invocation never reaches a purpose-spending
-    program (the CU-112/CU-107 structural form). The redeemer dispatch
-    becomes the three-arm case in source constant order, the shared
-    DexRedeemer prefix of the constants lifted into the type name
-    (PAS-18); an undeclared redeemer matches no arm and rejects, the
-    structural counterpart of the final assert False "Invalid
-    redeemer" (:129-130).
-
-    The whole per-branch policy sits below the expressive subset. The
-    own-input pool-NFT quantity == 1 (:98) and the four reserve
-    readings - quantity_of_asset / quantity_of over the input, output,
-    and mint values (:18-26, :74-80) - need Value and mint dictionary
-    lookups (PAS-15(12); PAS-11 forbids invented mint accessors, and
-    the evidenced MintsExactlyOne/AuthoritySpent would fabricate
-    conditions the source never states - the CU-104/CU-113 precedent)
-    plus integer equality (`=` is evidenced per CU-022/CU-058 precedent;
-    the retired wording claimed only >= (retired form, superseded r32)).
-    find_own_output (:51-56, :73) is an output scan with early return
-    and a partial lookup (PAS-15(6)/(7)/(8)); it carries the
-    NoScriptHash check on the continuing output (:99-100), the
-    inline-datum requirement with its 6-field destructuring (:82-96),
-    and the in/out reserve amounts. The datum-continuity equalities
-    (:101-105) need that output datum plus an equality operator. The
-    AMM arithmetic - the accumulator continuity
-    minted_lp_tokens + new_minted_lp == out_minted_lp_tokens with
-    new_minted_lp > 0 on deposit and < 0 on withdraw (:107-118), the
-    invariant out_minted_lp_tokens^2 <= out_a_amount * out_b_amount
-    (:110-118), and check_swap's fee-denominated constant-product
-    bound with the clamped get_diff (:29-48, fee_den = 1000 :36,
-    applied :119-128) - needs +, -, *, comparisons against computed
-    quantities, and if/then/else (PAS-15(5)/(11)).
-
-    Datum ABI uncarried: the tuple's first three fields are AssetClass
-    records of PolicyId and TokenName, lp_token is a PolicyId, and the
-    evidenced datum field types are PaymentKeyHash and Integer only,
-    with no nested-record form (PAS-04/PAS-15(10)) - and no field
-    would be consumed by any expressible guard - so per the CU-016
-    convention no datum record is declared. The source's
-    resolve_datum_unsafe + 6-field destructure boundary (:68-71),
-    which rejects missing or malformed datums at the binding (the
-    CU-112 reading), therefore has no form here and is dropped with
-    the rest of the policy. No parameter or placeholder constant is
-    fabricated (PAS-21(3)); fee_den is not declared - it feeds only
-    the inexpressible arithmetic.
-
-    Redeemer ABI: the source redeemer is a data Integer, so the wire
-    shape changes to Constr while the source constant order is
-    preserved (Swap = 0 -> Constr 0, DepositLiquidity = 1 -> Constr 1,
-    WithdrawLiquidity = 2 -> Constr 2, PAS-18); a source-ABI Integer
-    redeemer does not decode into the declared enum - a recorded ABI
-    deviation whose fail direction is set by senior review (the
-    CU-107 wording). Assert message strings are dropped (a failed
-    require aborts; no reject channel, PAS-07).
-
-    Posture: bare accept in every branch, documented fail-open
-    (PAS-19(c), the CU-084/CU-104/CU-016 precedents) - a recorded
-    deviation, not a silence; the whole policy is inexpressible, so
-    review sets the posture. Net acceptance relation vs the source:
-    weaker. On the artifact's decodable redeemer domain every
-    source-accepted spending execution is accepted - the artifact adds
-    no value, datum, output, or arithmetic constraint - and
-    source-rejected executions pass here: missing or malformed pool
-    datums, absence or alteration of the continuing pool output, a
-    pool output carrying a reference script, unbacked or mis-sized LP
-    mints and burns, and swaps off the fee-adjusted constant-product
-    invariant. The sibling LP minting policy is corpus row CC-0104 and
-    is not this artifact's subject. The source has no signers,
-    validity interval, deadlines, or payment checks, and none are
-    added.
+(** Family CU-110 OpShin pool validator: constant-product pool spending
+    validator with swap, deposit and withdraw arms
+    (pool_validator.py:59-130).
 
     unit-id: CU-110-opshin-example-pool-validator
     corpus-row: CC-0110
@@ -90,48 +11,284 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-28
-    lane: w4-cu-0110-pascard
-    reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-    r27 lane-88 C6 refusal: the corpus body is a bare accept on all three
-    arms, fail-open -- every source-rejected pool operation passes
-    (pool_validator.py:98-128 own-output, datum-equality, math and
-    mint-tally legs), so the unit refuses instead of shipping the guardless
-    case: all three arms keep their shape and append the honest gate
-    require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer)) spelling the
-    source's continuing-output plus datum-preservation core (:71, :82-96);
-    the redeemer stands in as a shape placeholder and no key is fabricated
-    (PAS-21(3)). `pascard parse` stays exit 0; `pascard check` and `pascard
-    compile` (default and -O1) refuse with the located [PASC-EP-E008]
-    unknown-predicate diagnostic (127:15, first of the three arm gates) and
-    no artifact is written. Batteries: CU-110.prefail (fail-open proof) and
-    CU-110 (refusal).
+    date: 2026-12-08
+    lane: w3d3-pascard
+    reviewer: queued
+
+    Wave 3d-3 FAITHFUL re-expression (lane w3d3): the retired located
+    refusal is replaced by the validator itself, all three redeemer arms.
+    The wire shape is the source's: the datum Tuple[AssetClass, AssetClass,
+    AssetClass, PolicyId, int, int] (:68-71) is the bare six-item list
+    [token_a, token_b, pool_nft, lp_token, minted_lp_tokens, swap_fee]
+    (an OpShin Tuple is carried as a Plutus list) with AssetClass = Constr 0
+    [symbol, name] (:6-10); the redeemer is a data Integer, Swap = 0,
+    Deposit = 1, Withdraw = 2 (:13-15). Any other purpose is the Invalid
+    purpose assert (:62-65; row rej-minting-purpose); any other integer is
+    the Invalid redeemer assert (:129-130; rows rej-redeemer-three,
+    rej-redeemer-negative).
+
+    - The own output is the FIRST output whose quantity of the pool NFT
+      asset class is exactly 1 (find_own_output, :51-56). quantity_of_asset
+      is value[symbol][name] (:18-19), so an output scanned before the
+      match that lacks the NFT policy or the NFT name is a KeyError and
+      the whole validator fails, while outputs after the match are never
+      scanned (rows acc-swap-continuing-output-after-other-nft-outputs,
+      rej-earlier-output-lacks-nft-policy, rej-earlier-output-lacks-nft-name,
+      acc-later-output-without-nft-not-scanned,
+      acc-two-nft-outputs-first-is-own, rej-two-nft-outputs-first-bad,
+      rej-no-own-output, rej-own-output-nft-quantity-zero).
+    - The reserves are read with quantity_of_asset on the own input and
+      the own output, absent assets are KeyErrors (rows rej-input-lacks-token-a,
+      rej-output-lacks-token-b), and the input must hold exactly one pool
+      NFT (:98; rows rej-input-lacks-nft, rej-input-nft-quantity-two). The
+      own output carries an inline datum (:82-88; rows rej-output-no-datum,
+      rej-output-datum-hash), no reference script (:99-100; row
+      rej-output-reference-script), and its datum keeps token_a, token_b,
+      pool_nft, lp_token and swap_fee (:101-105; rows
+      rej-output-datum-token-a-changed, rej-output-datum-token-b-changed,
+      rej-output-datum-pool-nft-changed, rej-output-datum-lp-token-changed,
+      rej-swap-fee-datum-changed).
+    - new_minted_lp is the mint quantity of (lp_token, pool_nft.name) (:22-26,
+      74; rows rej-deposit-mint-under-foreign-policy,
+      rej-deposit-mint-other-name).
+    - Deposit (:107-112): minted_lp + new_minted_lp == out minted_lp,
+      new_minted_lp > 0 and out_minted^2 <= out_a * out_b (rows
+      acc-deposit-honest, acc-deposit-exact-bound, acc-deposit-increment,
+      rej-deposit-over-minting, rej-deposit-datum-minted-wrong,
+      rej-deposit-nothing-minted, rej-deposit-negative-mint).
+    - Withdraw (:113-118): the same equation with new_minted_lp < 0 (rows
+      acc-withdraw-honest, acc-withdraw-exact-bound,
+      acc-withdraw-one-sided-reserves, rej-withdraw-over-withdrawing,
+      rej-withdraw-no-burn, rej-withdraw-positive-mint,
+      rej-withdraw-datum-minted-wrong).
+    - Swap (:119-128): minted_lp unchanged, new_minted_lp == 0 and
+      check_swap (:39-48): fee_den^2 * old_a * old_b <= (new_a * fee_den -
+      get_diff(new_a, old_a) * fee) * (new_b * fee_den - get_diff(new_b,
+      old_b) * fee) with fee_den = 1000 (rows acc-swap-honest,
+      acc-swap-b-for-a, acc-swap-no-change, acc-swap-generous-to-pool,
+      acc-swap-fee-zero-boundary, acc-swap-with-extra-foreign-asset-on-output,
+      rej-swap-b-too-high, rej-swap-pool-drained-one-side,
+      rej-swap-fee-zero-datum-high-bound, rej-swap-with-lp-mint,
+      rej-swap-minted-lp-datum-changed).
+    The assert message strings have no reject-message channel.
+
+    Disclosed out-of-battery corners: (1) an OpShin Tuple datum is read as
+    a bare Plutus list; this is the one wire-shape assumption every row
+    rests on. (2) AssetClass and the datum lists are decoded with exactly
+    their declared arity, no row asserts over-long shapes. (3) The source
+    is a V2 script resolving the datum with resolve_datum_unsafe; the V3
+    artifact reads the datum from the Spending ScriptInfo. All rows are
+    proven by r37-batteries/CU-110.json (pinned pluc, default and -O1),
+    each also cross-checked against an independent transcription of the
+    source.
+
+    (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): the located
+    refusal shipped no artifact.
 *)
 program OpshinExamplePoolValidator;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
+type
+  TInner = map of Bytes to Integer;
+  TValue = map of Bytes to TInner;
+  TDataList = list of Data;
+  { AssetClass(symbol, name), CONSTR_ID 0 (pool_validator.py:7-11). }
+  TAsset = record [constr 0]
+    Symbol : Bytes;
+    Name   : Bytes;
+  end;
+  { The ledger TxOut as Data, read for its reference script. }
+  TOutRec = record [constr 0]
+    Address : Data;
+    Value   : Data;
+    Datum   : Data;
+    RefScr  : Data;
+  end;
+  { NoScriptHash (the output carries no reference script). }
+  TNoScript = record [constr 1]
+  end;
+  { Not-yet-read field placeholder: fails every decode, like a datum list
+    that is too short. }
+  TAbsent = record [constr 1]
+  end;
+
+const
+  feeDen = 1000;
+
+{ The N-th item of a Data list (an OpShin Tuple datum is a bare list). }
+function Nth(const L: Data; const N: Integer): Data;
 var
-  Spend: PlutusV3.SpendingScript;
+  X: Data;
+  Idx: Integer;
+  Got: Data;
+begin
+  Idx := 0;
+  Got := TAbsent();
+  for X in (L as TDataList) do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  Nth := Got
+end;
+
+{ quantity_of_asset (:18-19): value[symbol][name], a missing key is an
+  error. }
+function QtyOfAsset(const V: TValue; const A: TAsset): Integer;
+var
+  Q: Integer;
+begin
+  Q := 0;
+  case Lookup(V, A.Symbol) of
+    Some(Inner):
+      case Lookup(Inner, A.Name) of
+        Some(N): Q := N;
+        None: reject
+      end;
+    None: reject
+  end;
+  QtyOfAsset := Q
+end;
+
+{ get_diff (:29-33): the positive part of new - old. }
+function GetDiff(const New: Integer; const Old: Integer): Integer;
+var
+  R: Integer;
+begin
+  R := New - Old;
+  if R < 0 then R := 0;
+  GetDiff := R
+end;
+
+{ check_swap (:39-48). }
+function CheckSwap(const FeeNum: Integer; const OldA: Integer;
+                   const OldB: Integer; const NewA: Integer;
+                   const NewB: Integer): Boolean;
+begin
+  CheckSwap := feeDen * feeDen * OldA * OldB
+    <= (NewA * feeDen - GetDiff(NewA, OldA) * FeeNum)
+       * (NewB * feeDen - GetDiff(NewB, OldB) * FeeNum)
+end;
+
+var
+  Spend    : PlutusV3.SpendingScript;
+  In       : Data;
+  OwnIn    : Data;
+  OwnCount : Integer;
+  Out      : TTxOut;
+  OwnOut   : Data;
+  Found    : Integer;
+  Q        : Integer;
+  Red      : Integer;
+  Fields   : TDataList;
+  OFields  : TDataList;
+  TokenA   : Data;
+  TokenB   : Data;
+  PoolNft  : Data;
+  LpToken  : Data;
+  MintedLp : Integer;
+  SwapFee  : Integer;
+  OTokenA  : Data;
+  OTokenB  : Data;
+  OPoolNft : Data;
+  OLpToken : Data;
+  OMinted  : Integer;
+  OSwapFee : Integer;
+  NewMint  : Integer;
+  InA      : Integer;
+  InB      : Integer;
+  OutA     : Integer;
+  OutB     : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 1:
-      require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 2:
-      require(PoolContinuityPreserved(ctx.TxInfo, ctx.Redeemer));
-      accept;
-  end;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  { own_input = own_spent_utxo(tx.inputs, purpose) (:63): the resolved
+    output of the input named by the spent out-ref. }
+  OwnCount := 0;
+  OwnIn := TAbsent();
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      OwnIn := In;
+      OwnCount := OwnCount + 1
+    end;
+  require(OwnCount >= 1);
+  Red := ctx.Redeemer as Integer;
+  { The input datum Tuple[AssetClass, AssetClass, AssetClass, PolicyId, int,
+    int] (:68-71) is a bare six-item list. }
+  Fields := Spend.Datum as TDataList;
+  TokenA := Nth(Fields, 0);
+  TokenB := Nth(Fields, 1);
+  PoolNft := Nth(Fields, 2);
+  LpToken := Nth(Fields, 3);
+  MintedLp := Nth(Fields, 4) as Integer;
+  SwapFee := Nth(Fields, 5) as Integer;
+  { find_own_output (:51-56): the first output whose pool NFT quantity is 1;
+    every output scanned before it must hold the NFT asset class, a missing
+    key is an error, and the scan stops at the first match. }
+  Found := 0;
+  OwnOut := TAbsent();
+  for Out in ctx.TxInfo.Outputs do
+    if Found = 0 then
+    begin
+      Q := QtyOfAsset(Out.ValueData, PoolNft as TAsset);
+      if Q = 1 then
+      begin
+        Found := 1;
+        OwnOut := Out
+      end
+    end;
+  require(Found = 1);
+  { quantity_of(tx.mint, lp_token, pool_nft.name) (:22-26,74). }
+  NewMint := MintQty(ctx.TxInfo, LpToken as Bytes, (PoolNft as TAsset).Name);
+  InA := QtyOfAsset(OwnIn.ValueData, TokenA as TAsset);
+  InB := QtyOfAsset(OwnIn.ValueData, TokenB as TAsset);
+  OutA := QtyOfAsset((OwnOut as TTxOut).ValueData, TokenA as TAsset);
+  OutB := QtyOfAsset((OwnOut as TTxOut).ValueData, TokenB as TAsset);
+  { The own output carries an inline datum, otherwise assert False
+    (:82-88). }
+  require((OwnOut as TTxOut).HasInlineDatum);
+  OFields := (OwnOut as TTxOut).InlineDatum as TDataList;
+  OTokenA := Nth(OFields, 0);
+  OTokenB := Nth(OFields, 1);
+  OPoolNft := Nth(OFields, 2);
+  OLpToken := Nth(OFields, 3);
+  OMinted := Nth(OFields, 4) as Integer;
+  OSwapFee := Nth(OFields, 5) as Integer;
+  { The pool NFT is in the own input (:98), the own output has no
+    reference script (:99-100) and the pool invariants carry over
+    (:101-105). }
+  require(QtyOfAsset(OwnIn.ValueData, PoolNft as TAsset) = 1);
+  require((OwnOut as TOutRec).RefScr = TNoScript());
+  require(TokenA = OTokenA);
+  require(TokenB = OTokenB);
+  require(PoolNft = OPoolNft);
+  require((LpToken as Bytes) = (OLpToken as Bytes));
+  require(SwapFee = OSwapFee);
+  { The three redeemer arms (:107-130). }
+  if Red = 1 then
+  begin
+    require(MintedLp + NewMint = OMinted);
+    require(NewMint > 0);
+    require(OMinted * OMinted <= OutA * OutB);
+    accept
+  end
+  else if Red = 2 then
+  begin
+    require(MintedLp + NewMint = OMinted);
+    require(NewMint < 0);
+    require(OMinted * OMinted <= OutA * OutB);
+    accept
+  end
+  else if Red = 0 then
+  begin
+    require(MintedLp = OMinted);
+    require(NewMint = 0);
+    require(CheckSwap(SwapFee, InA, InB, OutA, OutB));
+    accept
+  end
+  else
+    reject
 end.

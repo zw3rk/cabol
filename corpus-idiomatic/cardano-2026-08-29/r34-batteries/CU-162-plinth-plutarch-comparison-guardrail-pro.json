@@ -11,6 +11,7 @@
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "sha256": "ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc"
  },
+ "superseded_by": "r37-batteries/CU-162.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "reason": "standing located refusal; no artifact ships at check/compile default/-O1",
  "refusal_re": "KARD-E2832.*locked module form",
  "rows": [],

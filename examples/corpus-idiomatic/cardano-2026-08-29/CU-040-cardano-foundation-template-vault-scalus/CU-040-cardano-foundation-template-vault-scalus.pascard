@@ -1,68 +1,75 @@
-(** Family CU-040 vault: two-state custody vault (Cardano Foundation Scalus
-    template, spend validator) under the locked PasCard surface, route
-    register shell 2 (params-before-purpose; FC05 case dispatch; FC06
-    strict StartsAfter lower-bound form). The source datum State is
-    Constr 0 [owner, recoveryKey, status, amount, waitTime,
-    finalizationDeadline] and the field order is preserved. owner and
-    recoveryKey are the source verification-key ByteStrings (each used as
-    v1.PubKeyHash) typed PaymentKeyHash; amount is BigInt as Integer;
-    waitTime and finalizationDeadline keep the source POSIX-time
-    convention in Integer fields (PosixTime ships; this artifact follows
-    the CU-022/CU-041 Integer-field convention with no unit conversion).
-    status is the source Status enum (Idle = Constr 0, Pending = Constr
-    1): no enum-typed datum field exists on this surface, so it is
-    declared Integer under that constructor-index convention to preserve
-    the field positions, and it stays unread — not for lack of
-    comparison (= and the if-expression ship) but because no kept arm
-    consults the status. The redeemer enum keeps the source constructor order
-    Deposit = Constr 0, InitiateWithdrawal = Constr 1, FinalizeWithdrawal
-    = Constr 2, Cancel = Constr 3. Arm policies: Initiate keeps the owner
-    signature; Finalize keeps the strict deadline fence and the owner
-    payout; Cancel keeps the recovery-key signature; Deposit keeps
-    nothing (recorded fail-open below). The Finalize fence maps the
-    source tx.validRange.isEntirelyAfter(datum.finalizationDeadline) to
-    StartsAfter: the helper reads only the validity lower bound and
-    demands it strictly past the threshold (corpus Plinth twin: closed t
-    needs threshold < t, open t gives t + 1 ms), the strict reading per
-    the by-helper rule (PAS-16), grounded in the corpus-pinned Scalus
-    source (scalus3/scalus/ea3f939bdc3b, v1 Contexts.scala :253-260:
-    finite-closed deadline < b, finite-open deadline <= b, and
-    case _ => false on non-finite bounds): the mapping agrees with the
-    source in every bound class — the surface's validity view fails
-    closed on infinite bounds exactly as Scalus does. (The corpus Plinth
-    comparison helper's PosInf -> True arm is Plutus-interval semantics
-    of that other library, not Scalus.) The owner payout maps the source
-    sum over outputs to the owner credential of lovelace >= datum.amount to
-    ValuePaidToAtLeast with its AtLeast semantics preserved (not
-    tightened to equality). Dropped legs, all continuing-output or
-    state-machine conditions this surface cannot reach (no output
-    scanning, no continuing-datum read, no arithmetic, no finite-bound
-    use on unaddressable datums, no enum-field comparison —
-    PAS-15(3)/(8)/(10)/(11)/(12); = itself ships but its operands here
-    are unaddressable): Deposit's entire policy (ADA-only value, ADA strictly
-    added, input lovelace == datum.amount, new-datum amount/waitTime/
-    finalizationDeadline/status equalities) — bare accept, a documented
-    fail-open (PAS-19(c); the CU-005 Bid/Withdraw precedent), strictly
-    weaker than the source's deposit structure; Initiate's status-is-Idle
-    guard, exactly-one-vault-output/to-own-address/same-owner structure,
-    value conservation, and the derived deadline
-    newDatum.finalizationDeadline == validity upper bound + waitTime
-    (finiteOrFail upper bound — no Ends* predicate; + — no arithmetic);
-    Finalize's status-is-Pending guard, spend-entire-vault,
-    no-return-to-vault, and the at-least-one-owner-output leg (subsumed
-    by the AtLeast payout except at amount = 0); Cancel's status-is-
-    Pending guard and the four continuing-output equalities (amount
-    unchanged, output lovelace == amount, status Idle, waitTime
-    unchanged). The source's findOwnInputOrFail /
-    findOwnOutputsByCredential / inline-OutputDatum unwrap / Option datum
-    getOrFail are absorbed into the typed Datum binding and the purpose
-    spending clause; the inline-vs-hashed datum distinction is not
-    expressible. The 30+ inline error strings have no channel (no reject
-    statement on this surface — a failed require aborts). The source has
-    no mint constraint and none is added. Net acceptance relation
-    against the source: strictly weaker — every arm accepts a superset
-    of its source arm relation (Deposit unconditionally), and no
-    source-accepted transaction is rejected.
+(** Family CU-040 vault: Scalus full-stack time-locked vault
+    (Cardano Foundation template, vault/fullstack/VaultValidator.scala),
+    re-expressed over the compositional PasCard surface (Wave 3d-3) on the
+    ORIGINAL wire shape. The datum is the State record Constr 0 [owner,
+    recoveryKey, status, amount, waitTime, finalizationDeadline]
+    (VaultValidator.scala:14-22) with status Idle = Constr 0 / Pending =
+    Constr 1 (scala:31-33); the redeemer is the Action variant Deposit /
+    InitiateWithdrawal / FinalizeWithdrawal / Cancel = Constr 0..3, nullary
+    (scala:25-29). owner and recoveryKey stay raw ByteStrings (scala:15-16).
+
+    DECIDED (VaultValidator.scala:66-79): spend matches the Action over
+    the spent State:
+    - spend reads the spent State up front (datum.getOrFail to State,
+      scala:70): a spend on a datum-less or malformed spent input rejects
+      before any leg runs.
+    - Deposit (scala:81-103): the spent input is the first input named by
+      the spent out-ref (findOwnInputOrFail, scala:82); exactly one output
+      sits at the vault script credential (getVaultOutput, scala:197-202),
+      credential-matched so a stake part on the address does not matter;
+      that output carries an inline State (getVaultDatum fails on a datum
+      hash or a missing datum, scala:204-207; requireSameOwner pins owner
+      and recoveryKey, scala:209-217, and the output credential is the own
+      script credential); the output Value is ADA-only
+      (value.withoutLovelace.isZero, scala:88-89: every asset-map entry is
+      the empty policy with the empty token name); the output lovelace is
+      strictly above the spent input lovelace (scala:91); the datum amount
+      equals the spent input lovelace (requireEntireVaultIsSpent,
+      scala:92,188-192); the new datum amount equals the output lovelace
+      (scala:93-94); waitTime, finalizationDeadline and the withdrawal
+      status are unchanged (scala:95-101).
+    - InitiateWithdrawal (scala:105-144): the spent status is Idle
+      (scala:106-109); the owner signs (scala:111-115); one continuing
+      output at the vault credential carries an inline State with the same
+      owner and recoveryKey (scala:117-125); the output lovelace covers the
+      input lovelace (scala:126-130); the request time is the RAW finite
+      upper validity bound value (finiteOrFail, scala:136: the bound's
+      closure flag is ignored, an open bound reads its own value, a
+      non-finite bound rejects); the new datum is Pending (scala:142) with
+      finalizationDeadline = request time + waitTime (scala:137-143).
+      The new datum amount is NOT checked (scala:130-143).
+    - FinalizeWithdrawal (scala:146-161): the spent status is Pending
+      (scala:147); the validity range is entirely after the deadline
+      (scala:148: closed lower t needs t > deadline, open lower t needs
+      t >= deadline, a non-finite lower bound rejects); the spent input
+      lovelace equals the datum amount (scala:150,188-192); no output sits
+      at the vault credential (scala:152-153); at least one output pays
+      the owner key and the owner outputs sum to at least the amount
+      (scala:154-160, credential-matched so a stake part does not matter).
+      No signature is required (scala:146-160).
+    - Cancel (scala:163-184): the recovery key signs (scala:167-170); the
+      spent status is Pending (scala:172); one vault output carries an
+      inline State with the same owner, recoveryKey and amount, a waitTime
+      equal to the spent waitTime, an Idle status (scala:174-183); the
+      output lovelace equals the datum amount (scala:179-181). The
+      finalizationDeadline is NOT checked (scala:176-185), and neither is
+      the input lovelace.
+    - Any other purpose rejects: the SpendingScript cast fails closed on a
+      non-spending ScriptInfo, like the Validator base class default.
+
+    Claim: FAITHFUL on the 74-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-040.json, default
+    and -O1 under the pinned pluc): every row matches the source verdict.
+    Row shapes are shared with the sibling karda lane battery (74 rows, 23
+    accepts, 51 rejects); verdicts come from the pinned
+    VaultValidator.scala spend entry (VaultValidator.scala:66-79).
+    Also disclosed: (1)
+    the artifact decodes the redeemer and the spent datum strictly and
+    rejects extra-field/wrong-tag/malformed shapes; the pinned Scalus
+    derivation source is not in the cache, so no row asserts the source's
+    reading of those corners beyond the recorded malformed rows (both
+    sides reject the recorded ones); (2) error strings are not carried
+    (a failed `require` rejects without a message).
 
     unit-id: CU-040-cardano-foundation-template-vault-scalus
     corpus-row: CC-0040
@@ -73,14 +80,9 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-040-pascard
-    reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
+    date: 2026-12-08
+    lane: w3d3-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
 *)
 program CardanoFoundationTemplateVaultScalus;
 uses PlutusV3;
@@ -88,37 +90,249 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  VaultDatum = record
-    owner: PaymentKeyHash;
-    recoveryKey: PaymentKeyHash;
-    status: Integer;
-    amount: Integer;
-    waitTime: Integer;
-    finalizationDeadline: Integer;
+  TAction = (
+    Deposit [constr 0],
+    InitiateWithdrawal [constr 1],
+    FinalizeWithdrawal [constr 2],
+    Cancel [constr 3]
+  );
+
+  TState = record [constr 0]
+    Owner : Bytes;
+    RecoveryKey : Bytes;
+    Status : Data;
+    Amount : Integer;
+    WaitTime : Integer;
+    FinalizationDeadline : Integer;
+  end;
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
+  TNoDatum = record [constr 0]
+  end;
+
+  TNoStake = record [constr 1]
   end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: VaultDatum;
+  Spend     : PlutusV3.SpendingScript;
+  Action    : TAction;
+  St        : TState;
+  NewSt     : TState;
+  Iv        : TInterval;
+  In        : Data;
+  Out       : TTxOut;
+  SpentVal  : Integer;
+  OwnHash   : TScriptHash;
+  VOut      : Data;
+  Found     : Integer;
+  VaultN    : Integer;
+  NonAda    : Integer;
+  OwnerN    : Integer;
+  OwnerSum  : Integer;
+  E         : Entry;
+  F         : Entry;
+  ReqT      : Integer;
+  LoT       : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as VaultDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SpendsLovelaceAtLeast(ctx.TxInfo, D.amount));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.owner));
-      accept;
-    constr 2:
-      require(StartsAfter(ctx.TxInfo.Validity, D.finalizationDeadline));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.amount));
-      accept;
-    constr 3:
-      require(SignedBy(ctx.TxInfo, D.recoveryKey));
-      accept;
-  end;
+  { Every arm reads the spent State up front (scala:70): a datum-less or
+    malformed spent input rejects before any leg runs. A non-spending
+    ScriptInfo fails the cast, like the Validator base class default. }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Action := ctx.Redeemer as TAction;
+  St := Spend.Datum as TState;
+  OwnHash := OwnScriptHash(ctx.TxInfo, Spend.TxOutRef);
+  Found := 0;
+  SpentVal := 0;
+  VOut := TNoStake();
+  NewSt := TState(Hex(''), Hex(''), TNoStake(), 0, 0, 0);
+  VaultN := 0;
+  NonAda := 0;
+  OwnerN := 0;
+  OwnerSum := 0;
+  ReqT := 0;
+  LoT := 0;
+  Iv := ctx.TxInfo.Validity as TInterval;
+
+  case Action of
+    Deposit:
+      begin
+        { expect Some(ownInput) = find_input(inputs, utxo) (scala:82). }
+        for In in ctx.TxInfo.Inputs do
+          if Found = 0 then
+            if In.OutRef = Spend.TxOutRef then
+            begin
+              Found := 1;
+              SpentVal := In.Output.Lovelace
+            end;
+        require(Found = 1);
+        { getVaultOutput (scala:197-202): exactly one output at the vault
+          script credential; credential-matched, stake part free. }
+        for Out in ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(OwnHash) then
+          begin
+            VaultN := VaultN + 1;
+            VOut := Out
+          end;
+        require(VaultN = 1);
+        { requireSameOwner + toOwnAddress (scala:85-86,209-217): the vault
+          output carries an inline State with the same owner and recovery
+          key; a datum hash or a missing datum fails. The census above
+          already pins the output credential to the own script. }
+        require((VOut as TTxOut).HasInlineDatum);
+        NewSt := (VOut as TTxOut).InlineDatum as TState;
+        require(NewSt.Owner = St.Owner);
+        require(NewSt.RecoveryKey = St.RecoveryKey);
+        { ADA-only output value (scala:88-89): every asset-map entry is
+          the empty policy holding only the empty token name. }
+        for E in MapEntries((VOut as TTxOut).ValueData) do
+          for F in MapEntries(E.Value) do
+          begin
+            if E.Key <> '' then
+              NonAda := NonAda + 1;
+            if F.Key <> '' then
+              NonAda := NonAda + 1
+          end;
+        require(NonAda = 0);
+        { Strictly more ADA, the whole vault spent, and the new datum
+          carries the output lovelace with waitTime, deadline and status
+          unchanged (scala:91-101). }
+        require((VOut as TTxOut).Lovelace > SpentVal);
+        require(St.Amount = SpentVal);
+        require(NewSt.Amount = (VOut as TTxOut).Lovelace);
+        require(NewSt.WaitTime = St.WaitTime);
+        require(NewSt.FinalizationDeadline = St.FinalizationDeadline);
+        require(UnConstrTag(NewSt.Status) = UnConstrTag(St.Status));
+        accept
+      end;
+    InitiateWithdrawal:
+      begin
+        { Idle vault, owner signs (scala:106-115). }
+        require(UnConstrTag(St.Status) = 0);
+        require(SignedBy(ctx.TxInfo, St.Owner));
+        for In in ctx.TxInfo.Inputs do
+          if Found = 0 then
+            if In.OutRef = Spend.TxOutRef then
+            begin
+              Found := 1;
+              SpentVal := In.Output.Lovelace
+            end;
+        require(Found = 1);
+        for Out in ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(OwnHash) then
+          begin
+            VaultN := VaultN + 1;
+            VOut := Out
+          end;
+        require(VaultN = 1);
+        require((VOut as TTxOut).HasInlineDatum);
+        NewSt := (VOut as TTxOut).InlineDatum as TState;
+        require(NewSt.Owner = St.Owner);
+        require(NewSt.RecoveryKey = St.RecoveryKey);
+        { Value conserved (scala:126-130). }
+        require((VOut as TTxOut).Lovelace >= SpentVal);
+        { Pending with deadline = raw request time + waitTime
+          (scala:136-143): finiteOrFail reads the upper bound VALUE, so
+          the closure flag is ignored and a non-finite bound rejects. }
+        require(UnConstrTag(NewSt.Status) = 1);
+        case Iv.Hi.Ext of
+          Finite(X):
+            begin
+              ReqT := X;
+              require(NewSt.FinalizationDeadline = ReqT + St.WaitTime)
+            end;
+          NegInf: reject;
+          PosInf: reject
+        end;
+        accept
+      end;
+    FinalizeWithdrawal:
+      begin
+        { Pending vault (scala:147). }
+        require(UnConstrTag(St.Status) = 1);
+        { Entirely after the deadline (scala:148): a closed lower bound
+          must sit strictly past it, an open lower bound at or past it,
+          a non-finite lower bound rejects. }
+        case Iv.Lo.Ext of
+          Finite(X):
+            begin
+              LoT := X;
+              if Iv.Lo.Closed then
+                require(LoT > St.FinalizationDeadline)
+              else
+                require(LoT >= St.FinalizationDeadline)
+            end;
+          NegInf: reject;
+          PosInf: reject
+        end;
+        { The whole vault is spent (scala:150,188-192). }
+        for In in ctx.TxInfo.Inputs do
+          if Found = 0 then
+            if In.OutRef = Spend.TxOutRef then
+            begin
+              Found := 1;
+              SpentVal := In.Output.Lovelace
+            end;
+        require(Found = 1);
+        require(SpentVal = St.Amount);
+        { Nothing returns to the vault (scala:152-153). }
+        for Out in ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(OwnHash) then
+            VaultN := VaultN + 1;
+        require(VaultN = 0);
+        { At least one output pays the owner key and the owner outputs
+          cover the amount (scala:154-160), credential-matched. }
+        for Out in ctx.TxInfo.Outputs do
+          if Out.PaymentKey = SomeKey(St.Owner) then
+          begin
+            OwnerN := OwnerN + 1;
+            OwnerSum := OwnerSum + Out.Lovelace
+          end;
+        require(OwnerN > 0);
+        require(OwnerSum >= St.Amount);
+        accept
+      end;
+    Cancel:
+      begin
+        { The recovery key signs a Pending vault (scala:167-172). }
+        require(SignedBy(ctx.TxInfo, St.RecoveryKey));
+        require(UnConstrTag(St.Status) = 1);
+        for In in ctx.TxInfo.Inputs do
+          if Found = 0 then
+            if In.OutRef = Spend.TxOutRef then
+            begin
+              Found := 1;
+            end;
+        require(Found = 1);
+        for Out in ctx.TxInfo.Outputs do
+          if Out.ScriptHash = SomeScript(OwnHash) then
+          begin
+            VaultN := VaultN + 1;
+            VOut := Out
+          end;
+        require(VaultN = 1);
+        require((VOut as TTxOut).HasInlineDatum);
+        NewSt := (VOut as TTxOut).InlineDatum as TState;
+        require(NewSt.Owner = St.Owner);
+        require(NewSt.RecoveryKey = St.RecoveryKey);
+        require(NewSt.Amount = St.Amount);
+        require((VOut as TTxOut).Lovelace = St.Amount);
+        require(UnConstrTag(NewSt.Status) = 0);
+        require(NewSt.WaitTime = St.WaitTime);
+        accept
+      end
+  end
 end.

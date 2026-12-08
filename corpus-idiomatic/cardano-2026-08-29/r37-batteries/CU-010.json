@@ -1,0 +1,442 @@
+{
+ "unit": "CU-010-cardano-foundation-template-constant-pro",
+ "corpus_row": "CC-0010",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala",
+  "fetched_blob_sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d",
+  "note": "w3d2 FAITHFUL re-expression on the original wire shape: datum Constr 0 [r0,r1,lpSupply] (AmmValidator.scala:22-27), redeemer AmmRedeemer Deposit/Redeem/Swap = Constr 0/1/2 (:36-39), AmmParams delivered as six typed script parameters in the --params sidecar (instance: t0=(a1*28,'tok0'), t1=(b2*28,'tok1'), feeNumerator 1010 / feeDenominator 1000 -- chosen so the k-invariant leg :204 can fail; with feeNumerator <= feeDenominator it is implied by the rounding); verdicts come from the pinned AmmValidator.scala mint (:65-86) and spend (:87-208) legs, cross-checked by an independent Python transcription of that text (integer floor division on the rows' non-negative operands; Math.sqrt taken as the floor square root, the Scalus prelude source is not in the fetched file); SOURCE.md sha256 verified"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict on both endpoints (spend :87-208 and LP mint :65-86); see unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-010.json",
+ "reason": "Wave 3d-2 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-deposit-100-200",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: ratio 100*2000=200*1000 holds (:138), lp=min(141,141)=141>0 (:139-144), output datum (1100,2200,1555) matches (:146-151), reserves bound (:116-123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1555]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100, I 200], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-deposit-ratio-mismatch",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: x0*r1=100*2000 != x1*r0=201*1000 (:138)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2201)])], Constr 2 [Constr 0 [I 1100, I 2201, I 1555]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100, I 201], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-deposit-zero-x0",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: x0 > 0 fails (:133)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1000, I 2200, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 200], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-deposit-zero-x1",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: x1 > 0 fails (:133)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1100, I 2000, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-deposit-lp-one-too-many",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: output datum lpSupply one above lpSupply+lpMinted (:146-151)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1556]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100, I 200], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-deposit-lp-one-too-few",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: output datum lpSupply one below lpSupply+lpMinted (:146-151)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1554]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100, I 200], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-deposit-r0-wrong",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: output datum r0 is not r0+x0 (:147,:151) even though the output holds r0 tokens",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1099)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1099, I 2200, I 1555]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 100, I 200], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "acc-first-deposit-exact-root",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: lpSupply 0 so lpMinted=sqrt(1000*4000)=2000 (:136), datum (1000,4000,2000) (:146-151)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 4000)])], Constr 2 [Constr 0 [I 1000, I 4000, I 2000]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1000, I 4000], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 0, I 0, I 0]]]]))"
+  },
+  {
+   "name": "acc-first-deposit-root-floors",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: sqrt(3*5)=sqrt(15) floors to 3 (:136), datum (3,5,3)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 3)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 5)])], Constr 2 [Constr 0 [I 3, I 5, I 3]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 3, I 5], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 0, I 0, I 0]]]]))"
+  },
+  {
+   "name": "rej-first-deposit-lp-above-root",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: datum lpSupply 4 != sqrt(15)=3 (:136,:151)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 3)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 5)])], Constr 2 [Constr 0 [I 3, I 5, I 4]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 3, I 5], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 0, I 0, I 0]]]]))"
+  },
+  {
+   "name": "rej-first-deposit-lp-below-root",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: datum lpSupply 3 != sqrt(16)=4 (:136,:151)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 4)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 4)])], Constr 2 [Constr 0 [I 4, I 4, I 3]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 4, I 4], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 0, I 0, I 0]]]]))"
+  },
+  {
+   "name": "acc-first-deposit-ratio-not-checked",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: with lpSupply 0 the ratio check (:138) is in the else branch only; reserves (5,7,0), x=(3,5): datum (8,12,sqrt(15)=3)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 5)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 7)])], Constr 2 [Constr 0 [I 5, I 7, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 8)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 12)])], Constr 2 [Constr 0 [I 8, I 12, I 3]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 3, I 5], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 5, I 7, I 0]]]]))"
+  },
+  {
+   "name": "rej-first-deposit-zero-root",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: x0=0 fails x0 > 0 (:133) even on an empty pool",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 5)])], Constr 2 [Constr 0 [I 0, I 5, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 5], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 0, I 0, I 0]]]]))"
+  },
+  {
+   "name": "rej-deposit-zero-reserve-division",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: lpSupply>0 with r0=0 divides by zero at :139 (evaluation error) while x0*r1=x1*r0 holds (0=0)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 0, I 0, I 5]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 0, I 0, I 5]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 0, I 0, I 5]]]]))"
+  },
+  {
+   "name": "rej-deposit-minted-zero",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: lp0=1*1/1000 floors to 0 so lpMinted>0 fails (:144); ratio 1*2000=2*1000 holds",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1001)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2002)])], Constr 2 [Constr 0 [I 1001, I 2002, I 1]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 2], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1]]]]))"
+  },
+  {
+   "name": "acc-redeem-141",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: 0<141<=1414 (:164-165), out0=100,out1=200 (:167-168), datum (900,1800,1273) matches (:170-175)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 901)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1801)])], Constr 2 [Constr 0 [I 901, I 1801, I 1273]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 141], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "acc-redeem-all-supply",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: lp==lpSupply passes lp <= lpSupply (:165); out0=r0,out1=r1; datum (0,0,0); the output holds no reserve tokens (quantityOf 0 == 0, :116-123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1414], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-redeem-over-supply",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: lp=1415 > lpSupply 1414 (:165)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 0, I 0, I 0]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 1415], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-redeem-zero",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: lp > 0 fails (:164)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-redeem-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: lp=-1 fails lp > 0 (:164)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I -1], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-redeem-wrong-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: output datum r1 one above r1-out1 (:170-175)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 901)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1802)])], Constr 2 [Constr 0 [I 901, I 1802, I 1273]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 141], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-redeem-lp-supply-unchanged",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: output datum keeps lpSupply instead of lpSupply-lp (:173-175)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 901)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1801)])], Constr 2 [Constr 0 [I 901, I 1801, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 141], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "acc-swap-t0-in-10",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: out=2000*10100//(1000*1000+10100)=19 (:197), datum (1010,1981,1414), amountOut>=0 (:203), k'=1010*1981>=2000000 (:204)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "acc-swap-t1-in-20",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: t0In false: out=1000*20200//(2000*1000+20200)=9 (:200), datum (991,2020,1414) (:201), amountOut>=0 (:203), k'=991*2020=2001820>=2000000 (:204)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 991)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2020)])], Constr 2 [Constr 0 [I 991, I 2020, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 0 [], I 20, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-swap-t1-in-invariant-violated",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: t0In false, amountIn 10: out=5, k'=995*2010=1999950 < 2000000 (:204) with consistent datum and reserves",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 995)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2010)])], Constr 2 [Constr 0 [I 995, I 2010, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 0 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "acc-swap-minout-exact",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: minAmountOut == amountOut (19) passes amountOut >= minAmountOut (:203)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 19], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-swap-slippage-one-over",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: minAmountOut 20 > amountOut 19 (:203)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 20], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-swap-invariant-violated",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: amountIn 5, feeNumerator>feeDenominator: out=10, k'=1005*1990=1999950 < 2000000 so newR0*newR1 >= r0*r1 fails (:204) although datum and reserves are consistent",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1005)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1990)])], Constr 2 [Constr 0 [I 1005, I 1990, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 5, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-swap-invariant-violated-50",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: amountIn 50 breaks the k-invariant (:204)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1050)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1904)])], Constr 2 [Constr 0 [I 1050, I 1904, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 50, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-swap-wrong-datum-r1",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: output datum r1 one above the computed newR1 (:206-207)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1982)])], Constr 2 [Constr 0 [I 1010, I 1982, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-swap-lp-supply-changed",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: swap must keep lpSupply (:206); output datum lpSupply+1",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1415]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-swap-amount-in-zero",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: amountIn > 0 fails (:191)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 0, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-swap-amount-in-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: amountIn=-5 fails amountIn > 0 (:191)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I -5, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-reserve-t0-short",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: pool output holds r0-1 of token 0 while the datum says r0 (:116-119)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1009)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-reserve-t0-extra",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: pool output holds r0+1 of token 0 (quantityOf === r0 is exact, :116-119)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1011)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-reserve-t1-short",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: pool output holds r1-1 of token 1 (:120-123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1980)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-reserve-drain-to-other",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: datum claims the swapped reserves but the pool output holds only ada (drain attempt; :113-123)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-two-pool-outputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: two outputs at the pool address (:62 Multiple pool outputs found)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-no-pool-output",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: no output at the pool address (:61 No pool output found)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "acc-extra-output-elsewhere",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: an extra output at another address is not a pool output (filter by address, :58); the pool output is unique",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-pool-output-datum-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: continuing output carries a datum hash, not an inline datum (:54 Pool output must have inline datum)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-pool-output-no-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: continuing output has no datum (:54)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [I 1000, I 2000, I 1414]]]]))"
+  },
+  {
+   "name": "rej-spend-without-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: ScriptInfo carries no datum: d.getOrFail('Pool datum missing') (:100)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1010)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1981)])], Constr 2 [Constr 0 [I 1010, I 1981, I 1414]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [Constr 1 [], I 10, I 0], Constr 1 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-mint-lp-delta-matches",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: tx.mint under the policy sums to 141 == newDatum.lpSupply-poolDatum.lpSupply (1555-1414) (:81-85)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1555]], Constr 1 []]], I 0, Map [(B #10101010101010101010101010101010101010101010101010101010, Map [(B #6c70, I 141)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  },
+  {
+   "name": "rej-mint-lp-delta-mismatch",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: minted 142 != lpDelta 141 (:85 LP delta mismatch)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1555]], Constr 1 []]], I 0, Map [(B #10101010101010101010101010101010101010101010101010101010, Map [(B #6c70, I 142)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  },
+  {
+   "name": "acc-mint-burn-negative-delta",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: burn of 141 matches lpDelta -141 (datum lpSupply 1273) (:81-85)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 900)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 1800)])], Constr 2 [Constr 0 [I 900, I 1800, I 1273]], Constr 1 []]], I 0, Map [(B #10101010101010101010101010101010101010101010101010101010, Map [(B #6c70, I -141)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  },
+  {
+   "name": "acc-mint-two-token-names-summed",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: actualDelta folds every token under the policy: 5+3 == lpDelta 8 (:82-84)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1422]], Constr 1 []]], I 0, Map [(B #10101010101010101010101010101010101010101010101010101010, Map [(B #6c70, I 5), (B #6c7032, I 3)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  },
+  {
+   "name": "rej-mint-no-pool-input",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: no input at the policy's script credential (:73 Mint: no pool input found)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #0909090909090909090909090909090909090909090909090909090909090909, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1555]], Constr 1 []]], I 0, Map [(B #10101010101010101010101010101010101010101010101010101010, Map [(B #6c70, I 141)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  },
+  {
+   "name": "rej-mint-pool-input-without-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: pool input without an inline datum (:74, :53-54)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1555]], Constr 1 []]], I 0, Map [(B #10101010101010101010101010101010101010101010101010101010, Map [(B #6c70, I 141)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  },
+  {
+   "name": "rej-mint-two-pool-outputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: two outputs at the pool address (:77, :62)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1555]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1555]], Constr 1 []]], I 0, Map [(B #10101010101010101010101010101010101010101010101010101010, Map [(B #6c70, I 141)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  },
+  {
+   "name": "rej-mint-no-pool-output",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: no continuing output (:77, :61)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1555]], Constr 1 []]], I 0, Map [(B #10101010101010101010101010101010101010101010101010101010, Map [(B #6c70, I 141)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  },
+  {
+   "name": "rej-mint-continuation-datum-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: continuation output without inline datum (:78, :54)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]], I 0, Map [(B #10101010101010101010101010101010101010101010101010101010, Map [(B #6c70, I 141)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  },
+  {
+   "name": "rej-mint-foreign-policy-only",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: only a foreign policy is minted, so actualDelta 0 != lpDelta 141 (:82-85)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #1010101010101010101010101010101010101010101010101010101010101010, I 0], Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1000)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2000)])], Constr 2 [Constr 0 [I 1000, I 2000, I 1414]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #10101010101010101010101010101010101010101010101010101010], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #746f6b30, I 1100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #746f6b31, I 2200)])], Constr 2 [Constr 0 [I 1100, I 2200, I 1555]], Constr 1 []]], I 0, Map [(B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #6c70, I 141)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #10101010101010101010101010101010101010101010101010101010]]))"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-010.params.json"
+}

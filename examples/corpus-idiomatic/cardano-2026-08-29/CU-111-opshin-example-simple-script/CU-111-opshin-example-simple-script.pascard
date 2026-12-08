@@ -1,22 +1,4 @@
-(** OpShin example simple script (examples/smart_contracts/simple_script.py)
-    under the locked PasCard surface. PARTIAL: one static tree instance
-    (the script parameter fixes the tree via validate_script,
-    simple_script.py:111-116):
-      RequireAllOf([RequireMOf(2, [Sig a, Sig b, Sig c]),
-                    RequireAnyOf([RequireAfter(t), Sig d])])
-    with the leaves as typed script parameters
-    (r32-batteries/CU-111.params.json). RequireSignature = membership
-    (:60-61), MOf = count >= num (:70-79), RequireAfter on a closed
-    finite lower bound = lower >= t (:93-99) spelled StartsAtOrAfter.
-    Purpose subset: Spending only (the opshin V3 validator runs for
-    every purpose; other purposes fail closed here via the
-    SpendingScript cast). The NegInf-lower-bound AnyOf row accepts
-    (lane l88 r33: an absent lower bound is leg-false, composing in
-    the `or`, in agreement with the original). Other tree instantiations,
-    RequireBefore leaves, and generic tree interpreters are dropped;
-    the millisecond timestamp t rides an Integer parameter (the
-    retired r27 claim that it was an unvalued source parameter was
-    false).
+(** OpShin example simple script (examples/smart_contracts/simple_script.py).
 
     unit-id: CU-111-opshin-example-simple-script
     corpus-row: CC-0111
@@ -25,41 +7,323 @@
     source-path: examples/smart_contracts/simple_script.py
     source-sha256: 768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c
     license: MIT
-    purpose: spending
+    purpose: every purpose (the source validator never reads the purpose)
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-111-pascard
+    date: 2026-12-08
+    lane: w3d2-cu-111-pascard
     reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-111-opshin-example-simple-script
-    (pinned pluc, default and -O1).
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
-    ADDENDUM 16) — single static tree instance over leaf params with
-    Spending purpose only; compiles and value-matches the source on
-    all 9 tree-shaped rows plus 1 FAIL-CLOSED row (mint purpose;
-    the NegInf-lower AnyOf row now accepts) (r32-batteries/CU-111.json, pinned pluc,
-    default and -O1: rows acc-ab-after-t, acc-bc-signed-d-lower-500,
-    bc-signed-d-neginf-lower, acc-ac-after-bounded, rej-ab-before-t,
-    rej-ab-neginf, rej-only-a-after, rej-d-only, rej-foreign agree;
-    FAILCLOSED-mint-purpose rejects where the source accepts).
-*)
+
+    Wave 3d-2 PARTIAL closure pass: the retired r32 form hard-coded ONE
+    tree (MOf 2-of-3 and AnyOf[After, Sig d]) over leaf parameters and
+    pinned the spending purpose. This form is the source's own generic
+    interpreter.
+
+    The script is a contract parameter (validator(script, context),
+    simple_script.py:113-116; "the script is a contract parameter, pass it
+    into the build command", :111-112). Here it is the Data script
+    parameter Script (sidecar CBOR; the battery pins
+    r37-batteries/CU-111.params.json). The union is declared in source
+    constructor order (:5-51): RequireSignature 0, RequireAllOf 1,
+    RequireAnyOf 2, RequireMOf 3, RequireBefore 4, RequireAfter 5.
+
+    validate_script semantics (:54-108):
+      - RequireSignature: the key hash is a member of the signatories
+        (:60-61).
+      - RequireAllOf / RequireAnyOf / RequireMOf evaluate EVERY child (the
+        source builds a full list comprehension, :62-79, so a malformed
+        child anywhere rejects even when the verdict could short-circuit)
+        and then require: all children true (an empty AllOf is true),
+        at least one true (an empty AnyOf is false), or at least `num`
+        true (:70-79).
+      - RequireAfter reads the LOWER bound of the raw validity interval
+        (`Validity as TInterval`): finite closed t >= ts, finite open
+        t > ts, PosInf True, NegInf False (:93-105).
+      - RequireBefore reads the UPPER bound: finite closed t <= ts, finite
+        open t < ts, PosInf False, NegInf True (:80-92).
+      - A constructor outside the six rejects (strict decode; source
+        `assert False, "Invalid simple script passed"`, :106-107).
+    The validator applies the same verdict under every one of the six
+    script purposes (:113-116 never reads the purpose); the redeemer is
+    not read.
+
+    Disclosed divergences (class PARTIAL, not FAITHFUL):
+      - PasCard has no recursion (acyclic call graph, static termination),
+        so the interpreter is a stratified chain E0..E3: E0 evaluates
+        leaves only and each higher level evaluates one more level of
+        composite nodes, i.e. a tree nests at most 3 composite levels
+        (RequireAllOf/AnyOf/MOf inside RequireAllOf/AnyOf/MOf inside
+        ...). A deeper tree is refused (rejects) where the source would
+        evaluate it. Out-of-battery probe (pinned pluc): three nested
+        AllOf around a signature accept when signed, four nested AllOf
+        reject.
+      - A battery carries one --params sidecar, so the battery pins one
+        tree (AllOf[MOf(2,[a,b,c]), AnyOf[After 1000, AllOf[Sig d,
+        Before 5000]]]); the interpreter is generic over the sidecar
+        (probed out of battery with a bare signature, empty AllOf true,
+        empty AnyOf false, constructor 6 rejected).
+      - assert message strings are dropped (no reject channel). *)
 program OpshinExampleSimpleScript;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; a: PaymentKeyHash; b: PaymentKeyHash; c: PaymentKeyHash; d: PaymentKeyHash; t: Integer;
+params ctx: PlutusV3.ScriptContext; Script: Data;
+
+type
+  { The opshin Script union, simple_script.py:5-51 (CONSTR_ID order). }
+  TScript = (
+    RequireSignature [constr 0] (Vkeyhash: Bytes),
+    RequireAllOf [constr 1] (AllScripts: list of Data),
+    RequireAnyOf [constr 2] (AnyScripts: list of Data),
+    RequireMOf [constr 3] (Num: Integer; MScripts: list of Data),
+    RequireBefore [constr 4] (BeforeT: Integer),
+    RequireAfter [constr 5] (AfterT: Integer)
+  );
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+{ The leaf cases of validate_script (simple_script.py:60-61, :80-105). A
+  composite node never reaches this function; at depth 0 it is refused. }
+function Leaf(const X: TScript): Boolean;
+var
+  Iv: TInterval;
+  R: Boolean;
+begin
+  Iv := ctx.TxInfo.Validity as TInterval;
+  R := false;
+  case X of
+    RequireSignature(Key): R := SignedBy(ctx.TxInfo, Key);
+    RequireAfter(AfterTs):
+      case Iv.Lo.Ext of
+        Finite(LoT):
+          if Iv.Lo.Closed then R := LoT >= AfterTs
+          else R := LoT > AfterTs;
+        PosInf: R := true;
+        NegInf: R := false
+      end;
+    RequireBefore(BeforeTs):
+      case Iv.Hi.Ext of
+        Finite(HiT):
+          if Iv.Hi.Closed then R := HiT <= BeforeTs
+          else R := HiT < BeforeTs;
+        PosInf: R := false;
+        NegInf: R := true
+      end
+  else
+    require(false)
+  end;
+  Leaf := R
+end;
+
+{ Depth 0: only leaf nodes can be evaluated; a composite node here is
+  beyond the static depth bound and the whole script is refused. }
+function E0(const S: Data): Boolean;
+var
+  X: TScript;
+begin
+  X := S as TScript;
+  E0 := Leaf(X)
+end;
+
+function E1(const S: Data): Boolean;
+var
+  X: TScript;
+  Kid: Data;
+  Kids: Data;
+  Mode: Integer;
+  Need: Integer;
+  Cnt: Integer;
+  Tot: Integer;
+  R: Boolean;
+begin
+  X := S as TScript;
+  Mode := 0;
+  Need := 0;
+  Cnt := 0;
+  Tot := 0;
+  Kids := S;
+  case X of
+    RequireAllOf(AllKs):
+      begin
+        Mode := 1;
+        Kids := AllKs
+      end;
+    RequireAnyOf(AnyKs):
+      begin
+        Mode := 2;
+        Kids := AnyKs
+      end;
+    RequireMOf(Num, MKs):
+      begin
+        Mode := 3;
+        Need := Num;
+        Kids := MKs
+      end
+  else
+    Mode := 0
+  end;
+  R := false;
+  if Mode = 0 then
+    R := Leaf(X)
+  else
+    begin
+      Cnt := 0;
+      Tot := 0;
+      for Kid in (Kids as list of Data) do
+      begin
+        Tot := Tot + 1;
+        if E0(Kid) then Cnt := Cnt + 1
+      end;
+      case Mode of
+        1: R := Cnt = Tot;
+        2: R := Cnt >= 1
+      else
+        R := Cnt >= Need
+      end
+    end;
+  E1 := R
+end;
+
+function E2(const S: Data): Boolean;
+var
+  X: TScript;
+  Kid: Data;
+  Kids: Data;
+  Mode: Integer;
+  Need: Integer;
+  Cnt: Integer;
+  Tot: Integer;
+  R: Boolean;
+begin
+  X := S as TScript;
+  Mode := 0;
+  Need := 0;
+  Cnt := 0;
+  Tot := 0;
+  Kids := S;
+  case X of
+    RequireAllOf(AllKs):
+      begin
+        Mode := 1;
+        Kids := AllKs
+      end;
+    RequireAnyOf(AnyKs):
+      begin
+        Mode := 2;
+        Kids := AnyKs
+      end;
+    RequireMOf(Num, MKs):
+      begin
+        Mode := 3;
+        Need := Num;
+        Kids := MKs
+      end
+  else
+    Mode := 0
+  end;
+  R := false;
+  if Mode = 0 then
+    R := Leaf(X)
+  else
+    begin
+      Cnt := 0;
+      Tot := 0;
+      for Kid in (Kids as list of Data) do
+      begin
+        Tot := Tot + 1;
+        if E1(Kid) then Cnt := Cnt + 1
+      end;
+      case Mode of
+        1: R := Cnt = Tot;
+        2: R := Cnt >= 1
+      else
+        R := Cnt >= Need
+      end
+    end;
+  E2 := R
+end;
+
+function E3(const S: Data): Boolean;
+var
+  X: TScript;
+  Kid: Data;
+  Kids: Data;
+  Mode: Integer;
+  Need: Integer;
+  Cnt: Integer;
+  Tot: Integer;
+  R: Boolean;
+begin
+  X := S as TScript;
+  Mode := 0;
+  Need := 0;
+  Cnt := 0;
+  Tot := 0;
+  Kids := S;
+  case X of
+    RequireAllOf(AllKs):
+      begin
+        Mode := 1;
+        Kids := AllKs
+      end;
+    RequireAnyOf(AnyKs):
+      begin
+        Mode := 2;
+        Kids := AnyKs
+      end;
+    RequireMOf(Num, MKs):
+      begin
+        Mode := 3;
+        Need := Num;
+        Kids := MKs
+      end
+  else
+    Mode := 0
+  end;
+  R := false;
+  if Mode = 0 then
+    R := Leaf(X)
+  else
+    begin
+      Cnt := 0;
+      Tot := 0;
+      for Kid in (Kids as list of Data) do
+      begin
+        Tot := Tot + 1;
+        if E2(Kid) then Cnt := Cnt + 1
+      end;
+      case Mode of
+        1: R := Cnt = Tot;
+        2: R := Cnt >= 1
+      else
+        R := Cnt >= Need
+      end
+    end;
+  E3 := R
+end;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Ok: Boolean;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-
-  require((SignedBy(ctx.TxInfo, a) and SignedBy(ctx.TxInfo, b))
-       or (SignedBy(ctx.TxInfo, a) and SignedBy(ctx.TxInfo, c))
-       or (SignedBy(ctx.TxInfo, b) and SignedBy(ctx.TxInfo, c)));
-  require(StartsAtOrAfter(ctx.TxInfo.Validity, t) or SignedBy(ctx.TxInfo, d));
-  accept
+  { validator(script, context) never inspects the purpose (simple_script.py:113-116):
+    the verdict is computed once and every one of the six purposes applies it. }
+  Ok := E3(Script);
+  case ctx.ScriptInfo of
+    Spending: begin require(Ok); accept end;
+    Minting: begin require(Ok); accept end;
+    Rewarding: begin require(Ok); accept end;
+    Certifying: begin require(Ok); accept end;
+    Voting: begin require(Ok); accept end;
+    Proposing: begin require(Ok); accept end
+  end
 end.

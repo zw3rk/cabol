@@ -1,45 +1,65 @@
-   (** Family CU-025 payment splitter: Cardano Foundation Aiken template
-   (validator split_payment/spend) under the locked PasCard surface, spending
-   purpose, minimal sanctioned shell with bare accept (CU-084 precedent). The
-   source pays an equal share of the spent UTxO's lovelace to a fixed payee
-   set; any payee can trigger settlement (payment-splitter.ak:10-13). Its
-   acceptance condition has two legs: a closed payee set, every distinct
-   output payment credential must be a payee (list.unique/difference test,
-   payment-splitter.ak:38-41), and an equal split with fee correction, per
-   payee lovelace received = their output total minus their input total minus
-   the fee when they fund the transaction (payment-splitter.ak:44-86) with
-   every payee's net equal over output_values (payment-splitter.ak:87-94).
-   Both legs are wholly below the expressive subset: scanning and filtering
-   outputs/inputs by payment credential is a manual output scan (forbidden,
-   PAS-12) and collection iteration (PAS-15(6)); the lovelace_of sums, the fee
-   correction, and the cross-payee equality need Value operations and
-   arithmetic (PAS-15(12), (11); only a >= comparison is evidenced, no
-   addition or equality form); the fee-payer change branch is if/then/else
-   (PAS-15(5), payment-splitter.ak:77-84); and the Option/list plumbing
-   (list.head with option.or_else) has no declared form (PAS-15(8)). (Retired
-   form) The expressible subset was therefore the spending program shell
-   alone; its bare accept failed OPEN where the source accepts only compliant
-   equal splits and rejects everything else. Net acceptance relation was:
-   strictly WEAKER than the source, a recorded deviation, not a silence. The
-   current unit ships no artifact (the payees-list datum field refuses at
-   check — RECORDED GAP); review set the posture (PAS-19). The payees are a
-   validator parameter (script_hashes: List<VerificationKeyHash>,
-   payment-splitter.ak:23; each splitter group has its own script hash);
-   validator parameters are deployment-valued on this surface (PAS-26, CU-032
-   precedent), but this unit renders no deployment sidecar and the artifact
-   neither instantiates the payee set per group nor fabricates payee key
-   hashes (the five-payee instantiation of the source's own test blocks,
-   payment-splitter.ak:226-233 and 335-342, stays source-side). Unlike
-   sibling CU-032 the parameter is not relocated into the datum: nothing
-   here consults it, and binding a typed
-   datum would tighten the source's accept-anything datum handling. _datum
-   Option<Datum> _redeemer Redeemer (payment-splitter.ak:25-26). The datum
-   (owner key hash) and the redeemer (message bytes) are declared by the
-   source but never consulted; both absent and present datums pass in the
-   source, so neither gates this artifact and no decode is added. The source
-   policy demands no signature, deadline, or minimum amount (the tests'
-   extra_signatories is transaction construction, not policy); none is added.
-   The two Aiken test blocks (payment-splitter.ak:107-355) are off-surface.
+(** Family CU-025 payment splitter: Cardano Foundation Aiken template
+    (validator split_payment, spend handler payment-splitter.ak:23-100),
+    re-expressed over the compositional PasCard surface (Wave 3d-3) on the
+    ORIGINAL wire shape. The payees are carried here as five
+    PaymentKeyHash script parameters p1..p5 (the five-payee instance of the
+    source's own test vectors, payment-splitter.ak:226-233). The source
+    declares script_hashes: List<VerificationKeyHash> (payment-splitter.ak:23).
+    Any payee can trigger settlement (payment-splitter.ak:10-13).
+
+    DECIDED, the source accepts when and { has_no_additional_payees,
+    is_split_equally } (payment-splitter.ak:96-99) holds, both legs:
+    - closed payee set (payment-splitter.ak:38-41): every output pays a
+      payee VerificationKey credential, so an output to an outsider is
+      rejected (rows rej-extra-output-to-outsider, rej-change-to-pool-key)
+      and a Script credential carrying a payee hash is no payee (rows
+      rej-extra-output-p2-hash-script-credential,
+      rej-p2-share-paid-to-script-credential);
+    - equal split with fee correction (payment-splitter.ak:44-94): per
+      payee, the output sum (lovelace only, payment-splitter.ak:51-62) minus,
+      when the payee owns spent inputs, the input sum less the transaction
+      fee (payment-splitter.ak:64-84). Every value must equal
+      first_output_value (payment-splitter.ak:87-94). Rows
+      acc-test-vector-p1-funds-3m-each, acc-payer-is-p3,
+      acc-two-payees-fund-fee-1m, acc-no-payee-input and
+      acc-fee-zero-matching-change accept; rows rej-p2-receives-4m,
+      rej-p5-unpaid, rej-first-payee-4m, rej-payer-change-short-by-1,
+      rej-payer-change-over-by-1, rej-payer-change-missing,
+      rej-fee-field-off-balance, rej-two-payees-fund-p2-short-by-1 and
+      rej-test-vector-only-p1-p2-paid reject.
+    Other source facts: a pool input at a Script credential counts for no
+    payee (row acc-pool-input-at-script-credential); several outputs to one
+    payee are summed (row acc-p2-paid-by-two-outputs); order of outputs does
+    not matter (row acc-outputs-reversed); native assets are ignored in
+    inputs and outputs (rows acc-p2-output-carries-token,
+    acc-payer-input-carries-token); a payee reference input is not read (row
+    acc-payee-reference-input-ignored); an empty output list is accepted
+    (row acc-no-outputs-at-all).
+
+    The source declares _datum: Option<Datum> (payment-splitter.ak:25),
+    and _redeemer: Redeemer (payment-splitter.ak:26), both never read, so
+    the artifact decodes neither: datum-less and any well-formed datum or redeemer spends
+    keep the source verdict (rows acc-datum-less-spend,
+    acc-redeemer-empty-message). Every other purpose fails (the else handler,
+    payment-splitter.ak:102-104): the SpendingScript cast rejects the
+    minting, rewarding, certifying, voting and proposing twins (rows
+    rej-base-split-under-minting-purpose, rej-base-split-under-rewarding-purpose,
+    rej-base-split-under-certifying-purpose, rej-base-split-under-voting-purpose,
+    rej-base-split-under-proposing-purpose). No signature, deadline or
+    minimum amount is added: the source demands none.
+
+    Claim: FAITHFUL on the 32-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-025.json, 14 accepts,
+    18 rejects, default and -O1 under the pinned pluc, zero disclosed
+    divergences). Verdicts come from the pinned payment-splitter.ak; the
+    Aiken original was not executed on the wire (no aiken toolchain).
+    Disclosed, instance-level: (1) the payee count is fixed at five by the
+    declared parameters (a different payee count is a different artifact; a
+    repeated payee behaves as in the source, which maps over the list);
+    (2) the artifact is large (per-payee output/input folds are unrolled
+    over the five payees), a compiler-size cost, not a verdict difference;
+    (3) the unread datum and redeemer are not decoded, so malformed unread
+    data keeps the source verdict only for the shapes the battery feeds.
 
     unit-id: CU-025-cardano-foundation-template-payment-spli
     corpus-row: CC-0025
@@ -50,35 +70,84 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-025-pascard
+    date: 2026-12-08
+    lane: w3d3-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-025-cardano-foundation-template-payment-spli
-    (pinned pluc, default and -O1).
 *)
 program CardanoFoundationTemplatePaymentSplitter;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
-
-type
-  PayeesDatum = record
-    payees: list of PaymentKeyHash;
-  end;
+params ctx: PlutusV3.ScriptContext; p1: PaymentKeyHash; p2: PaymentKeyHash; p3: PaymentKeyHash; p4: PaymentKeyHash; p5: PaymentKeyHash;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
-  D: PayeesDatum;
+  Spend : PlutusV3.SpendingScript;
+  Out   : TTxOut;
+  In    : Data;
+  O1    : Integer;
+  O2    : Integer;
+  O3    : Integer;
+  O4    : Integer;
+  O5    : Integer;
+  I1    : Integer;
+  I2    : Integer;
+  I3    : Integer;
+  I4    : Integer;
+  I5    : Integer;
+  N1    : Integer;
+  N2    : Integer;
+  N3    : Integer;
+  N4    : Integer;
+  N5    : Integer;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    SpendScript.Datum as PayeesDatum;
+  { The else handler fails (payment-splitter.ak:102-104): the SpendingScript cast
+    fails closed on every other ScriptInfo. The datum and the redeemer are
+    never read (payment-splitter.ak:25-26), so none is decoded. }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  O1 := 0; O2 := 0; O3 := 0; O4 := 0; O5 := 0;
+  I1 := 0; I2 := 0; I3 := 0; I4 := 0; I5 := 0;
 
+  { payee_output_sum per payee (payment-splitter.ak:51-62) and the
+    closed-set rule (payment-splitter.ak:38-41): every output pays a
+    payee VerificationKey credential, so a script-credential output with
+    a payee hash is no payee. }
+  for Out in ctx.TxInfo.Outputs do
+  begin
+    require((Out.PaymentKey = SomeKey(p1)) or (Out.PaymentKey = SomeKey(p2))
+      or (Out.PaymentKey = SomeKey(p3)) or (Out.PaymentKey = SomeKey(p4))
+      or (Out.PaymentKey = SomeKey(p5)));
+    if Out.PaymentKey = SomeKey(p1) then O1 := O1 + Out.Lovelace;
+    if Out.PaymentKey = SomeKey(p2) then O2 := O2 + Out.Lovelace;
+    if Out.PaymentKey = SomeKey(p3) then O3 := O3 + Out.Lovelace;
+    if Out.PaymentKey = SomeKey(p4) then O4 := O4 + Out.Lovelace;
+    if Out.PaymentKey = SomeKey(p5) then O5 := O5 + Out.Lovelace
+  end;
 
+  { payee_input_sum per payee (payment-splitter.ak:64-75): spent inputs
+    only, reference inputs are not read. }
+  for In in ctx.TxInfo.Inputs do
+  begin
+    if In.PaymentKey = SomeKey(p1) then I1 := I1 + In.Lovelace;
+    if In.PaymentKey = SomeKey(p2) then I2 := I2 + In.Lovelace;
+    if In.PaymentKey = SomeKey(p3) then I3 := I3 + In.Lovelace;
+    if In.PaymentKey = SomeKey(p4) then I4 := I4 + In.Lovelace;
+    if In.PaymentKey = SomeKey(p5) then I5 := I5 + In.Lovelace
+  end;
+
+  { Fee-payer correction (payment-splitter.ak:77-84): a payee that owns
+    inputs has (input sum - fee) subtracted from its output sum, the fee
+    being the transaction fee field (payment-splitter.ak:33). }
+  if I1 > 0 then N1 := O1 - (I1 - ctx.TxInfo.Fee) else N1 := O1;
+  if I2 > 0 then N2 := O2 - (I2 - ctx.TxInfo.Fee) else N2 := O2;
+  if I3 > 0 then N3 := O3 - (I3 - ctx.TxInfo.Fee) else N3 := O3;
+  if I4 > 0 then N4 := O4 - (I4 - ctx.TxInfo.Fee) else N4 := O4;
+  if I5 > 0 then N5 := O5 - (I5 - ctx.TxInfo.Fee) else N5 := O5;
+
+  { is_split_equally (payment-splitter.ak:87-94): every net equals the
+    first payee's net. }
+  require(N2 = N1);
+  require(N3 = N1);
+  require(N4 = N1);
+  require(N5 = N1);
   accept
 end.

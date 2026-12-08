@@ -8,124 +8,407 @@
    license: Apache-2.0
    purpose: minting
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-27
-   lane: w3-cu-0052-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
+   date: 2026-12-09
+   lane: w3d3-pascard
+   reviewer: queued
 
-   CIP-113 programmable-token issuance minting policy (Cardano Foundation,
-   Aiken) under the locked PasCard surface, minting purpose, shell 2 of
-   style-guide PAS-17 (params before purpose, no era clause; the FC04
-   minting clause order, the CU-048 shell-2 type-declaration arrangement)
-   with the CU-005 dead-branch case dispatch. The source is the mint
-   endpoint of validator issuance_mint with custody_ok and no_escape
-   (issuance_mint.ak:39-136), whose
-   else(_) { fail } (issuance_mint.ak:138-140) pins every other purpose -
-   that else branch is the purpose pinning of this artifact (CU-019
-   wording).
+   CIP-113 programmable-token issuance minting policy (validator
+   issuance_mint, Aiken), FAITHFUL on the original wire shape (Wave 3d-3,
+   lane w3d3): the r27 refusal form is retired. The four validator
+   parameters ride as typed script parameters, valued per instance from
+   the deployment sidecar r37-batteries/CU-052.params.json:
+   programmableLogicBase (Credential, as Data), registryNodeCs (policy
+   id), mintingLogicCred (Credential, as Data) and paramsPolicy (policy
+   id) (issuance_mint.ak:20-37). The redeemer is MintingRegistryProof,
+   RefInput{index} Constr 0 / OutputIndex{index} Constr 1 (types.ak:
+   115-118); every other purpose rejects through the MintingScript cast
+   (the source else(_) { fail }, issuance_mint.ak:138-140).
 
-   Source policy: a conjunction of (1) minting_logic_invoked - some
-   withdrawal whose credential equals the validator parameter
-   minting_logic_cred, the proof of instance (issuance_mint.ak:45-51,
-   128-135); and (2) valid_minting by redeemer (issuance_mint.ak:87-126).
-   OutputIndex{index}: the registry node at outputs[index] must pass
-   verify_registry_node - has_nft_strict binds the registry NFT asset name
-   to own_policy (issuance_mint.ak:194) and an inline RegistryNode datum
-   must carry key == own_policy (issuance_mint.ak:195-197) - and custody
-   must hold: no_escape (issuance_mint.ak:58-60,157-176) forbids an
-   own_policy token at any non-programmable-logic-base output and demands
-   an inline stake credential plus the seizable output shape
-   (prog_assets.is_seizable_output_shape, issuance_mint.ak:166-170) on
-   every PLB output. RefInput{index}: the node at reference_inputs[index]
-   passes the same verification, then a delegate may cover custody or the
-   local rule applies (or, issuance_mint.ak:114-124):
-   delegate_covers_own_registry_node (issuance_mint.ak:222-265) passes
-   when the transfer or third_party validator's redeemer names the SAME
-   registry-node index (transfer proofs walk TokenExists{node_idx},
-   issuance_mint.ak:343-350; third_party carries registry_node_idx,
-   issuance_mint.ak:273-283), with the LIVE delegate credentials read from
-   the params coordination UTxO datum located by NFT protocol_params_token
-   = "ProtocolParams" (params.ak:9; accessor functions
-   params.ak:131,138; the
-   validator's own comment fixes them at datum fields 2 and 3,
-   issuance_mint.ak:28-36); every None case falls back to local custody.
+   The policy accepts iff (1) minting_logic_invoked: some withdrawal is
+   keyed by the minting_logic_cred parameter (issuance_mint.ak:45-51),
+   required by the and block (issuance_mint.ak:128-135), and (2) the
+   registry proof holds (issuance_mint.ak:87-126).
+   OutputIndex reads the output at index (list.at, then expect Some:
+   a negative or too large index rejects), RefInput the reference input
+   at index; both run verify_registry_node (issuance_mint.ak:103,
+   111-112), which applies has_nft_strict, expect_inline_datum, the
+   RegistryNode cast and the registry.key == own_policy test
+   (issuance_mint.ak:194-197): besides Ada, exactly one policy holds the
+   value, registry_node_cs, with exactly one asset named own_policy at
+   quantity one (stdlib has_nft_strict); the node has an inline datum
+   (expect_inline_datum); the datum decodes as RegistryNode (Constr 0:
+   key, next, four Credentials, global_state_cs, every field read as the
+   Aiken expect does, forced by NodeKeyIs); and its key equals own_policy.
+   Then custody: OutputIndex demands custody_ok; RefInput demands
+   delegate_covers_own_registry_node or custody_ok (the or, which is
+   lazy: a covering delegate skips custody).
 
-   Expressed subset: the redeemer ABI only. type MintingRegistryProof =
-   (RefInput, OutputIndex) follows the source's DECLARATION order
-   (lib/types.ak:115-118: RefInput Constr 0, OutputIndex Constr 1); the
-   validator's match arms run OutputIndex-then-RefInput. OutputIndex
-   index definition (issuance_mint.ak:88,107-110), but match order is
-   not wire order (PAS-18).
-   Both branches carry no policy - every conjunct of every proof mode sits
-   below the surface - so each branch carries an unsatisfiable
-   SignedBy(nobody) require and fails closed (PAS-19(b); the CU-063
-   precedent): the bare accept would otherwise let anyone mint under
-   either proof mode with no registry proof, custody, or withdrawal
-   invocation. nobody is the 56-zero instantiation placeholder const
-   (PAS-21(3)), not a source value. Dropped legs, each below the
-   surface: the
-   withdrawal scan (no withdrawal vocabulary, no collection iteration;
-   PAS-15(6)/(7); PAS-11 forbids invented accessors), list.at + expect
-   Some partial lookups (PAS-15(8)), the arbitrary output and
-   reference-input datum reads with inline decode (PAS-15(6)/(8)), the
-   NFT/token-membership and empty-value checks (PAS-15(12), PAS-11),
-   address/credential equality and the or/and branch structure (only >=
-   is evidenced, PAS-15(11); no Credential/Address field type,
-   PAS-15(10)), the helper functions and their recursion (PAS-15(7)), and
-   the index: Int payload of both constructors (variant payloads are
-   PAS-15(3)).
+   custody_ok is no_escape (issuance_mint.ak:157-176) over EVERY output
+   (the loop counts byte-identical outputs separately): an output at the
+   programmable_logic_base payment credential needs the stake credential
+   Some(Inline(_)) (a missing or pointer stake credential traps, so the
+   transaction rejects) and the seizable shape (no datum hash, no
+   reference script); any other output holds no token of own_policy.
+   delegate_covers_own_registry_node (issuance_mint.ak:222-265): the
+   coordination UTxO is the FIRST reference input whose value is the
+   strict NFT (params_policy, the protocol_params_token constant
+   "ProtocolParams", params.ak:9); none means
+   no cover. Its inline datum must exist and be a Constr (traps
+   otherwise); (a) transfer_cred is field 2 (params.ak:131-134, a missing
+   field or a bad Credential traps), and the redeemer under
+   Withdraw(transfer_cred) = Constr 2 [Credential], if any, must decode
+   as TransferRedeemer (Constr 0 [params_idx, List<RegistryProof>],
+   types.ak:27-31; a bad cast traps) and covers iff some proof is
+   TokenExists(index) (issuance_mint.ak:343-350); (b) only when (a) did
+   not cover, third_party_cred is field 3 (params.ak:138-143) and the
+   Withdraw(third_party_cred) redeemer must decode as ThirdPartyRedeemer
+   (Constr 0 with three integers, types.ak:53-60) and covers iff its
+   registry_node_idx equals index (issuance_mint.ak:273-283). Traps
+   (casts and field reads that fail in the source) reject the whole
+   transaction even where custody_ok alone would pass: the artifact
+   performs the same casts at the same points, and because a PasCard
+   record decodes a field only where it is read, CredOk, IntOk and
+   NodeKeyIs read every field the Aiken cast checks.
 
-   Validator parameters programmable_logic_base, registry_node_cs,
-   minting_logic_cred and params_policy have no form on this surface
-   (PAS-21(3)); their only policy uses live inside the dropped legs, so
-   they are recorded here, not relocated or instantiated - no credential
-   or policy-id literal is fabricated (CU-048 precedent). Modules the
-   pinned file imports that this unit's pinned source-path does not pin
-   (assets.is_seizable_output_shape, registry_node.RegistryNode, types,
-   utils.expect_inline_datum, programmable_logic/params) are off-surface;
-   sibling files of the pinned snapshot are cited for ABI facts only
-   (types.ak:115-118, params.ak:9,131,138).
+   Battery r37-batteries/CU-052.json holds 100 rows (24 accepts, 76
+   rejects) on the original wire shape: withdrawal proof, both proof
+   modes, every node-check leg flipped alone, every no_escape leg
+   (PLB stake and datum/script shape, escaping tokens, duplicated
+   outputs), coordination UTxO location (strictness, first match, datum
+   shape), both delegate paths with their trap rows, and the wrong
+   redeemer and purpose. Disclosed out-of-battery corners: the library
+   files registry_node.ak, assets.ak, utils.ak and stdlib v3.1.0
+   (has_nft_strict, tokens) are not in the pinned source blob; their
+   semantics were read at the same commit and tag by the sibling
+   CardaLog lane, which also confirmed its 100 verdicts by running the
+   original compiled with aiken 1.1.24; a Constr with MORE fields than
+   a type has is not fed to any row; the artifact decodes the whole
+   Address of every output in the custody scan where the source reads
+   only the payment credential of non-PLB outputs (ledger addresses
+   always decode); a Value with non-canonical or duplicate keys is read
+   as a ledger Value (unique keys, ADA first).
 
-   Net acceptance relation vs the source, on the artifact's re-spelled
-   redeemer ABI: strictly stronger on every path - both proof modes fail
-   closed, so each source accept (a proven registry node with custody
-   and withdrawal invocation) becomes a reject here, and nothing the
-   artifact accepts does the source reject. The source has no datum at
-   the mint endpoint and no signer, deadline, payment-amount or
-   mint-quantity constraint; the only added leg is the unsatisfiable
-   nobody signature that closes the arms. The FC04
-   one-shot guards are deliberately not reused: the source mints and burns
-   arbitrary quantities of own_policy tokens under both proof modes, so
-   MintsExactlyOne/AuthoritySpent would twist, not translate, the policy
-   (CU-084 precedent).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-   RECORDED GAP (lane 88 r27, C4): both issuance arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); registry-node proof + PLB custody inexpressible. The prior body is kept except that the
-   inexpressible guard is spelled honestly as require(RegistryNodeOutputAndCustodyValid / RegistryNodeDelegateCoverValid) - an unknown predicate,
-   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
-   [PASC-EP-E008] unknown-predicate diagnostic naming 'RegistryNodeOutputAndCustodyValid / RegistryNodeDelegateCoverValid' (measured line:col recorded
-   in CU-052.verification.md), `pascard parse` still exits 0, and no artifact ships.
-   Batteries: CU-052.json (refusal) + CU-052.prefail.json (conversion evidence).
+   (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): both
+   issuance arms demanded an unsatisfiable zero-key signature or the
+   unknown predicates RegistryNodeOutputAndCustodyValid and
+   RegistryNodeDelegateCoverValid; the unit refused with the located
+   [PASC-EP-E008] diagnostic and shipped no artifact.
 *)
 program Cip113ProgrammableTokensCore;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; programmableLogicBase: Data; registryNodeCs: Bytes; mintingLogicCred: Data; paramsPolicy: Bytes;
+
+type
+  TCred = (
+    KeyCred [constr 0] (H: Bytes),
+    ScriptCred [constr 1] (H: Bytes)
+  );
+  TNode = record [constr 0]
+    Key: Bytes;
+    Next: Bytes;
+    C1: TCred;
+    C2: TCred;
+    C3: TCred;
+    C4: TCred;
+    State: Bytes;
+  end;
+  TProof = (
+    RefInput [constr 0] (Index: Integer),
+    OutputIndex [constr 1] (Index: Integer)
+  );
+  TRegProof = (
+    TokenExists [constr 0] (Idx: Integer),
+    TokenMissing [constr 1] (Idx: Integer)
+  );
+  TTransfer = record [constr 0]
+    ParamsIdx: Integer;
+    Proofs: list of TRegProof;
+  end;
+  TThirdParty = record [constr 0]
+    ParamsIdx: Integer;
+    NodeIdx: Integer;
+    OutputsStart: Integer;
+  end;
+  TWithdrawKey = record [constr 2]
+    Cred: TCred;
+  end;
+  TStaking = (
+    InlineStake [constr 0] (C: Data),
+    PointerStake [constr 1] (A: Integer; B: Integer; D: Integer)
+  );
+  TStake = (
+    SomeStake [constr 0] (S: TStaking),
+    NoStake [constr 1]
+  );
+  TAddr = record [constr 0]
+    Pay: Data;
+    Stake: TStake;
+  end;
+  TDatum = (
+    NoDatum [constr 0],
+    HashDatum [constr 1] (H: Bytes),
+    InlineDatum [constr 2] (D: Data)
+  );
+  TRefScript = (
+    SomeScript [constr 0] (H: Bytes),
+    NoScript [constr 1]
+  );
+  TOut = record [constr 0]
+    Address: Data;
+    Value: Data;
+    Datum: TDatum;
+    RefScript: TRefScript;
+  end;
+
+{ stdlib assets.has_nft_strict: besides Ada, exactly one policy holding
+  exactly one asset, the named one, at quantity one. }
+function NftStrict(const V: map of Bytes to map of Bytes to Integer; const Cs: Bytes; const Name: Bytes): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Policies: Integer;
+  Names: Integer;
+  Hit: Boolean;
+begin
+  Policies := 0;
+  Hit := false;
+  for E in MapEntries(V) do
+    if E.Key <> '' then
+    begin
+      Policies := Policies + 1;
+      if E.Key = Cs then
+      begin
+        Names := 0;
+        for F in MapEntries(E.Value) do
+        begin
+          Names := Names + 1;
+          if (F.Key = Name) and (F.Value = 1) then Hit := true
+        end;
+        if Names <> 1 then Hit := false
+      end
+    end;
+  NftStrict := Hit and (Policies = 1)
+end;
+
+{ Forces the decode of a Credential field: Aiken's expect reads the whole
+  value, while a PasCard record decodes a field only where it is read. }
+function CredOk(const C: TCred): Boolean;
+begin
+  case C of
+    KeyCred(H): CredOk := Length(H) >= 0;
+    ScriptCred(H2): CredOk := Length(H2) >= 0
+  end
+end;
+
+{ Forces the decode of an Integer field the source never compares. }
+function IntOk(const X: Integer): Boolean;
+begin
+  IntOk := X - X = 0
+end;
+
+{ Forces every field of a RegistryNode (registry_node.ak) and returns
+  datum.key == own_policy (issuance_mint.ak:196-197). }
+function NodeKeyIs(const N: TNode; const Own: Bytes): Boolean;
+begin
+  NodeKeyIs := (N.Key = Own) and (Length(N.Next) >= 0) and (Length(N.State) >= 0)
+    and CredOk(N.C1) and CredOk(N.C2) and CredOk(N.C3) and CredOk(N.C4)
+end;
 
 var
   Mint: PlutusV3.MintingScript;
+  Pol: PolicyId;
+  Proof: TProof;
+  W: Entry;
+  Invoked: Boolean;
+  Found: Boolean;
+  Covered: Boolean;
+  NeedCustody: Boolean;
+  CoordFound: Boolean;
+  Idx: Integer;
+  Index: Integer;
+  Out: TTxOut;
+  R: Data;
+  R2: Data;
+  CoordIn: Data;
+  Node: TNode;
+  Fd: Data;
+  F2: Data;
+  F3: Data;
+  FieldCount: Integer;
+  TC: TCred;
+  TP: TCred;
+  TR: TTransfer;
+  T3: TThirdParty;
+  Pf: TRegProof;
+  Addr: TAddr;
+  OutRec: TOut;
+  OD: Data;
+  E: Entry;
+  F: Entry;
 
 begin
+  { else(_) fail (issuance_mint.ak:138-140): only the mint purpose. }
   Mint :=
     ctx.ScriptInfo as PlutusV3.MintingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(RegistryNodeOutputAndCustodyValid(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(RegistryNodeDelegateCoverValid(ctx.TxInfo));
-      accept;
+  Pol := Mint.Policy;
+  Proof :=
+    ctx.Redeemer as TProof;
+
+  { minting_logic_invoked (issuance_mint.ak:45-51): some withdrawal is keyed
+    by the minting_logic_cred parameter. }
+  Invoked := false;
+  for W in ctx.TxInfo.Withdrawals do
+    if W.Key = mintingLogicCred then Invoked := true;
+  require(Invoked);
+
+  NeedCustody := true;
+  TC := KeyCred('');
+  TP := KeyCred('');
+  Pf := TokenMissing(0);
+  Fd := IData(0);
+  OD := IData(0);
+  R := IData(0);
+  R2 := IData(0);
+  Found := false;
+  Idx := 0;
+  Covered := false;
+  CoordFound := false;
+  CoordIn := IData(0);
+  FieldCount := 0;
+  F2 := IData(0);
+  F3 := IData(0);
+  case Proof of
+    OutputIndex(I):
+      begin
+        { issuance_mint.ak:88-105: the registry node is the output at
+          index (list.at, then expect Some). }
+        Found := false;
+        Idx := 0;
+        for Out in ctx.TxInfo.Outputs do
+        begin
+          if Idx = I then
+          begin
+            Found := true;
+            { verify_registry_node (issuance_mint.ak:178-198). }
+            require(NftStrict(Out.ValueData, registryNodeCs, Pol));
+            require(Out.HasInlineDatum);
+            Node := Out.InlineDatum as TNode;
+            require(NodeKeyIs(Node, Pol))
+          end;
+          Idx := Idx + 1
+        end;
+        require(Found)
+      end;
+    RefInput(J):
+      begin
+        { issuance_mint.ak:107-124: the node is the reference input at
+          index. }
+        Found := false;
+        Idx := 0;
+        for R in ctx.TxInfo.ReferenceInputs do
+        begin
+          if Idx = J then
+          begin
+            Found := true;
+            require(NftStrict(R.ValueData, registryNodeCs, Pol));
+            require(R.HasInlineDatum);
+            Node := R.InlineDatum as TNode;
+            require(NodeKeyIs(Node, Pol))
+          end;
+          Idx := Idx + 1
+        end;
+        require(Found);
+
+        { delegate_covers_own_registry_node (issuance_mint.ak:222-265):
+          the coordination UTxO is the first reference input holding the
+          strict (params_policy, "ProtocolParams") NFT. }
+        Covered := false;
+        CoordFound := false;
+        CoordIn := IData(0);
+        for R2 in ctx.TxInfo.ReferenceInputs do
+          if not CoordFound then
+            if NftStrict(R2.ValueData, paramsPolicy, Hex('50726f746f636f6c506172616d73')) then
+            begin
+              CoordFound := true;
+              CoordIn := R2
+            end;
+        if CoordFound then
+        begin
+          require(CoordIn.HasInlineDatum);
+          for Fd in UnConstrFields(CoordIn.InlineDatum) do
+          begin
+            if FieldCount = 2 then F2 := Fd;
+            if FieldCount = 3 then F3 := Fd;
+            FieldCount := FieldCount + 1
+          end;
+          { (a) the transfer validator, transfer_cred = field 2
+            (params.ak:131-134). }
+          require(FieldCount >= 3);
+          TC := F2 as TCred;
+          case TxRedeemerOf(ctx.TxInfo, TWithdrawKey(TC)) of
+            Some(RD):
+              begin
+                require(IntOk((RD as TTransfer).ParamsIdx));
+                for Pf in (RD as TTransfer).Proofs do
+                  case Pf of
+                    TokenExists(N): if N = J then Covered := true;
+                    TokenMissing(M): Covered := Covered
+                  end
+              end;
+            None: Covered := Covered
+          end;
+          { (b) the third_party validator, third_party_cred = field 3
+            (params.ak:138-143), read only when (a) did not cover. }
+          if not Covered then
+          begin
+            require(FieldCount >= 4);
+            TP := F3 as TCred;
+            case TxRedeemerOf(ctx.TxInfo, TWithdrawKey(TP)) of
+              Some(RD3):
+                begin
+                  require(IntOk((RD3 as TThirdParty).ParamsIdx));
+                  require(IntOk((RD3 as TThirdParty).OutputsStart));
+                  if (RD3 as TThirdParty).NodeIdx = J then Covered := true
+                end;
+              None: Covered := Covered
+            end
+          end
+        end;
+        if Covered then NeedCustody := false
+      end
   end;
+
+  { custody_ok (issuance_mint.ak:157-176), over every output. }
+  if NeedCustody then
+    for Out in ctx.TxInfo.Outputs do
+    begin
+      if (Out.Address as TAddr).Pay = programmableLogicBase then
+      begin
+        case (Out.Address as TAddr).Stake of
+          SomeStake(S):
+            case S of
+              InlineStake(X): Found := true;
+              PointerStake(A, B, D): reject
+            end;
+          NoStake: reject
+        end;
+        OD := Out;
+        case (OD as TOut).Datum of
+          NoDatum: Found := true;
+          HashDatum(H): reject;
+          InlineDatum(D2): Found := true
+        end;
+        case (OD as TOut).RefScript of
+          SomeScript(H2): reject;
+          NoScript: Found := true
+        end
+      end
+      else
+        for E in MapEntries(Out.ValueData) do
+          if E.Key = Pol then
+            for F in MapEntries(E.Value) do
+              reject
+    end;
+  accept
 end.

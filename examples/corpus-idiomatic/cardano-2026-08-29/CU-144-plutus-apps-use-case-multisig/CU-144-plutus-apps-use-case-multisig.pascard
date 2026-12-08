@@ -1,4 +1,4 @@
-(** CU-144 plutus-apps use-case MultiSig (spending purpose) PARTIAL
+(** CU-144 plutus-apps use-case MultiSig (spending purpose) FAITHFUL
     rewrite. The source policy validate MultiSig{signatories,
     minNumSignatures} admits the spend iff the count of the
     parameter-listed signatories that signed is at least minNumSignatures
@@ -7,9 +7,15 @@
     positions) with minNumSignatures an Integer param. The count >= minNum
     over list positions is spelled as the position-wise boolean
     and/or formula, which equals the source count for n = 3 (duplicate
-    entries count per position, like the source filter). Datum () is the
+    entries count per position, like the source filter; rows
+    rej-1of3-duplicated-signatory-entry, dup-acc-s1-only-counts-two-positions,
+    dup-rej-B-only, dup-acc-A-and-B). Datum () is the
     UnitDatum record DatumType MultiSig. The definition (MultiSig.hs:69);
-    the redeemer () is unread (CU-148 precedent). A non-spending purpose fails the SpendingScript cast. The
+    the redeemer () decodes strictly as the nullary UnitRedeemer, exactly
+    like the source V2 typed wrapper (row rej-nonunit-redeemer; rows
+    acc-2of3-s1s2, acc-2of3-s2s3-plus-foreign, acc-3of3,
+    dup-acc-s1-only-counts-two-positions, dup-acc-A-and-B,
+    m0-acc-unsigned accept with the unit redeemer). A non-spending purpose fails the SpendingScript cast (rows rej-mint-purpose-twin, m0-rej-mint-twin). The
     traceIfFalse message string is dropped (a failed require aborts; no
     reject-with-message form). The off-chain endpoints lock/unlock are
     wallet/PAB host effects, not on-chain policy: none is translated. Other
@@ -31,9 +37,15 @@
     vacuous (the 56-zero instantiation placeholder admits no signature) and
     the unit refused with the located unknown-predicate diagnostic, shipping
     no artifact.
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
-    — the 3-entry position-wise and/or formula over PaymentKeyHash params
-    s1..s3 with Integer param minNum; three deployment instances
+    lane w3d2 (2026-12-08): FAITHFUL completion — the redeemer () now
+    decodes strictly as the nullary UnitRedeemer, exactly like the source
+    V2 typed wrapper (row rej-nonunit-redeemer). Battery
+    r37-batteries/CU-144.json value-proves 15/15 rows at default and -O1
+    (6 accepts, 9 rejects) with the pinned pluc.
+    (retired form, superseded w3d2) lane l88 r32 (2026-11-25): PARTIAL
+    rewrite (review r31 B1, ADDENDUM 16) — the 3-entry position-wise
+    and/or formula over PaymentKeyHash params s1..s3 with Integer param
+    minNum; three deployment instances
     (r32-batteries/CU-144.params.json, CU-144-dup.params.json,
     CU-144-m0.params.json). Batteries r32-batteries/CU-144.json (pinned
     pluc, default and -O1). Disclosure: () datum strictness; the redeemer
@@ -48,9 +60,13 @@ type
   UnitDatum = record
   end;
 
+  UnitRedeemer = record [constr 0]
+  end;
+
 var
   SpendScript: PlutusV3.SpendingScript;
   D: UnitDatum;
+  R: UnitRedeemer;
 
 begin
   SpendScript :=
@@ -58,6 +74,9 @@ begin
 
   D :=
     SpendScript.Datum as UnitDatum;
+
+  R :=
+    ctx.Redeemer as UnitRedeemer;
 
   require((minNum <= 0)
     or ((minNum <= 1) and (SignedBy(ctx.TxInfo, s1) or SignedBy(ctx.TxInfo, s2) or SignedBy(ctx.TxInfo, s3)))

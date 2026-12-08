@@ -9,6 +9,7 @@
   "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)",
   "fetched_blob_sha256": "01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff"
  },
+ "superseded_by": "r37-batteries/CU-212.json (Wave 3d-2 (lane w3d2): PARTIAL; the old battery is retired history)",
  "params": "corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-212.params.json",
  "expect_compiles": true,
  "rows": [

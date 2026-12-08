@@ -15,13 +15,14 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1 (with sidecar r37-batteries/CU-157.params.json); value battery r37-batteries/CU-157.json CLAIM-VERIFIED FAITHFUL (39/39 rows: 10 accepts, 29 rejects; pinned pluc, default and -O1 agree; r37-batteries/CU-157.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: AnastasiaYieldFarming | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-157: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-157.prefail value-proves the pre-r27 form fail-open Harvest arm (sig-only admits redirected harvests) + vacuous AddRewards arm; continuation gates inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (173:15), no artifact. R27 battery CU-157.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: AnastasiaYieldFarming | uses: [PlutusV3] | types: 8 | routines: 5 | statements: 3
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-3.json CU-157: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-157.prefail value-proves the pre-r27 form fail-open Harvest arm (sig-only admits redirected harvests) + vacuous AddRewards arm; continuation gates inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (173:15), no artifact. R27 battery CU-157.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

@@ -8,6 +8,7 @@
   "path": "plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs",
   "note": "r26 recorded gap; r27 re-verifies the refusal"
  },
+ "superseded_by": "r37-batteries/CU-142.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*datum record holds values the legs cannot read",
  "rows": [],

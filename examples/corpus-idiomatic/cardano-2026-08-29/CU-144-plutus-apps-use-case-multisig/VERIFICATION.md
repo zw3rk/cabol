@@ -33,6 +33,7 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard parse` exit 0 (`name: PlutusAppsUseCaseMultiSig`); `pascard check` exit 0; `pascard compile` default and `pascard compile -O 1` exit 0 with artifacts under each of the three deployment sidecars (r37-batteries/CU-144.params.json, CU-144-dup.params.json, CU-144-m0.params.json). Value battery r37-batteries/CU-144.json on original-shaped ScriptContext data (pinned pluc, default and -O1 agree): 15/15 rows match (6 accepts: rows acc-2of3-s1s2, acc-2of3-s2s3-plus-foreign, acc-3of3, dup-acc-s1-only-counts-two-positions, dup-acc-A-and-B, m0-acc-unsigned; 9 rejects: rows rej-1of3, rej-1of3-duplicated-signatory-entry, rej-foreign-only, rej-unsigned, rej-nonunit-datum, rej-mint-purpose-twin, rej-nonunit-redeemer, dup-rej-B-only, m0-rej-mint-twin). RESULT: CLAIM-VERIFIED FAITHFUL (r37-batteries/CU-144.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean

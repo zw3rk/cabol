@@ -186,6 +186,14 @@ let voter_ty =
         ];
     }
 
+(** The raw ledger [Value]: policy -> (token -> quantity). *)
+let value_map_ty =
+  IR.TMap
+    {
+      key = IR.TBytes;
+      value = IR.TMap { key = IR.TBytes; value = IR.TInt };
+    }
+
 let mint_entry_ty =
   rec_ty "MintEntry"
     [ ("Policy", IR.THash28); ("Token", IR.TAssetName); ("Quantity", IR.TInt) ]
@@ -227,6 +235,15 @@ let builtin_types : (string * sty) list =
     ("ttxid", S_ir IR.THash32);
     ("data", S_ir IR.TOpaqueData);
     ("tdata", S_ir IR.TOpaqueData);
+    ("blsg1", S_ir IR.TBlsG1);
+    ("tblsg1", S_ir IR.TBlsG1);
+    ("blsg2", S_ir IR.TBlsG2);
+    ("tblsg2", S_ir IR.TBlsG2);
+    ("blsmlresult", S_ir IR.TBlsMlResult);
+    ("tblsmlresult", S_ir IR.TBlsMlResult);
+    (* A 'for' loop variable over a map or MapEntries: the (key, value) pair,
+       read with .Key / .Value. The empty tuple is the "any pair" marker. *)
+    ("entry", S_ir (IR.TTuple []));
     ("credential", S_ir credential_ty);
     ("tcredential", S_ir credential_ty);
     ("voter", S_ir voter_ty);
@@ -548,7 +565,6 @@ let collection_of_field ctx at name : v option =
                     IR.TOpaqueData;
                     IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData };
                   ]) ))
-  | "proposals" -> Some (Coll (IR.TxProposals, Raw IR.TOpaqueData))
   | "mint" -> Some (Coll (IR.TxMintFlattened, Mint_elem))
   | _ -> None
 
@@ -620,6 +636,13 @@ and elab_field ctx env (base : v) (f : ident) at : v =
       | "validity" | "validityrange" -> Pseudo Validity
       | "fee" -> Ir (IR.ETxFee (sp at), IR.TInt)
       | "txid" | "id" -> Ir (IR.ETxId (sp at), IR.THash32)
+      | "certs" -> Ir (IR.ETxCerts (sp at), IR.TList IR.TOpaqueData)
+      | "proposals" -> Ir (IR.ETxProposals (sp at), IR.TList IR.TOpaqueData)
+      | "votemap" ->
+          Ir
+            ( IR.ETxVotes (sp at),
+              IR.TMap { key = IR.TOpaqueData; value = IR.TOpaqueData } )
+      | "mintdata" -> Ir (IR.ETxMintData (sp at), value_map_ty)
       | _ -> (
           match collection_of_field ctx at f.text with
           | Some c -> c
@@ -635,10 +658,14 @@ and elab_field ctx env (base : v) (f : ident) at : v =
           Ir
             ( IR.EUnop (IR.DecodeData IR.THash28, subject (), sp at),
               IR.THash28 )
-      | SC.Rewarding, "credential" -> Ir (subject (), IR.TOpaqueData)
-      | SC.Voting, "voter" -> Ir (subject (), IR.TOpaqueData)
-      | (SC.Certifying | SC.Proposing), "index" ->
-          Ir (IR.EUnop (IR.DecodeData IR.TInt, subject (), sp at), IR.TInt)
+      | SC.Rewarding, "credential" ->
+          Ir (IR.EScriptInfoArg (IR.SIRewardCred, sp at), IR.TOpaqueData)
+      | SC.Voting, "voter" ->
+          Ir (IR.EScriptInfoArg (IR.SIVoter, sp at), IR.TOpaqueData)
+      | SC.Certifying, "index" ->
+          Ir (IR.EScriptInfoArg (IR.SICertIndex, sp at), IR.TInt)
+      | SC.Proposing, "index" ->
+          Ir (IR.EScriptInfoArg (IR.SIProposalIndex, sp at), IR.TInt)
       | SC.Certifying, "certificate" ->
           need_purpose ctx at SC.Certifying "Cert.Certificate";
           Ir (IR.EScriptInfoArg (IR.SICert, sp at), IR.TOpaqueData)
@@ -651,8 +678,10 @@ and elab_field ctx env (base : v) (f : ident) at : v =
       match key f.text with
       | "lovelace" -> proj IR.OutLovelace IR.TInt
       | "value" -> Val o
+      | "valuedata" -> proj IR.OutValueData value_map_ty
       | "inlinedatum" -> proj IR.OutInlineDatum IR.TOpaqueData
       | "hasinlinedatum" -> proj IR.OutHasInlineDatum IR.TBool
+      | "datumhash" -> proj IR.OutDatumHash IR.THash32
       | "address" -> proj IR.OutAddressData IR.TOpaqueData
       | "paymentkey" -> View (Key, o)
       | "scripthash" -> View (Script, o)
@@ -680,6 +709,8 @@ and elab_field ctx env (base : v) (f : ident) at : v =
       | "lovelace" -> inproj (IR.InTxOut IR.OutLovelace) IR.TInt
       | "inlinedatum" -> inproj (IR.InTxOut IR.OutInlineDatum) IR.TOpaqueData
       | "hasinlinedatum" -> inproj (IR.InTxOut IR.OutHasInlineDatum) IR.TBool
+      | "datumhash" -> inproj (IR.InTxOut IR.OutDatumHash) IR.THash32
+      | "valuedata" -> inproj (IR.InTxOut IR.OutValueData) value_map_ty
       | "paymentkeyhash" -> inproj (IR.InTxOut IR.OutPaymentPkh) IR.TBytes
       | "paymentkey" -> View (Key, out_e)
       | "scripthash" -> View (Script, out_e)
@@ -706,6 +737,12 @@ and elab_cast ctx env e' ty at : v =
   | Redeemer, S_ir t -> Ir (IR.ERedeemer (t, sp at), t)
   | Datum, S_ir t -> Ir (IR.EDatum (t, sp at), t)
   | (Redeemer | Datum), _ -> fail at "Data decodes only into Plutus Data types"
+  | Pseudo Validity, S_ir t ->
+      (* Raw validity range (the ledger Interval as Data): the source-shaped
+         reading of both bounds with their extended/closure fields, for
+         contracts that compare the raw endpoint rather than the effective
+         fence (HtlcValidator.scala:57-66). *)
+      Ir (IR.EUnop (IR.DecodeData t, IR.EValidTime (sp at), sp at), t)
   | Ir (e, IR.TOpaqueData), S_ir t ->
       Ir (IR.EUnop (IR.DecodeData t, e, sp at), t)
   | Ir (e, IR.TOpaqueData), S_out -> Out e
@@ -800,6 +837,19 @@ and equality at va vb ~negate : v =
           (Printf.sprintf "cannot compare %s with %s" (ty_name ta) (ty_name tb))
 
 and elab_call ctx env callee args at : v =
+  match callee with
+  | E_field (base, f, _)
+    when (match base with
+         | E_name q -> SMap.mem (key q.text) env
+         | _ -> true)
+         && List.mem (key f.text) [ "datumbyhash"; "redeemerof" ]
+         && (match elab ctx env base with Pseudo TxInfo -> true | _ -> false)
+    ->
+      (* Method form: [Tx.DatumByHash(h)] is [TxDatumByHash(Tx, h)]. *)
+      elab_builtin ctx env f (base :: args) at
+  | _ -> elab_call_named ctx env callee args at
+
+and elab_call_named ctx env callee args at : v =
   let name =
     match callee with
     | E_name id -> id
@@ -1163,6 +1213,18 @@ and elab_builtin ctx env (name : ident) args at : v =
       | Ir (e, IR.TOpaqueData) ->
           Ir (IR.ETxInProj (IR.InTxOut IR.OutHasInlineDatum, e, sp at), IR.TBool)
       | _ -> fail (at_arg 0) "InHasInlineDatum needs a TxInputs element (Data)")
+  | "indatumhash" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          Ir (IR.ETxInProj (IR.InTxOut IR.OutDatumHash, e, sp at), IR.THash32)
+      | _ -> fail (at_arg 0) "InDatumHash needs a TxInputs element (Data)")
+  | "invaluedata" ->
+      arity 1;
+      (match el 0 with
+      | Ir (e, IR.TOpaqueData) ->
+          Ir (IR.ETxInProj (IR.InTxOut IR.OutValueData, e, sp at), value_map_ty)
+      | _ -> fail (at_arg 0) "InValueData needs a TxInputs element (Data)")
   | "inpaymentkeyhash" ->
       arity 1;
       (match el 0 with
@@ -1235,6 +1297,134 @@ and elab_builtin ctx env (name : ident) args at : v =
               bool_ (IR.EListMem (IR.EUnop (IR.EncodeData t, e, sp at), l, sp at))
           | _ -> fail (at_arg 0) "ListContains needs a Data element for a Data list")
       | _ -> fail (at_arg 1) "ListContains needs a list")
+  (* ---- Wave 3d-3: TxInfo maps, Data, bytes/bit, BLS builtins ---- *)
+  | "datumbyhash" | "txdatumbyhash" ->
+      arity 2;
+      tx 0;
+      let h, _ = bytes 1 in
+      Ir
+        ( IR.ETxDatumLookup (h, sp at),
+          IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TOpaqueData } )
+  | "redeemerof" | "txredeemerof" ->
+      arity 2;
+      tx 0;
+      let purpose = want ctx (at_arg 1) (el 1) IR.TOpaqueData in
+      Ir
+        ( IR.ETxRedeemerLookup (purpose, sp at),
+          IR.TOption { some_tag = 0; none_tag = 1; elem = IR.TOpaqueData } )
+  | "mapkeys" -> (
+      arity 1;
+      match el 0 with
+      | Ir (m, IR.TMap { key; _ }) ->
+          Ir (IR.EMapKeys (m, sp at), IR.TList key)
+      | _ -> fail (at_arg 0) "MapKeys needs a 'map of K to V' value")
+  | "mapentries" -> (
+      arity 1;
+      match el 0 with
+      | Ir (m, IR.TMap { key; value }) ->
+          Ir (IR.EMapEntries (m, sp at), IR.TList (IR.TTuple [ key; value ]))
+      | _ -> fail (at_arg 0) "MapEntries needs a 'map of K to V' value")
+  | "integertobytestring" ->
+      arity 3;
+      let be = want ctx (at_arg 0) (el 0) IR.TBool in
+      Ir (IR.ETernop (IR.IntegerToByteString, be, intv 1, intv 2, sp at), IR.TBytes)
+  | "bytestringtointeger" ->
+      arity 2;
+      let be = want ctx (at_arg 0) (el 0) IR.TBool in
+      Ir (binop at IR.ByteStringToInteger be (bytes_e 1), IR.TInt)
+  | "shiftbytes" ->
+      arity 2;
+      Ir (binop at IR.ShiftBytes (bytes_e 0) (intv 1), IR.TBytes)
+  | "rotatebytes" ->
+      arity 2;
+      Ir (binop at IR.RotateBytes (bytes_e 0) (intv 1), IR.TBytes)
+  | "readbit" ->
+      arity 2;
+      bool_ (binop at IR.ReadBit (bytes_e 0) (intv 1))
+  | "writebits" ->
+      arity 3;
+      let idx = want ctx (at_arg 1) (el 1) (IR.TList IR.TInt) in
+      let flag = want ctx (at_arg 2) (el 2) IR.TBool in
+      Ir (IR.ETernop (IR.WriteBits, bytes_e 0, idx, flag, sp at), IR.TBytes)
+  | "countsetbits" -> unop_bytes IR.CountSetBits ~out:IR.TInt
+  | "findfirstsetbit" -> unop_bytes IR.FindFirstSetBit ~out:IR.TInt
+  | "ripemd160" | "ripemd_160" -> unop_bytes IR.Ripemd160 ~out:IR.TBytes
+  | "expmodinteger" -> ternary IR.ExpModInteger ~out:IR.TInt intv
+  | "constrdata" ->
+      arity 2;
+      let fields = want ctx (at_arg 1) (el 1) (IR.TList IR.TOpaqueData) in
+      Ir (binop at IR.ConstrData (intv 0) fields, IR.TOpaqueData)
+  | "listdata" ->
+      arity 1;
+      let l = want ctx (at_arg 0) (el 0) (IR.TList IR.TOpaqueData) in
+      Ir (IR.EUnop (IR.ListData, l, sp at), IR.TOpaqueData)
+  | "mapdata" ->
+      arity 1;
+      let l =
+        want ctx (at_arg 0) (el 0)
+          (IR.TList (IR.TTuple [ IR.TOpaqueData; IR.TOpaqueData ]))
+      in
+      Ir (IR.EUnop (IR.MapData, l, sp at), IR.TOpaqueData)
+  | "idata" ->
+      arity 1;
+      Ir (IR.EUnop (IR.IData, intv 0, sp at), IR.TOpaqueData)
+  | "bdata" ->
+      arity 1;
+      Ir (IR.EUnop (IR.BData, bytes_e 0, sp at), IR.TOpaqueData)
+  | "unconstrtag" | "unconstrfields" | "unidata" | "unbdata" | "unlistdata"
+  | "unmapdata" ->
+      arity 1;
+      let d = want ctx (at_arg 0) (el 0) IR.TOpaqueData in
+      let op, out =
+        match k with
+        | "unconstrtag" -> (IR.UnConstrTag, IR.TInt)
+        | "unconstrfields" -> (IR.UnConstrFields, IR.TList IR.TOpaqueData)
+        | "unidata" -> (IR.UnIData, IR.TInt)
+        | "unbdata" -> (IR.UnBData, IR.TBytes)
+        | "unlistdata" -> (IR.UnListData, IR.TList IR.TOpaqueData)
+        | _ ->
+            ( IR.UnMapData,
+              IR.TList (IR.TTuple [ IR.TOpaqueData; IR.TOpaqueData ]) )
+      in
+      Ir (IR.EUnop (op, d, sp at), out)
+  | "blsg1add" | "blsg1equal" | "blsg2add" | "blsg2equal" | "blsmillerloop"
+  | "blsmulmlresult" | "blsfinalverify" ->
+      arity 2;
+      let ta, tb, op, out =
+        match k with
+        | "blsg1add" -> (IR.TBlsG1, IR.TBlsG1, IR.BlsG1Add, IR.TBlsG1)
+        | "blsg1equal" -> (IR.TBlsG1, IR.TBlsG1, IR.BlsG1Equal, IR.TBool)
+        | "blsg2add" -> (IR.TBlsG2, IR.TBlsG2, IR.BlsG2Add, IR.TBlsG2)
+        | "blsg2equal" -> (IR.TBlsG2, IR.TBlsG2, IR.BlsG2Equal, IR.TBool)
+        | "blsmillerloop" ->
+            (IR.TBlsG1, IR.TBlsG2, IR.BlsMillerLoop, IR.TBlsMlResult)
+        | "blsmulmlresult" ->
+            (IR.TBlsMlResult, IR.TBlsMlResult, IR.BlsMulMlResult, IR.TBlsMlResult)
+        | _ -> (IR.TBlsMlResult, IR.TBlsMlResult, IR.BlsFinalVerify, IR.TBool)
+      in
+      let a = want ctx (at_arg 0) (el 0) ta
+      and b = want ctx (at_arg 1) (el 1) tb in
+      Ir (binop at op a b, out)
+  | "blsg1scalarmul" | "blsg2scalarmul" ->
+      arity 2;
+      let g, op = if k = "blsg1scalarmul" then (IR.TBlsG1, IR.BlsG1ScalarMul) else (IR.TBlsG2, IR.BlsG2ScalarMul) in
+      Ir (binop at op (intv 0) (want ctx (at_arg 1) (el 1) g), g)
+  | "blsg1hashtogroup" | "blsg2hashtogroup" ->
+      arity 2;
+      let g, op = if k = "blsg1hashtogroup" then (IR.TBlsG1, IR.BlsG1HashToGroup) else (IR.TBlsG2, IR.BlsG2HashToGroup) in
+      Ir (binop at op (bytes_e 0) (bytes_e 1), g)
+  | "blsg1neg" | "blsg2neg" | "blsg1compress" | "blsg2compress" ->
+      arity 1;
+      let g, op, out =
+        match k with
+        | "blsg1neg" -> (IR.TBlsG1, IR.BlsG1Neg, IR.TBlsG1)
+        | "blsg2neg" -> (IR.TBlsG2, IR.BlsG2Neg, IR.TBlsG2)
+        | "blsg1compress" -> (IR.TBlsG1, IR.BlsG1Compress, IR.TBytes)
+        | _ -> (IR.TBlsG2, IR.BlsG2Compress, IR.TBytes)
+      in
+      Ir (IR.EUnop (op, want ctx (at_arg 0) (el 0) g, sp at), out)
+  | "blsg1uncompress" -> unop_bytes IR.BlsG1Uncompress ~out:IR.TBlsG1
+  | "blsg2uncompress" -> unop_bytes IR.BlsG2Uncompress ~out:IR.TBlsG2
   | "certkindis" | "certcredis" | "voterkindis" | "votercredis"
   | "proposalactionis" | "proposaldepositatleast" ->
       unsupported name.at

@@ -8,171 +8,445 @@
    license: Apache-2.0
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-30
-   lane: w7-cu-0082-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
+   date: 2026-12-09
+   lane: w3d3-pascard
+   reviewer: queued
 
-   Family CU-082 WingRiders parsing comparison. The parsing-education
-   pool spending validator (config: PoolConfig,
-   validators/pool.ak:19-37)
-   under the locked PasCard surface, spending purpose, shell 2 of
-   style-guide PAS-17 (params before purpose, no era clause; the
-   CU-110/CU-044 pool-validator shell - no action enum or case
-   dispatch is rendered, none being formable for this source's
-   single-constructor redeemer without fabricating constructors, the
-   CU-124 route). The pinned file carries exactly one validator,
-   parameterized on PoolConfig (types.ak:6-15 - validity_policy_id,
-   staking_rewards_policy_id, enforced_script_output_datum_hash,
-   treasury_holder_script_hash); the repo's companion request
-   validator (aiken/validators/request.ak) is off the pinned path and
-   is not this artifact's subject. Never swapped.
+   WingRiders parsing-education pool validator pool(config: PoolConfig)
+   (pool.ak:19-37), FAITHFUL on the original wire shape (Wave 3d-3, lane
+   w3d3): the r27 refusal form is retired. ((:N) cites are pool.ak unless a
+   file is named; types.ak, utils.ak and constants.ak sit next to it in
+   aiken/lib at the pinned commit.) The pool UTxO is spent by an evolve
+   transaction that settles one or more request UTxOs (pool.ak:39-41). The
+   datum is PoolDatum Constr 0 [request_hash, a_policy_id, a_asset_name,
+   b_policy_id, b_asset_name] (types.ak:23-36) and the redeemer is Evolve
+   Constr 0 [request_indices: List<Int>] (types.ak:18-20); both casts are
+   strict, an absent datum rejects and every other purpose has no arm and
+   rejects (pool.ak:27-30, :34-36; battery rows F1-pool-datum-absent and
+   F7-minting-purpose).
 
-   Source policy of the rendered subject: an Evolve redeemer
-   (PoolRedeemer, types.ak:18-20 - a single constructor carrying
-   request_indices: List<Int>) drives a per-request scan. The
-   validator selects request inputs at the redeemer's indices
-   (pool.ak:62-69, list.at with a Some/expect partial lookup), pairs
-   them with the transaction outputs after the first. tail_list first
-   output pool rest compensations (pool.ak:70-71 - the first output is
-   the pool, the rest are compensations), and for each pair decodes
-   the request datum from
-   the request output (inline or datum-hash dict lookup,
-   unsafe_request_datum pool.ak:222-238), flattens request and
-   compensation values into the pool's A/B/share assets with an
-   oil-Ada floor (flat_assets_from_value utils.ak:15-30 plus
-   quantity_of_with_oil_check utils.ak:36-63, under request_oil_ada
-   2_000_000 and agent_fee_ada 2_000_000, constants.ak:2-5), and
-   conjunctively requires (pool.ak:165-192): the compensation output
-   addressed to the request beneficiary; the effective validity end
-   strictly before the request deadline (finite_tx_validity_range_
-   timestamps utils.ak:135-148 returns the raw Finite bounds. upper
-   bound guard reference (pool.ak:169) - the repo's own summary: "the
-   upper range limit of the transaction must be before the request
-   deadline". summary reference (README.md:70); the request input's
-   payment-credential script hash equal to the pool datum's
-   request_hash. input payment credential script pool reference
-   (pool.ak:81, :171); all
-   four A/B policy-id/asset-name equalities against the pool datum
-   (pool.ak:172-179); the compensation datum to be the config's
-   enforced_script_output_datum_hash for script beneficiaries and
-   NoDatum for key ones (pool.ak:139-146); and the action gate -
-   ExtractTreasury only when the beneficiary's script hash equals
-   config.treasury_holder_script_hash, AddStakingRewards only for an
-   ADA pool (ada_policy_id == a_policy_id) whose reward token
-   (quantity_of == 1 in both request and compensation values) was
-   returned (pool.ak:148-163, :201-220), every other RequestAction
-   allowed. Globally: no duplicated request index
-   (contains_duplicate, utils.ak:119-133) and at least one processed
-   request (pool.ak:88-93).
+   The settlement (pool.ak:42-94) accepts exactly when
+   - the validity interval has a Finite lower AND a Finite upper bound
+     (utils.ak:135-148, closure ignored, `Validity as TInterval`; the upper
+     end is read raw);
+   - at least one request is processed (:92) and no request index repeats
+     (:60, utils.ak:119-133, the quadratic pair scan);
+   - for the k-th index i of the redeemer, the input at position i of the
+     transaction inputs (list.at, :62-69; an out-of-range or negative index
+     fails) is paired with the k-th output after the first (tail_list, :71;
+     zip fails when the outputs run short, utils.ak:77-91; surplus outputs
+     are free) and passes the nine conjuncts of :165-184:
+       1. the output address is the request's beneficiary (:167);
+       2. the validity end is strictly before the request deadline (:169);
+       3. the input's payment credential is a script credential equal to
+          the pool datum's request_hash (:137, :171; utils.ak:65-68 fails
+          on a key credential, the stake part is ignored);
+       4-7. the request's A/B policy ids and asset names equal the pool's
+          (:173-179);
+       8. the output datum is DatumHash(enforced_script_output_datum_hash)
+          when the beneficiary is a script address, else NoDatum
+          (:139-146, :181);
+       9. the action gate (:148-163, :201-220): ExtractTreasury needs a
+          script beneficiary equal to treasury_holder_script_hash;
+          AddStakingRewards needs an Ada pool (a_policy_id is the empty
+          policy) and exactly one reward token (staking_rewards_policy_id,
+          the share-class asset name sha3_256 of the four per-asset hashes,
+          utils.ak:155-171) in BOTH the request input and the compensation;
+          every other action passes.
+     The request datum is read from the input's own datum, inline or by
+     hash through the witness datums (:222-238; no datum, an unresolved
+     hash and a datum that is not a RequestDatum all fail; the cast checks
+     both addresses and every action payload, RequestOk). The oil checks of
+     flat_assets_from_value (utils.ak:15-63) also fail the request: the
+     input must hold at least 4000000 lovelace when A is Ada (exactly
+     4000000 otherwise) and the compensation at least 2000000 (exactly
+     2000000 otherwise) (constants.ak:2-5, pool.ak:123, :134).
 
-   Expressed subset. The purpose leg becomes the `purpose spending`
-   clause - a non-spending invocation never reaches a purpose-spending
-   program (the CU-112/CU-107 structural form). Redeemer ABI not
-   carried: PoolRedeemer (types.ak:18-20) is a single-constructor
-   enum, so no case dispatch is formable without fabricating
-   constructors the source does not declare (PAS-18; the CU-124
-   record for this same one-constructor source shape) - the Constr-0
-   decode gate, the source's `expect pool_redeemer: PoolRedeemer =
-   redeemer` downcast plus `let Evolve { request_indices }`
-   destructuring (pool.ak:29-30), is inexpressible and stays
-   unrendered. The request_indices payload binds only for
-   Bytes/Integer fields (CU-022 precedent); as a List<Int> it does
-   not bind (no list types, PAS-15(9)), and the redeemer stays
-   unconstrained:
-   non-Evolve (non-Constr-0) redeemers, which the source's downcast
-   rejects, pass here.
+   Deployment: three PoolConfig fields (types.ak:6-15) are script
+   parameters bound from the --params sidecar: RewardPolicy
+   (staking_rewards_policy_id), EnforcedHash
+   (enforced_script_output_datum_hash) and Treasury
+   (treasury_holder_script_hash). validity_policy_id (the share currency
+   symbol) reaches only the unused flt_shares quantity (utils.ak:25-29) and is
+   not declared. The params clause takes primitive types only, so the
+   PoolConfig record is passed as its fields.
 
-   Every policy demand is below the expressive subset. The
-   index-addressed input selection (list.map/list.at, pool.ak:62-69),
-   the tail_list output pairing. tail_list ordered_outputs transaction
-   outputs (pool.ak:71). And the zip with fail-on-short (utils.ak:80-91)
-   are collection iteration and
-   Option/Some partial lookups (PAS-15(6)/(8)). The request-datum
-   decode with its DatumHash dict fallback (pool.ak:222-238) is a
-   dict lookup over a partial value (PAS-15(8)). All asset and oil
-   accounting - quantity_of/lovelace_of, the 2_000_000-Ada oil
-   constants and their addition - needs Value operations and
-   arithmetic (PAS-15(11)/(12)); PAS-11 forbids invented value
-   accessors, and per the CU-110 precedent neither the constants nor
-   fee-style values are declared - they feed only inexpressible legs.
-   The address and hash legs (script_hash_from_address utils.ak:65-68,
-   is_script_address utils.ak:70-75, the enforced-datum-hash vs
-   NoDatum choice, the treasury-holder check, the request_hash
-   equality) need address/credential/hash vocabulary the surface does
-   not declare; the '=' comparison form itself ships (CU-058
-   precedent), and over the arithmetic operands only >= evidenced
-   (PAS-15(10)/(11)). The
-   deadline guard `tx_validity_end < request_datum.deadline`.
-   upper bound guard reference (pool.ak:169), is an upper-bound validity
-   leg: the upper-bound view
-   ships as EndsBefore over per-instance literals (CU-136 precedent),
-   but the datum-driven fence against request_datum.deadline is not
-   rendered (PAS-10), and `<` is unevidenced (PAS-15(11)). The action
-   gate cannot be carried by the redeemer case: the runtime action
-   sits in the request output's datum, and RequestAction
-   (types.ak:57-68) has payload variants (Swap direction +
-   min_wanted_tokens, AddLiquidity, WithdrawLiquidity) - variants
-   with payloads have no form (PAS-15(3)) and the selection is
-   if/then/else (PAS-15(5)). The duplicate-index and
-   at-least-one-request guards need negation, list length and
-   traversal (PAS-15(6)/(11)). PoolDatum (types.ak:23-36) fields are
-   a ScriptHash plus four PolicyId/AssetName fields - no declarable
-   field types beyond PaymentKeyHash and Integer (PAS-15(10)). No
-   expressible guard consumes any field, so per the
-   CU-110/CU-044/CU-016 convention no datum record is declared and
-   the Option<Data> spent-datum decode (pool.ak:27-28) drops with it
-   (the CU-112 reading).
+   Disclosed out-of-battery corners: verdicts are read off the Aiken text
+   (the Aiken original was not executed); the oil rows follow Aiken's strict
+   let evaluation (the FlatAssets lets are built even though only
+   list.length of the parsed requests is read); the other flat-asset
+   quantities never fail and are not rendered; the first-match semantics of
+   quantity_of is rendered as a sum over the (ledger-canonical, duplicate
+   free) value; non-canonical Plutus Data encodings are not exercised.
 
-   Parameters: the four PoolConfig fields are recorded, not relocated
-   or instantiated - no policy-id, datum-hash or script-hash literal
-   is fabricated (the CU-048/CU-055/CU-044 precedent); each feeds
-   only inexpressible legs. The source's `trace @"Pool run"`.
-   source log line reference (pool.ak:26), and the explicit
-   `else(_) { fail }` arm (pool.ak:34-36) have no statement forms here
-   (a failed require aborts; no reject
-   channel, PAS-07) and are dropped.
-
-   Posture: bare accept, documented fail-open (PAS-19(c), the
-   CU-084/CU-110/CU-044 precedents) - a recorded deviation, not a
-   silence; the whole policy is inexpressible, so review sets the
-   posture. Net acceptance relation vs the source: weaker - every
-   spending execution is accepted - the artifact adds no datum,
-   index, output, value, hash, deadline, redeemer or action
-   constraint - and source-rejected executions pass here: missing or
-   malformed pool datums, duplicated request indices, empty request
-   sets, out-of-range indices, mis-addressed or mis-sized
-   compensations, deadline violations, A/B asset mismatches, wrong
-   compensation datums, foreign treasury extractions, unreturned or
-   duplicated staking-reward tokens, and missing oil. Non-Evolve
-   (non-Constr-0) redeemers pass here too - no decode gate is
-   carried, widening the relation beyond the earlier Evolve-only
-   domain.
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-082-wingriders-parsing-comparison
-    (pinned pluc, default and -O1).
-    r27 lane-88-c5 refusal: replaced the bare-accept shell with the honest
-    per-request compensation gate (Evolve scan :62-93: index-addressed
-    request selection, compensation addressing/sizing, deadline
-    tx_validity_end < request deadline :169, A/B asset equalities :172-179,
-    action gate :148-163, no-duplicate + at-least-one :88-93); no
-    collection traversal, value operation, address/hash vocabulary, or
-    upper-bound validity read exists on the surface. parse stays exit 0,
-    check/compile refuse located PASC-EP-E008, no artifact ships;
-    batteries CU-082.prefail (fail-open proof) and CU-082 (refusal).
+   (retired form, superseded w3d3) lane w7 recorded gap: the program was a
+   bare accept (every spend passed) because index-addressed input and output
+   pairing, the datum-hash lookup, value accounting and address and hash
+   comparisons had no surface form.
 *)
-program WingridersParsingComparison;
+program WingridersPool;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext; RewardPolicy: Bytes; EnforcedHash: Bytes; Treasury: Bytes;
+type
+  TCred = (
+    KeyCred    [constr 0] (H: Bytes),
+    ScriptCred [constr 1] (H: Bytes)
+  );
+  TStake = (
+    StakingHash [constr 0] (C: TCred),
+    StakingPtr  [constr 1] (A: Integer; B: Integer; N: Integer)
+  );
+  TAddress = record [constr 0]
+    Payment: TCred;
+    Staking: option of TStake;
+  end;
+  TValue = map of Bytes to map of Bytes to Integer;
+  { The ledger OutputDatum: NoOutputDatum 0 | OutputDatumHash 1 |
+    OutputDatum 2. }
+  TOutDatum = (
+    NoDatum   [constr 0],
+    DatumHash [constr 1] (H: Bytes),
+    Inline    [constr 2] (D: Data)
+  );
+  TTxIn = record [constr 0]
+    OutRef: Data;
+    Resolved: Data;
+  end;
+  TOutRec = record [constr 0]
+    Address: Data;
+    Value: TValue;
+    Datum: TOutDatum;
+    RefScript: Data;
+  end;
+  { types.ak:50-68 SwapDirection and RequestAction. }
+  TDirection = (
+    SwapAToB [constr 0],
+    SwapBToA [constr 1]
+  );
+  TAction = (
+    Swap              [constr 0] (Dir: TDirection; MinWanted: Integer),
+    AddLiquidity      [constr 1] (MinShares: Integer),
+    WithdrawLiquidity [constr 2] (MinA: Integer; MinB: Integer),
+    ExtractTreasury   [constr 3],
+    AddStakingRewards [constr 4]
+  );
+  { types.ak:70-89 RequestDatum. }
+  TRequest = record [constr 0]
+    Beneficiary: Data;
+    Owner: Data;
+    Deadline: Integer;
+    APolicy: Bytes;
+    AName: Bytes;
+    BPolicy: Bytes;
+    BName: Bytes;
+    Action: TAction;
+  end;
+  { types.ak:23-36 PoolDatum. }
+  TPool = record [constr 0]
+    RequestHash: Bytes;
+    APolicy: Bytes;
+    AName: Bytes;
+    BPolicy: Bytes;
+    BName: Bytes;
+  end;
+  { types.ak:18-20 PoolRedeemer: Evolve. }
+  TRedeemer = record [constr 0]
+    Indices: list of Integer;
+  end;
+  { Interval bound extent: NegInf 0 | Finite 1 | PosInf 2. }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+  TNone = record [constr 1]
+  end;
+
+{ assets.quantity_of: 0 when the (policy, name) pair is absent. }
+function QuantityOf(const V: TValue; const P: Bytes; const N: Bytes): Integer;
+var
+  E: Entry;
+  T: Entry;
+  Q: Integer;
+begin
+  Q := 0;
+  for E in V do
+    if E.Key = P then
+      for T in E.Value do
+        if T.Key = N then
+          Q := Q + T.Value;
+  QuantityOf := Q
+end;
+
+{ finite_tx_validity_range_timestamps (utils.ak:135-148): both bounds must
+  be Finite; the upper time is returned (the lower is only checked). }
+function FiniteEnd(const V: TInterval): Integer;
+var
+  Hi: Integer;
+begin
+  Hi := 0;
+  case V.Lo.Ext of
+    Finite(T0): Hi := 0;
+    NegInf: reject;
+    PosInf: reject
+  end;
+  case V.Hi.Ext of
+    Finite(T1): Hi := T1;
+    NegInf: reject;
+    PosInf: reject
+  end;
+  FiniteEnd := Hi
+end;
+
+{ quantity_of_with_oil_check (utils.ak:36-63): an Ada asset keeps at least
+  Oil lovelace, any other asset exactly Oil. }
+function OilOk(const AIsAda: Boolean; const Lovelace: Integer; const Oil: Integer): Boolean;
+var
+  Ok: Boolean;
+begin
+  Ok := false;
+  if AIsAda then
+    Ok := Lovelace - Oil >= 0
+  else
+    Ok := Lovelace - Oil = 0;
+  OilOk := Ok
+end;
+
+{ expect datum: RequestDatum checks an Address field by field. }
+function AddressOk(const A: TAddress): Boolean;
+var
+  N: Integer;
+begin
+  N := 0;
+  case A.Payment of
+    KeyCred(K): N := Length(K);
+    ScriptCred(S): N := Length(S)
+  end;
+  case A.Staking of
+    Some(St):
+      case St of
+        StakingHash(C):
+          case C of
+            KeyCred(K2): N := N + Length(K2);
+            ScriptCred(S2): N := N + Length(S2)
+          end;
+        StakingPtr(P1, P2, P3): N := N + P1 + P2 + P3
+      end;
+    None: N := N
+  end;
+  AddressOk := N >= N
+end;
+
+{ expect datum: RequestDatum (pool.ak:236) checks every field, the action's
+  payload and both addresses included. }
+function RequestOk(const Rq: TRequest): Boolean;
+var
+  N: Integer;
+  B: TAddress;
+  O: TAddress;
+begin
+  B := Rq.Beneficiary as TAddress;
+  O := Rq.Owner as TAddress;
+  N := Rq.Deadline + Length(Rq.APolicy) + Length(Rq.AName)
+    + Length(Rq.BPolicy) + Length(Rq.BName);
+  case Rq.Action of
+    Swap(Dir, Min):
+      begin
+        N := N + Min;
+        case Dir of
+          SwapAToB: N := N;
+          SwapBToA: N := N
+        end
+      end;
+    AddLiquidity(Sh): N := N + Sh;
+    WithdrawLiquidity(Ma, Mb): N := N + Ma + Mb;
+    ExtractTreasury: N := N;
+    AddStakingRewards: N := N
+  end;
+  RequestOk := AddressOk(B) and AddressOk(O) and (N >= N)
+end;
+
+{ The nine conjuncts of pool.ak:165-184 for one request, with the oil
+  checks of utils.ak:15-63 and the action gate (:148-163, :201-220). }
+function Settles(const RewardPolicy: Bytes; const EnforcedHash: Bytes; const Treasury: Bytes; const Pool: TPool; const Rq: TRequest;
+                 const TxEnd: Integer; const ReqIn: TOutRec; const Comp: TOutRec): Boolean;
+var
+  AIsAda: Boolean;
+  InAddr: TAddress;
+  Ben: TAddress;
+  AtRequestScript: Boolean;
+  DatumOk: Boolean;
+  Allowed: Boolean;
+  Id: Bytes;
+begin
+  require(RequestOk(Rq));
+  AIsAda := Length(Pool.APolicy) = 0;
+  { flat_assets_from_value on the request input and the compensation. }
+  require(OilOk(AIsAda, QuantityOf(ReqIn.Value, '', ''), 4000000));
+  require(OilOk(AIsAda, QuantityOf(Comp.Value, '', ''), 2000000));
+  { :137, :171 the input sits at the request script (expect Script(hash)). }
+  InAddr := ReqIn.Address as TAddress;
+  AtRequestScript := false;
+  case InAddr.Payment of
+    KeyCred(Kx): reject;
+    ScriptCred(Sx): AtRequestScript := Sx = Pool.RequestHash
+  end;
+  Ben := Rq.Beneficiary as TAddress;
+  { :139-146, :181 the expected compensation datum. }
+  DatumOk := false;
+  case Ben.Payment of
+    ScriptCred(Bs):
+      case Comp.Datum of
+        DatumHash(Oh): DatumOk := Oh = EnforcedHash;
+        NoDatum: DatumOk := false;
+        Inline(Od): DatumOk := false
+      end;
+    KeyCred(Bk):
+      case Comp.Datum of
+        NoDatum: DatumOk := true;
+        DatumHash(Oh2): DatumOk := false;
+        Inline(Od2): DatumOk := false
+      end
+  end;
+  { :148-163 the action gate. }
+  Allowed := false;
+  Id := '';
+  case Rq.Action of
+    ExtractTreasury:
+      case Ben.Payment of
+        ScriptCred(Th): Allowed := Th = Treasury;
+        KeyCred(Tk): reject
+      end;
+    AddStakingRewards:
+      begin
+        { share_class_asset_name (utils.ak:155-171). }
+        Id := Sha3_256(Append(
+                Append(Sha3_256(Pool.APolicy), Sha3_256(Pool.AName)),
+                Append(Sha3_256(Pool.BPolicy), Sha3_256(Pool.BName))));
+        Allowed := AIsAda
+          and (QuantityOf(ReqIn.Value, RewardPolicy, Id) = 1)
+          and (QuantityOf(Comp.Value, RewardPolicy, Id) = 1)
+      end;
+    Swap(Dir, MinTokens): Allowed := true;
+    AddLiquidity(MinShares): Allowed := true;
+    WithdrawLiquidity(MinA, MinB): Allowed := true
+  end;
+  Settles := (Comp.Address = Rq.Beneficiary)
+    and (TxEnd < Rq.Deadline)
+    and AtRequestScript
+    and (Rq.APolicy = Pool.APolicy)
+    and (Rq.AName = Pool.AName)
+    and (Rq.BPolicy = Pool.BPolicy)
+    and (Rq.BName = Pool.BName)
+    and DatumOk
+    and Allowed
+end;
+
+{ One request of the evolve (pool.ak:110-193): the request input and its
+  compensation output, as raw Data. }
+function OneRequest(const Tx: TTxInfo; const RewardPolicy: Bytes; const EnforcedHash: Bytes;
+                    const Treasury: Bytes; const Pool: TPool; const TxEnd: Integer;
+                    const ReqRaw: Data; const OutRaw: Data): Boolean;
+var
+  ReqIn: TOutRec;
+  Comp: TOutRec;
+  Rq: TRequest;
+  Req: Data;
+begin
+  ReqIn := ReqRaw as TOutRec;
+  Comp := OutRaw as TOutRec;
+  { unsafe_request_datum (:222-238): inline, or by witness hash. }
+  Req := TNone();
+  case ReqIn.Datum of
+    Inline(Id): Req := Id;
+    DatumHash(Ih):
+      case TxDatumByHash(Tx, Ih) of
+        Some(Wd): Req := Wd;
+        None: reject
+      end;
+    NoDatum: reject
+  end;
+  Rq := Req as TRequest;
+  OneRequest := Settles(RewardPolicy, EnforcedHash, Treasury, Pool, Rq, TxEnd, ReqIn, Comp)
+end;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Spend: TSpendingScript;
+  Pool: TPool;
+  Red: TRedeemer;
+  Range: TInterval;
+  TxEnd: Integer;
+  Idx: Integer;
+  Other: Integer;
+  K: Integer;
+  J: Integer;
+  P: Integer;
+  Q: Integer;
+  X: Data;
+  O: Data;
+  ReqRaw: Data;
+  OutRaw: Data;
+  InFound: Integer;
+  OutFound: Integer;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  require(RequestCompensationValid(ctx.TxInfo, ctx.Redeemer));
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Pool := Spend.Datum as TPool;
+  Red := Ctx.Redeemer as TRedeemer;
+  Range := Ctx.TxInfo.Validity as TInterval;
+  TxEnd := FiniteEnd(Range);
+  { at least one request is processed (:92). }
+  require(Length(Red.Indices) > 0);
+  K := 0;
+  for Idx in Red.Indices do
+    begin
+      { contains_duplicate (:60, utils.ak:119-133): no later repeat. }
+      J := 0;
+      for Other in Red.Indices do
+        begin
+          if J > K then
+            require(Other <> Idx);
+          J := J + 1
+        end;
+      { list.at(inputs, i) (:62-69). }
+      InFound := 0;
+      ReqRaw := TNone();
+      P := 0;
+      for X in Ctx.TxInfo.Inputs do
+        begin
+          if P = Idx then
+            begin
+              InFound := 1;
+              ReqRaw := (X as TTxIn).Resolved
+            end;
+          P := P + 1
+        end;
+      require(InFound = 1);
+      { the (k+1)-th output, after the first (:71, utils.ak:77-91). }
+      OutFound := 0;
+      OutRaw := TNone();
+      Q := 0;
+      for O in Ctx.TxInfo.Outputs do
+        begin
+          if Q = K + 1 then
+            begin
+              OutFound := 1;
+              OutRaw := O
+            end;
+          Q := Q + 1
+        end;
+      require(OutFound = 1);
+      require(OneRequest(Ctx.TxInfo, RewardPolicy, EnforcedHash, Treasury, Pool, TxEnd, ReqRaw, OutRaw));
+      K := K + 1
+    end;
   accept
 end.

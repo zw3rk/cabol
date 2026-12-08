@@ -680,6 +680,67 @@ end.
 |})
     ~sub:"MintsExactlyOne"
 
+(* ------------------------------------------------------------------ *)
+(* Raw validity range: [Tx.Validity as <Interval record>].              *)
+(* ------------------------------------------------------------------ *)
+
+let rawvalidity_src =
+  header "RawValidity"
+  ^ {|type
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+var
+  Spend : TSpendingScript;
+  Iv    : TInterval;
+  Raw   : Integer;
+begin
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  Iv := Ctx.TxInfo.Validity as TInterval;
+  Raw := -1;
+  case Iv.Hi.Ext of
+    Finite(T): Raw := T;
+    NegInf: Raw := -1;
+    PosInf: Raw := -1
+  end;
+  require(Raw = 1000);
+  accept
+end.
+|}
+
+let test_rawvalidity _ =
+  let ctx range =
+    ctx_of ~inputs:[ spent_input ] ~outputs:[] ~range ~sigs:[]
+      ~redeemer:(uC 0 [])
+      ~scriptinfo:(scriptinfo_spending spent_ref (uI 0)) ()
+  in
+  let lo = bound (finite 0) true in
+  let fail = "cir: require failed @rawvalidity.pascard:32" in
+  cell "rawvalidity" rawvalidity_src
+    ~accepts:
+      [
+        (* the raw endpoint is read; the closure flag is never consulted *)
+        ctx (interval lo (bound (finite 1000) false));
+        ctx (interval lo (bound (finite 1000) true));
+      ]
+    ~rejects:
+      [
+        (fail, ctx (interval lo (bound (finite 999) false)));
+        (fail, ctx (interval lo (bound (finite 1001) true)));
+        (fail, ctx (interval lo (bound posinf false)));
+        (fail, ctx (interval lo (bound neginf false)));
+      ]
+
 let suite =
   "pascard_unlocks"
   >::: [
@@ -691,6 +752,7 @@ let suite =
          "fee-txid" >:: test_fee_txid;
          "withdrawal" >:: test_withdrawal;
          "mintqty" >:: test_mintqty;
+         "rawvalidity" >:: test_rawvalidity;
          "hashes" >:: test_hashes;
          "hashes-bad" >:: test_hashes_bad;
          "sigs" >:: test_sigs;

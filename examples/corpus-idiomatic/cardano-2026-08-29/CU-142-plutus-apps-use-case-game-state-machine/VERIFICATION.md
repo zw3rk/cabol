@@ -15,15 +15,16 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: PlutusAppsUseCaseGameStateMachine | params: [ctx] | body: [case]
-- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 1
-- diagnostic: CU-142-plutus-apps-use-case-game-state-machine.pascard:44:1: error: [PASC-EP-E008] the datum record holds values the legs cannot read
-- `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 44:1 diagnostic)
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-142.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
+- lane w3d3 (FAITHFUL, 2026-12-09): `pascard parse`, `check` and `compile` (default and -O1, with --params r37-batteries/CU-142.params.json) exit 0. Battery r37-batteries/CU-142.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 67 rows (26 accepts, 41 rejects, e.g. rows acc-mint-token-relock, acc-guess-take-3M, acc-guess-finished-no-continuation and acc-forward-input-at-validator accept, rows rej-mint-token-nothing-minted, rej-guess-wrong-word, rej-guess-finished-asset-remains and rej-forward-no-input-at-validator reject), default and -O1 verdicts agree with the source verdict on every row, zero MISMATCH.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: PlutusAppsUseCaseGameStateMachine | params: [ctx] | body: [case]
+- (retired form, superseded w3d3) command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 1
+- (retired form, superseded w3d3) diagnostic: CU-142-plutus-apps-use-case-game-state-machine.pascard:44:1: error: [PASC-EP-E008] the datum record holds values the legs cannot read
+- (retired form, superseded w3d3) `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 44:1 diagnostic)
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-142.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
 
 ## adabasic
 

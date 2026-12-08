@@ -1,0 +1,124 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-212.json
+unit: CU-212-pebble-two-party-escrow  corpus-row: CC-0212
+oracle: {"repo": "HarmonicLabs/pebble", "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1", "path": "examples/two-party-escrow/src/index.pebble", "fetched_blob_sha256": "01a193dfab103dc5a3f11e7a5e1a56fcd000136a0abc71ddb83ec99fada99dff", "note": "Wave 3d-3 (lane w3d3-B) FAITHFUL: the recover fallback is rendered exactly; rows in the original wire shape (datum Escrow = Constr 0 [deadline]; redeemers accept 0, refund 1, settle 2, recover = 0 on a non-state datum per offchain/escrow.ts:10-17); instance buyer b1*28, seller 5e*28, price 5000000, deadline 1000; every verdict derived by hand from index.pebble:41-95, not from the artifact; the spent output's datum (inline, or the witness datum named by its hash) is what the ledger hands the script, so the rows carry the same datum in the ScriptInfo and in the resolved input"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PebbleTwoPartyEscrow
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-212.params.json
+params sha256: 11556366368026d780d5f92ba8f5c1940452885ab11dd2ec2c81411352f2feca
+params body: {"params": [{"name": "buyer", "data": "581cb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"}, {"name": "seller", "data": "581c5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"}, {"name": "price", "data": "1a004c4b40"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x245 (post-opt x43, pre-opt x202); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 124 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-accept-valid                           expect=accept default=accept o1=accept OK
+  why: accept: seller signs (:45), raw upper 1000 <= deadline 1000 (:49-50), one escrow input (:54-56), seller output >= price tagged with the spent ref (:61-69)
+row acc-accept-upper-closed-at-deadline        expect=accept default=accept o1=accept OK
+  why: raw upper 1000 closed <= 1000: the closure flag is not consulted (:49-50)
+row acc-accept-upper-early                     expect=accept default=accept o1=accept OK
+  why: raw upper 500 <= 1000 (:50)
+row rej-accept-upper-one-past-deadline         expect=reject default=reject o1=reject OK
+  why: raw upper 1001 > 1000: assert txLatest <= deadline fails (:50)
+row rej-accept-unbounded-upper                 expect=reject default=reject o1=reject OK
+  why: a +inf upper bound fails the Finite destructure (:48-49)
+row rej-accept-neginf-upper                    expect=reject default=reject o1=reject OK
+  why: a -inf upper bound fails the Finite destructure (:49)
+row acc-accept-payout-above-price              expect=accept default=accept o1=accept OK
+  why: payOut lovelace >= price (:64)
+row rej-accept-payout-one-short                expect=reject default=reject o1=reject OK
+  why: payOut lovelace price-1 < price (:64)
+row rej-accept-buyer-signs-only                expect=reject default=reject o1=reject OK
+  why: the seller did not sign (:45)
+row rej-accept-unsigned                        expect=reject default=reject o1=reject OK
+  why: requiredSigners lacks the seller (:45)
+row acc-accept-seller-among-signers            expect=accept default=accept o1=accept OK
+  why: includes is membership (:45)
+row acc-accept-payout-after-other-outputs      expect=accept default=accept o1=accept OK
+  why: find takes the first seller output; earlier outputs to others are skipped (:61-63)
+row rej-accept-first-seller-output-underpaid   expect=reject default=reject o1=reject OK
+  why: find picks the FIRST seller output (:61-63), which is underpaid (:64), even though a later one pays enough
+row rej-accept-first-seller-output-untagged    expect=reject default=reject o1=reject OK
+  why: find picks the first seller output, whose datum is not inline (:66), although a later one is tagged
+row rej-accept-payout-no-datum                 expect=reject default=reject o1=reject OK
+  why: the payment output carries no inline datum: the InlineDatum destructure fails (:66)
+row rej-accept-payout-datum-hash               expect=reject default=reject o1=reject OK
+  why: a datum hash is not an InlineDatum (:66)
+row rej-accept-payout-tag-wrong-id             expect=reject default=reject o1=reject OK
+  why: the tag id differs from the spent ref id (:68)
+row rej-accept-payout-tag-wrong-index          expect=reject default=reject o1=reject OK
+  why: the tag index differs from the spent ref index (:69)
+row rej-accept-no-seller-output                expect=reject default=reject o1=reject OK
+  why: no output pays the seller key: the Some destructure fails (:61-63)
+row rej-accept-seller-hash-at-script-credential expect=reject default=reject o1=reject OK
+  why: an output at a ScriptCredential carrying the seller hash is not Credential.PubKey{seller} (:62)
+row acc-accept-seller-with-stake-part          expect=accept default=accept o1=accept OK
+  why: only the payment credential is compared (:62): a stake part is irrelevant
+row rej-accept-second-input-same-credential    expect=reject default=reject o1=reject OK
+  why: two inputs share the escrow payment credential: length == 1 fails (:56)
+row acc-accept-second-input-other-credential   expect=accept default=accept o1=accept OK
+  why: a second input at another script credential does not count (:56)
+row acc-refund-after-deadline                  expect=accept default=accept o1=accept OK
+  why: refund: buyer signs (:76), raw lower 1001 > 1000 (:80-81)
+row rej-refund-at-deadline                     expect=reject default=reject o1=reject OK
+  why: raw lower 1000 > 1000 false (:81)
+row acc-refund-open-lower-after-deadline       expect=accept default=accept o1=accept OK
+  why: raw lower 1001 (open) > 1000: closure not consulted (:80-81)
+row rej-refund-open-lower-at-deadline          expect=reject default=reject o1=reject OK
+  why: raw lower 1000 (open) > 1000 false: the raw point is read, not point+1 (:80-81)
+row rej-refund-unbounded-lower                 expect=reject default=reject o1=reject OK
+  why: a -inf lower bound fails the Finite destructure (:80)
+row rej-refund-posinf-lower                    expect=reject default=reject o1=reject OK
+  why: a +inf lower bound fails the Finite destructure (:80)
+row rej-refund-seller-signs-only               expect=reject default=reject o1=reject OK
+  why: the buyer did not sign (:76)
+row rej-refund-unsigned                        expect=reject default=reject o1=reject OK
+  why: requiredSigners lacks the buyer (:76)
+row acc-refund-buyer-among-signers             expect=accept default=accept o1=accept OK
+  why: includes is membership (:76)
+row acc-settle-both-signed                     expect=accept default=accept o1=accept OK
+  why: settle: both buyer and seller sign (:87-88); no time condition
+row acc-settle-unbounded-validity              expect=accept default=accept o1=accept OK
+  why: settle has no validity condition (:85-89)
+row rej-settle-buyer-only                      expect=reject default=reject o1=reject OK
+  why: the seller did not sign (:88)
+row rej-settle-seller-only                     expect=reject default=reject o1=reject OK
+  why: the buyer did not sign (:87)
+row rej-settle-wrong-pair                      expect=reject default=reject o1=reject OK
+  why: two signers that are neither buyer nor seller (:87-88)
+row rej-redeemer-endpoint-3                    expect=reject default=reject o1=reject OK
+  why: the state endpoints are numbered 0-2 (escrow.ts:12-15): index 3 names no endpoint
+row div-recover-datum-wrong-tag                expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the datum is the inline Constr 1 [5], not a state (Constr 0), and the redeemer is Constr 0; the artifact now accepts too (row kept under its w3d2 name, its divergence is closed)
+row div-recover-datum-tag-seven                expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the datum is the inline Constr 7 [], not a state; the artifact now accepts too (row kept under its w3d2 name, its divergence is closed)
+row div-recover-missing-datum                  expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the spent output has no datum (ScriptInfo datum Nothing: "malformed or missing datum", index.pebble:92-95); the artifact now accepts too (row kept under its w3d2 name, its divergence is closed)
+row acc-recover-datum-hash-wrong-tag           expect=accept default=accept o1=accept OK
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); the spent output carries a datum HASH whose witness-set datum is Constr 1 [5], not a state (the ledger hands the script that witness datum)
+row acc-recover-datum-integer                  expect=accept default=accept o1=accept OK
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum that is the bare integer 5 is no state ("malformed datum", index.pebble:92-95)
+row acc-recover-datum-bytes                    expect=accept default=accept o1=accept OK
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum that is the byte string 0xab is no state ("malformed datum", index.pebble:92-95)
+row acc-recover-datum-list                     expect=accept default=accept o1=accept OK
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum that is a list [0, 1000] is no state ("malformed datum", index.pebble:92-95)
+row acc-recover-datum-map                      expect=accept default=accept o1=accept OK
+  why: source accepts: index.pebble:92-95 (recover, empty body), escrow.ts:16-17 (bare fallback is redeemer Constr 0, reached only when the datum does not parse as a state); an inline datum Map [(0, 1000)] is no state although it contains the state integers
+row acc-refund-state-datum-by-hash             expect=accept default=accept o1=accept OK
+  why: source accepts: the datum is the state Constr 0 [1000] delivered through a datum hash (witness set), a state, so refund (index.pebble:73-82) runs: buyer signed and the raw lower bound is after the deadline
+row rej-refund-state-datum-by-hash-unsigned    expect=reject default=reject o1=reject OK
+  why: source rejects: the datum is the state Constr 0 [1000] delivered through a datum hash, so the refund endpoint (redeemer Constr 1) requires the buyer signature (index.pebble:76) and there is none; the state is not diverted to recover
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: the contract defines spend endpoints only (:31-95); a minting purpose has none
+rows_tested=49 accepts_matched=22 rejects_matched=27
+
+RESULT: CLAIM-VERIFIED FAITHFUL

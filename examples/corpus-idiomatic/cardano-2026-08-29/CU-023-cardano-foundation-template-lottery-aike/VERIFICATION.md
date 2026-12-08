@@ -34,14 +34,16 @@
 
 ## pascard
 
+- lane w3d3 (FAITHFUL, 2026-12-09): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (frozen compiler, `--params r37-batteries/CU-023.params.json`); `python3 -I scripts/test/pascard/run_battery.py corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-023.json` (pinned pluc) RESULT: CLAIM-VERIFIED FAITHFUL, log r37-batteries/CU-023.log: 66 rows, 15 accepts (e.g. rows reveal1-accept, timeout2-accept, settle-hundred-digit-numeral-odd) and 51 rejects (e.g. rows timeout1-reject-at-deadline, timeout2-reject-inside-grace, settle-reject-colon-after-digit) match the source verdict at default and -O1, zero disclosed-difference rows. The r27 batteries CU-023.json and CU-023.prefail.json are retired history (`superseded_by`).
+
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateLottery | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-023: BASE-vs-HEAD agree (pinned pluc, default and -O1, 22 contexts).
+- (superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d3) verdict battery pairs-3.json CU-023: BASE-vs-HEAD agree (pinned pluc, default and -O1, 22 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-023.prefail value-proves the r22 fail-open (4 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (71:15), no artifact. R27 battery CU-023.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-023.prefail value-proves the r22 fail-open (4 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (71:15), no artifact. R27 battery CU-023.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R4-P2 R4P2C provenance
 

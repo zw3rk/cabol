@@ -20,12 +20,13 @@
 - mechanical state: parsed-clean (controller re-gate 2026-09-30)
 - diagnostic: name: PlutusCardanoSamplesMathBounty | params: [Context] | body: [accept]
 
-- controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the
+- (superseded w3d2) controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the
   stale wording): this artifact's A1 header passed the r1 gate AS AUTHORED — no key-block move was
   performed on this file (an earlier version of this note wrongly claimed one).
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-133-plutus-cardano-samples: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-133.prefail value-proves the pre-r27 form fail-open (any solution accepted, no arithmetic on surface); squaring check inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (74:11), no artifact. R27 battery CU-133.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d2) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-2.json CU-133-plutus-cardano-samples: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-133.prefail value-proves the pre-r27 form fail-open (any solution accepted, no arithmetic on surface); squaring check inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (74:11), no artifact. R27 battery CU-133.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-133.json CLAIM-VERIFIED FAITHFUL (21/21 rows: 6 accepts, 15 rejects; rows acc-square-of-3-is-9 and rej-wrong-guess pin the x*x == y leg, default and -O1 agree under the pinned pluc); the r27 refusal and prefail batteries are retired history.
 
 ## adabasic
 

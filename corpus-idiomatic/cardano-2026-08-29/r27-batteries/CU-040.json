@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'SpendsLovelaceAtLeast'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "Deposit arm bare-accepts: unstructured spends accepted where the source demands ADA-only conservation plus datum equalities (value inspection and state-machine legs inexpressible); located refusal, no artifact ships"
+ "reason": "Deposit arm bare-accepts: unstructured spends accepted where the source demands ADA-only conservation plus datum equalities (value inspection and state-machine legs inexpressible); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-040.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

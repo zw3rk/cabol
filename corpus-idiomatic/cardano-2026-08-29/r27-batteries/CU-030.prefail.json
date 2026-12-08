@@ -2,13 +2,14 @@
  "unit": "CU-030-cardano-foundation-template-simple-trans",
  "corpus_row": "CC-030",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.pascard",
- "artifact_sha256": "26531b93369fafc38d1860ff91bbb99e9eb09001097793c11f06ef41167ab81b",
+ "artifact_sha256": "01dfe2bed2937820cb5e2a8e5cac1f388b4513829cc04dc789536724f8431a57",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala",
   "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"
  },
+ "superseded_by": "r37-batteries/CU-030.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

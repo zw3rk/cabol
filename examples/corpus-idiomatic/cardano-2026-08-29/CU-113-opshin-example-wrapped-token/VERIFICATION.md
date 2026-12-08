@@ -15,13 +15,14 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: OpshinExampleWrappedToken | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-113-opshin-example-wrapped-token: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-113.prefail value-proves the r22 fail-open (2 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located `[PASC-EP-E011] conflicting purpose casts` (97:3), no artifact. R27 battery CU-113.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1 (with sidecar r37-batteries/CU-113.params.json); value battery r37-batteries/CU-113.json CLAIM-VERIFIED FAITHFUL (43/43 rows: 16 accepts e.g. acc-mint-wrap-three, acc-spend-unwrap-six, acc-mint-inputs-summed; 27 rejects e.g. rej-mint-wrong-amount-too-few, rej-mint-output-without-datum, rej-rewarding-purpose; pinned pluc, default and -O1 agree; r37-batteries/CU-113.log).
+- (superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (superseded w3d3) exit: 0
+- (superseded w3d3) mechanical state: parsed-clean
+- (superseded w3d3) diagnostic: name: OpshinExampleWrappedToken | params: [Context] | body: [accept]
+- (superseded w3d3) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d3) verdict battery pairs-2.json CU-113-opshin-example-wrapped-token: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- (superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-113.prefail value-proves the r22 fail-open (2 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located `[PASC-EP-E011] conflicting purpose casts` (97:3), no artifact. R27 battery CU-113.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

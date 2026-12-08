@@ -34,14 +34,15 @@
 
 ## pascard
 
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0; `pascard compile` exit 0 at default and `-O 1` (with the five-payee params sidecar r37-batteries/CU-025.params.json). Value battery r37-batteries/CU-025.json on original-shaped ScriptContext data (pinned pluc, default and -O1 agree): 32/32 rows match (14 accepts, e.g. rows acc-test-vector-p1-funds-3m-each, acc-payer-is-p3, acc-datum-less-spend; 18 rejects, e.g. rows rej-test-vector-only-p1-p2-paid, rej-extra-output-to-outsider, rej-fee-field-off-balance, rej-base-split-under-minting-purpose). RESULT: CLAIM-VERIFIED FAITHFUL (r37-batteries/CU-025.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplatePaymentSplitter | params: [Context] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-025-cardano-foundation-template-payment-spli: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- (retired form, superseded w3d3) diagnostic: name: CardanoFoundationTemplatePaymentSplitter | params: [Context] | body: [accept]
+- (retired form, superseded w3d3) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-2.json CU-025-cardano-foundation-template-payment-spli: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-025.prefail value-proves the r22 fail-open (1 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (66:1), no artifact. R27 battery CU-025.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-025.prefail value-proves the r22 fail-open (1 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (66:1), no artifact. R27 battery CU-025.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R4-P2 R4P2K provenance
 

@@ -1,0 +1,425 @@
+{
+ "unit": "CU-211-pebble-linear-vesting",
+ "corpus_row": "CC-0211",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.pascard",
+ "oracle": {
+  "repo": "HarmonicLabs/pebble",
+  "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",
+  "path": "examples/linear-vesting/src/index.pebble",
+  "fetched_blob_sha256": "8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5",
+  "note": "Wave 3d-3 (lane w3d3) FAITHFUL re-expression on the original wire shape: state Vesting = Constr 0 [beneficiary, start, end, total, claimed] (index.pebble:34-39), claim(amount) = Constr 0 [amount] (index.pebble:42); row verdicts are derived from the pinned claim method (index.pebble:42-103); SOURCE.md sha256 verified"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the beneficiary signature, the positive amount, the finite raw lower bound, the clamped linear schedule, the single own-credential input and the exact-claimed continuation leg are all exact on the battery; see unit header + LIMITATIONS.md ## pascard (lane w3d3); live battery r37-batteries/CU-211.json",
+ "reason": "Wave 3d-3 FAITHFUL re-expression: the retired fail-closed body is replaced by the full claim method over the compositional surface (raw validity interval, own-input lookup, credential census, whole-address continuation with inline-datum equalities); every row matches the source verdict at default and -O1",
+ "rows": [
+  {
+   "name": "valid-claim-partial-at-half",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: at t = 1500 vested is 10000000 * 500 / 1000 = 5000000, claiming 2000000 fits, 8000000 remains and one output at the own address carries the same schedule with claimed 2000000. vested (index.pebble:57-59); claimed (index.pebble:61-62); cont (index.pebble:82-83); c2 (index.pebble:97-98).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-claim-exactly-vested",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: claiming exactly the vested 5000000 satisfies amount <= vested - claimed. claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 5000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-extra-signers",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the required signers are searched for the beneficiary, an extra signer is fine. requiredSigners (index.pebble:45-46).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #12121212121212121212121212121212121212121212121212121212, B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-second-claim-remaining-vested",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: with claimed 3000000 already, the remaining vested 2000000 may be claimed and claimed advances to 5000000. claimed (index.pebble:61-62); c2 (index.pebble:97-98).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 3000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 5000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 3000000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-claim-everything-after-end",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: at t = 2500 elapsed passes the duration so vested is the total, the whole total is claimed, nothing remains and no continuation is required. vested (index.pebble:57-59); remaining (index.pebble:75-76).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-claim-total-exactly-at-end",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: at t = 2000 elapsed equals the duration so the clamp yields the total, nothing remains. vested (index.pebble:57-59); remaining (index.pebble:75-76).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-one-before-end-floor",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: at t = 1999 vested is 10000000 * 999 / 1000 = 9990000, claiming that leaves 10000 which continues with claimed 9990000. vested (index.pebble:57-59); c2 (index.pebble:97-98).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 9990000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 9990000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-one-after-start",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: at t = 1001 vested is 10000000 * 1 / 1000 = 10000 and claiming 10000 fits. vested (index.pebble:57-59); claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 9990000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 10000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-open-lower-bound-reads-raw-value",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the Finite lower bound is destructured whatever its closure, so an open bound 1500 is t = 1500. Finite (index.pebble:52-53).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-division-truncates-down",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: total 10000001 * 500 / 1000 truncates 5000000.5 to 5000000 and claiming 5000000 fits. vested (index.pebble:57-59).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000001)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000001, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000001)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000001, I 5000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000001, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-zero-duration-after-start",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: end equals start and t is past start, so elapsed is at least the duration and vested is the total without a division. vested (index.pebble:57-59); elapsed (index.pebble:55-57).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-remaining-zero-no-continuation",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the locked 5000000 equals the claim so remaining is 0 and no continuation is required. remaining (index.pebble:75-76).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-claim-above-locked-within-vested",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the claim 8000000 exceeds the locked 5000000 but fits the vested total, remaining is negative so no continuation is checked (a source quirk). remaining (index.pebble:75-76); claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 8000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-continuation-above-remaining-with-token",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the continuing output holds at least the remaining lovelace, any extra token is fine. cont (index.pebble:82-83).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #55555555555555555555555555555555555555555555555555555555, Map [(B #54, I 1)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-second-output-other-stake-part-not-counted",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: outputs are matched on the whole address, so an output with another stake part is not counted. cont (index.pebble:82-83); filter (index.pebble:100-101).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 1000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-second-input-at-other-script",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: only inputs at the own payment credential are counted, a second input at another script is not. ownPaymentCreds (index.pebble:72-73).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 1], Constr 0 [Constr 0 [Constr 1 [B #34343434343434343434343434343434343434343434343434343434], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-second-input-at-key-address",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: only inputs at the own payment credential are counted, a key-address input is not. ownPaymentCreds (index.pebble:72-73).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 1], Constr 0 [Constr 0 [Constr 0 [B #12121212121212121212121212121212121212121212121212121212], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "rej-claim-one-over-vested",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: claiming 5000001 exceeds vested - claimed = 5000000. claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 5000001]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000001], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-second-claim-one-over",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: with claimed 3000000 the claimable is 2000000, 2000001 is one over. claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 3000000]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 5000001]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000001], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 3000000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-one-before-end-claim-total",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: at t = 1999 vested is 9990000, claiming the whole total 10000000 is over. vested (index.pebble:57-59); claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-at-start-nothing-vested",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: at t = 1000 elapsed is 0 so vested is 0 and claiming 1 is over. elapsed (index.pebble:55-57); claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 1]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-before-start-nothing-vested",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: at t = 500 elapsed is negative so vested is 0 and claiming 1 is over. elapsed (index.pebble:55-57); claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 1]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-one-after-start-over",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: at t = 1001 vested is 10000, claiming 10001 is one over. vested (index.pebble:57-59); claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 9989999)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 10001]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10001], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-division-one-over",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: vested truncates to 5000000, claiming 5000001 is one over. vested (index.pebble:57-59); claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000001)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000001, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000001, I 5000001]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 5000001], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000001, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-zero-duration-at-start",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: at t = start elapsed is 0 so vested is 0 and claiming 1 is over. elapsed (index.pebble:55-57); claimed (index.pebble:61-62).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 9999999)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000, I 1]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 1000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-amount-zero",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: a claim must be positive. amount (index.pebble:45-46).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-amount-negative",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: a negative claim is not positive. amount (index.pebble:45-46).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000001)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I -1]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -1], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-beneficiary-not-signing",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the beneficiary is not among the required signers. requiredSigners (index.pebble:45-46).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #12121212121212121212121212121212121212121212121212121212], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-no-signatories",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: no required signer includes the beneficiary. requiredSigners (index.pebble:45-46).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-lower-bound-neginf",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: a -inf lower bound fails the Finite destructuring. Finite (index.pebble:52-53).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-lower-bound-posinf",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: a +inf lower bound fails the Finite destructuring. Finite (index.pebble:52-53).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-no-continuation-output",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: remaining 8000000 is positive and no output sits at the own address. cont (index.pebble:82-83).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-one-short",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the continuing output holds 7999999, one short of the remaining 8000000. cont (index.pebble:82-83).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 7999999)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-beneficiary-changed",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the continuing datum names another beneficiary. b2 (index.pebble:93-94).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #12121212121212121212121212121212121212121212121212121212, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-start-changed",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the continuing datum has another start. s2 (index.pebble:94-95).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1001, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-end-changed",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the continuing datum has another end. e2 (index.pebble:95-96).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2001, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-total-changed",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the continuing datum has another total. t2 (index.pebble:96-97).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000001, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-claimed-one-short",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: claimed must advance by exactly the amount, 1999999 is one short. c2 (index.pebble:97-98).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 1999999]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-claimed-one-over",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: claimed must advance by exactly the amount, 2000001 is one over. c2 (index.pebble:97-98).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000001]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-claimed-unchanged",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: claimed must advance, an unchanged 0 does not. c2 (index.pebble:97-98).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-datum-hash",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the continuing output datum must be inline, a datum hash fails the destructuring. InlineDatum (index.pebble:85-86).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-no-datum",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the continuing output datum must be inline, no datum fails the destructuring. InlineDatum (index.pebble:85-86).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 0 [], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-two-continuation-outputs",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: two outputs at the own address fail the single-output assertion. filter (index.pebble:100-101).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-continuation-only-other-stake-part",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: matching is on the whole address, so an output with only another stake part is no continuation. cont (index.pebble:82-83).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-second-input-same-script-other-stake-part",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: two inputs share the own payment credential, whatever their stake part. ownPaymentCreds (index.pebble:72-73).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 1], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-second-input-same-script-address",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: two inputs at the own script address fail the single-input assertion. ownPaymentCreds (index.pebble:72-73).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]], Constr 0 [Constr 0 [B #acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac, I 1], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-spent-reference-names-no-input",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: no input carries the spent reference, the find yields nothing. ownInput (index.pebble:64-66).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 9], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-datum-is-an-integer",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the spent datum is no Vesting state. beneficiary (index.pebble:34-39).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [I 5], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [I 5]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-spending-datum-absent",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the claim method reads the state from the spent datum, there is none. beneficiary (index.pebble:34-39).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-redeemer-is-an-integer",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the redeemer is no claim method constructor. claim (index.pebble:41-43).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 8000000)])], Constr 2 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 2000000]], Constr 1 []]], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], I 2000000, Constr 1 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [B #11111111111111111111111111111111111111111111111111111111, I 1000, I 2000, I 10000000, I 0]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-minting-purpose",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the contract declares only a spend method, a mint has no handler. claim (index.pebble:41-43).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2000000], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ]
+}

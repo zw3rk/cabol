@@ -15,19 +15,20 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean (controller re-gate 2026-10-02 post-revise; the r1-era E016 rejection was the designed >=2-constructor surface invariant on the superseded draft, not route prelock)
-- diagnostic: name: WingridersParsingComparison | params: [Context] | body: [accept]
+- lane w3d3 (FAITHFUL, 2026-12-09): `pascard parse`, `check` and `compile` (default and -O1) exit 0. Battery r37-batteries/CU-082.json (sidecar r37-batteries/CU-082.params.json), run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 78 rows (20 accepts, 58 rejects, e.g. rows `A1 single request, key beneficiary, swap` and `A3 indices reversed [2,1], compensations in redeemer order` accept, rows `B2 duplicated index [1,1]` and `D1 ADA pool, request input short of the 4000000 oil` reject), default and -O1 agree on every row. Log: r37-batteries/CU-082.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean (controller re-gate 2026-10-02 post-revise; the r1-era E016 rejection was the designed >=2-constructor surface invariant on the superseded draft, not route prelock)
+- (retired form, superseded w3d3) diagnostic: name: WingridersParsingComparison | params: [Context] | body: [accept]
 
-- controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
-  leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
-  canonical order and the comment terminator relocated to the prose end — comment-position edit only,
-  values verified against units.jsonl (coverage controller_fix).
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-082-wingriders-parsing-comparison: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- (retired form, superseded w3d3) controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
+(retired form, superseded w3d3)   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
+(retired form, superseded w3d3)   canonical order and the comment terminator relocated to the prose end — comment-position edit only,
+(retired form, superseded w3d3)   values verified against units.jsonl (coverage controller_fix).
+- (retired form, superseded w3d3) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-2.json CU-082-wingriders-parsing-comparison: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-082.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: empty and duplicated request sets accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (165:11), no artifact. R27 battery CU-082.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-082.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: empty and duplicated request sets accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (165:11), no artifact. R27 battery CU-082.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

@@ -1,0 +1,337 @@
+{
+ "unit": "CU-089-validity-range-handling",
+ "corpus_row": "CC-0089",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.pascard",
+ "oracle": {
+  "repo": "Anastasia-Labs/aiken-design-patterns",
+  "commit": "dab059406035ed30a9464211822b1e5520d21cfc",
+  "path": "lib/aiken-design-patterns/validity-range-normalization.ak",
+  "fetched_blob_sha256": "6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9",
+  "note": "w3d2 PARTIAL: the source is a total classifier with no accept/reject relation; the harness relation (redeemer claim equals normalize_time_range of the tx validity interval) is an addition of the artifact. Row verdicts apply that relation to the source classification derived by hand from ak:40-59 and the resolve helpers ak:62-76; the artifact was not run to derive them (SOURCE.md sha256 verified)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: classifier rendered in full (every arm of normalize_time_range, resolve_lower/resolve_upper, the lower>=upper InvalidRange arm) and observed through the claim-equals-classification harness (redeemer = claimed NormalizedTimeRange); 40/40 rows match, 0 DIFFs (rows acc-always and rej-redeemer-integer); spending wrapper is the contract-free subject choice; see unit header + LIMITATIONS.md ## pascard (lane w3d3); live battery r37-batteries/CU-089.json",
+ "reason": "Wave 3d-3 FAITHFUL: every row matches the source classifier through the claim-equals-classification harness (21 accepts, 19 rejects, 0 DIFFs)",
+ "rows": [
+  {
+   "name": "acc-always",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source classifies (NegInf, PosInf) as Always (ak:41); claim Always matches",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-always-claimed-invalid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source returns Always for (NegInf, PosInf) (ak:41); claim InvalidRange differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-always-claimed-fromneginf",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source returns Always (ak:41), not FromNegInf (ak:42-43)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 0], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-fromneginf-inclusive",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(NegInf, Finite 100 inclusive): FromNegInf{upper: resolve_upper 100 True = 100} (ak:42-43, ak:70-73)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 100], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-fromneginf-inclusive-off-by-minus-one",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "inclusive upper stays 100 (ak:71-72); claim 99 differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 99], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-fromneginf-inclusive-off-by-plus-one",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "inclusive upper stays 100 (ak:71-72); claim 101 differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 101], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-fromneginf-exclusive",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(NegInf, Finite 100 exclusive): upper = 100 - 1 = 99 (ak:42-43, ak:74)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 99], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-fromneginf-exclusive-unadjusted",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "exclusive upper is decremented (ak:74); claim 100 differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 100], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-fromneginf-claimed-closedrange",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source returns FromNegInf (ak:42-43), not ClosedRange",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 100], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 100], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-toposinf-inclusive",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(Finite 50 inclusive, PosInf): ToPosInf{lower: resolve_lower 50 True = 50} (ak:56-57, ak:62-65)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 50], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-toposinf-exclusive",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(Finite 50 exclusive, PosInf): lower = 50 + 1 = 51 (ak:56-57, ak:66)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 51], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-toposinf-exclusive-unadjusted",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "exclusive lower is incremented (ak:66); claim 50 differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 50], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-toposinf-claimed-fromneginf",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source returns ToPosInf (ak:56-57), not FromNegInf",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 50], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 50], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-closed-both-inclusive",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(Finite 10 incl, Finite 20 incl): lower 10, upper 20, 10 < 20 so ClosedRange{10,20} (ak:44-55)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-closed-wrong-upper",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "upper resolves to 20 (ak:46, ak:71); claim ClosedRange{10,21} differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 21], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-closed-wrong-lower",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lower resolves to 10 (ak:45, ak:63); claim ClosedRange{11,20} differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-closed-lower-exclusive",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower exclusive 10 -> 11 (ak:66), upper inclusive 20: ClosedRange{11,20}",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-closed-upper-exclusive",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower inclusive 10, upper exclusive 20 -> 19 (ak:74): ClosedRange{10,19}",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 19], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-closed-both-exclusive",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower exclusive 10 -> 11, upper exclusive 20 -> 19: ClosedRange{11,19}",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 20], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 19], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-closed-both-exclusive-unadjusted",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "both exclusive bounds are adjusted (ak:66, ak:74); claim ClosedRange{10,20} differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 20], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-closed-minimal-width",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "inclusive 10..11: lower 10 < upper 11 so ClosedRange{10,11} (ak:50-54)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 11], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10, I 11], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-closed-negative-times",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "inclusive -5..5: ClosedRange{-5,5} (ak:44-55)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I -5], Constr 1 []], Constr 0 [Constr 1 [I 5], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I -5, I 5], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-equal-bounds-invalid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "inclusive 20..20: lower 20 >= upper 20 so InvalidRange (ak:50-51)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 20], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-equal-bounds-claimed-closed",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lower >= upper yields InvalidRange (ak:50-51), not ClosedRange{20,20}",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 20], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 20, I 20], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-reversed-invalid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "inclusive 20..10: lower 20 >= upper 10 so InvalidRange (ak:50-51)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 20], Constr 1 []], Constr 0 [Constr 1 [I 10], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-both-exclusive-collapse-invalid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "exclusive 10..12: lower 11, upper 11, 11 >= 11 so InvalidRange (ak:66, ak:74, ak:50-51)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 12], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-both-exclusive-width-one",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "exclusive 10..13: lower 11, upper 12, 11 < 12 so ClosedRange{11,12}",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 13], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 12], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-both-exclusive-adjacent-invalid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "exclusive 10..11: lower 11, upper 10 so InvalidRange (ak:50-51)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 11], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-invalid-claimed-closed",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "exclusive 10..12 normalizes to InvalidRange (ak:50-51); claim ClosedRange{11,11} differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 0 []], Constr 0 [Constr 1 [I 12], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 11, I 11], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-valid-claimed-invalid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "inclusive 10..20 normalizes to ClosedRange (ak:53); claim InvalidRange differs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-neginf-neginf-invalid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(NegInf, NegInf) hits the wildcard arm: InvalidRange (ak:58)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-neginf-neginf-claimed-always",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "(NegInf, NegInf) is InvalidRange (ak:58), not Always (ak:41)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 3 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-posinf-posinf-invalid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(PosInf, PosInf) hits the wildcard arm: InvalidRange (ak:58)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-posinf-finite-invalid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(PosInf, Finite 5) hits the wildcard arm: InvalidRange (ak:58)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 1 [I 5], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-posinf-neginf-invalid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(PosInf, NegInf) hits the wildcard arm: InvalidRange (ak:58)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-finite-neginf-invalid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "(Finite 5, NegInf) hits the wildcard arm: InvalidRange (ak:58)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 4 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-finite-neginf-claimed-toposinf",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "(Finite 5, NegInf) is InvalidRange (ak:58), not ToPosInf (ak:56-57)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 5], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [I 5], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-redeemer-unknown-constructor",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "harness: Constr 5 is not one of the five NormalizedTimeRange constructors (ak:16-22)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 5 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-redeemer-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "harness: an integer redeemer is not a NormalizedTimeRange value (ak:16-22)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 3, Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-redeemer-wrong-arity",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "harness: ClosedRange carries two fields (ak:17); a one-field Constr 0 is malformed",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10], Constr 1 []], Constr 0 [Constr 1 [I 20], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 10], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  }
+ ]
+}

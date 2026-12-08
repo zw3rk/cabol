@@ -19,10 +19,12 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: Nebula | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-4.json CU-048: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-4.json CU-048: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-048.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: beacon-less Sell and fee-less Buy accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (135:15), no artifact. R27 battery CU-048.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-048.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: beacon-less Sell and fee-less Buy accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (135:15), no artifact. R27 battery CU-048.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d3) lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1 (with the sidecar r37-batteries/CU-048.params.json); value battery r37-batteries/CU-048.json CLAIM-VERIFIED PARTIAL (117 rows: 37 artifact accepts, 77 rejects, 3 disclosed fail-closed datum-hash rows FAILCLOSED-sell-royalty-info-by-datum-hash, FAILCLOSED-buy-royalty-info-by-datum-hash and FAILCLOSED-sell-constrained-metadata-by-datum-hash where the source accepts and the artifact rejects; rows acc-sell-honest-value-bid, acc-buy-honest, acc-cancel-listing-owner-signs, rej-sell-fee-underpaid-by-one and rej-buy-seller-underpaid-by-one pin the main legs; default and -O1 agree under the pinned pluc); the r27 refusal and prefail batteries are retired history.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1 (with the sidecar r37-batteries/CU-048.params.json); value battery r37-batteries/CU-048.json CLAIM-VERIFIED FAITHFUL (117 rows: 40 accepts and 77 rejects match the source, no disclosed difference; datum-hash rows acc-sell-royalty-info-by-datum-hash, acc-buy-royalty-info-by-datum-hash, acc-sell-constrained-metadata-by-datum-hash, rej-sell-royalty-datum-hash-unresolved and rej-sell-royalty-datum-hash-resolves-to-garbage pin get_data; rows acc-sell-honest-value-bid, acc-buy-honest, acc-cancel-listing-owner-signs, rej-sell-fee-underpaid-by-one and rej-buy-seller-underpaid-by-one pin the main legs; default and -O1 agree under the pinned pluc; log r37-batteries/CU-048.log).
 
 ## adabasic
 

@@ -1,61 +1,61 @@
 (** Family CU-010 constant-product AMM: Cardano Foundation template, Scalus
-    (AmmValidator.scala) under the locked PasCard surface, route-register
-    shell 1 per PAS-17 (program / params / type section / begin; the purpose
-    lives in this header only). Source shape: one dual-endpoint
-    DataParameterizedValidator - spend is the pool spending validator, mint
-    is the LP minting policy of the same script (the LP token policyId
-    equals the validator scriptHash, AmmValidator.scala:41-45), parameterized
-    by AmmParams(t0, t1, feeNumerator, feeDenominator) (:14-20). Purpose
-    preservation: the source is dual-purpose spending/minting; this
-    single-file artifact renders the spending leg - the invariant carrier
-    per the source's own contract ("All invariant checks are performed by
-    the spending endpoint", :45) - and drops the minting endpoint as the
-    disclosed alternative: the I-6 one-artifact lane law rules out the
-    FC01/FC05 role-named sibling split (PAS-01), following the same-repo
-    dual-purpose precedents CU-005/CU-006/CU-008, and the mint leg's
-    expressible content on this surface is nil (its pool-input scan by
-    script credential :68-73, unique-continuing-output lookup :57-63,
-    LP-delta == minted-quantity check :81-85, and pool-datum reads all need
-    input/output collection scans and mint/value lookups - PAS-15(6),
-    PAS-15(12), PAS-11).
+    (AmmValidator.scala), re-expressed over the compositional PasCard
+    surface (Wave 3d-2). Source shape: one dual-endpoint
+    DataParameterizedValidator - the spend endpoint is the pool spending
+    validator (:87-124) and the mint endpoint is the LP minting policy of
+    the same script (:65-86); this artifact states BOTH, selected by the
+    ScriptInfo purpose (`case ctx.ScriptInfo of Spending / Minting`).
 
-    The redeemer ABI is kept in source constructor order Deposit/Redeem/Swap
-    (Constr 0/1/2, :36-39); the payloads x0/x1, lp, and
-    (t0In, amountIn, minAmountOut) bind through the constructor-payload
-    form, which ships (CU-022 precedent), but are dropped: every leg over
-    them is arithmetic below the expressive subset (PAS-13, PAS-15(3),
-    PAS-15(11)). AmmDatum is declared with its
-    three expressible Integer fields (:22-27) - the shape needs no type gap
-    - but no branch can read it: every source policy leg is arithmetic over
-    those payloads and datums (deposit LP mint via sqrt, min, and the
-    ratio x0*r1 == x1*r0 :133-144; redeem pro-rata division :164-175; swap
-    fee curve and k-invariant :191-207 - PAS-15(11): no + - * div on this
-    surface, only >= evidenced, and no sqrt/min), a unique
-    continuing-output lookup (findPoolOutput :57-63 - PAS-15(6), PAS-15(8)),
-    the datum-transition equality checks (:151, :175, :207), and the
-    reserve binding quantityOf(t0) == r0 / quantityOf(t1) == r1 (:116-123 -
-    PAS-15(12) Value operations), which is the pool's own anti-drain guard;
-    the source's comment at :113-115 names exactly this guard as the
-    barrier against writing a valid-looking datum while draining the real
-    reserves, and it is unrenderable here. AmmParams has no
-    validator-parameter form on this surface (PAS-21(3)); feeNumerator and
-    feeDenominator are unconsumed and nothing is fabricated for them.
+    DECIDED (spending, AmmValidator.scala:87-208): the redeemer is the
+    AmmRedeemer variant Deposit / Redeem / Swap = Constr 0 / 1 / 2 with its
+    payloads (:36-39) and the datum is the AmmDatum record Constr 0 [r0, r1,
+    lpSupply] (:22-27), both decoded strictly (FAM-2). The own pool input is
+    the input whose out-ref is the spent out-ref (findOwnInputOrFail, :97);
+    its address names the pool (:98). Exactly one output sits at that address
+    (findPoolOutput, :57-63) with an inline AmmDatum (readPoolDatum,
+    :50-54). The continuing output holds exactly r0 of token 0 and r1 of
+    token 1 (quantityOf, :116-123, the source's anti-drain guard). Then the
+    three handlers reproduce the source arithmetic: handleDeposit (:126-152)
+    with positive amounts, the ratio check x0*r1 = x1*r0, lp = min(x0*lp/r0,
+    x1*lp/r1) > 0 and the datum update; handleRedeem (:154-176); handleSwap
+    (:178-208) with the fee fraction, the slippage bound, the k-invariant
+    newR0*newR1 >= r0*r1 and the datum update. Divisions are integer
+    quotients (quotientInteger, truncating like Scala BigInt `/`); a zero
+    divisor is an evaluation error and rejects, as in the source.
 
-    (retired form, r27) Posture: all three branches were bare accept - documented fail-open
-    (PAS-19(c), the CU-084 spending-leg precedent for a validator whose
-    checks are wholly below the expressive subset); this surface has no
-    reject channel (PAS-07). Net acceptance relation vs the source spending
-    validator: weaker. Every source-valid Deposit, Redeem, and Swap was
-    accepted, and so was every source-invalid one: forged output datums,
-    zero-amount and supply-exceeding redeems, deposit ratio mismatches,
-    slippage and k-invariant violations, and reserve-draining outputs all
-    passed; the artifact rejected nothing the source rejects and added nothing
-    the source omits (the source has no signers or time fences; none is
-    added). The datum record and the action enum type the wire ABI but
-    enforce nothing: beyond the redeemer label, acceptance was datum- and
-    payload-independent. The source's error strings (:210-211) are dropped
-    - a failed require would abort silently and no require is expressible.
-    The off-chain driver and tests are host scaffolding, not translated.
+    FIRST DEPOSIT (lpSupply 0, :135-136): the source mints Math.sqrt(x0*x1).
+    The surface has no unbounded loop, so the root is stated by its
+    defining inequality: the output datum's supply s satisfies s*s <= x0*x1
+    < (s+1)*(s+1), which has exactly one non-negative solution (the floor
+    integer square root); s > 0 is required by lpMinted > 0 (:144).
+
+    DECIDED (minting, AmmValidator.scala:65-86): the redeemer is never read
+    (:66). The pool input is the FIRST input at the script credential equal
+    to the policy id (:68-73), its datum is read inline (:74), the unique
+    continuing output at its address is found and read (:76-78), and the sum
+    of every token minted under the policy equals newDatum.lpSupply -
+    poolDatum.lpSupply (:80-85).
+
+    AmmParams (:14-20): t0, t1, feeNumerator and feeDenominator are the six
+    typed script parameters T0Policy, T0Name, T1Policy, T1Name,
+    FeeNumerator, FeeDenominator, delivered in the --params sidecar (the
+    source applies one Data parameter; the sidecar is the deployment-shape
+    difference, with the same values).
+
+    Claim: FAITHFUL on the 53-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-010.json, default
+    and -O1 under the pinned pluc), every verdict derived from the source
+    text. Disclosed limits: (1) Math.sqrt is taken as the floor integer
+    square root; the Scalus prelude source is not in the fetched file.
+    (2) The source's derived FromData for AmmDatum ignores the constr tag
+    and extra fields; the artifact decodes strictly, and no row asserts that
+    corner. (3) The artifact takes the unique own input (out-refs are
+    unique on ledger-valid transactions); (4) negative reserves are not
+    exercised (Scala BigInt `/` and quotientInteger agree anyway). The
+    battery instance uses feeNumerator 1010 / feeDenominator 1000 so the
+    k-invariant leg (:204) can fail: with feeNumerator <= feeDenominator it
+    is implied by the rounding. The off-chain driver and tests are host
+    scaffolding, not translated.
 
     unit-id: CU-010-cardano-foundation-template-constant-pro
     corpus-row: CC-0010
@@ -67,46 +67,224 @@
     purpose: spending/minting
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-28
-    lane: w4-cu-0010-pascard
+    lane: w3d2-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-
-    RECORDED GAP (lane 88 r27 batch B2): all three arms are guard-free: Deposit, Redeem, and Swap accept with no amount, ratio, invariant, or reserve-binding checks; value-proven fail-open at default and -O1 (r27 battery CU-010.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-010.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-010.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateConstantPro;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+  T0Policy: Bytes; T0Name: Bytes; T1Policy: Bytes; T1Name: Bytes;
+  FeeNumerator: Integer; FeeDenominator: Integer;
 
 type
-  AmmDatum = record
-    r0: Integer;
-    r1: Integer;
-    lp_supply: Integer;
+  TAmmDatum = record [constr 0]
+    R0       : Integer;
+    R1       : Integer;
+    LpSupply : Integer;
+  end;
+
+  TAmmAction = (
+    Deposit [constr 0] (X0 : Integer; X1 : Integer),
+    Redeem  [constr 1] (Lp : Integer),
+    Swap    [constr 2] (T0In : Boolean; AmountIn : Integer; MinAmountOut : Integer)
+  );
+
+  TNoStake = record [constr 1]
+  end;
+
+  TMintEntry = record [constr 0]
+    Policy   : Bytes;
+    Token    : Bytes;
+    Quantity : Integer;
   end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: AmmDatum;
+  Spend     : PlutusV3.SpendingScript;
+  Mnt       : PlutusV3.MintingScript;
+  Action    : TAmmAction;
+  D         : TAmmDatum;
+  ND        : TAmmDatum;
+  In        : Data;
+  M         : Data;
+  Out       : TTxOut;
+  PoolOut   : Data;
+  PoolAddr  : Data;
+  OwnCount  : Integer;
+  PoolCount : Integer;
+  Found     : Integer;
+  Minted    : Integer;
+  Lp0       : Integer;
+  Lp1       : Integer;
+  Out0      : Integer;
+  Out1      : Integer;
+  Dx        : Integer;
+  AmtOut    : Integer;
+  NR0       : Integer;
+  NR1       : Integer;
+  Prod      : Integer;
+  Delta     : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as AmmDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(DepositKeepsRatioAndBindsReserves(ctx.TxInfo, D.r0, D.r1));
-      accept;
-    constr 1:
-      require(RedeemBindsReservesToPoolOutput(ctx.TxInfo, D.lp_supply));
-      accept;
-    constr 2:
-      require(SwapKeepsInvariantAndBindsReserves(ctx.TxInfo, D.r0, D.r1));
-      accept;
-  end;
+  { Every working variable is assigned before the purpose dispatch so
+    each if/for join below is total. }
+  D := TAmmDatum(0, 0, 0);
+  ND := TAmmDatum(0, 0, 0);
+  PoolAddr := TNoStake();
+  PoolOut := TNoStake();
+  OwnCount := 0;
+  PoolCount := 0;
+  Found := 0;
+  Minted := 0;
+  Lp0 := 0;
+  Lp1 := 0;
+  Out0 := 0;
+  Out1 := 0;
+  Dx := 0;
+  AmtOut := 0;
+  NR0 := 0;
+  NR1 := 0;
+  Delta := 0;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        Action := ctx.Redeemer as TAmmAction;
+        D := Spend.Datum as TAmmDatum;
+
+        { The own pool input is the input whose out-ref is the spent
+          out-ref (AmmValidator.scala:97); its address names the pool
+          (:98). }
+        for In in ctx.TxInfo.Inputs do
+          if In.OutRef = Spend.TxOutRef then
+          begin
+            OwnCount := OwnCount + 1;
+            PoolAddr := In.Output.Address
+          end;
+        require(OwnCount = 1);
+
+        { findPoolOutput: exactly one output at the pool address
+          (:57-63); readPoolDatum: its datum is inline (:50-54). }
+        for Out in ctx.TxInfo.Outputs do
+          if Out.Address = PoolAddr then
+          begin
+            PoolCount := PoolCount + 1;
+            PoolOut := Out
+          end;
+        require(PoolCount = 1);
+        require((PoolOut as TTxOut).HasInlineDatum);
+        ND := (PoolOut as TTxOut).InlineDatum as TAmmDatum;
+
+        { The reserve binding: the continuing output holds exactly r0 of
+          token 0 and r1 of token 1 (:116-123). }
+        require(AssetOf((PoolOut as TTxOut).Value, T0Policy, T0Name) = ND.R0);
+        require(AssetOf((PoolOut as TTxOut).Value, T1Policy, T1Name) = ND.R1);
+
+        case Action of
+          Deposit(X0, X1):
+            begin
+              { handleDeposit (:126-152). }
+              require(X0 > 0);
+              require(X1 > 0);
+              if D.LpSupply = 0 then
+              begin
+                { First deposit: lpMinted = Math.sqrt(x0 * x1) (:136),
+                  stated by its defining inequality: the output datum's
+                  supply s has s*s <= x0*x1 < (s+1)*(s+1). }
+                Minted := ND.LpSupply;
+                require(Minted * Minted <= X0 * X1);
+                require(X0 * X1 < (Minted + 1) * (Minted + 1))
+              end
+              else
+              begin
+                require(X0 * D.R1 = X1 * D.R0);
+                Lp0 := X0 * D.LpSupply div D.R0;
+                Lp1 := X1 * D.LpSupply div D.R1;
+                if Lp0 < Lp1 then
+                  Minted := Lp0
+                else
+                  Minted := Lp1
+              end;
+              require(Minted > 0);
+              require(ND.R0 = D.R0 + X0);
+              require(ND.R1 = D.R1 + X1);
+              require(ND.LpSupply = D.LpSupply + Minted);
+              accept
+            end;
+          Redeem(Lp):
+            begin
+              { handleRedeem (:154-176). }
+              require(Lp > 0);
+              require(Lp <= D.LpSupply);
+              Out0 := Lp * D.R0 div D.LpSupply;
+              Out1 := Lp * D.R1 div D.LpSupply;
+              require(ND.R0 = D.R0 - Out0);
+              require(ND.R1 = D.R1 - Out1);
+              require(ND.LpSupply = D.LpSupply - Lp);
+              accept
+            end;
+          Swap(T0In, AmountIn, MinAmountOut):
+            begin
+              { handleSwap (:178-208). }
+              require(AmountIn > 0);
+              Dx := AmountIn * FeeNumerator;
+              if T0In then
+              begin
+                AmtOut := D.R1 * Dx div (D.R0 * FeeDenominator + Dx);
+                NR0 := D.R0 + AmountIn;
+                NR1 := D.R1 - AmtOut
+              end
+              else
+              begin
+                AmtOut := D.R0 * Dx div (D.R1 * FeeDenominator + Dx);
+                NR0 := D.R0 - AmtOut;
+                NR1 := D.R1 + AmountIn
+              end;
+              require(AmtOut >= MinAmountOut);
+              require(NR0 * NR1 >= D.R0 * D.R1);
+              require(ND.R0 = NR0);
+              require(ND.R1 = NR1);
+              require(ND.LpSupply = D.LpSupply);
+              accept
+            end
+        end
+      end;
+    Minting:
+      begin
+        { LP mint leg (:65-86). The redeemer is never read (:66). }
+        Mnt := ctx.ScriptInfo as PlutusV3.MintingScript;
+
+        { The pool input: the first input at the script credential equal
+          to the policy id (:68-76); its datum is inline (:74, :50-54). }
+        for In in ctx.TxInfo.Inputs do
+          if Found = 0 then
+            if InPaysScript(In, Mnt.Policy) then
+            begin
+              Found := 1;
+              PoolAddr := In.Output.Address;
+              require(InHasInlineDatum(In));
+              D := InInlineDatum(In) as TAmmDatum
+            end;
+        require(Found = 1);
+
+        { The unique continuing pool output and its datum (:77-78). }
+        for Out in ctx.TxInfo.Outputs do
+          if Out.Address = PoolAddr then
+          begin
+            PoolCount := PoolCount + 1;
+            PoolOut := Out
+          end;
+        require(PoolCount = 1);
+        require((PoolOut as TTxOut).HasInlineDatum);
+        ND := (PoolOut as TTxOut).InlineDatum as TAmmDatum;
+
+        { The LP delta equals the quantity minted under the policy
+          (:80-85): the sum over every token of the own policy. }
+        for M in ctx.TxInfo.Mint do
+          if (M as TMintEntry).Policy = Mnt.Policy then
+            Delta := Delta + (M as TMintEntry).Quantity;
+        require(Delta = ND.LpSupply - D.LpSupply);
+        accept
+      end
+  end
 end.

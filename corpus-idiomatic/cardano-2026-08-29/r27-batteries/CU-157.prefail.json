@@ -2,13 +2,14 @@
  "unit": "CU-157-anastasia-yield-farming",
  "corpus_row": "CC-0157",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/CU-157-anastasia-yield-farming.pascard",
- "artifact_sha256": "ae6dcf3c07e82b16996b05bb1a6e1b3984d931c303f0f55c95edc0fa8ed131cd",
+ "artifact_sha256": "324bf8ffad35ca3b482b175df675a63d36819a04597446a075a340c247d95b5a",
  "oracle": {
   "repo": "Anastasia-Labs/yieldfarming",
   "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4",
   "path": "src/YieldFarming.hs",
   "note": "fetched at pinned commit 2026-11-24; Plutarch spending validator: Terminate = owner sig, HarvestRewards = owner sig + output continuation, AddRewards = ownIndex/authIndex/value/token-count gates (YieldFarming.hs:146-175,177-192); redeemer tags Terminate 0 / HarvestRewards 1 / AddRewards 2 (86-92)"
  },
+ "superseded_by": "r37-batteries/CU-157.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

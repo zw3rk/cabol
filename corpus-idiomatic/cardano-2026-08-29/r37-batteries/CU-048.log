@@ -1,0 +1,275 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-048.json
+unit: CU-048-nebula  corpus-row: CC-0048
+oracle: {"repo": "spacebudz/nebula", "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1", "path": "contract/src/nebula/validators/nebula.ak", "fetched_blob_sha256": "090b3485706847ffa842e8031dbda413bc6bfba516cbbeb1fd2f79afd20338ae", "note": "w3d2 PARTIAL re-expression: verdicts read from the pinned nebula.ak validator (:10-57) and lib/nebula/{utils,validation,types,constants}.ak; SOURCE.md sha256 verified; deployment values from the sidecar r37-batteries/CU-048.params.json (protocol_key Some(44*28), royalty token 55*28 / RY_NFT)"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Nebula
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-048.params.json
+params sha256: 5b97ea0ca1270fd5b357e1e6d7b1463f4c37090b481f6fc18791db8d08f9094f
+params body: {
+ "params": [
+  {
+   "name": "ProtocolKey",
+   "data": "d87981581c44444444444444444444444444444444444444444444444444444444"
+  },
+  {
+   "name": "RoyaltyPolicy",
+   "data": "581c55555555555555555555555555555555555555555555555555555555"
+  },
+  {
+   "name": "RoyaltyName",
+   "data": "4652595f4e4654"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1499 (post-opt x214, pre-opt x1285); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 630 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-sell-honest-value-bid                  expect=accept default=accept o1=accept OK
+  why: source accepts: Sell on a Bid, fees 10000000 and 6000000 paid through tagged outputs, protocol key paid, buyer output carries the requested non-ada value (nebula.ak:21-31; validation.ak:18-102,57-74,174-177)
+row rej-sell-listing-datum                     expect=reject default=reject o1=reject OK
+  why: source rejects: expect Bid(bidding_details) = datum fails on a Listing (nebula.ak:22)
+row rej-sell-own-input-missing                 expect=reject default=reject o1=reject OK
+  why: source rejects: get_own_input finds no input for the spent output reference, expect Some(input) fails (utils.ak:14-22; nebula.ak:16)
+row rej-sell-minting-purpose-twin              expect=reject default=reject o1=reject OK
+  why: source rejects: get_own_input expects the Spend purpose (utils.ak:15; nebula.ak:16)
+row rej-no-datum                               expect=reject default=reject o1=reject OK
+  why: source rejects: the validator takes a mandatory TradeDatum argument, there is none to bind; datum: TradeDatum (nebula.ak:14)
+row rej-sell-no-reference-inputs               expect=reject default=reject o1=reject OK
+  why: source rejects: paid_fee expects a reference input holding the royalty token, none exists (validation.ak:82-92)
+row rej-sell-royalty-token-wrong-policy        expect=reject default=reject o1=reject OK
+  why: source rejects: quantity_of(royalty policy, name) is 0 on every reference input so list.find is None (validation.ak:82-92)
+row rej-sell-royalty-token-quantity-two        expect=reject default=reject o1=reject OK
+  why: source rejects: the royalty reference token must have quantity == 1 (validation.ak:86-90)
+row rej-sell-royalty-ref-no-datum              expect=reject default=reject o1=reject OK
+  why: source rejects: get_data on NoDatum is error (utils.ak:24-27; validation.ak:93-94)
+row rej-sell-royalty-datum-wrong-constr        expect=reject default=reject o1=reject OK
+  why: source rejects: expect royalty_info: RoyaltyInfo fails on Constr 1 (validation.ak:93-94; types.ak:27-31)
+row rej-sell-royalty-datum-not-constr          expect=reject default=reject o1=reject OK
+  why: source rejects: expect royalty_info: RoyaltyInfo fails on an integer datum (validation.ak:93-94)
+row acc-sell-royalty-second-ref-used-when-first-lacks-token expect=accept default=accept o1=accept OK
+  why: source accepts: list.find skips a reference input without the royalty token and takes the next one (validation.ak:82-92)
+row acc-sell-first-royalty-ref-wins-over-bad-second expect=accept default=accept o1=accept OK
+  why: source accepts: list.find returns the first reference input with the token, the second garbage one is never read (validation.ak:82-92)
+row rej-sell-first-royalty-ref-malformed-second-valid expect=reject default=reject o1=reject OK
+  why: source rejects: the first reference input with the token carries a malformed datum, expect royalty_info fails although a later one is valid (validation.ak:82-94)
+row acc-sell-fee-overpaid                      expect=accept default=accept o1=accept OK
+  why: source accepts: has_paid is lovelace >= adjusted fee, overpayment passes (validation.ak:34-41)
+row acc-sell-extra-unrelated-outputs           expect=accept default=accept o1=accept OK
+  why: source accepts: only the tagged outputs, the protocol key and the buyer output are read, others are ignored (utils.ak:91-107)
+row acc-sell-no-recipients                     expect=accept default=accept o1=accept OK
+  why: source accepts: an empty recipient list is Some(remaining), no fee output is needed (validation.ak:25-26)
+row rej-sell-fee-underpaid-by-one              expect=reject default=reject o1=reject OK
+  why: source rejects: 9999999 >= 10000000 is False so checked_fee_recipients is None (validation.ak:34-52)
+row rej-sell-second-recipient-underpaid-by-one expect=reject default=reject o1=reject OK
+  why: source rejects: the second recipient owed 6000000 (min_fee clamp over 5000000) is paid 5999999 (validation.ak:28-52)
+row rej-sell-second-recipient-paid-raw-fee-below-min expect=reject default=reject o1=reject OK
+  why: source rejects: the raw fee 5000000 is lifted to min_fee 6000000 by adjust_lower_bound (utils.ak:153-162; validation.ak:30-33)
+row rej-sell-fee-output-missing                expect=reject default=reject o1=reject OK
+  why: source rejects: no tagged output at the first recipient, value_paid_to_with_datum is error (utils.ak:91-107)
+row rej-sell-fee-output-untagged               expect=reject default=reject o1=reject OK
+  why: source rejects: the recipient output has no inline datum, so no output matches and the result is error (utils.ak:96-101)
+row rej-sell-fee-output-wrong-tag              expect=reject default=reject o1=reject OK
+  why: source rejects: the inline datum names another output reference (utils.ak:96-101)
+row rej-sell-fee-output-datum-hash-tag         expect=reject default=reject o1=reject OK
+  why: source rejects: a datum-hash output is not InlineDatum(payment_datum) (utils.ak:96-101)
+row rej-sell-fee-output-duplicated             expect=reject default=reject o1=reject OK
+  why: source rejects: two tagged outputs at the recipient, the filter has two elements, error (utils.ak:96-106)
+row rej-sell-zero-fee-divisor                  expect=reject default=reject o1=reject OK
+  why: source rejects: accepted_lovelace * 10 / 0 is a division by zero error; fee_to_pay = accepted_lovelace * 10 / fee_recipient.fee (validation.ak:28)
+row acc-sell-min-fee-clamp-met                 expect=accept default=accept o1=accept OK
+  why: source accepts: raw fee 1000000 is lifted to min_fee 3000000 and 3000000 is paid (utils.ak:153-162; validation.ak:28-41)
+row rej-sell-min-fee-clamp-raw-paid            expect=reject default=reject o1=reject OK
+  why: source rejects: raw fee 1000000 paid but min_fee 3000000 is owed (utils.ak:153-162)
+row acc-sell-max-fee-clamp-met                 expect=accept default=accept o1=accept OK
+  why: source accepts: raw fee 50000000 is capped at max_fee 20000000 and 20000000 is paid (utils.ak:177-186; validation.ak:28-41)
+row rej-sell-max-fee-clamp-underpaid-by-one    expect=reject default=reject o1=reject OK
+  why: source rejects: capped fee is 20000000, 19999999 is paid (utils.ak:177-186)
+row acc-sell-three-recipients                  expect=accept default=accept o1=accept OK
+  why: source accepts: the recursion pays each recipient its adjusted fee (validation.ak:25-53)
+row rej-sell-three-recipients-third-underpaid  expect=reject default=reject o1=reject OK
+  why: source rejects: the third recipient owes max(2500000, min 2000000) = 2500000 and gets 2499999 (validation.ak:25-53)
+row acc-sell-fee-follows-own-input-value       expect=accept default=accept o1=accept OK
+  why: source accepts: accepted_lovelace is lovelace_of the own input value (200000000), fees 20000000 and 10000000 are paid; accepted_lovelace = value.lovelace_of(own_input.output.value) (nebula.ak:23; validation.ak:28)
+row rej-sell-fee-computed-for-smaller-value    expect=reject default=reject o1=reject OK
+  why: source rejects: own input holds 200000000 so R1 owes 20000000, 10000000 is paid; accepted_lovelace = value.lovelace_of(own_input.output.value) (nebula.ak:23; validation.ak:28)
+row rej-sell-protocol-not-paid                 expect=reject default=reject o1=reject OK
+  why: source rejects: protocol_key Some(key) needs an output at that key credential (validation.ak:57-72)
+row rej-sell-protocol-script-credential-output expect=reject default=reject o1=reject OK
+  why: source rejects: only a VerificationKeyCredential output counts for protocol_key (validation.ak:64-70)
+row acc-sell-protocol-paid-with-zero-lovelace-output expect=accept default=accept o1=accept OK
+  why: source accepts: list.any only needs an output at the key credential (validation.ak:63-70)
+row acc-sell-buyer-lovelace-ignored            expect=accept default=accept o1=accept OK
+  why: source accepts: both sides pass through value.without_lovelace, the buyer output lovelace is not compared (validation.ak:174-177)
+row rej-sell-buyer-token-missing               expect=reject default=reject o1=reject OK
+  why: source rejects: the buyer output lacks the requested token, without_lovelace values differ (validation.ak:174-177)
+row rej-sell-buyer-extra-token                 expect=reject default=reject o1=reject OK
+  why: source rejects: an extra token in the buyer output makes the values unequal (validation.ak:174-177)
+row rej-sell-buyer-quantity-differs            expect=reject default=reject o1=reject OK
+  why: source rejects: quantity 2 /= 1 in the without_lovelace comparison (validation.ak:174-177)
+row rej-sell-buyer-output-untagged             expect=reject default=reject o1=reject OK
+  why: source rejects: the buyer output has no inline payment datum, none matches, error (utils.ak:96-106)
+row rej-sell-buyer-output-wrong-tag            expect=reject default=reject o1=reject OK
+  why: source rejects: the tag names another output reference (utils.ak:96-101)
+row rej-sell-buyer-output-duplicated           expect=reject default=reject o1=reject OK
+  why: source rejects: two tagged outputs at the bidder address, error (utils.ak:96-106)
+row rej-sell-buyer-paid-to-another-address     expect=reject default=reject o1=reject OK
+  why: source rejects: the tagged output is at another address, no output at the bid owner (utils.ak:96-101)
+row rej-sell-bidder-stake-part-differs         expect=reject default=reject o1=reject OK
+  why: source rejects: output.address == address compares the whole Address, the staking part differs; output.address == address (utils.ak:100)
+row acc-sell-policy-bid-plain-name             expect=accept default=accept o1=accept OK
+  why: source accepts: SpecificPolicyIdWithConstraints(policy, [], None) with a non-reserved name (validation.ak:178-195)
+row rej-sell-policy-bid-label-100-name         expect=reject default=reject o1=reject OK
+  why: source rejects: used_label == label_100 is a reserved reference token name (validation.ak:189-194; constants.ak label_100)
+row rej-sell-policy-bid-label-500-name         expect=reject default=reject o1=reject OK
+  why: source rejects: label_500 is reserved on the unconstrained arm (validation.ak:193)
+row rej-sell-policy-bid-label-600-name         expect=reject default=reject o1=reject OK
+  why: source rejects: label_600 is reserved on the unconstrained arm (validation.ak:193)
+row acc-sell-policy-bid-short-name             expect=accept default=accept o1=accept OK
+  why: source accepts: bytearray.take of a 2-byte name is the name, not a reserved label (validation.ak:189-193)
+row acc-sell-policy-bid-label-lookalike        expect=accept default=accept o1=accept OK
+  why: source accepts: 000643b1 is not label_100 (validation.ak:193)
+row rej-sell-policy-bid-policy-absent          expect=reject default=reject o1=reject OK
+  why: source rejects: the paid output holds no asset under the bid policy, list.find is None (validation.ak:181-188)
+row rej-sell-policy-bid-first-asset-reserved   expect=reject default=reject o1=reject OK
+  why: source rejects: list.find takes the FIRST flattened asset of the policy, a reserved label (validation.ak:181-194)
+row acc-sell-policy-bid-first-asset-ok-second-reserved expect=accept default=accept o1=accept OK
+  why: source accepts: the first flattened asset of the policy is fine, later reserved names are not looked at (validation.ak:181-194)
+row acc-sell-constrained-type-matches          expect=accept default=accept o1=accept OK
+  why: source accepts: metadata type Dog is in the requested types [Dog] (validation.ak:196-233)
+row acc-sell-constrained-type-among-several    expect=accept default=accept o1=accept OK
+  why: source accepts: list.any over the requested types finds Dog; list.any(l, requested_type == metadata_type) (validation.ak:233)
+row rej-sell-constrained-type-mismatch         expect=reject default=reject o1=reject OK
+  why: source rejects: requested [Cat] does not contain the metadata type Dog (validation.ak:231-233)
+row acc-sell-constrained-trait-included-present expect=accept default=accept o1=accept OK
+  why: source accepts: Included(Axe) is in the metadata traits (validation.ak:239-244)
+row rej-sell-constrained-trait-included-absent expect=reject default=reject o1=reject OK
+  why: source rejects: Included(Cape) is not in the metadata traits (validation.ak:243-244)
+row acc-sell-constrained-trait-excluded-absent expect=accept default=accept o1=accept OK
+  why: source accepts: Excluded(Cape) holds when Cape is not a metadata trait (validation.ak:245-246)
+row rej-sell-constrained-trait-excluded-present expect=reject default=reject o1=reject OK
+  why: source rejects: Excluded(Axe) fails when Axe is a metadata trait (validation.ak:245-246)
+row acc-sell-constrained-all-traits-met        expect=accept default=accept o1=accept OK
+  why: source accepts: list.all over Included(Axe), Excluded(Cape), Included(Hat) (validation.ak:238-249)
+row rej-sell-constrained-one-trait-fails       expect=reject default=reject o1=reject OK
+  why: source rejects: list.all fails on Excluded(Hat) (validation.ak:238-249)
+row acc-sell-constrained-empty-traits-vs-empty-metadata expect=accept default=accept o1=accept OK
+  why: source accepts: Some([]) requires metadata_traits == [] and the metadata list is empty (validation.ak:237)
+row rej-sell-constrained-empty-traits-vs-nonempty-metadata expect=reject default=reject o1=reject OK
+  why: source rejects: Some([]) requires metadata_traits == [] but the metadata lists Axe and Hat (validation.ak:237)
+row acc-sell-constrained-types-empty-traits-some expect=accept default=accept o1=accept OK
+  why: source accepts: an empty requested types list is True on this arm, traits decide (validation.ak:231-232)
+row rej-sell-constrained-no-metadata-reference expect=reject default=reject o1=reject OK
+  why: source rejects: no reference input holds the label-100 token of the sold asset (validation.ak:207-220)
+row rej-sell-constrained-metadata-token-quantity-two expect=reject default=reject o1=reject OK
+  why: source rejects: the metadata reference token must have quantity == 1 (validation.ak:211-219)
+row rej-sell-constrained-metadata-missing-type-key expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(t) = dict.get(metadata, type_key) fails (validation.ak:223-226)
+row rej-sell-constrained-metadata-missing-traits-key expect=reject default=reject o1=reject OK
+  why: source rejects: the traits expect precedes the checks, so a missing traits key rejects even with traits None (validation.ak:227-230)
+row rej-sell-constrained-metadata-ref-no-datum expect=reject default=reject o1=reject OK
+  why: source rejects: get_data on NoDatum is error (utils.ak:24-27; validation.ak:221-222)
+row rej-sell-constrained-sold-name-label-100   expect=reject default=reject o1=reject OK
+  why: source rejects: on the constrained arm the sold name must not use label_100 (validation.ak:252-255)
+row acc-sell-constrained-sold-name-label-500   expect=accept default=accept o1=accept OK
+  why: source accepts: only label_100 is reserved on the constrained arm, label_500 is allowed (validation.ak:251-255)
+row acc-buy-honest                             expect=accept default=accept o1=accept OK
+  why: source accepts: Buy on a Listing, fees 10000000 and 6000000 paid, protocol paid, seller paid the remaining 84000000 through a tagged output (nebula.ak:32-47; validation.ak:332-341)
+row acc-buy-seller-overpaid                    expect=accept default=accept o1=accept OK
+  why: source accepts: paid_seller is lovelace >= remaining (validation.ak:338-340)
+row rej-buy-seller-underpaid-by-one            expect=reject default=reject o1=reject OK
+  why: source rejects: 83999999 >= 84000000 is False (validation.ak:338-340)
+row rej-buy-seller-output-missing              expect=reject default=reject o1=reject OK
+  why: source rejects: no tagged output at the listing owner, value_paid_to_with_datum is error (utils.ak:96-106)
+row rej-buy-seller-output-untagged             expect=reject default=reject o1=reject OK
+  why: source rejects: the seller output has no inline payment datum (utils.ak:96-101)
+row rej-buy-seller-output-duplicated           expect=reject default=reject o1=reject OK
+  why: source rejects: two tagged outputs at the seller, error (utils.ak:96-106)
+row rej-buy-bid-datum                          expect=reject default=reject o1=reject OK
+  why: source rejects: expect Listing(listing_details) = datum fails on a Bid (nebula.ak:33)
+row acc-buy-fee-base-is-requested-lovelace-not-own-input expect=accept default=accept o1=accept OK
+  why: source accepts: the fee base is the requested lovelace of the listing, not the own input value; accepted_lovelace = listing_details.requested_lovelace (nebula.ak:34)
+row rej-buy-fee-underpaid-by-one               expect=reject default=reject o1=reject OK
+  why: source rejects: the first recipient is paid 9999999 of 10000000 (validation.ak:34-52)
+row rej-buy-protocol-not-paid                  expect=reject default=reject o1=reject OK
+  why: source rejects: no output at the protocol key credential (validation.ak:57-72)
+row rej-buy-no-reference-inputs                expect=reject default=reject o1=reject OK
+  why: source rejects: paid_fee finds no royalty reference input (validation.ak:82-92)
+row acc-buy-no-recipients-seller-gets-all      expect=accept default=accept o1=accept OK
+  why: source accepts: an empty recipient list leaves remaining = 100000000 and the seller is paid that (validation.ak:25-26,338-340)
+row rej-buy-no-recipients-seller-underpaid     expect=reject default=reject o1=reject OK
+  why: source rejects: remaining is 100000000 and the seller gets 99999999 (validation.ak:338-340)
+row acc-buy-fees-exceed-requested              expect=accept default=accept o1=accept OK
+  why: source accepts: min_fee 5000000 over requested 1000000 gives remaining -4000000 and any tagged seller output satisfies >= (validation.ak:25-53,338-340)
+row rej-buy-fees-exceed-requested-seller-output-missing expect=reject default=reject o1=reject OK
+  why: source rejects: even with a negative remaining the seller tagged output must exist (utils.ak:96-106)
+row acc-buy-seller-is-fee-recipient-single-output expect=accept default=accept o1=accept OK
+  why: source accepts: one tagged output at the seller serves both checks, each >= on its own (10000000 fee, 90000000 remaining); lovelace_of(value_paid_to_with_datum(tx, address, payment_datum)) (validation.ak:34-41,338-340; utils.ak:96-106)
+row rej-buy-seller-is-fee-recipient-two-outputs expect=reject default=reject o1=reject OK
+  why: source rejects: two tagged outputs at the seller address, the filter has two elements, error (utils.ak:96-106)
+row acc-buy-private-listing-key-owner-signed   expect=accept default=accept o1=accept OK
+  why: source accepts: private_listing Some(owner) with a key credential needs that key among the signatories (nebula.ak:37-40; utils.ak:43-46)
+row rej-buy-private-listing-unsigned           expect=reject default=reject o1=reject OK
+  why: source rejects: tx_signed_by_address fails without the private key signature (nebula.ak:37-40)
+row rej-buy-private-listing-wrong-signer       expect=reject default=reject o1=reject OK
+  why: source rejects: a stranger signed, not the private listing key (utils.ak:46)
+row acc-buy-private-listing-script-owner-input-present expect=accept default=accept o1=accept OK
+  why: source accepts: a script credential owner holds when some input is at that script hash (utils.ak:47,51-66)
+row rej-buy-private-listing-script-owner-no-input expect=reject default=reject o1=reject OK
+  why: source rejects: no input at the private script hash (utils.ak:51-66)
+row rej-buy-private-listing-script-owner-key-input-same-hash expect=reject default=reject o1=reject OK
+  why: source rejects: an input at a key credential with the same hash bytes is False (utils.ak:56-58)
+row rej-buy-private-listing-script-owner-signature-same-hash expect=reject default=reject o1=reject OK
+  why: source rejects: signing with the same hash bytes does not satisfy a script owner (utils.ak:47,51-66)
+row acc-buy-multiple-recipients                expect=accept default=accept o1=accept OK
+  why: source accepts: three recipients with mixed clamps are each paid (validation.ak:25-53)
+row rej-buy-multiple-recipients-third-underpaid expect=reject default=reject o1=reject OK
+  why: source rejects: the third recipient is underpaid by one (validation.ak:25-53)
+row acc-cancel-listing-owner-signs             expect=accept default=accept o1=accept OK
+  why: source accepts: Cancel needs only the datum owner signature, no fee trail (nebula.ak:48-54; utils.ak:43-46)
+row acc-cancel-bid-owner-signs                 expect=accept default=accept o1=accept OK
+  why: source accepts: the Bid arm reads the bidder owner (nebula.ak:49-52)
+row acc-cancel-owner-among-several-signers     expect=accept default=accept o1=accept OK
+  why: source accepts: list.has over the extra signatories (utils.ak:46)
+row rej-cancel-listing-unsigned                expect=reject default=reject o1=reject OK
+  why: source rejects: the owner is not among the signatories (utils.ak:46)
+row rej-cancel-bid-unsigned                    expect=reject default=reject o1=reject OK
+  why: source rejects: the bidder did not sign; tx_signed_by_address(tx, owner) (nebula.ak:49-53)
+row rej-cancel-listing-signed-by-other-party   expect=reject default=reject o1=reject OK
+  why: source rejects: the bidder key signed a listing owned by the seller (utils.ak:46)
+row acc-cancel-script-owner-input-at-script    expect=accept default=accept o1=accept OK
+  why: source accepts: a script owner holds when an input comes from that script (utils.ak:47,51-66)
+row rej-cancel-script-owner-no-input           expect=reject default=reject o1=reject OK
+  why: source rejects: no input at the owner script hash (utils.ak:51-66)
+row rej-cancel-script-owner-key-input-same-hash expect=reject default=reject o1=reject OK
+  why: source rejects: the input is at a key credential with the same bytes (utils.ak:56-58)
+row rej-cancel-key-owner-script-input-same-hash expect=reject default=reject o1=reject OK
+  why: source rejects: a key owner is checked against the signatories only, a script input with the same bytes does not count (utils.ak:46)
+row rej-cancel-own-input-missing               expect=reject default=reject o1=reject OK
+  why: source rejects: get_own_input runs before the redeemer dispatch and finds no input (utils.ak:14-22; nebula.ak:16)
+row rej-cancel-minting-purpose-twin            expect=reject default=reject o1=reject OK
+  why: source rejects: get_own_input expects the Spend purpose (utils.ak:15)
+row acc-sell-royalty-info-by-datum-hash        expect=accept default=accept o1=accept OK
+  why: source accepts: the royalty reference input carries DatumHash(h) and get_data resolves it through dict.get(tx.datums, h) with no hash check (utils.ak:24-33; validation.ak:93-94); the artifact resolves the hash through Tx.DatumByHash (GetData) and accepts
+row acc-buy-royalty-info-by-datum-hash         expect=accept default=accept o1=accept OK
+  why: source accepts: Buy resolves the royalty datum hash through tx.datums the same way (utils.ak:24-33; validation.ak:93-94); the artifact resolves the hash through Tx.DatumByHash (GetData) and accepts
+row acc-sell-constrained-metadata-by-datum-hash expect=accept default=accept o1=accept OK
+  why: source accepts: the metadata reference input carries DatumHash and is resolved through tx.datums (utils.ak:24-33; validation.ak:221-222); the artifact resolves the hash through Tx.DatumByHash (GetData) and accepts
+row rej-sell-royalty-datum-hash-unresolved     expect=reject default=reject o1=reject OK
+  why: source rejects: DatumHash(h) with no entry in tx.datums, expect Some(d) fails (utils.ak:27-29)
+row rej-sell-royalty-datum-hash-resolves-to-garbage expect=reject default=reject o1=reject OK
+  why: source rejects: the hash resolves to a datum that is not a RoyaltyInfo, the typed expect fails (utils.ak:27-29; validation.ak:93-94)
+rows_tested=117 accepts_matched=40 rejects_matched=77
+
+RESULT: CLAIM-VERIFIED FAITHFUL

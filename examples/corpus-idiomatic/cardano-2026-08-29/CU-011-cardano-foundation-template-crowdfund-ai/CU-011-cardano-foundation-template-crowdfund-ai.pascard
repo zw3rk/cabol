@@ -9,16 +9,15 @@
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-24
-   lane: w2-cu-011-pascard
+   lane: w3d2-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-
-   Wave 3c re-expression (lane w3c, 2026-12-08): the Wave 3A PARTIAL form
-   (retired form) is replaced. The Wave 3c compositional surface renders
-   the spending validator over the original wire ABI with a single-purpose
-   `case Ctx.ScriptInfo of Spending: ... end` dispatch; any other purpose
-   fails closed at the dispatch tag, exactly like the source
-   `else(_) { fail }` (crowdfund.ak:125-127).
+   All-or-nothing crowdfund (Cardano Foundation template, Aiken
+   crowdfund.ak), Wave 3d-2 closure pass over the compositional PasCard
+   surface. The spending validator is rendered over the original wire
+   ABI with a single-purpose `case Ctx.ScriptInfo of Spending: ... end`
+   dispatch; any other purpose fails closed at the dispatch tag, exactly
+   like the source `else(_) { fail }` (crowdfund.ak:125-127).
 
    - The validator parameters (beneficiary, goal, deadline,
      crowdfund.ak:27-31) are typed script parameters valued per instance
@@ -26,45 +25,55 @@
      DONATE | constr 1 WITHDRAW | constr 2 RECLAIM in source order
      (crowdfund.ak:17-21). The spent input is the UTxO named by the
      ScriptInfo out-ref, i.e. `find_input(inputs, spent_output_ref)`
-     (crowdfund.ak:42,48): the artifact selects it by
-     `In.OutRef = Spend.TxOutRef`, so a second UTxO of the same script no
-     longer rejects (row FAILCLOSED-withdraw-two-script-inputs now
-     accepts, historical name retained for cite stability).
-   - WITHDRAW (crowdfund.ak:46-50): the range lower bound is strictly
-     after the deadline (crowdfund.ak:47), the spent UTxO holds at least
-     goal lovelace (crowdfund.ak:48) and the beneficiary signed
-     (crowdfund.ak:49). Accepting rows acc-withdraw-goal-met,
-     acc-withdraw-exactly-goal; the leg rejects are rows
-     rej-withdraw-goal-missed, rej-withdraw-early,
-     rej-withdraw-no-lower-bound, rej-withdraw-unsigned and
-     rej-withdraw-wrong-signer.
-   - RECLAIM (crowdfund.ak:53-68, retired gap F1 now rendered): the
-     donated sum walks the signatories and looks each up in the wallets
-     map (crowdfund.ak:53-68; duplicate signatories would double-count and
-     are not probed by any battery row). Drain accepts on row
-     acc-reclaim-drain-a2 and the historical row
-     FAILCLOSED-reclaim-unrendered; partial accepts on row
-     acc-reclaim-partial with the unique continuing output at the spent
-     address, the Some-wrapped ledger minus the reclaimers, conservation,
-     the fence and the failed goal gate (crowdfund.ak:53-116). The leg
-     rejects are rows rej-reclaim-unsigned, rej-reclaim-goal-met,
-     rej-reclaim-kept-signer and rej-reclaim-early.
-   - Disclosed PARTIAL differences (value-proven, r37-batteries
-     CU-011.json, all fail-closed, no fail-open row): (F1) the DONATE arm
-     (crowdfund.ak:100-115) is unrendered and rejects -- summing the whole
-     wallets map has no surface spelling (rows
-     FAILCLOSED-donate-unrendered, rej-donate-pot-shrinks).
-   - (F2) The surface cannot test whether a datum is present.
-     Datum-less UTxOs are unlocked unconditionally (crowdfund.ak:119-121).
-     Such spends reject unless the WITHDRAW legs hold (rows
-     FAILCLOSED-datumless-unlock, FAILCLOSED-datumless-withdraw-unsigned).
-     No battery row exercises a malformed datum.
-   - (retired form, superseded w3c) the Wave 3A form rendered only the
-     WITHDRAW arm exactly and failed every other arm closed: the DONATE
-     and RECLAIM arms were unrendered (rows FAILCLOSED-donate-unrendered,
-     FAILCLOSED-reclaim-unrendered) and the spent input was the one UTxO
-     at the own script hash, so a second same-script input rejected (row
-     FAILCLOSED-withdraw-two-script-inputs).
+     (crowdfund.ak:42): the artifact selects it by
+     `In.OutRef = Spend.TxOutRef`, so a second UTxO of the same script is
+     irrelevant.
+   - valid_after (vodka): stated on the RAW validity Interval
+     (`Ctx.TxInfo.Validity as TInterval`): the lower bound must be finite
+     and strictly after the given time; the bound's closure flag is not
+     read, like the library function.
+   - Datum-less UTxOs (retired gap F2): the spent UTxO's raw output datum
+     is tested against NoDatum; a datum-less UTxO is unlocked
+     unconditionally (`None -> True`, crowdfund.ak:119-121). Otherwise the
+     spent ledger is the inline CrowdfundDatum of the resolved input.
+   - WITHDRAW (crowdfund.ak:46-50): valid_after the deadline, the spent
+     UTxO holds at least goal lovelace, and the beneficiary signed.
+   - RECLAIM (crowdfund.ak:53-95): donated_amount sums the wallets of the
+     signers in this tx (each wallet entry whose key is a signatory,
+     :56-60; a signatory listed twice counts once). When it equals the
+     spent lovelace the UTxO drains: valid_after the deadline and lovelace
+     <= goal (:65-68). Otherwise (partial) the first output at the spent
+     address (get_output_by_address, :73-74) carries an inline
+     Some(CrowdfundDatum) (:76-77) in which no signer is left (:80-88),
+     lovelace <= output lovelace + donated (:89), valid_after the deadline
+     (:90) and lovelace < goal (:91).
+   - DONATE (retired gap F1, crowdfund.ak:100-115): the first output at the
+     spent address carries the BARE CrowdfundDatum inline (the source's own
+     asymmetry with RECLAIM's Some-wrapped datum, :77 vs :105), the pot
+     strictly grows (:111) and the datum's whole ledger sums to the new
+     lovelace (:106-114). There is no deadline or signature check.
+   - FAITHFUL (lane w3d3; value-proven, r37-batteries CU-011.json): the
+     ScriptInfo datum is read through the Tx.DatumByHash surface. The raw
+     output datum of the spent UTxO is NoDatum (no datum), OutputDatumHash
+     (the witness-set datum named by the hash) or OutputDatum (inline). A
+     datum-less UTxO, or a datum hash the transaction does not supply, has
+     ScriptInfo datum None. Such a datum-less UTxO is unlocked
+     unconditionally (`None -> True`, crowdfund.ak:119-121; rows
+     acc-datumless-unlock-reclaim, acc-datumless-unlock-hash-unsupplied); a supplied hash datum is read
+     exactly like an inline one (rows acc-reclaim-hash-datum-utxo,
+     rej-reclaim-hash-datum-drain-early,
+     rej-reclaim-hash-datum-signer-not-in-ledger). WITHDRAW and DONATE never
+     read the spent ledger (rows acc-withdraw-hash-datum-utxo,
+     acc-donate-hash-datum-utxo).
+   - Other disclosed readings: (1) get_output_by_address lives in the
+     unfetched utils.ak and is read as the first output at the spent
+     address; no battery row has two outputs at the address that would
+     differ. (2) The vodka valid_after source is not fetched; the strict
+     raw-lower-bound reading follows the template's pinned vodka 0.1.23.
+     (3) Duplicate wallet keys (dict.from_pairs merge) are not probed. (4)
+     The spent datum and the continuing datums decode strictly (FAM-2); a
+     malformed spent datum is read only by RECLAIM, so WITHDRAW and DONATE
+     do not decode it (no row asserts that corner).
 *)
 program CardanoFoundationTemplateCrowdfund;
 uses PlutusV3;
@@ -79,6 +88,11 @@ type
 
   TNoStake = record [constr 1]
   end;
+
+  TNoDatum = record [constr 0]
+  end;
+
+  TPair = list of Data;
 
   TTxIn = record [constr 0]
     OutRef   : Data;
@@ -100,11 +114,78 @@ type
     Inner : Data;
   end;
 
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
 params Ctx: TScriptContext; Beneficiary: PaymentKeyHash; Goal: Integer; Deadline: Integer;
+
+{ A map entry reaches a routine as the pair [key, value] in Data form. }
+function EntryKey(const E: Data): Bytes;
+var
+  X   : Data;
+  Idx : Integer;
+  R   : Bytes;
+begin
+  Idx := 0;
+  R := '';
+  for X in (E as TPair) do
+  begin
+    if Idx = 0 then
+      R := X as Bytes;
+    Idx := Idx + 1
+  end;
+  EntryKey := R
+end;
+
+function EntryVal(const E: Data): Integer;
+var
+  X   : Data;
+  Idx : Integer;
+  R   : Integer;
+begin
+  Idx := 0;
+  R := 0;
+  for X in (E as TPair) do
+  begin
+    if Idx = 1 then
+      R := X as Integer;
+    Idx := Idx + 1
+  end;
+  EntryVal := R
+end;
+
+{ vodka valid_after (vodka_validity_range): the lower bound is a finite time
+  strictly after the given time; an infinite lower bound is False. }
+function ValidAfter(const Iv: TInterval; const Lock: Integer): Boolean;
+var
+  R : Integer;
+begin
+  R := 0;
+  case Iv.Lo.Ext of
+    Finite(X):
+      if Lock < X then
+        R := 1;
+    NegInf: R := 0;
+    PosInf: R := 0
+  end;
+  ValidAfter := R = 1
+end;
 
 var
   Spend    : TSpendingScript;
   Action   : TAction;
+  Iv       : TInterval;
   Datum    : TCrowdfundDatum;
   NewOuter : TSomeDatum;
   NewDatum : TCrowdfundDatum;
@@ -114,21 +195,24 @@ var
   In       : Data;
   OwnIn    : Data;
   ContData : Data;
+  SpentDatum : Data;
+  Present  : Integer;
   Out      : TTxOut;
-  S        : Bytes;
-  OwnCount, ContCount, Donated, Bad : Integer;
+  E        : Data;
+  OwnCount, Found, Donated, Total, Bad : Integer;
 
 begin
   case Ctx.ScriptInfo of
     Spending:
       begin
-        Spend   := Ctx.ScriptInfo as TSpendingScript;
-        Datum   := Spend.Datum as TCrowdfundDatum;
-        Action  := Ctx.Redeemer as TAction;
+        Spend  := Ctx.ScriptInfo as TSpendingScript;
+        Action := Ctx.Redeemer as TAction;
+        Iv     := Ctx.TxInfo.Validity as TInterval;
 
         { The spent input is the UTxO named by the ScriptInfo out-ref
-          (find_input(inputs, spent_output_ref)): the out-ref selects it,
-          so a second UTxO of the same script is simply not the spent one. }
+          (find_input(inputs, spent_output_ref), crowdfund.ak:42): the
+          out-ref selects it, so a second UTxO of the same script is simply
+          not the spent one. }
         OwnCount := 0;
         OwnIn    := TNoStake();
         for In in Ctx.TxInfo.Inputs do
@@ -141,64 +225,118 @@ begin
         SpentRec := OwnIn as TOutRec;
         SpentOut := OwnIn as TTxOut;
 
-        case Action of
-          Donate:
-            reject;
-          Withdraw:
-            begin
-              require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
-              require(SpentOut.Lovelace >= Goal);
-              require(SignedBy(Ctx.TxInfo, Beneficiary));
-              accept
-            end;
-          Reclaim:
-            begin
-              { donated_amount sums only the signers' stakes: the surface
-                cannot fold the wallets map, so it walks the signatories
-                and looks each up (one row per distinct signer; duplicate
-                signatories would double-count and are not probed). }
-              Donated := 0;
-              ContCount := 0;
-              ContData := TNoStake();
-              Bad := 0;
-              for S in Ctx.TxInfo.Signatories do
-                case Lookup(Datum.Wallets, S) of
-                  Some(V): Donated := Donated + V;
-                  None: Donated := Donated
-                end;
-              if Donated = SpentOut.Lovelace then
-              begin
-                { Last reclaimers drain the UTxO; no continuing output. }
-                require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
-                require(SpentOut.Lovelace <= Goal);
-                accept
-              end
-              else
-              begin
-                { Partial reclaim rebuilds a script UTxO at the spent
-                  address with the reclaimers removed from the ledger. }
-                for Out in Ctx.TxInfo.Outputs do
-                  if Out.Address = SpentRec.Address then
-                  begin
-                    ContCount := ContCount + 1;
-                    ContData := Out
-                  end;
-                require(ContCount = 1);
-                ContTx := ContData as TTxOut;
-                NewOuter := ContTx.InlineDatum as TSomeDatum;
-                NewDatum := NewOuter.Inner as TCrowdfundDatum;
-                for S in Ctx.TxInfo.Signatories do
-                  case Lookup(NewDatum.Wallets, S) of
-                    Some(V): Bad := 1;
-                    None: Bad := Bad
-                  end;
-                require(Bad = 0);
-                require(SpentOut.Lovelace <= ContTx.Lovelace + Donated);
-                require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
-                require(SpentOut.Lovelace < Goal);
-                accept
-              end
+        { The ScriptInfo datum (crowdfund.ak:39-40, 119-121): none for a
+          datum-less UTxO or a datum hash the transaction does not supply
+          (`None -> True`); the inline datum, or the witness-set datum named
+          by the hash (Tx.DatumByHash). }
+        Present := 1;
+        SpentDatum := SpentRec.Datum;
+        case UnConstrTag(SpentRec.Datum) of
+          0: Present := 0;
+          2: SpentDatum := SpentOut.InlineDatum;
+          1:
+            case Ctx.TxInfo.DatumByHash(SpentOut.DatumHash) of
+              Some(Supplied): SpentDatum := Supplied;
+              None: Present := 0
             end
+        else
+          reject
+        end;
+        if Present = 0 then
+          { No datum: unlocked unconditionally (`None -> True`,
+            crowdfund.ak:119-121). }
+          accept
+        else
+        begin
+          case Action of
+            Withdraw:
+              begin
+                { crowdfund.ak:46-50 }
+                require(ValidAfter(Iv, Deadline));
+                require(SpentOut.Lovelace >= Goal);
+                require(SignedBy(Ctx.TxInfo, Beneficiary));
+                accept
+              end;
+            Reclaim:
+              begin
+                { crowdfund.ak:53-95. The spent datum is the ScriptInfo
+                  datum: the inline CrowdfundDatum of the spent UTxO, or for
+                  a datum-HASH UTxO the witness-set datum named by the hash
+                  (Tx.DatumByHash); a hash the transaction does not supply
+                  is no datum, so `Some(datum)` does not match and the
+                  source's `expect` path cannot be reached (it rejects). }
+                Datum := SpentDatum as TCrowdfundDatum;
+                { donated_amount: the wallets of the signers in this tx
+                  (:56-60). }
+                Donated := 0;
+                for E in Datum.Wallets do
+                  if EntryKey(E) in Ctx.TxInfo.Signatories then
+                    Donated := Donated + EntryVal(E);
+                if Donated = SpentOut.Lovelace then
+                begin
+                  { Last reclaimers drain the UTxO (:65-68). }
+                  require(ValidAfter(Iv, Deadline));
+                  require(SpentOut.Lovelace <= Goal);
+                  accept
+                end
+                else
+                begin
+                  { Partial reclaim: the first output at the spent address
+                    (get_output_by_address, :73-74) carries the ledger as
+                    Some(CrowdfundDatum) (:76-77) with every signer removed
+                    (:80-88), and the lovelace is conserved (:89-91). }
+                  Found := 0;
+                  ContData := TNoStake();
+                  for Out in Ctx.TxInfo.Outputs do
+                    if Found = 0 then
+                      if Out.Address = SpentRec.Address then
+                      begin
+                        Found := 1;
+                        ContData := Out
+                      end;
+                  require(Found = 1);
+                  ContTx := ContData as TTxOut;
+                  require(ContTx.HasInlineDatum);
+                  NewOuter := ContTx.InlineDatum as TSomeDatum;
+                  NewDatum := NewOuter.Inner as TCrowdfundDatum;
+                  Bad := 0;
+                  for E in NewDatum.Wallets do
+                    if EntryKey(E) in Ctx.TxInfo.Signatories then
+                      Bad := 1;
+                  require(Bad = 0);
+                  require(SpentOut.Lovelace <= ContTx.Lovelace + Donated);
+                  require(ValidAfter(Iv, Deadline));
+                  require(SpentOut.Lovelace < Goal);
+                  accept
+                end
+              end;
+            Donate:
+              begin
+                { crowdfund.ak:100-115: the first output at the spent
+                  address carries the bare CrowdfundDatum, the pot strictly
+                  grows and the datum's whole ledger sums to the new
+                  lovelace. No deadline check. }
+                Found := 0;
+                ContData := TNoStake();
+                for Out in Ctx.TxInfo.Outputs do
+                  if Found = 0 then
+                    if Out.Address = SpentRec.Address then
+                    begin
+                      Found := 1;
+                      ContData := Out
+                    end;
+                require(Found = 1);
+                ContTx := ContData as TTxOut;
+                require(ContTx.HasInlineDatum);
+                NewDatum := ContTx.InlineDatum as TCrowdfundDatum;
+                Total := 0;
+                for E in NewDatum.Wallets do
+                  Total := Total + EntryVal(E);
+                require(SpentOut.Lovelace < ContTx.Lovelace);
+                require(Total = ContTx.Lovelace);
+                accept
+              end
+          end
         end
       end
   end

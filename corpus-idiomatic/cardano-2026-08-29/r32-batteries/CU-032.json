@@ -9,6 +9,7 @@
   "note": "r34 B2 split into two neutralized deployments; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)",
   "fetched_blob_sha256": "689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359"
  },
+ "superseded_by": "r37-batteries/CU-032.json (Wave 3d-2 (lane w3d2): MOf-only rendering, unit FAITHFUL; the PARTIAL battery is retired history)",
  "params": "corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-032.params.json",
  "expect_compiles": true,
  "rows": [

@@ -38,10 +38,12 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateVault | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-039: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-3.json CU-039: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-039.prefail value-proves the r22 form is vacuous (rejects the source-accepted owner-signed FINALIZE at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E005] (71:44), no artifact. R27 battery CU-039.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-039.prefail value-proves the r22 form is vacuous (rejects the source-accepted owner-signed FINALIZE at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E005] (71:44), no artifact. R27 battery CU-039.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d3) lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1 (`--params corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-039.params.json`); value battery r37-batteries/CU-039.json CLAIM-VERIFIED PARTIAL (42 rows: 18 original accepts, 24 original rejects; 41 MATCH + 1 disclosed fail-closed DIFF: FINALIZE of a datum-hash UTxO with a witness datum, row disclosed-finalize-hash-datum-utxo; accept rows such as acc-withdraw-datumless-drain and reject rows such as rej-withdraw-lock-equals-bound match the source; pinned pluc, default and -O1 agree).
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1 (`--params corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-039.params.json`); value battery r37-batteries/CU-039.json CLAIM-VERIFIED FAITHFUL (46 rows: 18 accepts and 28 rejects match the source, no disclosed difference; datum-hash rows acc-finalize-hash-datum-utxo, rej-finalize-hash-datum-unsupplied, rej-finalize-hash-datum-other-hash, rej-finalize-hash-datum-in-cooldown and rej-finalize-hash-datum-malformed pin the ScriptInfo-datum rule; accept rows such as acc-withdraw-datumless-drain and reject rows such as rej-withdraw-lock-equals-bound match the source; pinned pluc, default and -O1 agree; log r37-batteries/CU-039.log).
 
 ## R4-P2 CU-039 provenance (lane R4P2L, 2026-10-13)
 

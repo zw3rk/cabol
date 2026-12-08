@@ -8,6 +8,7 @@
   "path": "vault/onchain/aiken/validators/vault.ak",
   "note": "spend entry over WITHDRAW/FINALIZE/CANCEL; source needs owner, conservation, and the lock_time + waitTime cool-down (vault.ak:39-98); the unit as written accepts nothing; vacuity proven by CU-039.prefail"
  },
+ "superseded_by": "r37-batteries/CU-039.json (Wave 3d-2 (lane w3d2): PARTIAL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E005.*unknown script parameter type 'VerificationKeyHash'",
  "rows": [],

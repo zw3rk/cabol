@@ -1,0 +1,159 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a9644eb4f2892536b/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-127.json
+unit: CU-127-muesliswap-order-book-contracts  corpus-row: CC-0127
+oracle: {"repo": "MuesliSwapTeam/muesliswap-cardano-contracts", "commit": "bdd5b2f344697b3d866d12918e1a03c9009bc3e9", "path": "order-validator/src/Cardano/MuesliSwapOrderValidator/OrderValidator.hs", "fetched_blob_sha256": "96677cc0436775a2b0c4e9091c75955033b3739784316b6d075daa1e5fc68748", "note": "w3d3 FAITHFUL: verdicts hand-derived from the pinned OrderValidator.hs (mkOrderValidator :84-156; datum :48-54,:72-77; redeemer :67-70; helpers :98-139). The source is a Plutus V1 script that was not executed on the V3 wire: every verdict is a source-derived oracle fed through V3-shaped ScriptContexts (V1 'txOutDatumHash is Just' = V3 OutputDatumHash). The artifact was not run to derive them (SOURCE.md sha256 verified). Rows not fed: extra constructor fields on redeemer/Order/OrderDatum (the generated unstableMakeIsData decoder tolerance depends on the plutus-tx release, not pinned)."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MuesliswapOrderBookContracts
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a9644eb4f2892536b/examples/corpus-idiomatic/cardano-2026-08-29/CU-127-muesliswap-order-book-contracts/CU-127-muesliswap-order-book-contracts.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x617 (post-opt x48, pre-opt x569); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 124 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-cancel-creator-signs                   expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:87-88,148-149 checkSig = txSignedBy info (oCreator order)
+row acc-cancel-creator-among-signers           expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:149 txSignedBy is list membership
+row acc-cancel-ada-priced-order                expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:148-149 cancel reads only the creator
+row acc-cancel-zero-amount-order               expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:52 oBuyAmount is an Integer field; OrderValidator.hs:148-149 checkSig is txSignedBy info (oCreator order) and never reads oBuyAmount
+row acc-cancel-no-own-input-in-tx              expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:87-88 CancelOrder branch is traceIfFalse checkSig and reads no inputs
+row acc-cancel-short-creator-bytes             expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:49 PubKeyHash is plain bytes, no width
+row rej-cancel-other-signs                     expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:88,149 signature must be the creator's
+row rej-cancel-unsigned                        expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:88,149 no signatory
+row rej-cancel-buyer-seller-not-creator        expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:149 creator must be among the signers
+row rej-cancel-signer-longer-than-creator      expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:149 bytes equality, not prefix
+row rej-cancel-flat-datum                      expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:72-76 datum is Constr 0 [Order]; the flat order is not an Order
+row rej-cancel-datum-tag1                      expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:72-77 only constructor 0
+row rej-cancel-datum-integer                   expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:72-77 datum must be a Constr
+row rej-cancel-order-three-fields              expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:48-53 four fields needed
+row rej-cancel-creator-integer                 expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:49 oCreator, a PubKeyHash, is a strict field; OrderValidator.hs:64-65 unstableMakeIsData generates the Order decoder, which reads that field as bytes
+row rej-cancel-amount-bytes                    expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:52 oBuyAmount is an Integer field; OrderValidator.hs:64-65 unstableMakeIsData generates the Order decoder, so a bytes amount fails to decode
+row rej-cancel-currency-integer                expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:50 oBuyCurrency, a CurrencySymbol, is a strict field; OrderValidator.hs:64-65 unstableMakeIsData generates the Order decoder, which reads that field as bytes
+row rej-redeemer-constr2                       expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:67-70 only constructors 0 and 1
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:67-70 redeemer must be a Constr
+row acc-match-canonical-pair                   expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:89-91,141-156 every leg holds
+row acc-match-no-signature-needed              expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:89-91 FullMatch checks no signature
+row acc-match-counterparty-listed-first        expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:131-136 inputValueFromScript sums txOutValue over isOwnScriptInput inputs, in any order; OrderValidator.hs:153-154 xs filters txInfoInputs by isOwnScriptInput, so only the count matters
+row acc-match-creator-paid-more                expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:139,143-144 geq, not equality
+row acc-match-payout-split-two-outputs         expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:113-118 getsValue sums every output paid to the creator key; OrderValidator.hs:143-144 getsAtLeastValue compares that sum with orderedValue plus lovelaceValueOf 1500000
+row acc-match-creator-output-with-staking-part expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:117 toPubKeyHash ignores the staking credential
+row acc-match-extra-output-other-key           expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:113-118 other key outputs are skipped
+row acc-match-exact-floors                     expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:145-146 inputs cover exactly ordered + own + 1.5 ADA
+row acc-match-third-input-other-script         expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:129 only the own script address counts
+row acc-match-third-input-order-address-no-datum expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:127-128 no datum hash: not an own-script input
+row acc-match-third-input-other-staking-part   expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:129 whole address equality
+row acc-match-third-input-key-address          expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:129 only the own script address counts
+row acc-match-zero-amount-order-floor-only     expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:101-102,139 singleton 0 is covered by anything
+row acc-match-ada-priced-order                 expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:101-102 orderedValue is Value.singleton of the buy asset; OrderValidator.hs:143-144 getsAtLeastValue adds lovelaceValueOf 1500000, so an ADA-priced order is one summed lovelace entry
+row acc-match-own-input-no-datum-offer-covered expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:127-128,145-146 uncounted own input: its assets are covered by the two counted inputs
+row acc-match-third-input-inline-datum         expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:127-128 txOutDatumHash is Nothing for an output without a datum hash: not an own-script input
+row acc-match-own-input-inline-datum-two-hashed expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:104-106 ownInValue is the findOwnInput match's value; OrderValidator.hs:127-128 txOutDatumHash is Nothing for the inline-datum input, so only the two hashed inputs count
+row acc-match-own-offer-covered-by-own-input   expect=accept default=accept o1=accept OK
+  why: OrderValidator.hs:145-146 own offer 10 OFFER is covered by the own input itself
+row rej-match-creator-short-token              expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:143-144 creator must get the ordered amount
+row rej-match-creator-short-lovelace           expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:144 plus 1500000 lovelace
+row rej-match-creator-no-token                 expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:143-144 token leg
+row rej-match-creator-only-token               expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:144 lovelace floor leg
+row rej-match-no-output-to-creator             expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:113-118,143 empty sum
+row rej-match-wrong-policy                     expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:102 policy must match
+row rej-match-wrong-token-name                 expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:102 token name must match
+row rej-match-payout-to-other-key              expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:117 creator key
+row rej-match-payout-plus-script-output        expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:108-118 traceError on any non-key output
+row rej-match-script-output-at-order-address   expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:111,117 script output errors the whole sum
+row rej-match-creator-hash-as-script-credential expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:109-111 script credential is not a pubkey hash
+row rej-match-only-own-input                   expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:151-156 twoParties matches xs against [_, _] only, so a single own-script input fails
+row rej-match-three-own-script-inputs          expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:155-156 [_,_] only
+row rej-match-counterparty-99-tokens           expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:145-146 inputs must carry the ordered amount
+row rej-match-counterparty-no-tokens           expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:145-146 inputs must carry the ordered amount
+row rej-match-input-lovelace-short-by-one      expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:145-146 inputs cover ordered + own + 1.5 ADA
+row rej-match-own-input-missing                expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:105-106,121-122 findOwnInput is Nothing: pattern failure
+row rej-match-spent-ref-index-differs          expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:105-106 findOwnInput finds no input at the spent out-ref index, so the Just-only case fails
+row rej-match-own-input-no-datum-offer-uncovered expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:127-128,145-146 own offer 10 OFFER is not covered by the counted inputs
+row rej-match-payout-to-other-creator          expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:143-144 getsAtLeastValue pays (oCreator order), the creator of the datum's Order
+row rej-match-ada-creator-short-one            expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:143-144 getsAtLeastValue needs orderedValue plus lovelaceValueOf 1500000, one summed lovelace entry on an ADA-priced order
+row rej-match-ada-inputs-short-one             expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:145-146 inputs cover amount + own + floor in lovelace
+row rej-match-ada-creator-no-floor             expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:144 floor on top of the ordered lovelace
+row rej-match-flat-datum                       expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:72-76 datum is Constr 0 [Order]
+row rej-match-datum-tag1                       expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:72-77 only constructor 0
+row rej-match-amount-bytes                     expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:52 oBuyAmount is an Integer field; OrderValidator.hs:64-65 unstableMakeIsData generates the Order decoder, so a bytes amount fails to decode
+row rej-match-redeemer-constr2                 expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:67-70 only constructors 0 and 1
+row rej-match-counterparty-inline-datum        expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:127-128 txOutDatumHash is Nothing for an inline-datum input, so it is not an own-script input; OrderValidator.hs:151-156 twoParties then sees one own-script input, not the exact two
+row rej-cancel-no-datum                        expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:85-86,72-76 the validator takes OrderDatum as a strict argument; an absent datum cannot decode
+row rej-match-no-datum                         expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:85-86,72-76 an absent datum cannot decode
+row rej-match-minting-purpose                  expect=reject default=reject o1=reject OK
+  why: OrderValidator.hs:105-106 findOwnInput ctx is Nothing off a Spending purpose and the case has only a Just branch
+rows_tested=68 accepts_matched=24 rejects_matched=44
+
+RESULT: CLAIM-VERIFIED FAITHFUL

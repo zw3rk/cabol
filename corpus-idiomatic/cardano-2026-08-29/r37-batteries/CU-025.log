@@ -1,0 +1,113 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-025.json
+unit: CU-025-cardano-foundation-template-payment-spli  corpus-row: CC-0025
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "payment-splitter/onchain/aiken/validators/payment-splitter.ak", "fetched_blob_sha256": "e6d3807780956d4efc491cf6961a0b1d12ef475d5cea5a487dd0752102dcf7d2", "note": "w3d3 FAITHFUL re-expression on the original wire shape (Datum Constr 0 [owner], Redeemer Constr 0 [message], datum-less spends): every verdict hand-derived from the pinned payment-splitter.ak spend handler (:23-100) and its else handler (:102-104); the Aiken original was not executed; five-payee instance of the source's own test vectors (:226-233)"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplatePaymentSplitter
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-025.params.json
+params sha256: 91e38f484bd9f528a869ffc82954bb0a61401c9dcfcff7e19019d96eb5c1943e
+params body: {
+ "params": [
+  {
+   "name": "p1",
+   "data": "581c92e2ae51fb03dcc55c471506fe35bdedad9c266b0d09c2b8bc7cb445"
+  },
+  {
+   "name": "p2",
+   "data": "581c3cea9e9f66482d00cdacd2087d27173d534b76ce7e3cc86e8a07f434"
+  },
+  {
+   "name": "p3",
+   "data": "581c01f3855a5b36569e6ce1bdd8286f2b8b4e764b0e1a90a3e3d8357490"
+  },
+  {
+   "name": "p4",
+   "data": "581cce63d3ad78867ac366cabe17e3f15f76d05e0f99827986f92413c4d8"
+  },
+  {
+   "name": "p5",
+   "data": "581c06cae4f91a7e73521cfb42a0dcfe0d90feff52ffa096467995bfb503"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x606 (post-opt x102, pre-opt x504); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 94 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-test-vector-p1-funds-3m-each           expect=accept default=accept o1=accept OK
+  why: source accepts: P1 funds 41961442, pool input 15000000, five payees get 3000000 each, P1 net = 3000000+41115417-(41961442-846025) = 3000000 (payment-splitter.ak:107-224 should_split_equally, :77-94)
+row acc-datum-less-spend                       expect=accept default=accept o1=accept OK
+  why: source accepts: same transaction with no datum and the datum is never read; _datum: Option<Datum> (payment-splitter.ak:25)
+row acc-pool-input-at-script-credential        expect=accept default=accept o1=accept OK
+  why: source accepts: only payee-credential inputs are summed, the script-credential pool input counts for nobody (payment-splitter.ak:64-68)
+row acc-payer-is-p3                            expect=accept default=accept o1=accept OK
+  why: source accepts: the funding payee is whichever payee owns an input, P3 pays and receives change, net 3000000 for every payee; payee_input_sum > 0 change (payment-splitter.ak:77-84)
+row acc-outputs-reversed                       expect=accept default=accept o1=accept OK
+  why: source accepts: output order is irrelevant; value == first_output_value (payment-splitter.ak:87-94)
+row acc-p2-paid-by-two-outputs                 expect=accept default=accept o1=accept OK
+  why: source accepts: payee_output_sum folds every output of the payee: 1.5M+1.5M = 3M (payment-splitter.ak:51-62)
+row acc-p2-output-carries-token                expect=accept default=accept o1=accept OK
+  why: source accepts: a native token in the output does not count; lovelace_of(output.value) (payment-splitter.ak:61)
+row acc-payer-input-carries-token              expect=accept default=accept o1=accept OK
+  why: source accepts: lovelace_of ignores native assets in an input (payment-splitter.ak:72-75)
+row acc-no-payee-input                         expect=accept default=accept o1=accept OK
+  why: source accepts: no payee owns an input so no fee correction applies and every net is its output sum 3M (payment-splitter.ak:82-84)
+row acc-two-payees-fund-fee-1m                 expect=accept default=accept o1=accept OK
+  why: source accepts: P1 and P2 both own inputs, each is corrected: 22M-(20M-1M)=3M (payment-splitter.ak:77-81)
+row acc-payee-reference-input-ignored          expect=accept default=accept o1=accept OK
+  why: source accepts: a payee reference input never counts; Transaction { outputs, inputs, fee } (payment-splitter.ak:33)
+row acc-no-outputs-at-all                      expect=accept default=accept o1=accept OK
+  why: source accepts: no outputs: the closed set is empty (payment-splitter.ak:41) and all five nets are 0 (payment-splitter.ak:87-94)
+row acc-redeemer-empty-message                 expect=accept default=accept o1=accept OK
+  why: source accepts: the redeemer message is never read; _redeemer: Redeemer (payment-splitter.ak:26)
+row acc-fee-zero-matching-change               expect=accept default=accept o1=accept OK
+  why: source accepts: net uses the fee field: fee 0 and change 41961442 gives 3M again (payment-splitter.ak:78-81)
+row rej-test-vector-only-p1-p2-paid            expect=reject default=reject o1=reject OK
+  why: source rejects: P3, P4, P5 are paid 0 while P1 and P2 get 8M: nets differ (payment-splitter.ak:226-355 payment_splitter_should_fail, :87-94)
+row rej-p2-receives-4m                         expect=reject default=reject o1=reject OK
+  why: source rejects: P2 net 4M against 3M; value == first_output_value (payment-splitter.ak:87-94)
+row rej-p5-unpaid                              expect=reject default=reject o1=reject OK
+  why: source rejects: P5 net 0 against 3M; value == first_output_value (payment-splitter.ak:87-94)
+row rej-first-payee-4m                         expect=reject default=reject o1=reject OK
+  why: source rejects: every net must equal the FIRST payee's net, P1 4M and others 3M; value == first_output_value (payment-splitter.ak:87-94)
+row rej-extra-output-to-outsider               expect=reject default=reject o1=reject OK
+  why: source rejects: an output to a non-payee key breaks the closed set (payment-splitter.ak:38-41)
+row rej-change-to-pool-key                     expect=reject default=reject o1=reject OK
+  why: source rejects: an output back to the funding pool key is no payee (payment-splitter.ak:38-41)
+row rej-extra-output-p2-hash-script-credential expect=reject default=reject o1=reject OK
+  why: source rejects: payees are VerificationKey credentials, a Script credential with P2's hash is outside the closed set (payment-splitter.ak:30-31,38-41)
+row rej-p2-share-paid-to-script-credential     expect=reject default=reject o1=reject OK
+  why: source rejects: P2's share goes to a Script credential of P2's hash: outside the closed set and P2's net is 0 (payment-splitter.ak:30-31,38-41)
+row rej-fee-field-off-balance                  expect=reject default=reject o1=reject OK
+  why: source rejects: the net reads the fee field: fee 900000 moves P1's net to 3M-53975 (payment-splitter.ak:80-81)
+row rej-payer-change-missing                   expect=reject default=reject o1=reject OK
+  why: source rejects: without the change output P1's net is 3M-(41961442-846025) (payment-splitter.ak:80-81)
+row rej-payer-change-short-by-1                expect=reject default=reject o1=reject OK
+  why: source rejects: P1 net is 3M-1 against 3M (payment-splitter.ak:80-81)
+row rej-payer-change-over-by-1                 expect=reject default=reject o1=reject OK
+  why: source rejects: P1 net is 3M+1 against 3M (payment-splitter.ak:80-81)
+row rej-two-payees-fund-p2-short-by-1          expect=reject default=reject o1=reject OK
+  why: source rejects: P2 net 2999999 against P1's 3M (payment-splitter.ak:77-81)
+row rej-base-split-under-minting-purpose       expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) { fail } rejects every non-spending purpose (payment-splitter.ak:102-104)
+row rej-base-split-under-rewarding-purpose     expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) { fail } rejects every non-spending purpose (payment-splitter.ak:102-104)
+row rej-base-split-under-certifying-purpose    expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) { fail } rejects every non-spending purpose (payment-splitter.ak:102-104)
+row rej-base-split-under-voting-purpose        expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) { fail } rejects every non-spending purpose (payment-splitter.ak:102-104)
+row rej-base-split-under-proposing-purpose     expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) { fail } rejects every non-spending purpose (payment-splitter.ak:102-104)
+rows_tested=32 accepts_matched=14 rejects_matched=18
+
+RESULT: CLAIM-VERIFIED FAITHFUL

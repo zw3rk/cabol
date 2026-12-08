@@ -8,6 +8,7 @@
   "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala",
   "note": "spend entry over Parties/Action; source Deposit/Withdraw carry Value payloads with conservation and datum-preservation guards (SimpleTransferValidator.scala:42-98); vacuity plus fail-open proven by CU-030.prefail"
  },
+ "superseded_by": "r37-batteries/CU-030.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*redeemer field 'amount' takes type Bytes or Integer, not 'Value'",
  "rows": [],

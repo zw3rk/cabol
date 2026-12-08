@@ -1,22 +1,32 @@
 (** CU-146 plutus-apps use-case PingPong state machine (spending purpose)
-    PARTIAL rewrite: only the (Pinged, Stop) transition is kept, with
-    Stop as Constr 2 (PingPong.hs:88-94). The state type PingPongState
-    (PingPong.hs:53) declares Pinged, Ponged and Stopped; from state
-    Pinged, the (_, Stop) transition carries mempty constraints to the
-    final Stopped state with zero value, so no further on-chain check
-    applies. The datum Pinged is the zero-field `record constr 0 end`
-    cast, which spells one state constructor exactly. The source Input
-    data is Ping/Pong/Stop (PingPong.hs:62); the artifact preserves
-    their order as Constr 0/1/2. Ping, Pong,
-    and Stop from Ponged/Stopped are dropped fail-closed (no case branch):
-    the continuing-output inline-datum and value checks have no surface
-    form. The framework's smCheck is trivially true. The machine is built
-    with SM.mkStateMachine Nothing transition (PingPong.hs:97-100),
-    carrying no thread token, so no further leg exists. The off-chain
-    endpoints and runPing/runPong
-    run drivers (PingPong.hs:120-181) are wallet/PAB host plumbing,
-    not on-chain
-    policy: none is translated.
+    FAITHFUL rewrite. Datum PingPongState is Pinged constr 0, Ponged
+    constr 1, Stopped constr 2 (PingPong.hs:53-60); redeemer Input is
+    Ping constr 0, Pong constr 1, Stop constr 2 (PingPong.hs:62-64);
+    both decode strictly, exactly like the typed validator. Transition
+    table (PingPong.hs:88-94): (_, Stop) goes to the final Stopped
+    state with mempty constraints, so a Stop spend needs no
+    continuation output and no signature: Stop from any state accepts
+    (rows stop-from-pinged, stop-from-ponged, stop-from-stopped).
+    (Pinged, Pong) goes to Ponged and (Ponged, Ping) goes to Pinged
+    (PingPong.hs:92-93) keeping the spent value, rendered as the two
+    S5 halves (rows ping-from-ponged-continued, pong-from-pinged-continued,
+    pong-from-pinged-overfunded accept; rows ping-from-pinged,
+    ping-from-ponged-underfunded, ping-from-ponged-wrong-state,
+    pong-from-pinged-no-continuation reject): the value half sums the
+    lovelace of the outputs at the spent input's whole address
+    (greater-or-equal) and the datum half finds the next state inline
+    on some output. The spent input is the UTxO named by the
+    ScriptInfo out-ref. Anything else is Nothing and rejects like the
+    source (row minting-purpose-stop pins the minting-purpose twin).
+    Disclosed out-of-battery corners: the value half sums lovelace
+    only, so non-ada assets are outside the battery (every battery
+    value is ada-only, as the spent values are); a non-state inline
+    datum on a searched output fails closed where the source skips it;
+    both shared with the cardalog FAITHFUL cell. The framework
+    smCheck is trivially true and the machine carries no thread token
+    (PingPong.hs:97-100), so no further leg exists. The off-chain
+    endpoints and runPing/runPong drivers (PingPong.hs:120-181) are
+    wallet/PAB host plumbing, not on-chain policy: none is translated.
 
     unit-id: CU-146-plutus-apps-use-case-ping-pong
     corpus-row: CC-0146
@@ -27,18 +37,19 @@
     license: Apache-2.0
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-28
-    lane: w4-cu-0146-pascard
+    date: 2026-12-08
+    lane: w3d2-cu-146-pascard
     reviewer: queued
 
-    (retired form, superseded r32) lane l88 r27 (RECORDED GAP): all
+    (retired form, superseded w3d2) lane l88 r27 (RECORDED GAP): all
     three arms of the retired form were bare accepts admitting
     wrong-state turns and malformed-datum spends; the unit refused with
     the located unknown-predicate diagnostic and shipped no artifact.
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
-    — Stop-from-Pinged exact (Pinged datum cast, Stop redeemer arm); Ping,
-    Pong, and Stop-from-Ponged/Stopped dropped fail-closed (2 FC).
-    Battery r32-batteries/CU-146.json (pinned pluc, default and -O1).
+    (retired form, superseded w3d2) lane l88 r32 (2026-11-25): PARTIAL
+    rewrite (review r31 B1, ADDENDUM 16) — Stop-from-Pinged exact
+    (Pinged datum cast, Stop redeemer arm); Ping, Pong, and
+    Stop-from-Ponged/Stopped dropped fail-closed (2 FC). Battery
+    r32-batteries/CU-146.json (pinned pluc, default and -O1).
     Disclosure: only the (Pinged, Stop) transition is kept.
 *)
 program PlutusAppsUseCasePingPong;
@@ -47,20 +58,135 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  Pinged = record constr 0
+  TState = (
+    Pinged [constr 0],
+    Ponged [constr 1],
+    Stopped [constr 2]
+  );
+
+  TInput = (
+    Ping [constr 0],
+    Pong [constr 1],
+    Stop [constr 2]
+  );
+
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
+  end;
+
+  TOutRec = record [constr 0]
+    Address : Data;
+    Value   : map of Bytes to Data;
+    Datum   : Data;
+    RefScr  : Data;
   end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: Pinged;
+  D: TState;
+  Action: TInput;
+  In: Data;
+  SpentIn: Data;
+  Out: TTxOut;
+  SpentRec: TOutRec;
+  SpentVal: Integer;
+  Covered: Integer;
+  Found: Integer;
+  SpentCount: Integer;
+  Want: TState;
+  Got: TState;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   D :=
-    Spend.Datum as Pinged;
-  case ctx.Redeemer of
-    constr 2:
+    Spend.Datum as TState;
+  Action :=
+    ctx.Redeemer as TInput;
+  case Action of
+    Stop:
       accept;
+    Pong:
+      begin
+        case D of
+          Pinged:
+            begin
+              { The spent input is the UTxO named by the ScriptInfo
+                out-ref; its whole address and lovelace fix the S5
+                value half. }
+              SpentCount := 0;
+              for In in ctx.TxInfo.Inputs do
+                if In.OutRef = Spend.TxOutRef then
+                begin
+                  SpentCount := SpentCount + 1;
+                  SpentIn := In
+                end;
+              require(SpentCount = 1);
+              SpentVal := InLovelace(SpentIn);
+              SpentRec := (SpentIn as TTxIn).Resolved as TOutRec;
+              Covered := 0;
+              for Out in ctx.TxInfo.Outputs do
+                if Out.Address = SpentRec.Address then
+                  Covered := Covered + Out.Lovelace;
+              require(Covered >= SpentVal);
+              { The datum half: some output carries the next state
+                inline. }
+              Want := Ponged;
+              Found := 0;
+              for Out in ctx.TxInfo.Outputs do
+                if Out.HasInlineDatum then
+                begin
+                  Got := Out.InlineDatum as TState;
+                  if Got = Want then
+                    Found := 1
+                end;
+              require(Found = 1);
+              accept
+            end;
+          Ponged:
+            reject;
+          Stopped:
+            reject
+        end
+      end;
+    Ping:
+      begin
+        case D of
+          Ponged:
+            begin
+              SpentCount := 0;
+              for In in ctx.TxInfo.Inputs do
+                if In.OutRef = Spend.TxOutRef then
+                begin
+                  SpentCount := SpentCount + 1;
+                  SpentIn := In
+                end;
+              require(SpentCount = 1);
+              SpentVal := InLovelace(SpentIn);
+              SpentRec := (SpentIn as TTxIn).Resolved as TOutRec;
+              Covered := 0;
+              for Out in ctx.TxInfo.Outputs do
+                if Out.Address = SpentRec.Address then
+                  Covered := Covered + Out.Lovelace;
+              require(Covered >= SpentVal);
+              Want := Pinged;
+              Found := 0;
+              for Out in ctx.TxInfo.Outputs do
+                if Out.HasInlineDatum then
+                begin
+                  Got := Out.InlineDatum as TState;
+                  if Got = Want then
+                    Found := 1
+                end;
+              require(Found = 1);
+              accept
+            end;
+          Pinged:
+            reject;
+          Stopped:
+            reject
+        end
+      end
   end;
 end.

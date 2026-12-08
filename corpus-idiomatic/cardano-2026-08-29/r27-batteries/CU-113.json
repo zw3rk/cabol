@@ -8,6 +8,7 @@
   "path": "examples/smart_contracts/wrapped_token.py",
   "note": "dual-purpose (minting+spending) invariant (locked-unlocked)*factor==minted; r22 bare-accept fail-open proven by CU-113.prefail (2 accept-of-reject at default and -O1)"
  },
+ "superseded_by": "r37-batteries/CU-113.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E011.*conflicting purpose casts",
  "rows": [],

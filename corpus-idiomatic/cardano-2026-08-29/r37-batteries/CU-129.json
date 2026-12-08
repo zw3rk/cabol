@@ -1,0 +1,225 @@
+{
+ "unit": "CU-129-muesliswap-myield-contracts",
+ "corpus_row": "CC-0129",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-129-muesliswap-myield-contracts/CU-129-muesliswap-myield-contracts.pascard",
+ "oracle": {
+  "repo": "MuesliSwapTeam/muesliswap-myield-contracts",
+  "commit": "ece98ab609a9c11f5329f5532038fb33504aaa73",
+  "path": "src/MuesliSwapMYield/Minting.hs",
+  "fetched_blob_sha256": "0a376b4734648c28fef54aa2e7fe9eda7c03786ed4506735570801974f3cf616",
+  "note": "w3d2 FAITHFUL re-expression: verdicts read from the pinned Minting.hs validateMint (:83-105) with the compile-time constants mkTokenName (:59), owner (:79) and deadline (:80); `after` is Plutus.V1.Ledger.Interval after h (Interval _ t) = upperBound h > t, so UpperBound (Finite deadline, True) is compared with the interval upper bound; SOURCE.md sha256 verified against /tmp/w3a/karda/originals (the original is absent from the pascard originals cache, fetch-failures.json)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: own-policy singleton {MYIELD -> n} census, owner signature, and the exact upperBound deadline > interval upper bound fence on the n >= 0 branch; every battery row matches the source verdict; see unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-129.json",
+ "reason": "Wave 3d-2 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-burn-owner-post-deadline",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: n < 0 needs only signedByOwner, no deadline test (Minting.hs:86)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I -5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612405000], Constr 1 []], Constr 0 [Constr 1 [I 1661612409000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-burn-open-upper-posinf-validity",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the burn arm never reads the validity range upper bound (Minting.hs:86)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-burn-with-other-policy-entry",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: Map.lookup ownSymbol sees only the own entry, other policies are invisible (Minting.hs:99,86)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I -5)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #464f4f, I 7)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-burn-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: n < 0 and signedByOwner is False -> error () (Minting.hs:86)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I -5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-burn-wrong-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: txSignedBy info mpOwnerPkh needs the owner key, a stranger signed (Minting.hs:86,105)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I -5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #09090909090909090909090909090909090909090909090909090909], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-mint-owner-pre-deadline",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: n >= 0, signed, upper bound D-1000 open < deadline so after holds (Minting.hs:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-mint-owner-among-signers",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: txSignedBy is membership over the signatories (Minting.hs:88,105)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #09090909090909090909090909090909090909090909090909090909, B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274, B #08080808080808080808080808080808080808080808080808080808], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-mint-upper-deadline-open",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: UpperBound(Finite D,True) > UpperBound(Finite D,False) (open compares below closed at an equal value) (Minting.hs:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612400000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-mint-upper-deadline-minus-one-closed",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: deadline > D-1 with a closed upper bound (Minting.hs:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399999], Constr 1 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-mint-lower-neginf-upper-pre-deadline",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: only the upper end of the interval is read by after (Minting.hs:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1661612399999], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-mint-zero-quantity-pre-deadline",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: n = 0 is not < 0 so the otherwise arm applies; signed and pre-deadline (Minting.hs:86-88,97-102)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-mint-with-other-policy-entry",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: other policies are invisible to Map.lookup ownSymbol (Minting.hs:99,88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)]), (B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #464f4f, I 7), (B #424152, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "acc-mint-arbitrary-redeemer",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the redeemer is discarded by the wildcard (Minting.hs:85)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 7 [I 1, B #ab], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-upper-deadline-closed",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: UpperBound(Finite D,True) > UpperBound(Finite D,True) is False (Minting.hs:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612400000], Constr 1 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-upper-deadline-plus-one-open",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: deadline > D+1 is False (Minting.hs:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612400001], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-post-deadline",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the interval ends after the deadline, after mpDeadline is False (Minting.hs:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612401000], Constr 1 []], Constr 0 [Constr 1 [I 1661612500000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-upper-posinf",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: Finite D > PosInf is False, an unbounded interval is not before the deadline (Minting.hs:88)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-unsigned-pre-deadline",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: signedByOwner False -> error () (Minting.hs:88-90)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-wrong-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: only a stranger signed (Minting.hs:88,105)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #09090909090909090909090909090909090909090909090909090909], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-zero-quantity-post-deadline",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: n = 0 takes the otherwise arm, which also needs after deadline (Minting.hs:87-90)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 0)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612401000], Constr 1 []], Constr 0 [Constr 1 [I 1661612500000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-extra-name-under-own-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the own policy's inner map is not the singleton [(MYIELD, n)], error () (Minting.hs:99-100)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100), (B #464f4f, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-foreign-name-only",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: own map [(FOO,100)] /= Just (fromList [(MYIELD, 0)]) -> error () (Minting.hs:99-100)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #464f4f, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-burn-extra-burn-name",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: two names under the own policy, not the singleton, error () before the burn arm (Minting.hs:99-100,86)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I -5), (B #464f4f, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-under-other-policy-only",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the own symbol is absent from the mint, lookup is Nothing -> error () (Minting.hs:99-100)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-mint-empty",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: nothing minted at all, own symbol absent -> error () (Minting.hs:99-100)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1]]))"
+  },
+  {
+   "name": "rej-spending-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: ownCurrencySymbol errors for a non-Minting purpose (Minting.hs:94)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1, Map [(B #4d5949454c44, I 100)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1661612300000], Constr 1 []], Constr 0 [Constr 1 [I 1661612399000], Constr 0 []]], List [B #a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [I 1]]]))"
+  }
+ ]
+}

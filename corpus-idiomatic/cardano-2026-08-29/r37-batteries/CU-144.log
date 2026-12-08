@@ -1,0 +1,95 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-144.json
+unit: CU-144-plutus-apps-use-case-multisig  corpus-row: CC-0144
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/MultiSig.hs", "note": "w3d2 FAITHFUL: strict unit-redeemer cast closes the disclosed row; 3-entry signatories threshold over typed params s1..s3/minNum; verdicts read from the pinned MultiSig.hs (SOURCE.md sha256 verified)", "fetched_blob_sha256": "648c2e67a617b7e153e2e85a0e3f8e3cac050aafe740f33f22ba5d5e1bbaf3a6"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseMultiSig
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-144-plutus-apps-use-case-multisig/CU-144-plutus-apps-use-case-multisig.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r32-batteries/CU-144.params.json
+params sha256: fe60709a5b384d44eef0cf4acef72b834f0285b24a8f82adc41d66c8ea458b50
+params body: {"params": [{"data": "581c11111111111111111111111111111111111111111111111111111111", "name": "s1"}, {"data": "581c22222222222222222222222222222222222222222222222222222222", "name": "s2"}, {"data": "581c33333333333333333333333333333333333333333333333333333333", "name": "s3"}, {"data": "02", "name": "minNum"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x36 (post-opt x5, pre-opt x31); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 17 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-144.params.json
+params sha256: fe60709a5b384d44eef0cf4acef72b834f0285b24a8f82adc41d66c8ea458b50
+params body: {"params": [{"data": "581c11111111111111111111111111111111111111111111111111111111", "name": "s1"}, {"data": "581c22222222222222222222222222222222222222222222222222222222", "name": "s2"}, {"data": "581c33333333333333333333333333333333333333333333333333333333", "name": "s3"}, {"data": "02", "name": "minNum"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x36 (post-opt x5, pre-opt x31); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 17 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-144-dup.params.json
+params sha256: 1fad42affa5f981b205d904aaf1705866eb0f0d46a1d787f313ba4c0a644e49f
+params body: {"params": [{"data": "581c11111111111111111111111111111111111111111111111111111111", "name": "s1"}, {"data": "581c11111111111111111111111111111111111111111111111111111111", "name": "s2"}, {"data": "581c22222222222222222222222222222222222222222222222222222222", "name": "s3"}, {"data": "02", "name": "minNum"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x37 (post-opt x6, pre-opt x31); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 17 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-144-m0.params.json
+params sha256: 34472fdd1c7860d3a01881e344addcff022e8a3ac855eb74036ba4f95856dcf0
+params body: {"params": [{"data": "581c11111111111111111111111111111111111111111111111111111111", "name": "s1"}, {"data": "581c22222222222222222222222222222222222222222222222222222222", "name": "s2"}, {"data": "581c33333333333333333333333333333333333333333333333333333333", "name": "s3"}, {"data": "00", "name": "minNum"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x36 (post-opt x5, pre-opt x31); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 17 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-2of3-s1s2                              expect=accept default=accept o1=accept OK
+  why: source: present=2 >= minNum 2 (MultiSig.hs:64-65) // artifact: accepts
+row acc-2of3-s2s3-plus-foreign                 expect=accept default=accept o1=accept OK
+  why: source: present=2 (foreign signer ignored by filter, :64) // artifact: accepts
+row acc-3of3                                   expect=accept default=accept o1=accept OK
+  why: source: present=3 >= 2 (:65) // artifact: accepts
+row rej-1of3                                   expect=reject default=reject o1=reject OK
+  why: source: present=1 < 2 (:65 traceIfFalse) // artifact: rejects
+row rej-1of3-duplicated-signatory-entry        expect=reject default=reject o1=reject OK
+  why: source: txSignedBy membership: A twice in signatories still counts the s1 position once (:64) // artifact: rejects
+row rej-foreign-only                           expect=reject default=reject o1=reject OK
+  why: source: present=0 (:64-65) // artifact: rejects
+row rej-unsigned                               expect=reject default=reject o1=reject OK
+  why: source: present=0 < 2 // artifact: rejects
+row rej-nonunit-datum                          expect=reject default=reject o1=reject OK
+  why: source: () datum decode fails on Constr 0 [I 1] (MultiSig.hs:69, V2 typed wrapper :76) // artifact: rejects
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: source: spending typed validator only (:71-76) // artifact: rejects
+row rej-nonunit-redeemer                       expect=reject default=reject o1=reject OK
+  why: source rejects I 5: the redeemer decodes against () // artifact rejects: the strict UnitRedeemer as-cast fails // artifact rejects: the strict UnitRedeemer as-cast fails
+row dup-acc-s1-only-counts-two-positions       expect=accept default=accept o1=accept OK
+  why: signatories=[A,A,B] filter length present (MultiSig.hs:64); source: filter keeps both A positions, present=2 >= 2 // artifact: accepts
+row dup-rej-B-only                             expect=reject default=reject o1=reject OK
+  why: source: present=1 (:64-65) // artifact: rejects
+row dup-acc-A-and-B                            expect=accept default=accept o1=accept OK
+  why: source: present=3 // artifact: accepts
+row m0-acc-unsigned                            expect=accept default=accept o1=accept OK
+  why: source: minNumSignatures 0: present 0 >= 0 (MultiSig.hs:65) // artifact: accepts
+row m0-rej-mint-twin                           expect=reject default=reject o1=reject OK
+  why: source: spending only // artifact: rejects
+rows_tested=15 accepts_matched=6 rejects_matched=9
+
+RESULT: CLAIM-VERIFIED FAITHFUL

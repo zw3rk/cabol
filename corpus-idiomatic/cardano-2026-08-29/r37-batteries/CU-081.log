@@ -1,0 +1,153 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-081.json
+unit: CU-081-cardano-ctf-aiken-challenges  corpus-row: CC-0081
+oracle: {"repo": "Invariant-0/cardano-ctf", "commit": "43de1e4186674f10563f30b29cc2bc1f743cf30d", "path": "bank_10_transfer/validators/bank.ak", "fetched_blob_sha256": "682a8305b27be887940bf44fc5f36f1623ffb4f92858f0d4af433ac0938dea76", "note": "w3d3 FAITHFUL re-expression on the original wire shape: spend(_datum: Option<Data>, _redeemer: Void, own_ref, tx) with the config_policy_id: PolicyId script parameter (bank.ak:14-20), ConfigDatum{bank_script_credential, account_script_credential} and AccountDatum{balance, owner} Constr 0 inline datums, account_token_name \"A\" and config_token_name \"CONFIG\" (the bank_10_transfer lib/types.ak and lib/utils.ak at the pinned commit, sha256 7b1408bb... and 2c87803a...), the bank, account and mint flows bank.ak:25-161 and else fail :164-166; stdlib find_script_outputs/tokens read from aiken-lang/stdlib tag v2 (transaction.ak sha256 3d579be6..., assets.ak fdd05633...); verdicts read from the pinned bank.ak (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: /tmp/w3d3_verify/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoCtfBank
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-081-cardano-ctf-aiken-challenges/CU-081-cardano-ctf-aiken-challenges.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-081.params.json
+params sha256: 42ee3377875e51e3df89a62e4c9a0873c029e04db2ae7b32693fce9ce5413a93
+params body: {
+ "params": [
+  {
+   "name": "ConfigPolicyId",
+   "data": "581cc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x647 (post-opt x95, pre-opt x552); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 170 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-deposit-existing-account               expect=accept default=accept o1=accept OK
+  why: source accepts: one account input: balance 4000000 + fund_difference 3000000 = 7000000 on the account output, tokens present, nothing minted, balance >= 0; bank.ak:111-133 and bank.ak:157-161 // artifact accepts: AccIns 1: output balance equals input balance plus bank lovelace change
+row acc-withdraw-partial                       expect=accept default=accept o1=accept OK
+  why: source accepts: fund_difference -2000000, so the balance falls from 4000000 to 2000000 (bank.ak:111-133 and bank.ak:157-161) // artifact accepts: the signed fund difference is added to the balance
+row acc-withdraw-to-zero                       expect=accept default=accept o1=accept OK
+  why: source accepts: the whole balance 4000000 is withdrawn: output balance 0 >= 0 (bank.ak:111-133 and bank.ak:157-161) // artifact accepts: a zero balance passes the final non-negativity check
+row acc-no-funds-moved                         expect=accept default=accept o1=accept OK
+  why: source accepts: fund_difference 0 and an unchanged balance on one account input (bank.ak:111-133) // artifact accepts: balance + 0 equals balance
+row acc-bank-output-with-stake-part            expect=accept default=accept o1=accept OK
+  why: source accepts: find_script_outputs matches the script credential only: a bank output with a stake part still counts as the one bank output (bank.ak:29-35) // artifact accepts: the bank output is selected through the script-credential view, not the whole address
+row acc-account-output-with-stake-part         expect=accept default=accept o1=accept OK
+  why: source accepts: the account output is selected by script credential only, a stake part is fine (bank.ak:49-59) // artifact accepts: the account output is selected through the script-credential view
+row acc-spent-datum-ignored                    expect=accept default=accept o1=accept OK
+  why: source accepts: the bank datum is _datum: Option<Data> and never read (bank.ak:14-20): an arbitrary present datum is fine // artifact accepts: the spent datum is not decoded
+row acc-config-not-first-reference-input       expect=accept default=accept o1=accept OK
+  why: source accepts: get_config_datum finds the config UTxO anywhere in the reference inputs, not only first (utils.ak:12-26) // artifact accepts: the reference-input scan keeps the first holder of the config token
+row acc-config-quantity-two-skipped            expect=accept default=accept o1=accept OK
+  why: source accepts: a reference input holding two config tokens fails the == 1 test and is skipped; the next holder with exactly one is used (utils.ak:12-26) // artifact accepts: the scan compares the token quantity with exactly 1
+row rej-deposit-balance-not-updated            expect=reject default=reject o1=reject OK
+  why: source rejects: funds moved +3000000 but the account balance stays 4000000: balance == input balance + fund_difference fails (bank.ak:131) // artifact rejects: OutD1.Balance <> InD1.Balance + Fund
+row rej-deposit-balance-too-high               expect=reject default=reject o1=reject OK
+  why: source rejects: the account balance rises by 3000001 for a 3000000 deposit (bank.ak:131) // artifact rejects: OutD1.Balance <> InD1.Balance + Fund
+row rej-withdraw-below-zero                    expect=reject default=reject o1=reject OK
+  why: source rejects: withdrawing 5000000 from a balance of 4000000: the balance equation holds at -1000000 but account_output_datum.balance >= 0 fails (bank.ak:160) // artifact rejects: the final non-negativity check
+row rej-oneinput-account-output-lacks-token    expect=reject default=reject o1=reject OK
+  why: source rejects: the account output carries no account token: quantity_of > 0 fails (bank.ak:125-129) // artifact rejects: OutQ1 = 0
+row rej-oneinput-account-input-lacks-token     expect=reject default=reject o1=reject OK
+  why: source rejects: the spent account UTxO has no account token: quantity_of > 0 fails (bank.ak:119-123) // artifact rejects: InQ1 = 0
+row rej-oneinput-second-account-output         expect=reject default=reject o1=reject OK
+  why: source rejects: a second account output with one account input: list.is_empty(more_account_outputs) fails (bank.ak:115) // artifact rejects: AccOuts is 2 on the one-input flow
+row rej-oneinput-mints-account-token           expect=reject default=reject o1=reject OK
+  why: source rejects: an account token is minted in a deposit: list.is_empty(minted_account_tokens) fails (bank.ak:117) // artifact rejects: MintCount is 1 on the one-input flow
+row rej-no-account-output                      expect=reject default=reject o1=reject OK
+  why: source rejects: no output at the account credential: expect [account_output, ..more] fails (bank.ak:50-58) // artifact rejects: AccOuts is 0
+row rej-account-output-no-datum                expect=reject default=reject o1=reject OK
+  why: source rejects: the account output has no datum; get_account_datum (bank.ak:59) // artifact rejects: the output has no inline datum
+row rej-account-output-datum-hash              expect=reject default=reject o1=reject OK
+  why: source rejects: the account output carries a datum hash, not an inline datum; get_account_datum (bank.ak:59) // artifact rejects: HasInlineDatum is false
+row rej-account-output-datum-malformed         expect=reject default=reject o1=reject OK
+  why: source rejects: the account output inline datum is the integer 5; get_account_datum (bank.ak:59) // artifact rejects: the datum cast to the two-field record fails
+row rej-account-input-datum-malformed          expect=reject default=reject o1=reject OK
+  why: source rejects: the spent account UTxO carries a malformed datum; get_account_datum (bank.ak:112) // artifact rejects: the input datum cast fails
+row acc-open-account-deposit                   expect=accept default=accept o1=accept OK
+  why: source accepts: no account input, one account token "A" minted, the new account output holds it with balance 3000000 = fund_difference 3000000 (bank.ak:134-153) // artifact accepts: AccIns 0: one minted pair ("A", 1), token on the output, balance equals the deposit
+row acc-open-account-empty                     expect=accept default=accept o1=accept OK
+  why: source accepts: opening with no deposit: fund_difference 0 >= 0 and balance 0 == 0 (bank.ak:150-151) // artifact accepts: a zero deposit with a zero balance
+row rej-open-no-mint                           expect=reject default=reject o1=reject OK
+  why: source rejects: no account token is minted: expect [Pair(name, quantity)] = minted_account_tokens fails (bank.ak:135-136) // artifact rejects: MintCount is 0
+row rej-open-mint-other-policy-only            expect=reject default=reject o1=reject OK
+  why: source rejects: only an unrelated policy is minted: the account policy has no tokens, expect [Pair(..)] fails (bank.ak:65-66) // artifact rejects: the lookup of the account policy in the mint is empty
+row rej-open-mint-quantity-two                 expect=reject default=reject o1=reject OK
+  why: source rejects: two account tokens minted: minted_quantity == 1 fails (bank.ak:142) // artifact rejects: MintQty is 2
+row rej-open-mint-wrong-name                   expect=reject default=reject o1=reject OK
+  why: source rejects: the minted token is named "B", not account_token_name "A" (bank.ak:141) // artifact rejects: MintName is not A
+row rej-open-mint-two-names                    expect=reject default=reject o1=reject OK
+  why: source rejects: two token names minted under the account policy: expect a single Pair fails (bank.ak:135-136) // artifact rejects: MintCount is 2
+row rej-open-output-lacks-token                expect=reject default=reject o1=reject OK
+  why: source rejects: the minted token does not reach the account output: quantity_of > 0 fails (bank.ak:144-148) // artifact rejects: OutQ1 = 0
+row rej-open-with-withdrawal                   expect=reject default=reject o1=reject OK
+  why: source rejects: opening while the bank pays out 1000000: fund_difference >= 0 fails (bank.ak:150) // artifact rejects: Fund < 0
+row rej-open-balance-not-deposit               expect=reject default=reject o1=reject OK
+  why: source rejects: the new balance 2999999 differs from the deposit 3000000 (bank.ak:151) // artifact rejects: OutD1.Balance <> Fund
+row rej-open-second-account-output             expect=reject default=reject o1=reject OK
+  why: source rejects: a second account output while opening: list.is_empty(more_account_outputs) fails (bank.ak:139) // artifact rejects: AccOuts is 2 on the opening flow
+row acc-transfer-two-accounts                  expect=accept default=accept o1=accept OK
+  why: source accepts: two account inputs and two account outputs: nothing minted, all four hold the account token, 4000000 + 6000000 == 1000000 + 9000000, fund_difference 0 (bank.ak:73-110) // artifact accepts: AccIns 2: balances conserved, no funds moved
+row acc-transfer-no-change                     expect=accept default=accept o1=accept OK
+  why: source accepts: a transfer that leaves both balances unchanged (bank.ak:73-110) // artifact accepts: balances conserved
+row acc-transfer-second-output-negative        expect=accept default=accept o1=accept OK
+  why: source accepts: the second account output may carry a negative balance: only the FIRST account output is checked >= 0 (bank.ak:160), and the sums are conserved (bank.ak:106) // artifact accepts: the final non-negativity check reads OutD1 only, like the source
+row rej-transfer-first-output-negative         expect=reject default=reject o1=reject OK
+  why: source rejects: the FIRST account output has balance -1000000 with conserved sums: account_output_datum.balance >= 0 fails (bank.ak:160) // artifact rejects: OutD1.Balance < 0
+row rej-transfer-balance-not-conserved         expect=reject default=reject o1=reject OK
+  why: source rejects: outputs sum to 10000001 against inputs 10000000 (bank.ak:106) // artifact rejects: the four-balance equality fails
+row rej-transfer-funds-moved                   expect=reject default=reject o1=reject OK
+  why: source rejects: the bank gains 1000 lovelace in a transfer: fund_difference == 0 fails (bank.ak:108) // artifact rejects: Fund <> 0
+row rej-transfer-mints-token                   expect=reject default=reject o1=reject OK
+  why: source rejects: an account token is minted in a transfer: list.is_empty(minted_account_tokens) fails (bank.ak:82) // artifact rejects: MintCount is 1
+row rej-transfer-first-input-lacks-token       expect=reject default=reject o1=reject OK
+  why: source rejects: the first spent account UTxO has no token (bank.ak:84-88) // artifact rejects: InQ1 = 0
+row rej-transfer-second-input-lacks-token      expect=reject default=reject o1=reject OK
+  why: source rejects: the second spent account UTxO has no token (bank.ak:89-93) // artifact rejects: InQ2 = 0
+row rej-transfer-first-output-lacks-token      expect=reject default=reject o1=reject OK
+  why: source rejects: the first account output has no token (bank.ak:95-99) // artifact rejects: OutQ1 = 0
+row rej-transfer-second-output-lacks-token     expect=reject default=reject o1=reject OK
+  why: source rejects: the second account output has no token (bank.ak:100-104) // artifact rejects: OutQ2 = 0
+row rej-transfer-only-one-account-output       expect=reject default=reject o1=reject OK
+  why: source rejects: two account inputs but a single account output: expect [account_output2] = more_account_outputs fails (bank.ak:74) // artifact rejects: AccOuts is 1
+row rej-transfer-three-account-outputs         expect=reject default=reject o1=reject OK
+  why: source rejects: three account outputs with two account inputs: expect [account_output2] fails (bank.ak:74) // artifact rejects: AccOuts is 3
+row rej-three-account-inputs                   expect=reject default=reject o1=reject OK
+  why: source rejects: three account inputs; more than two account inputs not supported (bank.ak:154) // artifact rejects: AccIns 3 reaches the final reject
+row rej-two-bank-inputs                        expect=reject default=reject o1=reject OK
+  why: source rejects: a second input at the bank script credential: expect [_bank_input] fails (bank.ak:30-34) // artifact rejects: BankIns is 2
+row rej-no-bank-output                         expect=reject default=reject o1=reject OK
+  why: source rejects: no output at the bank credential: expect [bank_output] fails (bank.ak:35) // artifact rejects: BankOuts is 0
+row rej-two-bank-outputs                       expect=reject default=reject o1=reject OK
+  why: source rejects: two outputs at the bank credential: expect [bank_output] fails (bank.ak:35) // artifact rejects: BankOuts is 2
+row rej-spent-input-not-a-script               expect=reject default=reject o1=reject OK
+  why: source rejects: the spent UTxO sits at a pubkey address: expect Script(own_credential) fails (bank.ak:27) // artifact rejects: OwnScriptHash fails on a key credential
+row rej-own-input-missing                      expect=reject default=reject o1=reject OK
+  why: source rejects: no input has the spent out-ref: expect Some(own_input) fails (bank.ak:25-26) // artifact rejects: no input matches Spend.TxOutRef
+row rej-config-missing                         expect=reject default=reject o1=reject OK
+  why: source rejects: no reference input holds the config token: expect Some(config_input) fails (utils.ak:12-26) // artifact rejects: no config holder among the reference inputs
+row rej-config-wrong-policy                    expect=reject default=reject o1=reject OK
+  why: source rejects: the reference input holds a CONFIG token of another policy (utils.ak:12-26) // artifact rejects: the policy must equal the config_policy_id parameter
+row rej-config-quantity-two-only               expect=reject default=reject o1=reject OK
+  why: source rejects: the only config holder has quantity 2: the == 1 test fails, no config input (utils.ak:12-26) // artifact rejects: the quantity must be exactly 1
+row rej-config-in-regular-input-only           expect=reject default=reject o1=reject OK
+  why: source rejects: the config token is in a regular input, not a reference input: get_config_datum reads reference_inputs only (bank.ak:23-24) // artifact rejects: the scan covers reference inputs only
+row rej-config-first-holder-without-inline-datum expect=reject default=reject o1=reject OK
+  why: source rejects: the FIRST holder of the config token carries only a datum hash: list.find stops there and expect InlineDatum fails although a second holder is valid (utils.ak:16-23) // artifact rejects: the scan keeps the first holder only
+row rej-config-datum-malformed                 expect=reject default=reject o1=reject OK
+  why: source rejects: the config datum is the integer 5: expect ConfigDatum fails (utils.ak:23-24) // artifact rejects: the config datum cast fails
+row rej-config-names-other-account-credential  expect=reject default=reject o1=reject OK
+  why: source rejects: the config datum names a different account credential: the real account UTxOs are no longer account inputs/outputs, so the account-output pattern fails (bank.ak:49-58) // artifact rejects: no account output at the configured credential
+row rej-purpose-minting                        expect=reject default=reject o1=reject OK
+  why: source rejects: a Minting purpose runs else(_) { fail } (bank.ak:164-166) // artifact rejects: the SpendingScript cast fails
+row rej-purpose-rewarding                      expect=reject default=reject o1=reject OK
+  why: source rejects: a Rewarding purpose runs else(_) { fail } (bank.ak:164-166) // artifact rejects: the SpendingScript cast fails
+rows_tested=60 accepts_matched=14 rejects_matched=46
+
+RESULT: CLAIM-VERIFIED FAITHFUL

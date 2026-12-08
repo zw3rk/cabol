@@ -8,6 +8,7 @@
   "path": "src/substandards/freeze-and-seize/validators/blacklist_mint.ak",
   "note": "pinned commit unfetchable from GitHub (404); oracle from LIMITATIONS.md pascard quotes (blacklist_mint.ak:28-130, linked_list.ak)"
  },
+ "superseded_by": "r37-batteries/CU-053.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate '(BlacklistInitNodeValid|BlacklistInsertNodeValid|BlacklistRemoveMergeValid)'",
  "rows": [],

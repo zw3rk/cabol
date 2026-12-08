@@ -8,6 +8,7 @@
   "path": "src/Constitution/Contracts/ConstitutionSorted.hs",
   "note": "proposing ConstitutionSorted validator (PProposingScript match + ParameterChange/Treasury rules :246-265)"
  },
+ "superseded_by": "r37-batteries/CU-162.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'ProposingScriptAuthorizesParameterChange'",
  "rows": [],

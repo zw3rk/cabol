@@ -19,42 +19,14 @@ deviation — never a silent simplification.
 Lane uncertainties for the reviewer: entirely_before has no prior CBL-27 pinned mapping; the artifact grounds a first mapping (upper open-Finite pin via tx-valid-to = max_epoch - 1) in the pinned stdlib definition and the equality at zk_login.ak:30 - reviewer should confirm under the CBL-27 helper-pinning discipline. The head-expect probe is a tautological self-equality whose subscript fault carries the rejection; shape disclosed for reviewer eyes. VALIDATE SIGNATURE on a WORKING-STORAGE operand is lowering-supported (transform_validate.ml:170-190 PBData wrap) but not attested in a prior accepted artifact. L-4: no parse/build run - all lowering claims are code reads (cited), left to the controller gate.
 
 ## pascard
-- Lane l88 r27 (batch C5, verified centrally):
-- RECORDED GAP (lane 88 r27, C5): the unit ships no artifact. The r22
-  fail-closed body was vacuous: it rejected every source-shaped spend,
-  including the source-accepted zkLogin spends the r27 battery
-  CU-063.prefail names (value-proven on source-shaped data at default
-  and -O1).
-- Groth16 proof verification (groth_verify via zk_verify_or_fail,
-  zk_login.ak:32-33, :43-84, over public inputs [eph_pk_high, eph_pk_low,
-  zk_login_id, max_epoch] against the hardcoded SnarkVerificationKey
-  :48-63) is inexpressible — no zk/SNARK primitive or proof/vkey type
-  on the surface.
-- The blake2b_224 ephemeral-key-hash derivation stays coarsened to the datum field (unchanged). blake2b_224 ephemeral hash redeemer public (ephemeral_auth.ak:7); the
-  self.validity_range == entirely_before(redeemer.redeemer.max_epoch) (zk_login.ak:30).
-  The surface has no upper-endpoint read (PAS-10), so the guard is never written.
-- Honest guard: require(GrothProofValid(ctx.TxInfo, D.maxEpoch,
-  ctx.Redeemer)) spells the source's proof gate (:33). GrothProofValid
-  has no surface predicate, so check/compile refuse located
-  [PASC-EP-E008] naming it (the kept SignedBy(D.ephemeralKeyHash) leg
-  is the expressible subset; no key is fabricated, PAS-21(3)).
-- Net acceptance relation vs source: the unit accepts nothing (no artifact
-  ships); the recorded cost is the zkLogin flow's liveness. Review sets
-  the posture (PAS-19).
+- lane w3d3 (FAITHFUL, 2026-12-09): the whole spend handler is rendered on the original wire shape (script parameter ZkLoginId, redeemer ZK<ZkLoginRedeemer> Constr 0 [Constr 0 [max_epoch, key], proofs], datum ignored). Battery r37-batteries/CU-063.json (params sidecar r37-batteries/CU-063.params.json), 19 rows (4 accept, 15 reject), CLAIM-VERIFIED FAITHFUL at default and -O1 with the pinned pluc. The upstream test_example context with its real Groth16 proof accepts (row accept-valid-zklogin-spend).
+- Signer leg: blake2b_224(key) must be a signatory (ephemeral_auth.ak:6-9); rows reject-no-signer and reject-wrong-signer reject, row accept-extra-signers accepts.
+- validity_range == entirely_before(max_epoch) (zk_login.ak:30), structural: lower NegInf inclusive and upper Finite(max_epoch) exclusive; rows reject-validity-upper-plus-one, reject-validity-upper-closed, reject-validity-lower-finite, reject-validity-lower-open, reject-validity-unbounded and reject-validity-upper-neginf reject.
+- Groth16 leg: the 16-byte split (:22-26) uses Slice and ByteStringToInteger(true, ..); the hardcoded verification key (:48-63) is the Hex constants; the pairing equation e(A,B) = e(alpha,beta) e(vk_x,gamma) e(C,delta) with vk_x = IC0 + sum(input_i * IC_i) uses the BLS12-381 builtins. Only the first proof is used (:65): row accept-second-proof-ignored accepts; rows reject-empty-proof-list and reject-valid-proof-second-only-first-bad reject. A changed public input or a bad proof rejects: rows reject-wrong-max-epoch, reject-wrong-ephemeral-key, reject-swapped-proof-points, reject-malformed-g1-proof.
+- Datum and purpose: the spend datum is Option<Data> and unused (:17), row accept-datum-present-ignored accepts; the validator has only a spend handler, row reject-minting-purpose rejects.
+- Disclosed limits: groth_verify lives in the ak_381 dependency outside the pinned source, so its equation is the standard Groth16 form, corroborated (not derived from the pin) by row accept-valid-zklogin-spend; the zk_login_id is the single instance of the upstream test (row verdicts for other ids are not in the battery); the trace statements (:73, :76) have no on-chain effect and are not rendered; the Aiken test block (:86-126) is harness, used only as the accepting row.
+- (retired form, superseded w3d3) the r27 RECORDED-GAP and the l88 FAM-1 fail-closed key-hash form are retired history; r27 batteries CU-063.json and CU-063.prefail.json carry superseded_by.
 
-- Groth16 proof verification (zk_verify_or_fail zk_login.ak:43-84, hardcoded SnarkVerificationKey :48-63, public inputs :32, proofs list): no zk/SNARK primitive or proof/vkey type on the surface (gap beyond PAS-15) — rendered as fail-closed SignedBy(nobody) per PAS-19(b). [CAP:SECP] [CAP:LOOPS]
-- signer-hash derivation (blake2b_224 over the ephemeral public key, ephemeral_auth.ak:6-8) is not evidenced (PAS-13; CU-001 record) and no hash-of-field form ships — the key is carried as a datum field instead; binding to the proof-committed key is lost with the proof. [CAP:HASH-BLAKE]
-- Validity fence == entirely_before(max_epoch). (zk_login.ak:30), whole-interval equality over the validity endpoints with the upper endpoint read from the range; the surface evidences StartsAfter/StartsAtOrAfter lower-bound fences only (CU-007/CU-008/CU-027/CU-028 upper-fence record) — guard written never; the source's unbounded-lower/strictly-before-upper shape is recorded in the header.
-- Byte-split field elements take/drop(pubkey,16) + to_int_big_endian (zk_login.ak:20-28), bytestring slicing and big-endian decode stay outside the evidenced forms (beyond PAS-15) — dropped; moot under the key-hash coarsening.
-- Validator parameter zk_login_id and redeemer payload relocate to the datum (PAS-21(3)) — disclosed instance/trust-model change; the unused source datum Option<Data> (:17) gains a load-bearing relocation role it did not have (datum-shape change, disclosed).
-- ZK<ZkLoginRedeemer> generic wrapper and proofs: List<Proof>: generics and list-of-proof types undeclarable (PAS-04; PAS-15(9)) — unrendered.
-- ZKInputType Single/Many variant (:38-41), list.flat_map (:67-72), expect Some/list.head (:65), trace statements (:73,:76), the helper function itself, !negation (:75) and the source's explicit fail (:77): PAS-15(3)/(7)/(8)/(11)/(14) and no reject channel (PAS-15(4); failed require aborts silently, PAS-07) — recorded, not translated.
-- Aiken test block test_example/test_proof_is_valid (zk_login.ak:86-126): host-side harness, not policy; untranslated (A7).
-- Net acceptance relation vs the source spend entry: strictly stronger — the artifact rejects every transaction including all source-valid zkLogin spends (disclosed liveness loss); nothing the source rejects is accepted.
-- Parse gate not run by this lane (ask forbids parsers/builds); route-register parse expectation is the controller's A5/A6 verification, not a lane claim.
-
-Lane uncertainties for the reviewer: Parse gate NOT run by this lane (the ask forbids parsers/builds/compilers): the artifact uses only route-register shell-2 forms, body byte-shape identical to accepted CU-027/CU-061 lines; controller verifies per checklist A5/A6. Three judgment calls a reviewer may flip: (1) the SignedBy(Datum.ephemeralKeyHash) leg is kept as the expressible subset even though the fail-closed nobody require makes it unreachable in practice — dropping it would lose the only rendered policy leg; (2) zkLoginId relocates to the datum (PAS-21(3) default) rather than a const placeholder — its only use is the inexpressible proof input, so no policy turns on it; (3) datum field order keeps the ZkLoginRedeemer record order (maxEpoch, ephemeralKeyHash) with the relocated parameter appended last. Reviewer is queued per PAS-21(1); this lane never self-accepts.
-- Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(datum.ephemeralKeyHash) + SignedBy(nobody zero-key const). Verdict battery pairs-2.json CU-063-zklogin-aiken agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts. Also: datum Integer fields are re-spelled PosixTime (locked datum records admit only PaymentKeyHash/PosixTime-typed fields, PASC-EP-E008; wire encoding is identically I(n); unread integer values stay unchecked).
 ## adabasic
 
 - RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-063-zklogin-aiken.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-063-zklogin-aiken.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).

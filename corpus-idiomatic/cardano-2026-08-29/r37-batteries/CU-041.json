@@ -1,0 +1,50 @@
+{
+ "unit": "CU-041-cardano-foundation-template-vesting-aike",
+ "corpus_row": "CC-0041",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "vesting/onchain/aiken/validators/vesting.ak",
+  "note": "w3d2 FAITHFUL: beneficiary claim plus owner clawback or-path; verdicts read from the pinned vesting.ak (SOURCE.md sha256 verified)",
+  "fetched_blob_sha256": "88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-beneficiary-claim",
+   "expect": "accept",
+   "why": "source accepts: beneficiary signed, validity starts strictly after lock_until (vesting.ak:33-38; vodka valid_after STRICT)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "reject-beneficiary-early",
+   "expect": "reject",
+   "why": "source rejects: lower bound 1000 is not strictly after lock_until valid_after (vesting.ak:36); artifact rejects: StartsAfter fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "why": "source rejects: neither owner nor beneficiary signed (vesting.ak:32-38); artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "acc-owner-clawback",
+   "expect": "accept",
+   "why": "source ACCEPTS via the owner clawback path (vesting.ak:32-33; cf. test success_unlocking_with_only_owner_signature) // artifact accepts: SignedBy(ctx.TxInfo, D.owner) holds",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a], Map [], Map [], B #7474747474747474747474747474747474747474747474747474747474747474, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #6330317478, I 0], Constr 0 [Constr 0 [I 1000, B #0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a, B #0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the beneficiary claim and the owner clawback render exactly; any other purpose fails closed like the source else arm (vesting.ak:41-43); see unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-041.json",
+ "reason": "Wave 3d-2 FAITHFUL completion: the owner clawback or-path closes the one disclosed row; every row where the source accepts is accepted and every row where the source rejects is rejected (no fail-open row, no fail-closed row)"
+}

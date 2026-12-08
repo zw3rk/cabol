@@ -9,6 +9,7 @@
   "path": "aiken/validators/pool.ak",
   "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at master match SOURCE.md sha256 a3e4fc3d exactly. spend: datum/redeemer downcasts (:27-30), Evolve request scan (:62-71), per-request gates (:165-192), no-duplicate + at-least-one (:88-93), else fail (:34-36)"
  },
+ "superseded_by": "r37-batteries/CU-082.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

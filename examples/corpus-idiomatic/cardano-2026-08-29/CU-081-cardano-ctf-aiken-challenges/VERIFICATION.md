@@ -15,18 +15,15 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean (controller re-gate 2026-09-30)
-- diagnostic: name: CardanoCtfBank | params: [Context] | body: [accept]
-
-- controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the
-  stale wording): this artifact's A1 header passed the r1 gate AS AUTHORED — no key-block move was
-  performed on this file (an earlier version of this note wrongly claimed one).
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-081-cardano-ctf-aiken-challenges: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
-
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-081.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: drained-bank and empty-transaction spends accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (84:11), no artifact. R27 battery CU-081.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard parse`, `check` and `compile` (default and -O1, with --params r37-batteries/CU-081.params.json) exit 0. Battery r37-batteries/CU-081.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 60 rows (14 accepts, 46 rejects, e.g. rows acc-deposit-existing-account and acc-open-account-deposit accept, rows rej-withdraw-below-zero and rej-two-bank-outputs reject), default and -O1 agree on every row. Log: r37-batteries/CU-081.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean (controller re-gate 2026-09-30)
+- (retired form, superseded w3d3) diagnostic: name: CardanoCtfBank | params: [Context] | body: [accept]
+- (retired form, superseded w3d3) controller r1 gate note (corrected 2026-09-30 after the W7 r1 review of CU-133 pascard flagged the stale wording): this artifact's A1 header passed the r1 gate AS AUTHORED — no key-block move was performed on this file (an earlier version of this note wrongly claimed one).
+- (retired form, superseded w3d3) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-2.json CU-081-cardano-ctf-aiken-challenges: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-081.prefail value-proves the r22 form wrong at default and -O1 (2 accept-of-reject rows: drained-bank and empty-transaction spends accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (84:11), no artifact. R27 battery CU-081.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

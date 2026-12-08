@@ -1,0 +1,125 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-030.json
+unit: CU-030-cardano-foundation-template-simple-trans  corpus-row: CC-0030
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-transfer/fullstack/scalus/SimpleTransferValidator.scala", "fetched_blob_sha256": "69b507f8f2aafa1df03bd61d875a6f968f5753b22e7150cf166b9b91f19abecc", "note": "w3d2 FAITHFUL re-expression on the original wire shape: datum Parties Constr 0 [owner, recipient] (SimpleTransferValidator.scala:12-16), redeemer Action Deposit(amount: Value) = Constr 0 [Map] / Withdraw(amount: Value) = Constr 1 [Map] (:19-21); verdicts come from the pinned spend handler (:42-99) read together with the Scalus Value / Interval library semantics the sibling adabasic lane read in scalus 0.18.2 (Value.+, -, ===, isPositive on canonical ledger values; the Scalus library source is NOT in the fetched file), cross-checked by an independent Python transcription over per-asset dictionaries; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateSimpleTransfer
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-030-cardano-foundation-template-simple-trans/CU-030-cardano-foundation-template-simple-trans.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x2802 (post-opt x190, pre-opt x2612); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 1022 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-deposit-ada                            expect=accept default=accept o1=accept OK
+  why: accept: owner signs (:65), amount positive (:66), one contract output (:68-71) holding balance+amount (5+1=6 ada, :73-76) with the spent datum inline (:77-78)
+row acc-deposit-unrelated-io                   expect=accept default=accept o1=accept OK
+  why: accept: only own-credential inputs/outputs count (:52-53); an unrelated key input and key output beside the contract ones
+row acc-deposit-token-with-ada                 expect=accept default=accept o1=accept OK
+  why: accept: ada and a native token added, per-asset value equality (:73-76)
+row acc-deposit-token-to-token-balance         expect=accept default=accept o1=accept OK
+  why: accept: token added to a balance already holding it (balance + amount, :73-76)
+row acc-deposit-staked-contract-output         expect=accept default=accept o1=accept OK
+  why: accept: contract outputs are found by payment credential only (:53); the output carries a staking credential
+row acc-deposit-owner-among-signers            expect=accept default=accept o1=accept OK
+  why: accept: isSignedBy is membership (:65)
+row acc-deposit-foreign-script-input           expect=accept default=accept o1=accept OK
+  why: accept: an input at another script is not an own input (:52, :57)
+row rej-deposit-recipient-signs                expect=reject default=reject o1=reject OK
+  why: reject: Deposit must be signed by the owner (:65)
+row rej-deposit-unsigned                       expect=reject default=reject o1=reject OK
+  why: reject: no signature (:65)
+row rej-deposit-zero-amount                    expect=reject default=reject o1=reject OK
+  why: reject: amount.isPositive needs a non-empty value (:66)
+row rej-deposit-negative-amount                expect=reject default=reject o1=reject OK
+  why: reject: negative amount, isPositive fails (:66 Negative amount)
+row rej-deposit-zero-token-entry               expect=reject default=reject o1=reject OK
+  why: reject: isPositive needs every quantity above zero, the token entry is 0 (:66)
+row rej-deposit-output-one-short               expect=reject default=reject o1=reject OK
+  why: reject: output 5999999 != balance+amount 6000000 (:73-76)
+row rej-deposit-output-one-over                expect=reject default=reject o1=reject OK
+  why: reject: Value === is equality, not a lower bound (:73-76)
+row rej-deposit-token-missing-from-output      expect=reject default=reject o1=reject OK
+  why: reject: the deposited token is missing from the output value (:73-76)
+row rej-deposit-output-extra-foreign-token     expect=reject default=reject o1=reject OK
+  why: reject: output keeps an extra foreign token, value differs (:73-76)
+row rej-deposit-no-contract-output             expect=reject default=reject o1=reject OK
+  why: reject: Deposit needs exactly one own output (:68-71)
+row rej-deposit-two-contract-outputs           expect=reject default=reject o1=reject OK
+  why: reject: at most one own output (:58-61)
+row rej-deposit-output-datum-changed           expect=reject default=reject o1=reject OK
+  why: reject: output datum differs from OutputDatum(datumData) (:77-78 Output datum changed)
+row rej-deposit-output-no-datum                expect=reject default=reject o1=reject OK
+  why: reject: output has no datum (:77-78)
+row rej-deposit-output-datum-hash              expect=reject default=reject o1=reject OK
+  why: reject: output carries a datum hash, not an inline datum (:77-78)
+row rej-deposit-second-own-input               expect=reject default=reject o1=reject OK
+  why: reject: exactly one own input (:57 Contract should have exactly one own input)
+row rej-deposit-own-input-missing              expect=reject default=reject o1=reject OK
+  why: reject: findOwnInputOrFail fails when the spent out-ref is not among the inputs (:50)
+row rej-deposit-no-datum                       expect=reject default=reject o1=reject OK
+  why: reject: ScriptInfo carries no datum, getOrFail('Datum not found') (:48)
+row rej-deposit-datum-one-field                expect=reject default=reject o1=reject OK
+  why: reject: Parties has two fields; a one-field datum fails .to[Parties] (:49, :12-16)
+row acc-withdraw-half                          expect=accept default=accept o1=accept OK
+  why: accept: recipient signs (:80), positive amount (:81), withdraw 500 of 1000 leaves one output 500 with the datum (:85-97)
+row acc-withdraw-everything                    expect=accept default=accept o1=accept OK
+  why: accept: withdraw === balance and no contract output (:82-84)
+row acc-withdraw-ada-keeps-token               expect=accept default=accept o1=accept OK
+  why: accept: withdraw 1 ada from (5 ada, 3 tok), remainder (4 ada, 3 tok) (:92-95)
+row acc-withdraw-token-unit                    expect=accept default=accept o1=accept OK
+  why: accept: withdraw 1 token of 3, remainder (5 ada, 2 tok) (:92-95)
+row acc-withdraw-whole-multi-asset             expect=accept default=accept o1=accept OK
+  why: accept: withdraw === balance over a multi-asset value, no contract output (:82-84)
+row acc-withdraw-recipient-among-signers       expect=accept default=accept o1=accept OK
+  why: accept: isSignedBy is membership (:80)
+row rej-withdraw-owner-signs                   expect=reject default=reject o1=reject OK
+  why: reject: Withdraw must be signed by the recipient (:80)
+row rej-withdraw-unsigned                      expect=reject default=reject o1=reject OK
+  why: reject: no signature (:80)
+row rej-withdraw-negative-amount               expect=reject default=reject o1=reject OK
+  why: reject: negative withdraw, isPositive fails (:81)
+row rej-withdraw-zero-amount                   expect=reject default=reject o1=reject OK
+  why: reject: empty withdraw is not positive (:81)
+row rej-withdraw-more-than-balance             expect=reject default=reject o1=reject OK
+  why: reject: 1500 > 500, balance-withdraw not positive (:85), falls to fail (:98 Withdraw exceeds balance)
+row rej-withdraw-token-not-held                expect=reject default=reject o1=reject OK
+  why: reject: withdrawing a token the balance does not hold, balance-withdraw has a negative entry (:85, :98)
+row rej-withdraw-all-but-output-remains        expect=reject default=reject o1=reject OK
+  why: reject: withdraw === balance requires contractOutputs.isEmpty (:84)
+row rej-withdraw-partial-without-output        expect=reject default=reject o1=reject OK
+  why: reject: a partial withdraw needs exactly one own output (:87-90)
+row rej-withdraw-remainder-one-short           expect=reject default=reject o1=reject OK
+  why: reject: remainder 499 != 500 (:92-95 Contract balance is incorrect)
+row rej-withdraw-remainder-one-over            expect=reject default=reject o1=reject OK
+  why: reject: remainder 501 != 500, equality not a bound (:92-95)
+row rej-withdraw-remainder-drops-token         expect=reject default=reject o1=reject OK
+  why: reject: remainder drops the token (:92-95 per-asset equality)
+row rej-withdraw-remainder-datum-changed       expect=reject default=reject o1=reject OK
+  why: reject: remainder datum differs from the spent datum (:96-97)
+row rej-withdraw-remainder-no-datum            expect=reject default=reject o1=reject OK
+  why: reject: remainder output has no datum (:96-97)
+row rej-withdraw-two-contract-outputs          expect=reject default=reject o1=reject OK
+  why: reject: at most one own output (:58-61)
+row rej-withdraw-second-own-input              expect=reject default=reject o1=reject OK
+  why: reject: exactly one own input (:57)
+row rej-withdraw-no-datum                      expect=reject default=reject o1=reject OK
+  why: reject: ScriptInfo carries no datum (:48)
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: reject: redeemer.to[Action] fails on a bare integer (:63)
+row rej-redeemer-third-constructor             expect=reject default=reject o1=reject OK
+  why: reject: Action has two cases, tag 2 is 'Invalid tag' (:19-21)
+row rej-redeemer-payloadless-deposit           expect=reject default=reject o1=reject OK
+  why: reject: Deposit carries a Value payload; the payload-less Constr 0 [] the retired form accepted fails Action decode (:20)
+row rej-redeemer-payloadless-withdraw          expect=reject default=reject o1=reject OK
+  why: reject: Withdraw carries a Value payload; Constr 1 [] fails Action decode (:21)
+rows_tested=51 accepts_matched=13 rejects_matched=38
+
+RESULT: CLAIM-VERIFIED FAITHFUL

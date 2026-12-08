@@ -1,0 +1,119 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-064.json
+unit: CU-064-cardano-ambassador-tool-validators  corpus-row: CC-0064
+oracle: {"repo": "cardano-foundation/cardano-ambassador-tool", "commit": "77297436704b93ba53887a0284203a4b264e64ad", "path": "on-chain/validators/proposal/spend.ak", "fetched_blob_sha256": "ca4d7a99de8b90c9f65f2acf550d6bf9f976210bfa80086cf91dc54ef1d22668", "note": "w3d3 FAITHFUL re-expression on the original wire shape: validator proposal(oracle_nft: PolicyId) spend(_datum: Option<ProposalDatum>, _, utxo, self) (spend.ak:7-24) and else(_) fail (spend.ak:26-28); get_oracle_nft_datum (lib/utils.ak:13-33) and OracleDatum (lib/types.ak:19-39) read from the pinned commit; the cocktail helpers value_policy_info and policy_only_minted_token are NOT vendored and are read from their call sites (no battery row depends on a corner they would decide); row shapes shared with the sibling karda lane battery, every verdict re-derived from spend.ak and utils.ak; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoAmbassadorToolValidators
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-064.params.json
+params sha256: f0e33fae3f39b4170cd2e74e92f794fd3fa0245f0d03080dc863801098cce66b
+params body: {
+ "params": [
+  {
+   "name": "oracleNft",
+   "data": "581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x853 (post-opt x135, pre-opt x718); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 318 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-burn-proposal-token                    expect=accept default=accept o1=accept OK
+  why: source accepts: the oracle ref input holds the NFT once with an inline OracleDatum; the spent value holds one token under proposal_token; the mint is exactly that token at -1 (spend.ak:14-23) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-redeemer-ignored                       expect=accept default=accept o1=accept OK
+  why: source accepts: the redeemer is bound to _ and never read (spend.ak:10) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-oracle-ref-second                      expect=accept default=accept o1=accept OK
+  why: source accepts: a leading reference input without the NFT is skipped by list.find (on-chain/lib/utils.ak:19-23) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-other-inputs-present                   expect=accept default=accept o1=accept OK
+  why: source accepts: find_input picks the spent out ref among several inputs (spend.ak:19) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-own-value-other-policy-ignored         expect=accept default=accept o1=accept OK
+  why: source accepts: only the proposal_token policy of the spent value matters (value_policy_info, spend.ak:21-22) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-oracle-ref-carries-other-tokens        expect=accept default=accept o1=accept OK
+  why: source accepts: the oracle input may hold other tokens: quantity_of(value, oracle_nft, "") == 1 (on-chain/lib/utils.ak:21) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-empty-asset-name-proposal-token        expect=accept default=accept o1=accept OK
+  why: source accepts: a proposal token with the empty asset name is identified and burned like any other // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-oracle-admins-empty                    expect=accept default=accept o1=accept OK
+  why: source accepts: OracleDatum with no admins decodes (types.ak:19-39) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-oracle-proposal-token-other-policy     expect=accept default=accept o1=accept OK
+  why: source accepts: the datum names another proposal_token policy: the spent value and the burn follow it // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-spent-quantity-two-burn-one            expect=accept default=accept o1=accept OK
+  why: source accepts: value_policy_info yields the token, the burn gate reads only the mint (-1), not the spent quantity (spend.ak:23) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row rej-no-burn                                expect=reject default=reject o1=reject OK
+  why: source rejects: empty mint: policy_only_minted_token(mint, ..., -1) fails (spend.ak:23) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-mint-instead-of-burn                   expect=reject default=reject o1=reject OK
+  why: source rejects: mint of +1 is not the -1 burn (spend.ak:23) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-burn-two                               expect=reject default=reject o1=reject OK
+  why: source rejects: burn of -2 is not -1 (spend.ak:23) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-burn-wrong-name                        expect=reject default=reject o1=reject OK
+  why: source rejects: the burned asset name differs from the spent proposal token (spend.ak:21-23) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-burn-wrong-policy                      expect=reject default=reject o1=reject OK
+  why: source rejects: the burn is under another policy (spend.ak:23) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-burn-two-names-same-policy             expect=reject default=reject o1=reject OK
+  why: source rejects: two tokens burned under the policy are not the single token at -1 (spend.ak:23) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-no-reference-inputs                    expect=reject default=reject o1=reject OK
+  why: source rejects: no reference input: expect Some(oracle_input) fails (on-chain/lib/utils.ak:17-23) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-nft-quantity-two                expect=reject default=reject o1=reject OK
+  why: source rejects: quantity_of(.., oracle_nft, "") == 1 fails for quantity 2 (on-chain/lib/utils.ak:21) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-nft-wrong-policy                expect=reject default=reject o1=reject OK
+  why: source rejects: the reference input holds another policy // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-nft-named-token                 expect=reject default=reject o1=reject OK
+  why: source rejects: the NFT is looked up under the empty asset name (on-chain/lib/utils.ak:21); a named token does not count // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-no-datum                        expect=reject default=reject o1=reject OK
+  why: source rejects: NoDatum fails with "Oracle input does not contain any datum" (on-chain/lib/utils.ak:25-30) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-datum-hash                      expect=reject default=reject o1=reject OK
+  why: source rejects: DatumHash fails with "must be inlined" (on-chain/lib/utils.ak:28) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-datum-not-constr                expect=reject default=reject o1=reject OK
+  why: source rejects: an inline datum that is not an OracleDatum fails the typed expect (on-chain/lib/utils.ak:31) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-datum-short                     expect=reject default=reject o1=reject OK
+  why: source rejects: OracleDatum with 18 fields fails the typed expect (on-chain/lib/utils.ak:31) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-proposal-token-not-bytes        expect=reject default=reject o1=reject OK
+  why: source rejects: proposal_token field is an Int: the typed expect fails (on-chain/lib/utils.ak:31, types.ak:33) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-admin-malformed                 expect=reject default=reject o1=reject OK
+  why: source rejects: an admins element that is not an Address fails the typed expect (on-chain/lib/utils.ak:31, types.ak:20) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-admin-bad-credential-tag        expect=reject default=reject o1=reject OK
+  why: source rejects: an admins Address whose payment credential has constructor tag 2 fails the typed expect (on-chain/lib/utils.ak:31, types.ak:20) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-admin-bad-stake                 expect=reject default=reject o1=reject OK
+  why: source rejects: an admins Address whose stake credential is a malformed Pointer fails the typed expect (on-chain/lib/utils.ak:31, types.ak:20) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-datum-wrong-tag                 expect=reject default=reject o1=reject OK
+  why: source rejects: OracleDatum has the single constructor tag 0; tag 1 fails the typed expect (on-chain/lib/utils.ak:31) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-own-input-missing                      expect=reject default=reject o1=reject OK
+  why: source rejects: the spent out ref names no input: expect Some(own_input) fails (spend.ak:19) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-own-value-no-proposal-policy           expect=reject default=reject o1=reject OK
+  why: source rejects: the spent value holds no token under proposal_token: value_policy_info is None (spend.ak:21-22) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-own-value-ada-only                     expect=reject default=reject o1=reject OK
+  why: source rejects: the spent value is ada only: value_policy_info is None (spend.ak:21-22) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-first-candidate-wrong-proposal-token expect=reject default=reject o1=reject OK
+  why: source rejects: list.find takes the FIRST reference input holding the NFT (on-chain/lib/utils.ak:19-23): its datum names policy Q, the spent value holds P // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row acc-oracle-first-candidate-valid-second-bogus expect=accept default=accept o1=accept OK
+  why: source accepts: list.find takes the FIRST reference input holding the NFT: it is valid; a second NFT input with no datum is never examined (on-chain/lib/utils.ak:19-23) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: else(_) { fail }: only the spend handler exists (spend.ak:26-28) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-threshold-not-int               expect=reject default=reject o1=reject OK
+  why: source rejects: the typed expect of OracleDatum fails on multi_sig_threshold that is not an Int (utils.ak:31, types.ak:22) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-tenure-not-bytes                expect=reject default=reject o1=reject OK
+  why: source rejects: the typed expect fails on admin_tenure that is not a ByteArray (utils.ak:31, types.ak:21) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-address-malformed               expect=reject default=reject o1=reject OK
+  why: source rejects: the typed expect fails on an oracle_address that is not an Address (utils.ak:31, types.ak:24) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-counter-nft-not-bytes           expect=reject default=reject o1=reject OK
+  why: source rejects: the typed expect fails on counter_nft that is not a ByteArray (utils.ak:31, types.ak:25) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-treasury-address-malformed      expect=reject default=reject o1=reject OK
+  why: source rejects: the typed expect fails on a treasury_address that is not an Address (utils.ak:31, types.ak:37) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row rej-oracle-treasury-hash-not-bytes         expect=reject default=reject o1=reject OK
+  why: source rejects: the typed expect fails on treasury_withdrawal_script_hash that is not a ByteArray (utils.ak:31, types.ak:38) // artifact rejects: the corresponding require/cast of the PasCard gate fails
+row acc-oracle-addresses-pointer-stake         expect=accept default=accept o1=accept OK
+  why: source accepts: an OracleDatum whose oracle_address and treasury_address are script credentials with a Pointer stake reference decodes (types.ak:19-39) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+row acc-spend-datum-present-ignored            expect=accept default=accept o1=accept OK
+  why: source accepts: a spent UTxO carrying a ProposalDatum is admitted: _datum is never read (spend.ak:9-12) // artifact accepts: the same gate holds on the PasCard decode (first ref input by InAsset, typed TOracle, one token under the policy, MintData exactly one entry at -1)
+rows_tested=43 accepts_matched=13 rejects_matched=30
+
+RESULT: CLAIM-VERIFIED FAITHFUL

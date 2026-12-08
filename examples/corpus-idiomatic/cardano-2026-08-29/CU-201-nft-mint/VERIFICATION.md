@@ -36,12 +36,13 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard:37:37: error: [PASC-P5-E010] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes)
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-6.json CU-201: BASE-vs-HEAD agree (pinned pluc, default and -O1, 11 contexts with 1 documented partial-twin flips (see pairs file allow_flip)).
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-201.json CLAIM-VERIFIED FAITHFUL (24/24 rows: 7 accepts e.g. acc-honest-mint, acc-pinned-input-among-others; 17 rejects e.g. rej-no-pinned-input, rej-mint-extra-foreign-token, rej-spending-purpose; pinned pluc, default and -O1 agree; r37-batteries/CU-201.log).
+- (superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (superseded w3d3) exit: 1
+- (superseded w3d3) mechanical state: parse-rejected-route-prelock
+- (superseded w3d3) diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard:37:37: error: [PASC-P5-E010] quoted authority TxId must be exactly 64 hexadecimal characters (32 bytes)
+- (superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d3) verdict battery pairs-6.json CU-201: BASE-vs-HEAD agree (pinned pluc, default and -O1, 11 contexts with 1 documented partial-twin flips (see pairs file allow_flip)).
 
 ## R1 C1 provenance
 

@@ -1,0 +1,434 @@
+{
+ "unit": "CU-123-plinth-template-auction",
+ "corpus_row": "CC-0123",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plinth-template",
+  "commit": "af68a89b968f5978758047f6da855ba57553f447",
+  "path": "template/src/AuctionValidator.hs",
+  "fetched_blob_sha256": "c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59",
+  "note": "w3d3 FAITHFUL: verdicts hand-derived from AuctionValidator.hs:84-214 instantiated with the sidecar AuctionParams (seller 5e*28, policy 77*28, token AUCT, min bid 2000000, end time 10000; :20-33, :228-233); each verdict is also cross-checked by an independent Python transcription of the source over the parsed row Data. Stated limit: the V1 Interval `contains` ordering (:137, :186) is read off the standard Ord instances of LowerBound/UpperBound (closure unread for both ends); no row depends on a corner where a different library version could differ."
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; see unit header + LIMITATIONS.md ## pascard (lane w3d3); live battery r37-batteries/CU-123.json",
+ "reason": "Wave 3d-3 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-123.params.json",
+ "rows": [
+  {
+   "name": "acc-first-bid-at-min",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:133-135 first bid >= apMinBid, :156-179 one continuing output",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-first-bid-above-min",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:135 amt >= apMinBid",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-later-bid-higher-with-refund",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:134,139-149 strictly higher, previous bidder refunded",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]]]]))"
+  },
+  {
+   "name": "acc-bid-upper-bound-exactly-end-closed",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:137 to endTime contains the range",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 10000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-bid-upper-bound-exactly-end-open",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:137 closure is unread",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 10000], Constr 0 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-bid-upper-bound-neg-inf",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:137 a NegInf upper bound is contained",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-bid-refund-output-with-staking-part-and-extra-assets",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:144-145 toPubKeyHash ignores staking, lovelaceValueOf ignores tokens",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 0 [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababab]]]], Map [(B #, Map [(B #, I 3000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 5)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #78, I 3)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]]]]))"
+  },
+  {
+   "name": "acc-bid-continuing-datum-bid-addr-differs",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:54-60 Eq ignores bAddr",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #6f74686572, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-bid-continuing-output-extra-assets",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:176-178 only lovelace and the auctioned token are measured",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)]), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #79, I 9)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-bid-other-outputs-elsewhere",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:157-158 getContinuingOutputs ctx; only outputs at the own address are continuing",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c], Constr 1 []], Map [(B #, Map [(B #, I 7000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []], Map [(B #, Map [(B #, I 1000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-below-min",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:135 below apMinBid",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 1999999)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1999999]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 1999999]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-equal-to-highest",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:134 amt > amt' is strict",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 3000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]]]]))"
+  },
+  {
+   "name": "rej-bid-lower-than-highest",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:134",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 2500000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 2500000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]]]]))"
+  },
+  {
+   "name": "rej-bid-too-late",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:137 upper bound after endTime",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 10001], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-upper-bound-pos-inf",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:137 a PosInf upper bound is not contained in to endTime",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-no-refund",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:149 Not found: refund output",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]]]]))"
+  },
+  {
+   "name": "rej-bid-refund-wrong-amount",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:145 lovelace must equal the previous bid",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 3000001)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]]]]))"
+  },
+  {
+   "name": "rej-bid-refund-to-wrong-key",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:144 refund to the previous bidder's key",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]]]]))"
+  },
+  {
+   "name": "rej-bid-refund-to-script-credential-same-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:144 toPubKeyHash is Nothing for a script credential",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 3000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 4000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 4000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 3000000]]]]]))"
+  },
+  {
+   "name": "rej-bid-no-continuing-output",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:180-184 Expected exactly one continuing output",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-two-continuing-outputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:180-184 two continuing outputs",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-continuing-datum-nothing",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:165-166 expected Just Bid, got Nothing",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-continuing-datum-other-bidder",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:56-58,164 bPkh PlutusTx.== bid'; the continuing bid names another bidder key",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-continuing-datum-other-amount",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:59-60,164 bAmount PlutusTx.== bid'; the continuing bid differs in amount",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000001]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-continuing-datum-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:169-170 Expected OutputDatum, got OutputDatumHash",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 1 [B #1111111111111111111111111111111111111111111111111111111111111111], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-continuing-no-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:171-172 Expected OutputDatum, got NoOutputDatum",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-continuing-datum-undecodable",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:167-168 Failed to decode output datum",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [I 7], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-continuing-lovelace-wrong",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:177 lovelace must equal bAmount",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000001)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-continuing-lacks-token",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:178 the auctioned token must be held",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-continuing-token-quantity-two",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:178 valueOf == 1 is exact",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 2)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-bid-own-input-missing",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:157-158 getContinuingOutputs ctx; the own input must be found",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, I 3], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-redeemer-bid-malformed",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:78-82 fromBuiltinData fails on a two-field Bid: Failed to parse AuctionRedeemer",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-redeemer-unknown-tag",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:78-82 only NewBid 0 and Payout 1",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-datum-malformed",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:106-108 fromBuiltinData datum Nothing traceError; Failed to parse AuctionDatum",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [I 5], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [I 5]]]))"
+  },
+  {
+   "name": "rej-datum-missing",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:103-109 Expected SpendingScript with datum",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-minting-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:109 Expected SpendingScript with datum",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 5000], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 2000000]], Constr 0 [B #05050505050505050505050505050505050505050505050505050505]]))"
+  },
+  {
+   "name": "acc-payout-no-bid-asset-to-seller",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:186,189-190,203-205 no bid: the asset goes to the seller",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-payout-with-bid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:188-214 seller paid the bid, bidder gets the asset",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]]]]))"
+  },
+  {
+   "name": "acc-payout-lower-bound-exactly-end-open",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:186 closure is unread",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]]]]))"
+  },
+  {
+   "name": "acc-payout-lower-bound-after-end",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:186 from endTime contains the range",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10500], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-payout-lower-bound-pos-inf",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:186 a PosInf lower bound is contained",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "acc-payout-seller-output-extra-assets-and-staking",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:194-195 toPubKeyHash ignores staking, lovelaceValueOf ignores tokens",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 0 [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababab]]]], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map []), (B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd, Map [(B #7a, I 4)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]]]]))"
+  },
+  {
+   "name": "acc-payout-bidder-output-with-staking-part",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: AuctionValidator.hs:209-210",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 0 [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababab]]]], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]]]]))"
+  },
+  {
+   "name": "rej-payout-too-early",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:186 lower bound before endTime",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 9999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-payout-lower-bound-neg-inf",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:186 a NegInf lower bound is not contained in from endTime",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-payout-seller-paid-wrong-amount",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:195 lovelaceValueOf bAmount; the seller output must carry exactly the bid lovelace",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 4999999)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]]]]))"
+  },
+  {
+   "name": "rej-payout-seller-not-paid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:192-199 no output to the seller",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]]]]))"
+  },
+  {
+   "name": "rej-payout-seller-paid-via-script-credential",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:194 toPubKeyHash is Nothing for a script credential",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]]]]))"
+  },
+  {
+   "name": "rej-payout-bidder-gets-no-asset",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:210 valueOf currencySymbol tokenName; the highest bidder output must hold the auctioned token",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1], Constr 1 []], Map [(B #, Map [(B #, I 1500000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]]]]))"
+  },
+  {
+   "name": "rej-payout-asset-to-seller-when-bid-exists",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:206 with a bid the bidder gets the asset",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 5000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 0 [B #616464725f62696464657231, B #b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1, I 5000000]]]]]))"
+  },
+  {
+   "name": "rej-payout-no-bid-asset-to-stranger",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:205,209 no bid: the seller is the receiver",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-payout-asset-quantity-two",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: AuctionValidator.hs:210 valueOf == 1 is exact",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []], Map [(B #, Map [(B #, I 10000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 1)])], Constr 2 [Constr 1 []], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e], Constr 1 []], Map [(B #, Map [(B #, I 1500000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #41554354, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 10000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 []]]]))"
+  }
+ ]
+}

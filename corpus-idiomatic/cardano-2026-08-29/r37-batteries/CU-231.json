@@ -1,0 +1,137 @@
+{
+ "unit": "CU-231-pluto-assembler-examples",
+ "corpus_row": "CC-0231",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/CU-231-pluto-assembler-examples.pascard",
+ "oracle": {
+  "repo": "Plutonomicon/pluto",
+  "commit": "e0b3263702329be09a636a16b64251b15f5e1590",
+  "path": "examples/contracts/sample/validator.pluto",
+  "fetched_blob_sha256": "98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74",
+  "note": "w3d2 FAITHFUL re-expression over the original wire shape: the datum is the bare beneficiary key hash, the redeemer is the ignored second argument, and the decision is the source's own hasElem walk over the signatories; verdicts read from the pinned validator.pluto (SOURCE.md sha256 verified)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the bare key-hash datum decodes strict (Constr/integer datums reject at the boundary), the redeemer stays unread, and any other purpose fails closed; see unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-231.json",
+ "reason": "Wave 3d-2 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-beneficiary-signs",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: hasElem finds pkh in txInfoSignatories, isBeneficiary (validator.pluto:56-61) // artifact accepts: SignedBy holds",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]))"
+  },
+  {
+   "name": "rej-stranger-signs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: hasElem finds no match, Error (validator.pluto:28-36) // artifact rejects at require(SignedBy)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]))"
+  },
+  {
+   "name": "rej-nobody-signs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: hasElem on the empty list is False (validator.pluto:28-36) // artifact rejects at require(SignedBy)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]))"
+  },
+  {
+   "name": "rej-datum-names-another-key",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the datum key is not in the signatories (validator.pluto:28-36) // artifact rejects at require(SignedBy)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]))"
+  },
+  {
+   "name": "rej-no-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the validator takes the datum as its first argument (validator.pluto:49-50) // artifact rejects: strict Bytes decode of an absent datum",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-minting-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a spending datum argument is absent under minting (validator.pluto:49-50) // artifact rejects: unmatched purpose fails closed",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #05050505050505050505050505050505050505050505050505050505]]))"
+  },
+  {
+   "name": "rej-constr0-bytes-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: EqualsData of a Constr against a bytes signatory is False (validator.pluto:33) // artifact rejects: strict Bytes decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]]))"
+  },
+  {
+   "name": "rej-integer-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: EqualsData of an integer against a bytes signatory is False (validator.pluto:33) // artifact rejects: strict Bytes decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [I 5]]]))"
+  },
+  {
+   "name": "acc-redeemer-constr1-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the second lambda argument is ignored (validator.pluto:50) // artifact accepts: redeemer unread",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 5], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]))"
+  },
+  {
+   "name": "acc-redeemer-integer-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the second lambda argument is ignored (validator.pluto:50) // artifact accepts: redeemer unread",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], I 7, Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]))"
+  },
+  {
+   "name": "acc-27-byte-key-and-signer",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: EqualsData compares raw bytes at any width (validator.pluto:33) // artifact accepts: SignedBy holds",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #272727272727272727272727272727272727272727272727272727], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #272727272727272727272727272727272727272727272727272727]]]))"
+  },
+  {
+   "name": "rej-27-byte-key-28-byte-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: differing lengths are not equal (validator.pluto:33) // artifact rejects at require(SignedBy)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #272727272727272727272727272727272727272727272727272727]]]))"
+  },
+  {
+   "name": "acc-beneficiary-among-several",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: hasElem walks the whole list to the match (validator.pluto:28-36) // artifact accepts: SignedBy holds",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999, B #33333333333333333333333333333333333333333333333333333333, B #44444444444444444444444444444444444444444444444444444444], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]))"
+  },
+  {
+   "name": "rej-strangers-only-three-signers",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the walk reaches the empty list, Error (validator.pluto:28-36) // artifact rejects at require(SignedBy)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #99999999999999999999999999999999999999999999999999999999, B #44444444444444444444444444444444444444444444444444444444, B #272727272727272727272727272727272727272727272727272727], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]))"
+  },
+  {
+   "name": "rej-rewarding-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the gift gate is spending-only, no datum under rewarding (validator.pluto:50-61) // artifact rejects: unmatched purpose fails closed",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 5000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #72727272727272727272727272727272727272727272727272727272]]]))"
+  }
+ ]
+}

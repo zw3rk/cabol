@@ -66,6 +66,13 @@
     (record constr 1441327542 — review r30 B1); the artifact now decodes
     the original's wire shape. r31 battery r31-batteries/CU-112.json
     rebuilds every row in that shape (pinned pluc, default and -O1).
+    lane w3d2 (2026-12-08): FAITHFUL — the artifact is unchanged; battery
+    r37-batteries/CU-112.json value-proves the 7 agreed rows at default
+    and -O1 (3 accepts: rows accept-after-closed, accept-at-deadline,
+    accept-open-at-1000; 4 rejects: rows reject-before,
+    reject-wrong-signer, reject-no-datum, reject-mint-purpose-twin).
+    The decided datum-shape strictness corners are disclosed
+    out-of-battery in LIMITATIONS.md ## pascard.
 *)
 program OpshinExampleVesting;
 uses PlutusV3;

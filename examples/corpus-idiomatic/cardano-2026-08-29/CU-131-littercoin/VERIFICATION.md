@@ -15,13 +15,14 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: Littercoin | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-131: BASE-vs-HEAD agree (pinned pluc, default and -O1, 15 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-131.prefail value-proves the pre-r27 form fail-open (addAda/mint/burn arms accept on signature alone); thread-token/value legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (111:15), no artifact. R27 battery CU-131.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-131.json CLAIM-VERIFIED FAITHFUL (65/65 rows: 15 accepts e.g. acc-addada-honest, acc-mint-honest, acc-burn-honest; 50 rejects e.g. rej-addada-rewards-too-few, rej-mint-lc-reaches-ada, rej-burn-merchant-outputs-swapped; pinned pluc, default and -O1 agree; r37-batteries/CU-131.log).
+- (superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (superseded w3d3) exit: 0
+- (superseded w3d3) mechanical state: parsed-clean
+- (superseded w3d3) diagnostic: name: Littercoin | params: [Context] | body: [case]
+- (superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d3) verdict battery pairs-3.json CU-131: BASE-vs-HEAD agree (pinned pluc, default and -O1, 15 contexts).
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-131.prefail value-proves the pre-r27 form fail-open (addAda/mint/burn arms accept on signature alone); thread-token/value legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (111:15), no artifact. R27 battery CU-131.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

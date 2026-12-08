@@ -8,6 +8,7 @@
   "path": "cardano-dex-contracts-onchain/ErgoDex/PContracts/PPool.hs",
   "note": "spend Deposit/Redeem/Swap/Destroy/ChangeStakingPool (PPool.hs:60-75, :214-279); successor scan :165-175; selfIdentity :198-206 verified at pinned commit this session"
  },
+ "superseded_by": "r37-batteries/CU-130.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'DepositPreservesPoolSuccessor'",
  "rows": [],

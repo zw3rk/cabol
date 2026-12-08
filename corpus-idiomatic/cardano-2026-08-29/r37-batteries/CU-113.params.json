@@ -1,0 +1,16 @@
+{
+ "params": [
+  {
+   "name": "TokenPolicyId",
+   "data": "581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  {
+   "name": "TokenName",
+   "data": "444d494c4b"
+  },
+  {
+   "name": "WrappingFactor",
+   "data": "1a000f4240"
+  }
+ ]
+}

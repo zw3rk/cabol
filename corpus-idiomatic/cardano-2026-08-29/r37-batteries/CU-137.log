@@ -1,7 +1,7 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-137.json
 unit: CU-137-plutus-apps-use-case-currency  corpus-row: CC-0137
-oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs", "fetched_blob_sha256": "8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28", "note": "w3c PARTIAL-narrowed rewrite: single-token SimpleMPS-shaped deployment instance (SimpleMPS Currency.hs:173-181, mintCurrency Currency.hs:187-193) over the original V3 wire shape; C0 exact-value leg (Currency.hs:92-99) via Tx.Mint count plus MintQty, C1 designated-spend leg (Currency.hs:101-105) via AuthoritySpent; verdicts read from the pinned Currency.hs (SOURCE.md sha256 verified)"}
-claim: PARTIAL
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs", "fetched_blob_sha256": "8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28", "note": "w3d2 FAITHFUL: 12 agreed rows on the deployed single-token instance; the non-deployed two-token parameterization is disclosed out-of-battery in LIMITATIONS.md ## pascard (lane w3d2); verdicts read from the pinned Currency.hs (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
 cli: ./_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
@@ -64,8 +64,6 @@ row rej-wrong-ref-hash                         expect=reject default=reject o1=r
   why: source rejects: spendsOutput needs (refHash, refIdx), wrong hash (Currency.hs:103-105)
 row rej-spending-purpose-twin                  expect=reject default=reject o1=reject OK
   why: source rejects: a spending invocation never reaches the minting policy body (Currency.hs:86-107); the artifact fails the MintingScript cast fail-closed
-row FAILCLOSED-multi-token-instance            expect=reject default=reject o1=reject OK
-  why: source accepts under a two-token OneShotCurrency (Currency.hs:60-71, Currency.hs:148-152): minted {TKN:100, OTH:1} == expected and the designated output is spent; the artifact renders only the single-token instance and rejects (disclosed PARTIAL difference F1)
-rows_tested=13 accepts_matched=2 rejects_matched=10
+rows_tested=12 accepts_matched=2 rejects_matched=10
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -9,6 +9,7 @@
   "path": "bank_10_transfer/validators/bank.ak",
   "note": "pinned commit unresolvable via API (history rewritten); file bytes fetched at main match SOURCE.md sha256 682a8305 exactly. spend: single bank in/out (:30-36), fund_difference (:63), transfer flow fund_difference==0 + conserved balances (:72-110), deposit/withdraw (:111-133), open-account mint exactly one A token (:134-153), balance>=0 (:158-161), >2 account inputs fail (:155)"
  },
+ "superseded_by": "r37-batteries/CU-081.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

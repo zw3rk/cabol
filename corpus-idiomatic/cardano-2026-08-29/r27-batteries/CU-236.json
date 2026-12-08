@@ -9,6 +9,7 @@
   "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 117a7bbd. validator(datum, redeemer, context) = any(datum.pubkeyhash == s.value ...) (real_sc.py:13-14); CancelDatum CONSTR_ID 0 one bytes field; False return is on-chain failure",
   "fetched_blob_sha256": "117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2"
  },
+ "superseded_by": "r37-batteries/CU-236.json (Wave 3d-2 (lane w3d2): unit FAITHFUL with review-derived verdicts; the PARTIAL battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

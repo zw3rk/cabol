@@ -8,74 +8,128 @@
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-22
-   lane: pilot-cu-017-pascard
-   reviewer: queued
+   date: 2026-12-08
+   lane: w3d3-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
 
-   Wave 3c narrowed-PARTIAL re-expression (lane w3c, 2026-12-08): the
-   Wave 3A PARTIAL form is retired. The Wave 3c compositional surface
-   renders the Aiken spend handler's CancelTrade arm over an Initiation
-   datum exactly, in the original wire shape, and fails every other arm
-   closed (rows FAILCLOSED-cancel-active-unrendered and
-   FAILCLOSED-complete-trade-unrendered name the unrendered arms):
+   Wave 3d-3 FAITHFUL claim (lane w3d3): the Wave 3d-2 form's one disclosed
+   difference (the strictly ascending asset-name order of from_asset_list) is
+   closed; every row of r37-batteries/CU-017.json matches the source verdict
+   at default and -O1 under the pinned pluc.
 
-   - EscrowDatum constr 0 Initiation [initiator, initiator_assets] |
-     constr 1 ActiveEscrow [initiator, initiator_assets, recipient,
-     recipient_assets] (escrow.ak:19-27) with the Address and the asset
-     bundles carried as Data; redeemer constr 0 RecipientDeposit |
-     constr 1 CancelTrade | constr 2 CompleteTrade (escrow.ak:29-33).
-   - CancelTrade (escrow.ak:95-104): the spent input is the UTxO named
-     by the ScriptInfo out-ref, selected by `In.OutRef =
-     Spend.TxOutRef`; exactly one input and no output at the full own
-     address (escrow.ak:96), the own input datum inline
-     (escrow.ak:98-99), the initiator's payment credential a key
-     (escrow.ak:102) and signed (escrow.ak:103). Accepting rows
-     acc-cancel-initiation-signed, acc-cancel-initiation-other-signers-too,
-     acc-cancel-output-other-staking-part and
-     FAILCLOSED-cancel-second-script-input; the leg rejects are rows
-     rej-cancel-initiation-unsigned, rej-cancel-initiation-wrong-signer,
-     rej-cancel-continuing-output, rej-cancel-two-inputs-same-address,
-     rej-cancel-initiator-script-address, rej-cancel-datum-hash and
-     rej-non-spending-purpose.
-   - A non-Spending purpose rejects at the SpendingScript cast, like the
-     source closing arm (row rej-non-spending-purpose).
-   - The cocktail/vodka helpers (inputs_at, outputs_at, address_pub_key,
-     key_signed) are not in the pinned file; their semantics are taken
-     from their names (filter by full address, key of a
-     verification-key credential, membership in the signatories).
-   - Disclosed PARTIAL difference F1 (fail-closed): RecipientDeposit,
-     CompleteTrade and the ActiveEscrow cancel need multi-asset value
-     algebra (value_geq, merge, get_all_value_to) with no surface
-     enumerator over datum asset bundles, so they reject where the
-     source accepts (rows FAILCLOSED-cancel-active-unrendered,
-     FAILCLOSED-complete-trade-unrendered).
-   - (retired form, superseded w3c) the retired difference F2: the
-     retired form could not name the spent TxOutRef and required exactly
-     one own-script input by hash. The Wave 3c form selects the spent
-     input by out-ref and counts inputs/outputs at its full address, so
-     row FAILCLOSED-cancel-second-script-input (name retained for cite
-     stability) now accepts exactly when the source accepts.
-   - Datum encoding: the pinned Initiation constructor is a two-field
-     record Constr 0 [initiator, initiator_assets]; the consumed-subset
-     rule (decided subset, review r31 B2(a)) licenses the rows' two-field
-     shape against the datum-shape check's five-field reading of the
-     source declaration.
+   Wave 3d-2 closure (lane w3d2): the Wave 3c form rendered only
+   the CancelTrade arm over an Initiation datum and failed the rest
+   closed. All three redeemer arms of the Aiken spend handler are now
+   rendered in the original wire shape: EscrowDatum constr 0 Initiation
+   [initiator, initiator_assets] | constr 1 ActiveEscrow [initiator,
+   initiator_assets, recipient, recipient_assets] (escrow.ak:19-27);
+   redeemer constr 0 RecipientDeposit [recipient, recipient_assets] |
+   constr 1 CancelTrade | constr 2 CompleteTrade (escrow.ak:29-33);
+   the addresses ride as Data and the asset bundles as
+   Pairs<PolicyId, Pairs<AssetName, Int>> maps. The spent input is the
+   UTxO named by the ScriptInfo out-ref (find_input, escrow.ak:43); the
+   own address is its whole address, staking part included, and the
+   inputs_at/outputs_at counts compare whole addresses (escrow.ak:51-52,
+   96-97, 139-140). A non-spending purpose fails the SpendingScript cast
+   like the else handler (escrow.ak:166-168).
+
+   - RecipientDeposit (escrow.ak:50-87): exactly one input and one
+     output at the own address, inline Initiation in, inline
+     ActiveEscrow out, same initiator, out recipient equal to the
+     redeemer's, both bundle pairs equal under from_asset_list (policy
+     order is irrelevant: it builds a sorted Dict), and the output value
+     covers the input value merged with the recipient bundle
+     (value_geq over every asset of the merge). No signature, as in
+     the source.
+   - CancelTrade (escrow.ak:95-134): no output at the own address and
+     an inline datum; over Initiation the initiator payment key signed
+     (escrow.ak:101-103); over ActiveEscrow both parties must be key
+     credentials, either one signs, and each party's whole address
+     receives at least its own bundle summed over the outputs
+     (get_all_value_to, escrow.ak:106-131).
+   - CompleteTrade (escrow.ak:138-162): ActiveEscrow only, both
+     parties sign, the initiator address receives the recipient
+     bundle and the recipient address the initiator bundle.
+   The helper semantics (value_geq, get_all_value_to, inputs_at,
+   outputs_at, address_pub_key, key_signed/one_of_keys_signed/
+   all_key_signed, from_asset_list, merge, quantity_of) are not in the
+   pinned file; they were read from the dependency sources at the
+   aiken.lock versions (sidan-lab/vodka 0.1.23, aiken-lang/stdlib
+   v3.1.0), fetched for this lane. from_asset_list fails on a duplicate
+   policy, an empty asset list, a zero quantity, a duplicate asset name
+   and asset names that are not strictly ascending within a policy
+   (dict.ak from_ascending_pairs_with / check_ascending_pairs_with,
+   less_than_bytearray); the policy order itself is free. All are tested
+   here: ValidBundle covers duplicate policy, empty list and zero
+   quantity, NamesAscending covers the name order (a duplicate name is
+   a failure of the strict order), on every bundle the source passes
+   through from_asset_list: both datum bundles and both redeemer or
+   output-datum bundles of RecipientDeposit (escrow.ak:67-75, 84) and
+   the from_asset_list bundles of the ActiveEscrow arm of CancelTrade
+   (escrow.ak:95-123) and of CompleteTrade (escrow.ak:138-153); a
+   CancelTrade over Initiation never applies from_asset_list, so an unsorted Initiation bundle is
+   accepted there like the source (row
+   acc-cancel-initiation-unsorted-bundle-unchecked).
+
+   ByteString order. The surface has no `<` on Bytes; NameLess builds the
+   Aiken bytearray order from the new builtins: both names are
+   zero-padded on the right to the longer length (IntegerToByteString of
+   width = missing bytes, value 0, appended), read as big-endian
+   integers (ByteStringToInteger), compared, and equal keys order the
+   shorter name first (a proper prefix is smaller). Datum bundles are
+   plain Data, so no 32-byte asset-name bound is assumed. Battery rows:
+   div-deposit-unsorted-asset-names (kept under its Wave 3d-2 name; the
+   source rejects and the artifact now rejects),
+   acc-deposit-ascending-asset-names,
+   acc-deposit-names-descend-across-policies (order is only within a
+   policy), rej-deposit-unsorted-in-first-policy,
+   rej-deposit-unsorted-in-second-policy, the prefix pair
+   acc-deposit-prefix-name-shorter-first /
+   rej-deposit-prefix-name-longer-first, the zero-padded pair
+   acc-deposit-zero-padded-prefix-ascending /
+   rej-deposit-zero-padded-prefix-descending, the empty-name pair,
+   lexicographic-not-numeric and not-by-length, unsigned high bytes,
+   40-byte names, and the other bundles of the deposit, cancel and
+   complete arms (rows rej-deposit-initiator-bundle-unsorted-*,
+   rej-deposit-recipient-bundle-unsorted-*,
+   rej-cancel-active-*-bundle-unsorted, rej-complete-*-bundle-unsorted).
+
+   Other disclosed corners (no battery row): quantity checks assume
+   canonical ledger values (sorted, positive) on the spent and
+   continuing outputs; the datum Address fields that are only compared
+   (RecipientDeposit initiator/recipient) are not shape-checked by the
+   source's deep expect cast here beyond being Data; a
+   datum/redeemer with trailing fields is rejected by the strict
+   decode; and a name longer than 8192 bytes would exceed the width limit
+   of IntegerToByteString and reject (fail-closed; a transaction of at
+   most 16384 bytes cannot carry two such names).
+
+   (retired form, superseded w3d2) Wave 3c form: only CancelTrade over
+   Initiation was rendered, RecipientDeposit, CompleteTrade and the
+   ActiveEscrow cancel failed closed for want of a value-algebra
+   enumerator (rows FAILCLOSED-cancel-active-unrendered and
+   FAILCLOSED-complete-trade-unrendered, now the acc-cancel-active
+   and acc-complete rows of the battery).
 *)
 program CardanoFoundationTemplateEscrow;
 uses PlutusV3;
 plutus v3;
 
 type
-  { escrow.ak:16-27: MValue is Pairs<PolicyId, Pairs<AssetName, Int>>, kept as Data. }
+  { escrow.ak:16-17: MValue is Pairs<PolicyId, Pairs<AssetName, Int>>. }
+  TNameQty = map of Bytes to Integer;
+  TBundle  = map of Bytes to TNameQty;
+
+  { escrow.ak:19-27 }
   TEscrowDatum = (
-    Initiation   [constr 0] (Initiator : Data; InitiatorAssets : Data),
-    ActiveEscrow [constr 1] (Initiator : Data; InitiatorAssets : Data;
-                             Recipient : Data; RecipientAssets : Data)
+    Initiation   [constr 0] (Initiator : Data; InitiatorAssets : TBundle),
+    ActiveEscrow [constr 1] (Initiator : Data; InitiatorAssets : TBundle;
+                             Recipient : Data; RecipientAssets : TBundle)
   );
 
   { escrow.ak:29-33 }
   TEscrowAction = (
-    RecipientDeposit [constr 0] (Recipient : Data; RecipientAssets : Data),
+    RecipientDeposit [constr 0] (Recipient : Data; RecipientAssets : TBundle),
     CancelTrade      [constr 1],
     CompleteTrade    [constr 2]
   );
@@ -86,7 +140,7 @@ type
   end;
   TOutRec = record [constr 0]
     Address : Data;
-    Value   : map of Bytes to Data;
+    Value   : TBundle;
     Datum   : Data;
     RefScr  : Data;
   end;
@@ -100,11 +154,270 @@ type
   TNoStake = record [constr 1]
   end;
 
+{ A map entry is Data [key, value]; read one side by position. }
+function PairKey(const E: Data): Bytes;
+var
+  Items : list of Data;
+  X     : Data;
+  Idx   : Integer;
+  K     : Bytes;
+begin
+  Items := E as list of Data;
+  Idx := 0;
+  K := '';
+  for X in Items do
+  begin
+    if Idx = 0 then
+      K := X as Bytes;
+    Idx := Idx + 1
+  end;
+  PairKey := K
+end;
+
+function PairVal(const E: Data): Data;
+var
+  Items : list of Data;
+  X     : Data;
+  Idx   : Integer;
+  V     : Data;
+begin
+  Items := E as list of Data;
+  Idx := 0;
+  V := E;
+  for X in Items do
+  begin
+    if Idx = 1 then
+      V := X;
+    Idx := Idx + 1
+  end;
+  PairVal := V
+end;
+
+{ quantity_of (stdlib assets.ak lines 386-393): 0 for an absent asset. }
+function QtyOf(const V: TBundle; const P: Bytes; const N: Bytes): Integer;
+var
+  R : Integer;
+begin
+  R := 0;
+  case Lookup(V, P) of
+    Some(T):
+      begin
+        case Lookup(T, N) of
+          Some(Q): R := Q;
+          None: R := 0
+        end
+      end;
+    None: R := 0
+  end;
+  QtyOf := R
+end;
+
+{ Lexicographic less-than on byte strings (Aiken less_than_bytearray, the
+  order dict.ak check_ascending_pairs_with uses): the surface has no `<` on
+  Bytes, so both names are zero-padded on the right to the longer length and
+  compared as big-endian integers; equal padded keys order the shorter name
+  first (a proper prefix is smaller). The padding width is at most the longer
+  length, so the helper needs no 32-byte asset-name bound: datum bundles are
+  plain Data. (Only names longer than 8192 bytes would hit the width limit
+  of IntegerToByteString and fail closed.) }
+function NameLess(const X: Bytes; const Y: Bytes): Boolean;
+var
+  Lx : Integer;
+  Ly : Integer;
+  M  : Integer;
+  Kx : Integer;
+  Ky : Integer;
+begin
+  Lx := Length(X);
+  Ly := Length(Y);
+  M := Lx;
+  if Ly > M then
+    M := Ly;
+  Kx := ByteStringToInteger(True, Append(X, IntegerToByteString(True, M - Lx, 0)));
+  Ky := ByteStringToInteger(True, Append(Y, IntegerToByteString(True, M - Ly, 0)));
+  NameLess := (Kx < Ky) or ((Kx = Ky) and (Lx < Ly))
+end;
+
+{ The failure conditions of from_asset_list (stdlib assets.ak lines 77-107) other
+  than name order: a duplicate policy, an empty asset list of a policy, a
+  zero quantity. (A duplicate asset name is a failure of the strictly
+  ascending order, tested by NamesAscending.) }
+function ValidBundle(const B: TBundle): Boolean;
+var
+  E   : Data;
+  F   : Data;
+  G   : Data;
+  Pk  : Bytes;
+  Bad : Integer;
+  Pol : Integer;
+  Nms : Integer;
+begin
+  Bad := 0;
+  Pk := '';
+  for E in B do
+  begin
+    Pk := PairKey(E);
+    Pol := 0;
+    for G in B do
+      if PairKey(G) = Pk then
+        Pol := Pol + 1;
+    if Pol <> 1 then
+      Bad := 1;
+    Nms := 0;
+    for F in (PairVal(E) as TNameQty) do
+    begin
+      Nms := Nms + 1;
+      if (PairVal(F) as Integer) = 0 then
+        Bad := 1
+    end;
+    if Nms = 0 then
+      Bad := 1
+  end;
+  ValidBundle := Bad = 0
+end;
+
+{ from_asset_list requires the asset names of EACH policy to be strictly
+  ascending (dict.ak from_ascending_pairs_with); the policy order itself is
+  free (policies are inserted with expect_no_duplicate). }
+function NamesAscending(const B: TBundle): Boolean;
+var
+  E    : Data;
+  F    : Data;
+  Nk   : Bytes;
+  Prev : Bytes;
+  Idx  : Integer;
+  Bad  : Integer;
+begin
+  Bad := 0;
+  Nk := '';
+  Prev := '';
+  for E in B do
+  begin
+    Idx := 0;
+    for F in (PairVal(E) as TNameQty) do
+    begin
+      Nk := PairKey(F);
+      if Idx > 0 then
+        if not NameLess(Prev, Nk) then
+          Bad := 1;
+      Prev := Nk;
+      Idx := Idx + 1
+    end
+  end;
+  NamesAscending := Bad = 0
+end;
+
+{ from_asset_list(A) == from_asset_list(B) for a valid A: the same policy
+  set and the same (policy, name, quantity) set, whatever the policy order
+  (so B is valid too when the counts agree). }
+function BundleEq(const A: TBundle; const B: TBundle): Boolean;
+var
+  E  : Data;
+  F  : Data;
+  Pk : Bytes;
+  Ca : Integer;
+  Cb : Integer;
+  Ok : Integer;
+begin
+  Ca := 0;
+  Cb := 0;
+  Ok := 1;
+  Pk := '';
+  for E in A do
+  begin
+    Pk := PairKey(E);
+    Ca := Ca + 1000000;
+    for F in (PairVal(E) as TNameQty) do
+    begin
+      Ca := Ca + 1;
+      if QtyOf(B, Pk, PairKey(F)) <> (PairVal(F) as Integer) then
+        Ok := 0
+    end
+  end;
+  for E in B do
+  begin
+    Cb := Cb + 1000000;
+    for F in (PairVal(E) as TNameQty) do
+      Cb := Cb + 1
+  end;
+  BundleEq := (Ok = 1) and (Ca = Cb)
+end;
+
+{ Quantity paid to a whole address, summed over the outputs
+  (vodka_value.ak get_all_value_to, then quantity_of). }
+function Received(const Tx: TTxInfo; const Addr: Data; const P: Bytes; const N: Bytes): Integer;
+var
+  O : TTxOut;
+  S : Integer;
+begin
+  S := 0;
+  for O in Tx.Outputs do
+    if O.Address = Addr then
+      S := S + AssetOf(O.Value, P, N);
+  Received := S
+end;
+
+{ value_geq(get_all_value_to(outputs, Addr), from_asset_list(B)) (vodka_value.ak
+  value_geq: every asset of the smaller value). }
+function ReceivedGeq(const Tx: TTxInfo; const Addr: Data; const B: TBundle): Boolean;
+var
+  E  : Data;
+  F  : Data;
+  Pk : Bytes;
+  Ok : Integer;
+begin
+  Ok := 1;
+  Pk := '';
+  for E in B do
+  begin
+    Pk := PairKey(E);
+    for F in (PairVal(E) as TNameQty) do
+      if Received(Tx, Addr, Pk, PairKey(F)) < (PairVal(F) as Integer) then
+        Ok := 0
+  end;
+  ReceivedGeq := Ok = 1
+end;
+
+{ value_geq(OutV, merge(InV, from_asset_list(Rec))) (escrow.ak:80-85): every
+  asset of the merged value, that is every asset of Rec and of InV. }
+function DepositCovers(const InV: TBundle; const OutV: TBundle; const Rec: TBundle): Boolean;
+var
+  E  : Data;
+  F  : Data;
+  Pk : Bytes;
+  Nk : Bytes;
+  Ok : Integer;
+begin
+  Ok := 1;
+  Pk := '';
+  Nk := '';
+  for E in Rec do
+  begin
+    Pk := PairKey(E);
+    for F in (PairVal(E) as TNameQty) do
+    begin
+      Nk := PairKey(F);
+      if QtyOf(OutV, Pk, Nk) < QtyOf(InV, Pk, Nk) + (PairVal(F) as Integer) then
+        Ok := 0
+    end
+  end;
+  for E in InV do
+  begin
+    Pk := PairKey(E);
+    for F in (PairVal(E) as TNameQty) do
+    begin
+      Nk := PairKey(F);
+      if QtyOf(OutV, Pk, Nk) < (PairVal(F) as Integer) + QtyOf(Rec, Pk, Nk) then
+        Ok := 0
+    end
+  end;
+  DepositCovers := Ok = 1
+end;
+
 params Ctx: TScriptContext;
 
 var
   Spend    : TSpendingScript;
-  OwnHash  : TScriptHash;
   Action   : TEscrowAction;
   In       : Data;
   OwnIn    : Data;
@@ -113,67 +426,188 @@ var
   OwnCount : Integer;
   InCount  : Integer;
   Out      : TTxOut;
-  AtOwn    : Integer;
-  Datum    : TEscrowDatum;
-  Addr     : TAddress;
-  Key      : TKeyCred;
+  OutCount : Integer;
+  NextOut  : TTxOut;
+  NextRec  : TOutRec;
+  DIn      : TEscrowDatum;
+  DOut     : TEscrowDatum;
+  KeyI     : TKeyCred;
+  KeyR     : TKeyCred;
+  { The bundle checks run once, after the arm, so each helper is expanded
+    once: V1/V2 are validated; Eq pairs V1/V2 with W1/W2; Rc checks that
+    A1/A2 received V1/V2; Dc checks the deposit coverage. }
+  V1       : TBundle;
+  V2       : TBundle;
+  W1       : TBundle;
+  W2       : TBundle;
+  A1       : Data;
+  A2       : Data;
+  Chk      : Integer;
+  Eq       : Integer;
+  Rc       : Integer;
+  Dc       : Integer;
+  RecBundle: TBundle;
 
 begin
-  Spend   := Ctx.ScriptInfo as TSpendingScript;
-  OwnHash := OwnScriptHash(Ctx.TxInfo, Spend.TxOutRef);
-  Action  := Ctx.Redeemer as TEscrowAction;
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  { find_input (escrow.ak:43): the spent input is the UTxO named by the
+    ScriptInfo out-ref; it must exist. }
+  OwnCount := 0;
+  OwnIn    := TNoStake();
+  for In in Ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      OwnCount := OwnCount + 1;
+      OwnIn    := (In as TTxIn).Resolved
+    end;
+  require(OwnCount = 1);
+  OwnRec := OwnIn as TOutRec;
+  OwnOut := OwnIn as TTxOut;
+  { inputs_at(inputs, own_address) is exactly [input] and
+    outputs_at(outputs, own_address) is counted (escrow.ak:51-52, 96-97,
+    139-140): the whole own address, staking part included. }
+  InCount := 0;
+  for In in Ctx.TxInfo.Inputs do
+    if ((In as TTxIn).Resolved as TTxOut).Address = OwnRec.Address then
+      InCount := InCount + 1;
+  require(InCount = 1);
+  OutCount := 0;
+  NextOut  := OwnOut;
+  for Out in Ctx.TxInfo.Outputs do
+    if Out.Address = OwnRec.Address then
+    begin
+      OutCount := OutCount + 1;
+      NextOut  := Out
+    end;
+  Action := Ctx.Redeemer as TEscrowAction;
+  V1 := OwnRec.Value;
+  V2 := OwnRec.Value;
+  W1 := OwnRec.Value;
+  W2 := OwnRec.Value;
+  RecBundle := OwnRec.Value;
+  A1 := OwnRec.Address;
+  A2 := OwnRec.Address;
+  NextRec := OwnRec;
+  DIn := Initiation(OwnRec.Address, OwnRec.Value);
+  DOut := Initiation(OwnRec.Address, OwnRec.Value);
+  KeyI := TKeyCred('');
+  KeyR := TKeyCred('');
+  Chk := 0;
+  Eq := 0;
+  Rc := 0;
+  Dc := 0;
 
   case Action of
-    CancelTrade:
+    { RecipientDeposit (escrow.ak:50-87): Initiation -> ActiveEscrow. }
+    RecipientDeposit(RcpAddr, RcpAssets):
       begin
-        { The spent input is the UTxO named by the ScriptInfo out-ref
-          (find_input over the transaction inputs, escrow.ak:95-104):
-          the out-ref selects it, so a second UTxO of the same script
-          at another address is simply not the spent one (row
-          FAILCLOSED-cancel-second-script-input). }
-        OwnCount := 0;
-        OwnIn    := TNoStake();
-        for In in Ctx.TxInfo.Inputs do
-          if In.OutRef = Spend.TxOutRef then
-          begin
-            OwnCount := OwnCount + 1;
-            OwnIn    := (In as TTxIn).Resolved
-          end;
-        require(OwnCount = 1);
-        OwnRec := OwnIn as TOutRec;
-        OwnOut := OwnIn as TTxOut;
-        { Exactly one input and no output at the full own address
-          (inputs_at/outputs_at, escrow.ak:96): two inputs at the same
-          full address reject (row rej-cancel-two-inputs-same-address);
-          a continuing output rejects (row rej-cancel-continuing-output);
-          an output at the same script with another staking part is not
-          at the full address (row acc-cancel-output-other-staking-part). }
-        InCount := 0;
-        for In in Ctx.TxInfo.Inputs do
-          if ((In as TTxIn).Resolved as TTxOut).Address = OwnRec.Address then
-            InCount := InCount + 1;
-        require(InCount = 1);
-        AtOwn := 0;
-        for Out in Ctx.TxInfo.Outputs do
-          if Out.Address = OwnRec.Address then
-            AtOwn := AtOwn + 1;
-        require(AtOwn = 0);
-        Datum := OwnOut.InlineDatum as TEscrowDatum;
-        case Datum of
-          Initiation(I, IA):
+        require(OutCount = 1);
+        require(OwnOut.HasInlineDatum);
+        require(NextOut.HasInlineDatum);
+        DIn  := OwnOut.InlineDatum as TEscrowDatum;
+        DOut := NextOut.InlineDatum as TEscrowDatum;
+        NextRec := (NextOut as Data) as TOutRec;
+        case DIn of
+          Initiation(InitI, InitA):
             begin
-              Addr := I as TAddress;
-              Key  := Addr.Payment as TKeyCred;
-              require(SignedBy(Ctx.TxInfo, Key.Hash));
-              accept
+              case DOut of
+                ActiveEscrow(OutI, OutIA, OutR, OutRA):
+                  begin
+                    require(OutI = InitI);
+                    require(OutR = RcpAddr);
+                    V1 := OutIA;
+                    W1 := InitA;
+                    V2 := OutRA;
+                    W2 := RcpAssets;
+                    RecBundle := RcpAssets;
+                    Chk := 1;
+                    Eq := 1;
+                    Dc := 1
+                  end;
+                Initiation(XI, XA):
+                  reject
+              end
             end;
-          ActiveEscrow(I, IA, R, RA):
+          ActiveEscrow(AI, AIA, AR, ARA):
             reject
         end
       end;
-    RecipientDeposit(R, RA):
-      reject;
+    { CancelTrade (escrow.ak:95-134). }
+    CancelTrade:
+      begin
+        require(OutCount = 0);
+        require(OwnOut.HasInlineDatum);
+        DIn := OwnOut.InlineDatum as TEscrowDatum;
+        case DIn of
+          Initiation(InitI, InitA):
+            begin
+              KeyI := (InitI as TAddress).Payment as TKeyCred;
+              require(SignedBy(Ctx.TxInfo, KeyI.Hash))
+            end;
+          ActiveEscrow(ActI, ActIA, ActR, ActRA):
+            begin
+              KeyI := (ActI as TAddress).Payment as TKeyCred;
+              KeyR := (ActR as TAddress).Payment as TKeyCred;
+              require(SignedBy(Ctx.TxInfo, KeyI.Hash)
+                      or SignedBy(Ctx.TxInfo, KeyR.Hash));
+              V1 := ActIA;
+              A1 := ActI;
+              V2 := ActRA;
+              A2 := ActR;
+              Chk := 1;
+              Rc := 1
+            end
+        end
+      end;
+    { CompleteTrade (escrow.ak:138-162): the initiator receives the
+      recipient bundle and the recipient the initiator bundle. }
     CompleteTrade:
-      reject
-  end
+      begin
+        require(OutCount = 0);
+        require(OwnOut.HasInlineDatum);
+        DIn := OwnOut.InlineDatum as TEscrowDatum;
+        case DIn of
+          Initiation(InitI, InitA):
+            reject;
+          ActiveEscrow(ActI, ActIA, ActR, ActRA):
+            begin
+              KeyI := (ActI as TAddress).Payment as TKeyCred;
+              KeyR := (ActR as TAddress).Payment as TKeyCred;
+              require(SignedBy(Ctx.TxInfo, KeyI.Hash));
+              require(SignedBy(Ctx.TxInfo, KeyR.Hash));
+              V1 := ActRA;
+              A1 := ActI;
+              V2 := ActIA;
+              A2 := ActR;
+              Chk := 1;
+              Rc := 1
+            end
+        end
+      end
+  end;
+  if Chk = 1 then
+  begin
+    require(ValidBundle(V1));
+    require(ValidBundle(V2));
+    require(NamesAscending(V1));
+    require(NamesAscending(V2))
+  end;
+  if Eq = 1 then
+  begin
+    { W1/W2 are the bundles the arm compares against; BundleEq makes them
+      the same set as the validated V1/V2, but their NAME ORDER is their own
+      (from_asset_list is applied to each, escrow.ak:68-75, 84). }
+    require(NamesAscending(W1));
+    require(NamesAscending(W2));
+    require(BundleEq(V1, W1));
+    require(BundleEq(V2, W2))
+  end;
+  if Rc = 1 then
+  begin
+    require(ReceivedGeq(Ctx.TxInfo, A1, V1));
+    require(ReceivedGeq(Ctx.TxInfo, A2, V2))
+  end;
+  if Dc = 1 then
+    require(DepositCovers(OwnRec.Value, NextRec.Value, RecBundle));
+  accept
 end.

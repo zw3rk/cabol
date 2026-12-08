@@ -1,84 +1,108 @@
-(** Family CU-061 Aiken upgradable multisig (Anastasia-Labs, validator
-    multisig, validators/multisig.ak) under the locked PasCard surface,
-    params-before-purpose shell, spending purpose. The source is one
-    dual-purpose Aiken validator: a mint handler (MintMultisig redeemer:
-    InitMultiSig mints exactly one state token named
-    blake2b_256(cbor(inputs[input_index].output_reference)) at the
-    redeemer-pointed input (validation.ak:22-23, utils.ak:90-98), locks
-    it in the output at output_index at the script address with an
-    inline MultisigDatum whose signer set and threshold are validated
-    against the tx signatories (validation.ak:25-42, utils.ak:23-54);
-    EndMultiSig burns every policy token at quantity -1,
-    validate_end (validation.ak:52-57)) and a spend handler (MultisigRedeemer
-    Sign / Update / Remove, multisig.ak:21-36, validation.ak:59-223).
-    Purpose preservation: this single-purpose artifact renders the
-    spending leg (Sign, Update, Remove in source constructor order)
-    and drops the minting leg as the disclosed alternative; the
-    one-artifact lane law (I-6) rules out the FC01/FC05-style
-    role-named sibling split a two-leg source would otherwise take
-    (PAS-01), following the CU-005 dual-purpose precedent (pilot-r2
-    ACCEPT); CU-001 and CU-037 are same-wave siblings of like shape
-    (unreviewed).
+(** Family CU-061 Anastasia Labs upgradable multisig: the Aiken validator
+    `multisig` (validators/multisig.ak with lib/upgradable-multisig/types.ak,
+    multisig/validation.ak and multisig/utils.ak at the pinned commit),
+    re-expressed over the compositional PasCard surface (Wave 3d-3) on the
+    ORIGINAL wire shape. One script with a mint handler (multisig.ak:12-19), a
+    spend handler (multisig.ak:21-36) and else(_) fail (multisig.ak:38-40):
+    only the minting and the spending purpose run (rows rej-rewarding-purpose
+    and rej-certifying-purpose reject). The datum is MultisigDatum Constr 0
+    [signers, threshold, fund_policy_id, fund_asset_name, spending_limit]
+    (types.ak:7-13); the mint redeemer is InitMultiSig Constr 0 [input_index,
+    output_index] | EndMultiSig Constr 1; the spend redeemer is Sign Constr 0
+    [input_index, output_index] | Update Constr 1 [input_index, output_index]
+    | Remove Constr 2 [input_index]. Datum and redeemers are decoded in full
+    (rows rej-sign-malformed-datum, rej-sign-datum-fund-name-int,
+    rej-sign-datum-threshold-bytes, rej-spend-unknown-redeemer,
+    rej-mint-unknown-redeemer reject).
 
-    What survives of the spend leg: only the constructor-tag dispatch.
-    The threshold signer discipline signed_within_threshold(datum,
-    tx.extra_signatories) (utils.ak:76-81), which requires
-    threshold-many of the datum's signers to have signed, is
-    inexpressible: a datum-carried signer set has no sanctioned form
-    (no set-typed record field, PAS-15(10); Phase 8 LD-P2 confines
-    Pascal sets to ordinal element types) and the FC03 count idiom
-    admits only a const configured set with an integer literal, never
-    CountUnique over Datum operands. Accepting without the threshold
-    would let an unthresholded Sign authorize unverified fund
-    extraction (the spending limit is likewise unenforceable), so
-    documented fail-open is barred and every branch fails closed
-    (PAS-19(b)): each requires the 56-zero const nobody to have
-    signed (PAS-21(3) instantiation placeholder, not a source value),
-    which no real key satisfies. Everything else is below the
-    expressive subset and recorded, not silenced. The
-    singular_utxo_indexer anchoring that reads which input/output is
-    "own" from the redeemer payloads input_index/output_index
-    (validation.ak:66-115, 126-180) has no form here (redeemer
-    operands ride only through predicate checks, PAS-13), so the
-    own-input / own-output Script(own_policy) credential equality, the
-    continuing output's inline datum, and its multisig-token quantity
-    are all unenforceable. Value arithmetic and token inspection do
-    not exist on this surface (PAS-15(11)/(12)), so Sign's spending
-    limit in_funds - out_funds <= spending_limit (validation.ak:96-100),
-    updated_datum's frozen fund identity + fully-resigned new signer set +
-    unchanged non-ADA value + non-decreasing ADA (validation.ak:149-170),
-    and Remove's own-ref identity, in-token quantity 1 and burn amount
-    -1 (token_destroyed, validation.ak:195-215) are unenforceable. The redeemer payload
-    indices are dropped; only the constructor tag dispatches
-    (MultisigAction = (Sign, Update, Remove) keeps source wire order,
-    PAS-18; the source type name MultisigRedeemer is renamed
-    MultisigAction after the CU-037 ProxySpendAction precedent). The
-    source signer list is unbounded and duplicate-sensitive
-    (has_enough_signers decrements per matched position,
-    utils.ak:56-74); with no datum-carried signer set and no count
-    over datum operands, none of that discipline renders here.
-    The datum record types the four expressible scalar fields including threshold in
-    source field order (types.ak:7-13, minus the dropped signer
-    set); the source field threshold is renamed min_signatures
-    because threshold is a reserved word on this surface;
-    fund_policy_id/fund_asset_name are typed PaymentKeyHash, a
-    recorded nominal coarsening (only PaymentKeyHash and Integer are
-    evidenced field types, PAS-15(10)); all four retained fields are
-    declared but not dereferenced on this surface (the CU-037
-    script_pointer pattern, same-wave sibling). The source's
-    expect Some(d) = datum_option (multisig.ak:27) becomes the
-    surface's typed datum decode; a missing datum rejects at decode.
-    The source's else(_) { fail } (multisig.ak:38-40) is implicit: a
-    single-purpose spending program never runs at other purposes on
-    this surface. Net acceptance relation per rendered branch:
-    strictly stronger than the source in every rendered branch
-    (every gate rejects, so source-valid Sign/Update/Remove spends
-    are rejected too; a liveness loss, disclosed); the minting leg
-    is unrendered. Posture: PAS-19(b) fail-closed, per the round-1
-    senior review; rung (a) is unavailable because the threshold
-    leg's only attempted spelling was unsanctioned, and rung (c)
-    documented fail-open is barred because the source's threshold
-    legs are load-bearing.
+    DECIDED:
+    - InitMultiSig (validate_init, validation.ak:14-50) with input_index
+      and output_index: list.at selects the input and the output (rows acc-init-indexed-second accepts; rows
+      rej-init-input-index-range, rej-init-output-index-range and
+      rej-init-negative-index reject); the output sits at the script
+      credential of the minting policy with an inline MultisigDatum; the
+      minted token name is blake2b_256(serialise_data(output ref)) of the
+      selected input, stdlib v2 OutputReference being Constr 0 [txid, ix]
+      (utils.ak:90-92); the policy mints exactly that one token at +1
+      and the output holds it once (rows acc-init and
+      acc-init-other-policy-mint accept; rows rej-init-wrong-token-name,
+      rej-init-mint-quantity-2, rej-init-two-tokens,
+      rej-init-output-lacks-token, rej-init-other-script-output,
+      rej-init-key-address-output, rej-init-output-no-datum,
+      rej-init-output-datum-hash, rej-init-malformed-datum,
+      rej-init-signer-not-bytes, rej-init-fund-policy-not-bytes,
+      rej-init-limit-not-int and rej-init-wrong-input-index reject).
+    - validate_multisig_datum (utils.ak:23-54): the datum signers must
+      appear in the order of the ledger-sorted extra signatories (an
+      ordered sweep that drops the signatories below each signer and takes
+      the head, a match never consumed), the signer count reaches the
+      threshold and the threshold is positive (rows acc-init-threshold-1,
+      acc-init-duplicate-signer and acc-init-extra-signatory accept; rows
+      rej-init-unsorted-signers, rej-init-signer-missing,
+      rej-init-threshold-zero, rej-init-threshold-too-high and
+      rej-init-no-signers reject). Signatory comparison uses the lexicographic
+      key of at most 64 bytes, exact for 28-byte key hashes.
+    - EndMultiSig (validate_end, validation.ak:52-57): every own-policy
+      mint entry is -1; with no own-policy entry the list.all is vacuously
+      true (rows acc-end-burn, acc-end-burn-two, acc-end-other-policy and
+      acc-end-no-own-tokens accept; rows rej-end-plus-one, rej-end-minus-two
+      and rej-end-mixed reject).
+    - Spend (multisig.ak:21-36): expect Some(d) = datum_option, so a spent
+      input without a datum rejects (row rej-sign-no-datum). The singular
+      UTxO indexer (validation.ak:66-115) takes the input at input_index,
+      which must be the own reference, and the output at output_index.
+      Sign (validation.ak:59-116): has_enough_signers counts the datum
+      signers found among the extra signatories per position, at least one and
+      at least the threshold (utils.ak:56-74; rows acc-sign-threshold-1,
+      acc-sign-duplicate-signers and acc-sign-threshold-zero-present accept,
+      rows rej-sign-threshold-unmet and rej-sign-threshold-zero-absent
+      reject); the continuing output keeps the script credential, the same
+      datum and exactly one own-policy token that the input also holds;
+      in_funds - out_funds <= spending_limit (rows acc-sign, acc-sign-limit-
+      boundary, acc-sign-funds-grow, acc-sign-fund-drained-within-limit,
+      acc-sign-no-funds and acc-sign-indexed-second accept; rows
+      rej-sign-limit-exceeded, rej-sign-fund-drained-over-limit,
+      rej-sign-datum-changed, rej-sign-other-script, rej-sign-key-address,
+      rej-sign-no-inline-datum, rej-sign-output-token-missing,
+      rej-sign-output-token-two, rej-sign-output-two-tokens,
+      rej-sign-input-token-missing, rej-sign-input-key-address,
+      rej-sign-wrong-input-index, rej-sign-input-index-range and
+      rej-sign-output-index-range reject). Update (validation.ak:118-187):
+      the same signature, credential and token checks, a new datum with the
+      same fund asset and a valid signer set, the policy entries after the
+      first unchanged and the first entry's quantity not lower (rows
+      acc-update, acc-update-ada-grows and acc-update-limit-change accept;
+      rows rej-update-ada-drops, rej-update-new-signer-missing,
+      rej-update-old-threshold-unmet, rej-update-fund-policy-changed,
+      rej-update-fund-name-changed, rej-update-new-threshold-zero,
+      rej-update-new-threshold-high, rej-update-new-signers-unsorted,
+      rej-update-funds-changed, rej-update-extra-policy,
+      rej-update-two-tokens, rej-update-input-token-missing,
+      rej-update-other-script and rej-update-malformed-new-datum reject).
+      Remove (validation.ak:189-223): the own input at the script, the
+      signatures, the input holding exactly one own-policy token at 1 and
+      the mint exactly one own-policy token at -1, the burned name not
+      compared (rows acc-remove, acc-remove-other-policy-mint,
+      acc-remove-indexed-second and acc-remove-burn-other-name accept; rows
+      rej-remove-no-burn, rej-remove-burn-two, rej-remove-two-mint-entries,
+      rej-remove-mint-plus, rej-remove-input-token-two,
+      rej-remove-input-two-tokens, rej-remove-wrong-input,
+      rej-remove-key-address-input, rej-remove-threshold-unmet and
+      rej-remove-input-index-range reject).
+
+    Claim: FAITHFUL on the 98-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-061.json, default
+    and -O1 under the pinned pluc, 26 accepts and 72 rejects): every row
+    matches the source verdict. Disclosed, not row-tested: the
+    aiken_design_patterns singular_utxo_indexer.spend is NOT vendored in the
+    pinned snapshot and is read from validate_remove, which spells the same
+    pattern out (the own reference at input_index, the continuation at
+    output_index); the ledger sorts the extra signatories, an unsorted
+    signatory list is unreachable on chain and no row feeds one; byte
+    strings longer than 64 bytes are outside the signatory comparison key;
+    the row acc-end-no-own-tokens states the source relation for a mint
+    without an own-policy entry, which the ledger never presents to a
+    minting script; error strings are not carried.
 
     unit-id: CU-061-aiken-upgradable-multisig
     corpus-row: CC-0061
@@ -89,20 +113,9 @@
     license: Apache-2.0
     purpose: spending/minting
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-061-pascard
+    date: 2026-12-08
+    lane: w3d3-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-   RECORDED GAP (lane 88 r27, C4): all three multisig arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); m-of-n threshold evaluation over signatories inexpressible. The prior body is kept except that the
-   inexpressible guard is spelled honestly as require(MultisigSignThresholdMet / MultisigUpdateThresholdMet / MultisigRemoveThresholdMet) - an unknown predicate,
-   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
-   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
-   in CU-061.verification.md), `pascard parse` still exits 0, and no artifact ships.
-   Batteries: CU-061.json (refusal) + CU-061.prefail.json (conversion evidence).
 *)
 program AikenUpgradableMultisig;
 uses PlutusV3;
@@ -110,31 +123,433 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  MultisigDatum = record
-    min_signatures: Integer;
-    fund_policy_id: PaymentKeyHash;
-    fund_asset_name: PaymentKeyHash;
-    spending_limit: Integer;
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  { MultisigDatum (types.ak:7-13). }
+  TMultisig = record [constr 0]
+    Signers: list of Bytes;
+    Threshold: Integer;
+    FundPolicy: Bytes;
+    FundName: Bytes;
+    Limit: Integer;
   end;
+
+  { MintMultisig (types.ak:15-18): InitMultiSig | EndMultiSig. }
+  TMintAction = (
+    InitMultiSig [constr 0] (InputIndex: Integer; OutputIndex: Integer),
+    EndMultiSig [constr 1]
+  );
+
+  { MultisigRedeemer (types.ak:20-24): Sign | Update | Remove. }
+  TAction = (
+    Sign [constr 0] (InputIndex: Integer; OutputIndex: Integer),
+    Update [constr 1] (InputIndex: Integer; OutputIndex: Integer),
+    Remove [constr 2] (InputIndex: Integer)
+  );
+
+  TNil = record [constr 1]
+  end;
+
+{ Lexicographic order key of a byte string (at most 64 bytes): the string
+  zero-padded to 64 bytes read big-endian, scaled by 128, plus its length.
+  Two strings compare as builtin lessThanByteString compares exactly when
+  their keys compare as integers. }
+function LexKey(const B: Bytes): Integer;
+begin
+  LexKey :=
+    ByteStringToInteger(true,
+      Slice(0, 64, Append(B,
+        Hex('00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'))))
+    * 128 + Length(B)
+end;
+
+{ bytearray.compare(S, Signer) == Less (utils.ak:42). }
+function BytesLt(const A: Bytes; const B: Bytes): Boolean;
+begin
+  BytesLt := LexKey(A) < LexKey(B)
+end;
+
+{ quantity_of(value, policy, name): zero when the policy or the name is
+  absent (assets.quantity_of). }
+function QtyOf(const V: TValue; const P: Bytes; const N: Bytes): Integer;
+var
+  E: Entry;
+  F: Entry;
+  Q: Integer;
+begin
+  Q := 0;
+  for E in MapEntries(V) do
+    if E.Key = P then
+      for F in MapEntries(E.Value) do
+        if F.Key = N then
+          Q := F.Value;
+  QtyOf := Q
+end;
+
+{ expect [Pair(name, qty)] = dict.to_pairs(tokens(value, policy)): the policy
+  holds exactly one token, of the wanted quantity. Returns its name. }
+function OneToken(const V: TValue; const P: Bytes; const Want: Integer): Bytes;
+var
+  E: Entry;
+  F: Entry;
+  N: Integer;
+  Q: Integer;
+  R: Bytes;
+begin
+  N := 0;
+  Q := 0;
+  R := '';
+  for E in MapEntries(V) do
+    if E.Key = P then
+      for F in MapEntries(E.Value) do
+      begin
+        N := N + 1;
+        Q := F.Value;
+        R := F.Key
+      end;
+  require(N = 1);
+  require(Q = Want);
+  OneToken := R
+end;
+
+{ expect [Pair(_, ada), ..tl] then expect [Pair(_, amount), ..] = ada
+  (validation.ak:162-169): the quantity of the first token of the first
+  policy entry; a value without one fails. MapEntries visits the entries
+  last to first, so the first entry of the ledger order is the last one
+  visited: each visit restarts the token scan and the last visit wins. }
+function FirstQty(const V: TValue): Integer;
+var
+  E: Entry;
+  F: Entry;
+  Q: Integer;
+  Have: Integer;
+begin
+  Q := 0;
+  Have := 0;
+  for E in MapEntries(V) do
+  begin
+    Have := 0;
+    for F in MapEntries(E.Value) do
+    begin
+      Q := F.Value;
+      Have := 1
+    end
+  end;
+  require(Have = 1);
+  FirstQty := Q
+end;
+
+{ out_tl == in_tl (validation.ak:166): the policy entries after the first,
+  as ordered lists. Each entry contributes its CBOR (policy name, then
+  token map); a concatenation of self-delimiting items is equal exactly
+  when the item sequences are equal. MapEntries visits last to first, so
+  the entry left out (the first of the ledger order) is the last visited:
+  every visit appends the previously visited entry. }
+function TailPrint(const V: TValue): Bytes;
+var
+  E: Entry;
+  R: Bytes;
+  Last: Bytes;
+begin
+  R := '';
+  Last := '';
+  for E in MapEntries(V) do
+  begin
+    R := Append(R, Last);
+    Last := Append(Serialise(BData(E.Key)), Serialise(E.Value))
+  end;
+  TailPrint := R
+end;
+
+{ has_enough_signers (utils.ak:56-74): the datum signers found among the
+  extra signatories, counted per position, reach the threshold, and at
+  least one is found. }
+function SignedWithin(const D: TMultisig): Boolean;
+var
+  S: Bytes;
+  Found: Integer;
+begin
+  Found := 0;
+  for S in D.Signers do
+    if SignedBy(ctx.TxInfo, S) then
+      Found := Found + 1;
+  SignedWithin := (Found >= D.Threshold) and (Found >= 1)
+end;
+
+{ validate_multisig_datum (utils.ak:23-54): the datum signers appear in
+  the ledger order of the extra signatories (an ordered sweep that drops
+  the signatories below each signer), the threshold is positive and at
+  most the signer count. }
+function SweepOk(const D: TMultisig): Boolean;
+var
+  S: Bytes;
+  G: Bytes;
+  Head: Bytes;
+  Count: Integer;
+  AllOk: Integer;
+  Pos: Integer;
+  NewPos: Integer;
+  I: Integer;
+  Found: Integer;
+  Forced: Integer;
+begin
+  Count := 0;
+  AllOk := 1;
+  Pos := 0;
+  { The typed expect of MultisigDatum reads every field. }
+  Forced := D.Limit + Length(D.FundPolicy) + Length(D.FundName);
+  for S in D.Signers do
+  begin
+    Count := Count + 1;
+    Forced := Forced + Length(S);
+    Found := 0;
+    NewPos := Pos;
+    Head := '';
+    I := 0;
+    for G in ctx.TxInfo.Signatories do
+    begin
+      if I >= Pos then
+        if Found = 0 then
+          if not BytesLt(G, S) then
+          begin
+            Found := 1;
+            NewPos := I;
+            Head := G
+          end;
+      I := I + 1
+    end;
+    { builtin.head_list of an empty remainder fails (utils.ak:45). }
+    require(Found = 1);
+    Pos := NewPos;
+    if Head <> S then
+      AllOk := 0
+  end;
+  SweepOk := (Count >= D.Threshold) and (D.Threshold > 0) and (AllOk = 1)
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: MultisigDatum;
+  Mint: PlutusV3.MintingScript;
+  MAct: TMintAction;
+  Act: TAction;
+  D: TMultisig;
+  Nd: TMultisig;
+  RawD: Data;
+  In: Data;
+  Own: Data;
+  Out: TTxOut;
+  VOut: Data;
+  E: Entry;
+  F: Entry;
+  Pol: Bytes;
+  InPol: Bytes;
+  Name: Bytes;
+  Forced: Integer;
+  I: Integer;
+  Cnt: Integer;
+  OutCnt: Integer;
+  QOut: Integer;
+  QIn: Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as MultisigDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(MultisigSignThresholdMet(ctx.TxInfo, D.min_signatures));
-      accept;
-    constr 1:
-      require(MultisigUpdateThresholdMet(ctx.TxInfo, D.min_signatures));
-      accept;
-    constr 2:
-      require(MultisigRemoveThresholdMet(ctx.TxInfo, D.min_signatures));
-      accept;
-  end;
+  { else(_) fail (multisig.ak:38-40): only the mint and spend handlers. }
+  case ctx.ScriptInfo of
+    Minting:
+      begin
+        Mint := ctx.ScriptInfo as PlutusV3.MintingScript;
+        Pol := Mint.Policy;
+        MAct := ctx.Redeemer as TMintAction;
+        case MAct of
+          InitMultiSig(InIx, OutIx):
+            begin
+              { validate_init (validation.ak:14-50): the input and the
+                output at the redeemer indexes (list.at). }
+              Cnt := 0;
+              Own := TNil();
+              I := 0;
+              for In in ctx.TxInfo.Inputs do
+              begin
+                if I = InIx then
+                begin
+                  Cnt := Cnt + 1;
+                  Own := In
+                end;
+                I := I + 1
+              end;
+              require(Cnt = 1);
+              OutCnt := 0;
+              VOut := TNil();
+              I := 0;
+              for Out in ctx.TxInfo.Outputs do
+              begin
+                if I = OutIx then
+                begin
+                  OutCnt := OutCnt + 1;
+                  VOut := Out
+                end;
+                I := I + 1
+              end;
+              require(OutCnt = 1);
+              { datum: InlineDatum(output_datum), then the typed cast. }
+              require((VOut as TTxOut).HasInlineDatum);
+              Nd := (VOut as TTxOut).InlineDatum as TMultisig;
+              { address_correct: payment credential == Script(own_policy). }
+              require((VOut as TTxOut).ScriptHash = SomeScript(Pol));
+              { multisig_token_name = blake2b_256(serialise(output ref)),
+                utils.ak:90-92. }
+              Name := Blake2b_256(Serialise(Own.OutRef));
+              { expect [Pair(tkn, 1)] = dict.to_pairs(tokens(mint, own)). }
+              require(OneToken(ctx.TxInfo.MintData, Pol, 1) = Name);
+              require(QtyOf((VOut as TTxOut).ValueData, Pol, Name) = 1);
+              require(SweepOk(Nd));
+              accept
+            end;
+          EndMultiSig:
+            begin
+              { validate_end (validation.ak:52-57): every own-policy mint
+                entry is -1; vacuously true without one. }
+              for E in MapEntries(ctx.TxInfo.MintData) do
+                if E.Key = Pol then
+                  for F in MapEntries(E.Value) do
+                    require(F.Value = -1);
+              accept
+            end
+        end
+      end;
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        { expect Some(d) = datum_option (multisig.ak:27) with the typed
+          cast of Option<MultisigDatum>. }
+        D := Spend.Datum as TMultisig;
+        RawD := Spend.Datum as Data;
+        { The typed expect reads every field; the signers are read by the
+          signature check of every arm. }
+        Forced := D.Threshold + D.Limit + Length(D.FundPolicy) + Length(D.FundName);
+        Act := ctx.Redeemer as TAction;
+        case Act of
+          Sign(InIx, OutIx):
+            begin
+              { singular_utxo_indexer.spend (validation.ak:66-115,
+                aiken_design_patterns, not vendored): the input at
+                input_index is the own reference and the output at
+                output_index is its continuation. }
+              Cnt := 0;
+              Own := TNil();
+              I := 0;
+              for In in ctx.TxInfo.Inputs do
+              begin
+                if I = InIx then
+                begin
+                  Cnt := Cnt + 1;
+                  Own := In
+                end;
+                I := I + 1
+              end;
+              require(Cnt = 1);
+              require(Own.OutRef = Spend.TxOutRef);
+              OutCnt := 0;
+              VOut := TNil();
+              I := 0;
+              for Out in ctx.TxInfo.Outputs do
+              begin
+                if I = OutIx then
+                begin
+                  OutCnt := OutCnt + 1;
+                  VOut := Out
+                end;
+                I := I + 1
+              end;
+              require(OutCnt = 1);
+              { Script(own_policy) as in_credential, then InlineDatum. }
+              InPol := InScriptHash(Own);
+              require((VOut as TTxOut).HasInlineDatum);
+              require(SignedWithin(D));
+              require((VOut as TTxOut).ScriptHash = SomeScript(InPol));
+              { out_datum_correct: the continuing datum equals the spent
+                datum (validation.ak:87-89). }
+              require((VOut as TTxOut).InlineDatum = RawD);
+              { expect [Pair(multisig_token_name, 1)] in the output. }
+              Name := OneToken((VOut as TTxOut).ValueData, InPol, 1);
+              require(QtyOf(Own.ValueData, InPol, Name) = 1);
+              { spending_limit_followed (validation.ak:96-100). }
+              require(QtyOf(Own.ValueData, D.FundPolicy, D.FundName)
+                      - QtyOf((VOut as TTxOut).ValueData, D.FundPolicy, D.FundName)
+                      <= D.Limit);
+              accept
+            end;
+          Update(InIx, OutIx):
+            begin
+              Cnt := 0;
+              Own := TNil();
+              I := 0;
+              for In in ctx.TxInfo.Inputs do
+              begin
+                if I = InIx then
+                begin
+                  Cnt := Cnt + 1;
+                  Own := In
+                end;
+                I := I + 1
+              end;
+              require(Cnt = 1);
+              require(Own.OutRef = Spend.TxOutRef);
+              OutCnt := 0;
+              VOut := TNil();
+              I := 0;
+              for Out in ctx.TxInfo.Outputs do
+              begin
+                if I = OutIx then
+                begin
+                  OutCnt := OutCnt + 1;
+                  VOut := Out
+                end;
+                I := I + 1
+              end;
+              require(OutCnt = 1);
+              InPol := InScriptHash(Own);
+              require((VOut as TTxOut).HasInlineDatum);
+              require(SignedWithin(D));
+              require((VOut as TTxOut).ScriptHash = SomeScript(InPol));
+              { out_datum_correct (validation.ak:149-154): the same fund
+                asset and a valid new signer set. }
+              Nd := (VOut as TTxOut).InlineDatum as TMultisig;
+              require((Nd.FundPolicy = D.FundPolicy) and (Nd.FundName = D.FundName)
+                      and SweepOk(Nd));
+              Name := OneToken((VOut as TTxOut).ValueData, InPol, 1);
+              require(QtyOf(Own.ValueData, InPol, Name) = 1);
+              { out_value_unchanged and out_ada_correct (validation.ak:
+                162-170). }
+              require(TailPrint((VOut as TTxOut).ValueData) = TailPrint(Own.ValueData));
+              QOut := FirstQty((VOut as TTxOut).ValueData);
+              QIn := FirstQty(Own.ValueData);
+              require(QOut >= QIn);
+              accept
+            end;
+          Remove(InIx):
+            begin
+              { validate_remove (validation.ak:189-223). }
+              Cnt := 0;
+              Own := TNil();
+              I := 0;
+              for In in ctx.TxInfo.Inputs do
+              begin
+                if I = InIx then
+                begin
+                  Cnt := Cnt + 1;
+                  Own := In
+                end;
+                I := I + 1
+              end;
+              require(Cnt = 1);
+              InPol := InScriptHash(Own);
+              require(Own.OutRef = Spend.TxOutRef);
+              require(SignedWithin(D));
+              Name := OneToken(Own.ValueData, InPol, 1);
+              Name := OneToken(ctx.TxInfo.MintData, InPol, -1);
+              accept
+            end
+        end
+      end
+  end
 end.

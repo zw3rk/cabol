@@ -9,6 +9,7 @@
   "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)",
   "fetched_blob_sha256": "d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61"
  },
+ "superseded_by": "r37-batteries/CU-117.json (Wave 3d-2 (lane w3d2): Claim arm rendered, unit FAITHFUL; the PARTIAL battery is retired history)",
  "params": null,
  "expect_compiles": true,
  "rows": [

@@ -633,6 +633,7 @@ and lower_for ctx env (v : ident) coll body at cont : IR.expr =
     | C.Ir (l, IR.TList t) -> (IR.UserList l, C.Raw t)
     | C.Ir (m, IR.TMap { key; value }) ->
         (IR.UserList m, C.Raw (IR.TTuple [ key; value ]))
+    | C.Ir (l, IR.TOpaqueData) -> (IR.UserList l, C.Raw IR.TOpaqueData)
     | _ ->
         C.fail (span_of_expr coll)
           "a 'for' loop needs a ledger collection (Tx.Outputs, Tx.Signatories, ...) or a list"
@@ -658,7 +659,11 @@ and lower_for ctx env (v : ident) coll body at cont : IR.expr =
           IR.TOpaqueData )
   in
   ignore elem_ty;
-  let loop_v = C.coerce ctx v.at elem_v loopb.C.sty in
+  let loop_v =
+    match (loopb.C.sty, elem_v) with
+    | C.S_ir (IR.TTuple []), C.Ir (_, IR.TTuple _) -> elem_v
+    | _ -> C.coerce ctx v.at elem_v loopb.C.sty
+  in
   let loop_env =
     SMap.add (key v.text) { loopb with C.cur = Some loop_v } env0
   in

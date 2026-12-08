@@ -1,0 +1,91 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-092.json
+unit: CU-092-mesh-gift-card  corpus-row: CC-0092
+oracle: {"repo": "MeshJS/mesh", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "path": "packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak", "fetched_blob_sha256": "59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9", "note": "w3d2 FAITHFUL re-expression: verdicts read from the pinned oneshot.ak validators gift_card.mint (:30-50) and redeem.spend (:10-23) and its test blocks (:74-164); SOURCE.md sha256 verified; deployment values from the sidecar r37-batteries/CU-092.params.json (token_name 'hello world', redeem policy_id c1*28, utxo_ref 71*32#0)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MeshGiftCard
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-092-mesh-gift-card/CU-092-mesh-gift-card.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-092.params.json
+params sha256: 4ac46d9e6b5da667652e13f83213afb8e219799ee33c49c45dd47e62a12c1abc
+params body: {
+ "params": [
+  {"name": "TokName", "data": "4b68656c6c6f20776f726c64"},
+  {"name": "GiftPolicy", "data": "581cc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"},
+  {"name": "RefTxId", "data": "58207171717171717171717171717171717171717171717171717171717171717171"},
+  {"name": "RefIdx", "data": "00"}
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x187 (post-opt x8, pre-opt x179); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 55 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-honest                            expect=accept default=accept o1=accept OK
+  why: source accepts: one pair under own policy, amount 1, name = token_name, utxo_ref spent (oneshot.ak:33-41; test success_mint :74-81)
+row acc-mint-extra-inputs                      expect=accept default=accept o1=accept OK
+  why: source accepts: list.find only needs the utxo_ref among inputs; other inputs are ignored (oneshot.ak:39-40)
+row acc-mint-with-foreign-policy-entry         expect=accept default=accept o1=accept OK
+  why: source accepts: assets.tokens(policy_id) keeps only the own policy, a foreign entry is ignored (oneshot.ak:33-36)
+row rej-mint-amount-two                        expect=reject default=reject o1=reject OK
+  why: source rejects: amount == 1 fails for 2 (oneshot.ak:41; test fail_mint_with_more_than_1_mint :83-90)
+row rej-mint-amount-minus-one                  expect=reject default=reject o1=reject OK
+  why: source rejects: Mint demands amount == 1, a -1 entry fails (oneshot.ak:41)
+row rej-mint-wrong-name                        expect=reject default=reject o1=reject OK
+  why: source rejects: asset_name == token_name fails (oneshot.ak:41; test fail_mint_without_param_name_minted :92-99)
+row rej-mint-two-names                         expect=reject default=reject o1=reject OK
+  why: source rejects: expect [Pair(asset_name, amount)] fails on two names under the policy (oneshot.ak:33-36)
+row rej-mint-nothing-under-own-policy          expect=reject default=reject o1=reject OK
+  why: source rejects: tokens(policy_id) is empty so the one-pair expect fails (oneshot.ak:33-36)
+row rej-mint-utxo-ref-not-spent                expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(_input) = list.find(inputs, output_reference == utxo_ref) fails (oneshot.ak:39-40)
+row rej-mint-utxo-ref-wrong-index              expect=reject default=reject o1=reject OK
+  why: source rejects: same tx id but index 1 is not utxo_ref index 0 (oneshot.ak:39-40)
+row acc-burn-honest                            expect=accept default=accept o1=accept OK
+  why: source accepts: one pair under the own policy, amount -1; Pair(asset_name, amount) (oneshot.ak:33-36); amount == -1 && asset_name == token_name (oneshot.ak:43)
+row acc-burn-no-ref-input-needed               expect=accept default=accept o1=accept OK
+  why: source accepts: the Burn arm has no utxo_ref requirement; Burn -> amount == -1 && asset_name == token_name (oneshot.ak:43)
+row acc-burn-with-foreign-policy-entry         expect=accept default=accept o1=accept OK
+  why: source accepts: foreign policy entries are ignored; assets.tokens(policy_id) (oneshot.ak:35)
+row rej-burn-plus-one                          expect=reject default=reject o1=reject OK
+  why: source rejects: Burn demands -1; amount == -1 (oneshot.ak:43)
+row rej-burn-minus-two                         expect=reject default=reject o1=reject OK
+  why: source rejects: amount -2 is not -1; amount == -1 (oneshot.ak:43)
+row rej-burn-wrong-name                        expect=reject default=reject o1=reject OK
+  why: source rejects: the name is wrong; asset_name == token_name (oneshot.ak:43)
+row rej-burn-two-names                         expect=reject default=reject o1=reject OK
+  why: source rejects: expect [Pair(asset_name, amount)] fails on two names (oneshot.ak:33-36)
+row acc-redeem-honest                          expect=accept default=accept o1=accept OK
+  why: source accepts: one pair under policy_id, amount -1, name = token_name (oneshot.ak:13-17; test success_redeem :121-134)
+row acc-redeem-no-datum                        expect=accept default=accept o1=accept OK
+  why: source accepts: the datum is Option<Data> and ignored (oneshot.ak:11); no datum is fine
+row acc-redeem-datum-and-odd-redeemer          expect=accept default=accept o1=accept OK
+  why: source accepts: datum and redeemer are ignored, any Data (oneshot.ak:11)
+row acc-redeem-with-foreign-policy-entry       expect=accept default=accept o1=accept OK
+  why: source accepts: tokens(policy_id) ignores other policies (oneshot.ak:13-16)
+row rej-redeem-wrong-name                      expect=reject default=reject o1=reject OK
+  why: source rejects: asset_name == token_name fails (oneshot.ak:17; test fail_redeem_without_correct_name :136-149)
+row rej-redeem-minus-two                       expect=reject default=reject o1=reject OK
+  why: source rejects: amount == -1 fails for -2 (oneshot.ak:17; test fail_redeem_without_correct_mint_info :151-164)
+row rej-redeem-plus-one                        expect=reject default=reject o1=reject OK
+  why: source rejects: amount == -1 fails for +1 (oneshot.ak:17)
+row rej-redeem-two-names                       expect=reject default=reject o1=reject OK
+  why: source rejects: expect [Pair(asset_name, amount)] fails on two names (oneshot.ak:13-16)
+row rej-redeem-no-mint                         expect=reject default=reject o1=reject OK
+  why: source rejects: no pair under policy_id, the expect fails (oneshot.ak:13-16)
+row rej-redeem-mint-under-other-policy         expect=reject default=reject o1=reject OK
+  why: source rejects: the burn sits under another policy so tokens(policy_id) is empty (oneshot.ak:13-16)
+row rej-redeem-own-minting-policy-entry-only   expect=reject default=reject o1=reject OK
+  why: source rejects: redeem reads policy_id (the c1 policy), not any other entry (oneshot.ak:10,13-16)
+row rej-rewarding-purpose-twin                 expect=reject default=reject o1=reject OK
+  why: source rejects: both validators fall to else(_) { fail } for other purposes (oneshot.ak:20-22,47-49)
+rows_tested=29 accepts_matched=10 rejects_matched=19
+
+RESULT: CLAIM-VERIFIED FAITHFUL

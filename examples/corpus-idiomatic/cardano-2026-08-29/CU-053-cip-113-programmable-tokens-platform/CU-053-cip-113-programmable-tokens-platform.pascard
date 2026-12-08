@@ -8,104 +8,316 @@
    license: Apache-2.0
    purpose: minting
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-27
-   lane: w3-cu-0053-pascard
+   date: 2026-12-08
+   lane: w3d3-pascard
    reviewer: queued
 
    CIP-113 programmable tokens freeze-and-seize blacklist minting policy
-   (validator blacklist_mint, Aiken) under the locked PasCard surface,
-   minting purpose (source `mint` branch, never swapped; the Aiken
-   else(_) fail that rejects every other purpose is pinned by the purpose
-   clause). The source manages a linked list of sanctioned 28-byte key
-   hashes through the BlacklistRedeemer constructors BlacklistInit,
-   BlacklistInsert{key}, BlacklistRemove{key}; this artifact preserves
-   the constructor order BlacklistInit/BlacklistInsert/BlacklistRemove
-   as the wire ABI (source types.ak order 0/1/2). Each branch keeps its
-   expressible guards but fails closed (round 6, PAS-19 rung b — see
-   below). Init: the one-shot spent output reference (source expect
-   list.any(self.inputs, .. == utxo_ref) spelled as the canonical
-   Context.Tx.AuthoritySpent) and the exactly-one origin-token mint
-   (source assets.has_nft(mint, policy, "") on the empty token name,
-   mapped per the CU-201 precedent to Context.Tx.MintsExactlyOne).
-   Insert: the manager signature (source extra_signatories contains
-   manager_pkh) and the exactly-one node-token mint (has_nft on the
-   redeemer key). Remove: the manager signature. The redeemer payload
-   key has no operand channel on this locked surface (PAS-13/PAS-15(3)),
-   and the state-output legs are inexpressible in case arms: the
-   28-byte key length check, the bytearray_lt covering-node order
-   (covering.key < key < covering.next), the exactly-two validated node
-   outputs with updated/inserted datum identities, the remove-side
-   exactly-two node inputs, the single merged output datum, and the
-   burn-exactly-one check (quantity_of == -1; no burn or negative-mint
-   guard is evidenced, PAS-11), plus the init-side origin-node datum and
-   value structure (validate_blacklist_init / validate_blacklist_node_
-   output: empty key, 30-byte 0xff next, ordered node, token name/qty)
-   and the collect_node_ios node input/output collection scan with its
-   address-uniformity expect. Output-datum reads refuse under case
-   dispatch (PAS-30 DON'T), feed only signer/deadline slots (never
-   datum-content or value equality), pin an output index the source
-   never fixes (FindOutput-style search stays closed, PAS-15(8)), and
-   output value structure needs Value access (PAS-15(12)) — so none of
-   these legs can be spelled here. Because the dropped conjuncts feed
-   security (state output: the origin/node outputs the source
-   validates) and a well-formed mint without those outputs is not
-   malformed unread data, the decoding-strictness decision does not
-   cover them (r6 ruling). Every branch therefore carries require
-   Context.Tx.SignedBy(nobody), where nobody is the all-zero 28-byte
-   key hash const — satisfying it needs a key whose blake2b-224 hash
-   is all zeros, which is computationally infeasible — with the
-   PasCard fail-closed idiom, so every mint rejects, including
-   source-valid ones (disclosed). utxo_ref and manager_pkh are validator
-   parameters with no literal anywhere in the source; the literals
-   below are therefore all-zero instantiation placeholders (56-zero
-   manager and nobody consts, 64-zero AuthoritySpent tx id with index
-   0), not source values. Net acceptance relation: strictly stronger
-   than the source on all three branches (fail-closed where the source
-   accepts valid init/insert/remove mints); the single added strictness
-   (transaction-global MintsExactlyOne versus the source per-token-name
-   quantity checks) is not comparable to any dropped leg. A recorded
-   deviation, never a silence.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-   RECORDED GAP (lane 88 r27, C4): all three blacklist arms demand an unsatisfiable zero-key signature (vacuous: rejects every source-shaped input); node-shape/order/merge checks inexpressible. The prior body is kept except that the
-   inexpressible guard is spelled honestly as require(BlacklistInitNodeValid / BlacklistInsertNodeValid / BlacklistRemoveMergeValid) - an unknown predicate,
-   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
-   [PASC-EP-E008] unknown-predicate diagnostic naming 'BlacklistInitNodeValid / BlacklistInsertNodeValid / BlacklistRemoveMergeValid' (measured line:col recorded
-   in CU-053.verification.md), `pascard parse` still exits 0, and no artifact ships.
-   Batteries: CU-053.json (refusal) + CU-053.prefail.json (conversion evidence).
+   (validator blacklist_mint, Aiken), FAITHFUL on the original wire shape
+   (Wave 3d-3, lane w3d3): the r27 refusal form is retired. The policy
+   manages a linked list of sanctioned 28-byte key hashes. The redeemer
+   is BlacklistInit / BlacklistInsert{key} / BlacklistRemove{key}, Constr
+   0 / 1 / 2, and a node is BlacklistNode Constr 0 [key, next] (the
+   freeze-and-seize lib/types.ak at the pinned commit). Both validator
+   parameters ride as typed script parameters, `utxoRef: Data` (the
+   one-shot OutputReference) and `managerPkh: Bytes`, valued per instance
+   from the deployment sidecar r37-batteries/CU-053.params.json.
+
+   The shared prelude is collect_node_ios and
+   validate_blacklist_node_output (lib/linked_list.ak at the pinned
+   commit). The node inputs and outputs are those whose value holds the
+   policy; every node output must sit at the whole address of the first
+   node input; and every node output must carry an inline BlacklistNode
+   datum, exactly two unique tokens (ada and the node token), exactly one
+   node token of quantity one named like the node key or the empty origin
+   name, and key < next. The artifact spells these checks over the value
+   maps and the byte order function BytesLt (utils.ak bytearray_lt, via
+   LexKey: a zero-padded big-endian integer scaled by 128 plus the length,
+   exact for strings of at most 64 bytes). Rows acc-insert-first-key and
+   acc-remove-second-node accept the checks; rows
+   rej-insert-output-other-address, rej-insert-output-token-name-mismatch,
+   rej-insert-output-key-not-less-than-next, rej-insert-output-extra-token,
+   rej-remove-inputs-at-different-address-than-output,
+   rej-init-output-no-inline-datum, rej-init-output-datum-hash,
+   rej-init-output-datum-malformed, rej-init-output-extra-token,
+   rej-init-output-token-quantity-two, rej-init-output-token-name-mismatch
+   and rej-init-output-key-not-less-than-next reject their violations.
+
+   BlacklistInit (blacklist_mint.ak:27-35), spends the one-shot input,
+   needs exactly one node output holding the empty origin node (key "",
+   next the 30-byte 0xff sentinel), no node input, and exactly one origin
+   token minted, with no signature (rows acc-init-origin-node,
+   acc-init-signed-by-manager, acc-init-also-mints-other-token,
+   acc-init-node-address-free, acc-init-extra-non-node-outputs accept;
+   rows rej-init-utxo-not-spent, rej-init-no-origin-mint,
+   rej-init-mint-two-origin-tokens, rej-init-no-node-output,
+   rej-init-two-node-outputs, rej-init-with-node-input,
+   rej-init-output-key-not-empty, rej-init-output-next-not-sentinel
+   reject). BlacklistInsert (blacklist_mint.ak:37-88), needs the manager
+   signature, exactly one node input (the covering node) with an inline
+   BlacklistNode datum, a 28-byte key minted exactly once, covering.key <
+   key < covering.next, and exactly two node outputs, the updated covering
+   node and the inserted node (rows acc-insert-first-key,
+   acc-insert-between-nodes, acc-insert-covering-next-28-byte,
+   acc-insert-outputs-reordered, acc-insert-extra-non-node-io,
+   acc-insert-manager-among-signers, acc-insert-key-prefix-of-next accept;
+   rows rej-insert-unsigned, rej-insert-no-signatories, rej-insert-key-27-bytes,
+   rej-insert-key-29-bytes, rej-insert-no-mint, rej-insert-mint-two,
+   rej-insert-mint-other-name, rej-insert-no-node-input,
+   rej-insert-two-node-inputs, rej-insert-covering-no-inline-datum,
+   rej-insert-covering-datum-malformed, rej-insert-key-not-above-covering,
+   rej-insert-key-below-covering, rej-insert-key-not-below-next,
+   rej-insert-one-node-output, rej-insert-three-node-outputs,
+   rej-insert-updated-node-wrong-next, rej-insert-updated-node-missing,
+   rej-insert-inserted-node-wrong-next reject). BlacklistRemove
+   (blacklist_mint.ak:90-139), needs the manager signature, exactly two node
+   inputs with inline BlacklistNode datums, exactly one node output, one
+   node token burned, and the output merging the covering node over the
+   removed one in either input order (rows acc-remove-second-node,
+   acc-remove-first-node, acc-remove-middle-node,
+   acc-remove-extra-non-node-io accept; rows rej-remove-unsigned,
+   rej-remove-no-burn, rej-remove-burn-two, rej-remove-mint-instead-of-burn,
+   rej-remove-key-matches-no-input, rej-remove-one-node-input,
+   rej-remove-three-node-inputs, rej-remove-no-node-output,
+   rej-remove-two-node-outputs, rej-remove-merge-wrong-next,
+   rej-remove-merge-wrong-key, rej-remove-covering-does-not-point-to-key,
+   rej-remove-input-datum-malformed reject). A redeemer with an unknown
+   tag or an Insert without its key rejects (rows
+   rej-redeemer-unknown-constructor, rej-redeemer-insert-without-key) and
+   the source else(_) { fail } arm (blacklist_mint.ak:143-145), is the
+   MintingScript cast: Spending and Rewarding purposes reject (rows
+   rej-purpose-spending, rej-purpose-rewarding).
+
+   Disclosed out-of-battery corners: the freeze-and-seize lib files and the
+   stdlib assets functions (has_nft, quantity_of, tokens) are not part of
+   the pinned source blob and were read from the same commit and from
+   aiken-lang/stdlib tag v3.0.0 (the aiken.toml pin); Init, like the
+   source, checks only that the origin token quantity is one (row
+   acc-init-also-mints-other-token), whatever the source comment says about
+   other tokens; byte strings longer than 64 bytes (the ledger caps
+   asset names at 32 and the validated keys at 28) are outside LexKey;
+   the node datum decodes as an exact two-field record where the source
+   reads only the fields it touches; the artifact validates every node
+   output in every arm where the source validates only the outputs it
+   reaches, which cannot change a verdict because each arm demands the
+   exact output count first.
+
+   (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): every
+   arm demanded an unsatisfiable all-zero signature or the unknown
+   predicates BlacklistInitNodeValid, BlacklistInsertNodeValid and
+   BlacklistRemoveMergeValid; the unit refused with the located
+   [PASC-EP-E008] diagnostic and shipped no artifact.
 *)
 program Cip113BlacklistMint;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; utxoRef: Data; managerPkh: Bytes;
 
-const
-  manager: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+type
+  TNode = record [constr 0]
+    Key: Bytes;
+    Next: Bytes;
+  end;
+  TAction = (
+    BlacklistInit [constr 0],
+    BlacklistInsert [constr 1] (Key: Bytes),
+    BlacklistRemove [constr 2] (Key: Bytes)
+  );
+
+{ Lexicographic order key of a byte string (at most 64 bytes): the string
+  zero-padded to 64 bytes read big-endian, scaled by 128, plus its length.
+  Two strings compare as builtin lessThanByteString compares exactly when
+  their keys compare as integers. }
+function LexKey(const B: Bytes): Integer;
+begin
+  LexKey :=
+    ByteStringToInteger(true,
+      Slice(0, 64, Append(B,
+        Hex('00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'))))
+    * 128 + Length(B)
+end;
+
+{ utils.bytearray_lt (utils.ak:103-105). }
+function BytesLt(const A: Bytes; const B: Bytes): Boolean;
+begin
+  BytesLt := LexKey(A) < LexKey(B)
+end;
 
 var
   Mint: PlutusV3.MintingScript;
+  Pol: PolicyId;
+  Action: TAction;
+  In: Data;
+  FirstIn: Data;
+  SecondIn: Data;
+  FirstAddr: Data;
+  Out: TTxOut;
+  E: Entry;
+  F: Entry;
+  Has: Boolean;
+  Signed: Boolean;
+  Found: Boolean;
+  NodeIns: Integer;
+  NodeOuts: Integer;
+  UniqueTokens: Integer;
+  Names: Integer;
+  TokName: Bytes;
+  TokQty: Integer;
+  Nd: TNode;
+  Cov: TNode;
+  NodeA: TNode;
+  NodeB: TNode;
+  O1Key: Bytes;
+  O1Next: Bytes;
+  O2Key: Bytes;
+  O2Next: Bytes;
 
 begin
+  { else(_) fail (blacklist_mint.ak:143-145): only the mint purpose. }
   Mint :=
     ctx.ScriptInfo as PlutusV3.MintingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
-      require(MintsExactlyOne(ctx.TxInfo));
-      require(BlacklistInitNodeValid(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, manager));
-      require(MintsExactlyOne(ctx.TxInfo));
-      require(BlacklistInsertNodeValid(ctx.TxInfo));
-      accept;
-    constr 2:
-      require(SignedBy(ctx.TxInfo, manager));
-      require(BlacklistRemoveMergeValid(ctx.TxInfo));
-      accept;
+  Pol := Mint.Policy;
+  Action :=
+    ctx.Redeemer as TAction;
+
+  { collect_node_ios (linked_list.ak:77-108): the inputs and outputs holding
+    the node policy; every node output is at the first node input's whole
+    address. }
+  NodeIns := 0;
+  for In in ctx.TxInfo.Inputs do
+  begin
+    Has := false;
+    for E in MapEntries(In.ValueData) do
+      if E.Key = Pol then Has := true;
+    if Has then
+    begin
+      NodeIns := NodeIns + 1;
+      if NodeIns = 1 then
+      begin
+        FirstIn := In;
+        FirstAddr := In.Output.Address
+      end;
+      if NodeIns = 2 then
+        SecondIn := In
+    end
   end;
+
+  { Every node output is validated (validate_blacklist_node_output,
+    linked_list.ak:47-74): an inline BlacklistNode datum, exactly two
+    unique tokens (ada and the node token), exactly one node token of
+    quantity 1 named like the key or the empty origin name, key < next. }
+  NodeOuts := 0;
+  O1Key := '';
+  O1Next := '';
+  O2Key := '';
+  O2Next := '';
+  for Out in ctx.TxInfo.Outputs do
+  begin
+    Has := false;
+    for E in MapEntries(Out.ValueData) do
+      if E.Key = Pol then Has := true;
+    if Has then
+    begin
+      NodeOuts := NodeOuts + 1;
+      if NodeIns > 0 then
+        require(Out.Address = FirstAddr);
+      require(Out.HasInlineDatum);
+      UniqueTokens := 0;
+      for E in MapEntries(Out.ValueData) do
+        for F in MapEntries(E.Value) do
+          UniqueTokens := UniqueTokens + 1;
+      require(UniqueTokens = 2);
+      Names := 0;
+      TokName := '';
+      TokQty := 0;
+      for E in MapEntries(Out.ValueData) do
+        if E.Key = Pol then
+          for F in MapEntries(E.Value) do
+          begin
+            Names := Names + 1;
+            TokName := F.Key;
+            TokQty := F.Value
+          end;
+      require(Names = 1);
+      Nd := Out.InlineDatum as TNode;
+      require(BytesLt(Nd.Key, Nd.Next));
+      require(TokQty = 1);
+      require((TokName = Nd.Key) or (TokName = ''));
+      if NodeOuts = 1 then
+      begin
+        O1Key := Nd.Key;
+        O1Next := Nd.Next
+      end;
+      if NodeOuts = 2 then
+      begin
+        O2Key := Nd.Key;
+        O2Next := Nd.Next
+      end
+    end
+  end;
+
+  Signed := SignedBy(ctx.TxInfo, managerPkh);
+
+  case Action of
+    BlacklistInit:
+      begin
+        { The one-shot input is spent (blacklist_mint.ak:28-32), then
+          validate_blacklist_init (linked_list.ak:136-155): one node
+          output, no node input, the empty origin node, one origin token
+          minted. }
+        Found := false;
+        for In in ctx.TxInfo.Inputs do
+          if In.OutRef = utxoRef then Found := true;
+        require(Found);
+        require(NodeOuts = 1);
+        require(NodeIns = 0);
+        require(O1Key = '');
+        require(O1Next = Hex('ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff'));
+        require(MintQty(ctx.TxInfo, Pol, '') = 1);
+        accept
+      end;
+    BlacklistInsert(Key):
+      begin
+        { blacklist_mint.ak:37-88: the manager signs, exactly one node
+          input (the covering node), a 28-byte key minted once, covering
+          key < key < covering next, exactly two node outputs: the
+          updated covering node and the inserted node. }
+        require(NodeIns = 1);
+        require(FirstIn.HasInlineDatum);
+        Cov := FirstIn.InlineDatum as TNode;
+        require(Length(Key) = 28);
+        require(Signed);
+        require(MintQty(ctx.TxInfo, Pol, Key) = 1);
+        require(BytesLt(Cov.Key, Key));
+        require(BytesLt(Key, Cov.Next));
+        require(NodeOuts = 2);
+        require(((O1Key = Cov.Key) and (O1Next = Key))
+                or ((O2Key = Cov.Key) and (O2Next = Key)));
+        require(((O1Key = Key) and (O1Next = Cov.Next))
+                or ((O2Key = Key) and (O2Next = Cov.Next)));
+        accept
+      end;
+    BlacklistRemove(Key):
+      begin
+        { blacklist_mint.ak:90-139: the manager signs, exactly two node
+          inputs and one node output, one node token burned, and the
+          output merges the covering node over the removed one. }
+        require(NodeIns = 2);
+        require(FirstIn.HasInlineDatum);
+        NodeA := FirstIn.InlineDatum as TNode;
+        require(SecondIn.HasInlineDatum);
+        NodeB := SecondIn.InlineDatum as TNode;
+        require(NodeOuts = 1);
+        require(Signed);
+        require(MintQty(ctx.TxInfo, Pol, Key) = -1);
+        if NodeA.Key = Key then
+          require((O1Key = NodeB.Key) and (O1Next = NodeA.Next) and (NodeB.Next = Key))
+        else
+          if NodeB.Key = Key then
+            require((O1Key = NodeA.Key) and (O1Next = NodeB.Next) and (NodeA.Next = Key))
+          else
+            reject;
+        accept
+      end
+  end
 end.

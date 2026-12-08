@@ -2,13 +2,14 @@
  "unit": "CU-048-nebula",
  "corpus_row": "CC-0048",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-048-nebula/CU-048-nebula.pascard",
- "artifact_sha256": "027370967357c6d7c81ba820a3eacac849a9600a6002ee19699b1fdb00a4b5fd",
+ "artifact_sha256": "c1ddaac54547ad4e9c169ac89eba51dd41d4afd3e86fc23d71af500d5d6a9954",
  "oracle": {
   "repo": "spacebudz/nebula",
   "commit": "4226eae252f35288e2f082ebff72e1573f72f7e1",
   "path": "contract/src/nebula/validators/nebula.ak",
   "note": "fetched at pinned commit 2026-11-24, sha256 match; Sell arm demands Bid datum + paid_fee + paid_protocol + paid_buyer (nebula.ak Sell); Buy arm demands Listing datum + paid_fee + private-listing + paid_protocol + paid_seller (nebula.ak Buy); Cancel demands owner signature (tx_signed_by_address)"
  },
+ "superseded_by": "r37-batteries/CU-048.json (Wave 3d-2 (lane w3d2): PARTIAL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

@@ -15,14 +15,8 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: ZkLoginAiken | params: [Context] | body: [require; require; accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-063-zklogin-aiken: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
-
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-063.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted zkLogin spends; the nobody key admits no witness); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (173:11), no artifact. R27 battery CU-063.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3: `pascard check` exit 0, compile exit 0 at default and -O1 (frozen compiler pascard_main.exe, pinned pluc); value battery r37-batteries/CU-063.json CLAIM-VERIFIED FAITHFUL (19/19 rows: 4 accepts, 15 rejects; accept-valid-zklogin-spend carries the upstream real Groth16 proof, reject-wrong-max-epoch and reject-swapped-proof-points exercise the pairing equation).
+- (superseded w3d3) earlier lane lines (l88 port and r27 RECORDED-GAP battery CU-063.prefail) are retired history; see git.
 
 ## adabasic
 

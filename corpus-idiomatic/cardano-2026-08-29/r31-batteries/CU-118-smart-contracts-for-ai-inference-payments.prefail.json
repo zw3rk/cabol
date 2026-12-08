@@ -30,5 +30,6 @@
   }
  ],
  "claim": "RECORDED-GAP",
- "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence"
+ "reason": "expecting CLAIM-NOT-VERIFIED as fail-closed conversion evidence",
+ "superseded_by": "r37-batteries/CU-118.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

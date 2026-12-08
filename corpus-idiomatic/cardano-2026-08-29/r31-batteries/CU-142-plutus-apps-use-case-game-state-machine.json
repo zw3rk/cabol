@@ -8,6 +8,7 @@
   "path": "plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs",
   "note": "MintToken/Guess transition arms (GameStateMachine.hs transition :197-219); battery covers source-rejected inputs only (KRD-17(b)); converted form refuses instead of shipping the reject-all path"
  },
+ "superseded_by": "r37-batteries/CU-142.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "KARD-E2905.*unknown function .StateMachineTransitionHolds.",
  "rows": [],

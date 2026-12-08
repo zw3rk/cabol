@@ -1,0 +1,91 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-139.json
+unit: CU-139-plutus-apps-use-case-simple-escrow  corpus-row: CC-0139
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/SimpleEscrow.hs", "fetched_blob_sha256": "04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756", "note": "Wave 3d-2 rewrite; rows in the ORIGINAL wire shape (EscrowParams Constr 0 [payee, paying, expecting, deadline]; Action Redeem=0 Refund=1); every verdict derived by hand from SimpleEscrow.hs:109-126 and the pinned V1/Interval.hs after/before/inclusive*Bound definitions, not from the artifact"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseSimpleEscrow
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-139-plutus-apps-use-case-simple-escrow/CU-139-plutus-apps-use-case-simple-escrow.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x253 (post-opt x20, pre-opt x233); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 102 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-redeem-paid-before-deadline            expect=accept default=accept o1=accept OK
+  why: Redeem: range [0,900) so deadline 1000 `after` it (:114, upper 900 open -> 899 < 1000) and payee receives 5 ADA + 3 tok >= expecting (:116)
+row acc-redeem-needs-no-signature              expect=accept default=accept o1=accept OK
+  why: Redeem checks only notLapsed and paid (:112-118); no txSignedBy on this arm, no signatories present
+row acc-redeem-overpaid                        expect=accept default=accept o1=accept OK
+  why: valuePaidTo >= expecting: surplus ADA/tokens still satisfy geq (:116)
+row acc-redeem-split-across-outputs            expect=accept default=accept o1=accept OK
+  why: valuePaidTo sums every output at the payee key (:116): 2+3 ADA and 1+2 tok equals expecting
+row acc-redeem-payee-with-stake-credential     expect=accept default=accept o1=accept OK
+  why: pubKeyOutputsAt matches the PubKeyCredential regardless of the staking part (:116)
+row acc-redeem-empty-expecting                 expect=accept default=accept o1=accept OK
+  why: geq against an empty Value holds for any payment, even none (:116)
+row acc-redeem-zero-token-expectation          expect=accept default=accept o1=accept OK
+  why: expecting entry quantity 0: 0 >= 0 holds although the token is not paid (:116)
+row acc-redeem-upper-open-at-deadline          expect=accept default=accept o1=accept OK
+  why: upper bound 1000 open: inclusiveUpperBound takes pred (:114, Interval.hs:176-178), after is upperBound h > t, so inclusive 999 and deadline 1000 > 999 (Interval.hs:430-431)
+row rej-redeem-upper-open-past-deadline        expect=reject default=reject o1=reject OK
+  why: upper bound 1001 open: inclusive 1000, 1000 > 1000 false so escrow-deadline-lapsed (:114,117)
+row acc-redeem-upper-closed-one-before         expect=accept default=accept o1=accept OK
+  why: upper bound 999 closed: deadline 1000 > 999 (:114, Interval.hs:176)
+row rej-redeem-upper-closed-at-deadline        expect=reject default=reject o1=reject OK
+  why: upper bound 1000 closed: 1000 > 1000 false (:114,117)
+row rej-redeem-unbounded-upper                 expect=reject default=reject o1=reject OK
+  why: upper bound +inf: Finite 1000 > PosInf false (:114; deriveOrd Extended order, Interval.hs:243-244)
+row acc-redeem-neginf-upper                    expect=accept default=accept o1=accept OK
+  why: upper bound -inf: Finite 1000 > NegInf true (:114; deriveOrd Extended, Interval.hs:243-244)
+row rej-redeem-underpaid-ada                   expect=reject default=reject o1=reject OK
+  why: payee gets 4999999 < 5000000 ADA: geq false (escrow-not-paid, :116,118)
+row rej-redeem-underpaid-token                 expect=reject default=reject o1=reject OK
+  why: payee gets 2 < 3 tok: geq false (:116,118)
+row rej-redeem-token-under-other-policy        expect=reject default=reject o1=reject OK
+  why: 3 tok paid under a different policy, expecting policy 0: geq false (:116,118)
+row rej-redeem-paid-to-other-key               expect=reject default=reject o1=reject OK
+  why: payment goes to another key, valuePaidTo payee is zero (:116,118)
+row rej-redeem-paid-to-script-credential       expect=reject default=reject o1=reject OK
+  why: output at a ScriptCredential carrying the payee hash is not a PubKeyCredential output (:116,118)
+row rej-redeem-no-outputs                      expect=reject default=reject o1=reject OK
+  why: no outputs: valuePaidTo = 0 < expecting (:116,118)
+row acc-refund-closed-lower-at-deadline        expect=accept default=accept o1=accept OK
+  why: payee signed (:121); lower 1000 closed: inclusiveLowerBound keeps v (:123, Interval.hs:226-229), before is lowerBound h < f, so (1000-1) < 1000 (Interval.hs:425-426)
+row acc-refund-after-deadline-bounded          expect=accept default=accept o1=accept OK
+  why: payee signed; lower 1500 closed, upper 1600 open: 999 < 1500 (:121,123)
+row acc-refund-ignores-payment                 expect=accept default=accept o1=accept OK
+  why: Refund checks only signature and lapse (:119-126); no payment or output required
+row acc-refund-extra-signers                   expect=accept default=accept o1=accept OK
+  why: txSignedBy payee is membership in the signatories (:121); a second signer is irrelevant
+row rej-refund-closed-lower-one-early          expect=reject default=reject o1=reject OK
+  why: lower 999 closed: 999 < 999 false, refund-too-early (:123,126)
+row acc-refund-open-lower-one-early            expect=accept default=accept o1=accept OK
+  why: lower 999 open: inclusiveLowerBound takes succ (:123, Interval.hs:230-231), so the inclusive lower is 1000 and 999 < 1000
+row rej-refund-open-lower-two-early            expect=reject default=reject o1=reject OK
+  why: lower 998 open: inclusiveLowerBound takes succ (:123, Interval.hs:230-231), so the inclusive lower is 999 and 999 < 999 is false
+row rej-refund-unbounded-lower                 expect=reject default=reject o1=reject OK
+  why: lower -inf: Finite 999 < NegInf false (:123,126; deriveOrd Extended)
+row acc-refund-posinf-lower                    expect=accept default=accept o1=accept OK
+  why: lower +inf: Finite 999 < PosInf true (:123; deriveOrd Extended, Interval.hs:243-244)
+row rej-refund-wrong-signer                    expect=reject default=reject o1=reject OK
+  why: payee did not sign: txSignedBy false (escrow-not-signed, :121,125)
+row rej-refund-no-signers                      expect=reject default=reject o1=reject OK
+  why: empty signatories: txSignedBy false (:121)
+row rej-redeemer-constr2                       expect=reject default=reject o1=reject OK
+  why: Action has only Redeem=0 and Refund=1 (:67-68); tag 2 fails the derived decode
+row rej-datum-missing                          expect=reject default=reject o1=reject OK
+  why: validate takes the typed EscrowParams datum (:94-96, :105-106); a spend with no datum cannot decode
+row rej-datum-not-escrowparams                 expect=reject default=reject o1=reject OK
+  why: datum I 5 is not Constr 0 [4 fields]; the derived EscrowParams decode fails (:48-58,186)
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: escrowInstance is a spending validator (:101-106): a minting purpose carries no EscrowParams datum
+rows_tested=34 accepts_matched=16 rejects_matched=18
+
+RESULT: CLAIM-VERIFIED FAITHFUL

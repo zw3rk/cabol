@@ -1,0 +1,74 @@
+{
+ "unit": "CU-112-opshin-example-vesting",
+ "corpus_row": "CC-0112",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-112-opshin-example-vesting/CU-112-opshin-example-vesting.pascard",
+ "oracle": {
+  "repo": "OpShin/opshin",
+  "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
+  "path": "examples/smart_contracts/vesting.py",
+  "note": "w3d2 FAITHFUL: 7 agreed rows; the decided datum-shape strictness corners (tag-0/tag-1/trailing-field datums the source reads by index, open-999 fence corner) are disclosed out-of-battery in LIMITATIONS.md ## pascard (lane w3d2); verdicts read from the pinned vesting.py (SOURCE.md sha256 verified)",
+  "fetched_blob_sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"
+ },
+ "expect_compiles": true,
+ "rows": [
+  {
+   "name": "accept-after-closed",
+   "expect": "accept",
+   "why": "source accepts: ben signs and [1001,+inf] is at/after deadline 1000 (vesting.py deadline_reached via contains(make_from(1000), range)); artifact accepts",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-at-deadline",
+   "expect": "accept",
+   "why": "source accepts: tick-exact closed lower bound at the deadline (make_from closed); artifact StartsAtOrAfter inclusive",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "accept-open-at-1000",
+   "expect": "accept",
+   "why": "source accepts: open lower 1000 reads contained (from.lo closed <= valid.lo open); artifact agrees (measured r27, kept)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "reject-before",
+   "expect": "reject",
+   "why": "source rejects: range ends before deadline 1000; artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 600], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-wrong-signer",
+   "expect": "reject",
+   "why": "source rejects: beneficiary signature missing; artifact rejects",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #22222222222222222222222222222222222222222222222222222222], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-no-datum",
+   "expect": "reject",
+   "why": "source rejects: resolve_datum_unsafe fails on datum-less output; artifact datum binding fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "reject-mint-purpose-twin",
+   "expect": "reject",
+   "why": "source has no minting arm (assert isinstance Spending); artifact SpendingScript cast fails",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1441327542 [B #33333333333333333333333333333333333333333333333333333333, I 1000]], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [B #33333333333333333333333333333333333333333333333333333333], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #70707070707070707070707070707070707070707070707070707070]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ],
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; beneficiary signature plus whole-range-after-deadline exact; the decided datum-shape strictness corners are disclosed out-of-battery (see unit header + LIMITATIONS.md ## pascard, lane w3d2); live battery r37-batteries/CU-112.json",
+ "reason": "Wave 3d-2 FAITHFUL: every row where the source accepts is accepted and every row where the source rejects is rejected (no fail-open row, no fail-closed row)"
+}

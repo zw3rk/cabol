@@ -1,178 +1,566 @@
-(** Family CU-143 basic governance (plutus-apps use case, Governance) under the
-    locked PasCard surface, params-before-purpose shell (PAS-17(2), the
-    CU-144/CU-145 arrangement), spending purpose. The source's only on-chain
-    subject is the state-machine transition (transition, Governance.hs:184-208)
-    compiled into the spending validator mkValidator (:156-158) through machine
-    (:151-154: SM.mkStateMachine Nothing - no thread token, the instance rides
-    on its script address alone, the pinned StateMachine/OnChain.hs "S2" path)
-    and typedValidator (:160-164); the pinned machinery enforces the
-    transition's TxConstraints inside the spending validator (checkScriptContext,
-    OnChain.hs "S4"/"S5") and rejects any input with no transition arm ("S6").
-    The new-law and add-vote endpoints (initLaw :222-226, addVote :219-220),
-    the selectList schema (:120-122), the client (:167-168), the
-    proposalContract driver (:229-244), mkTokenName (:171-172, client-side
-    token-name derivation), getLaw (:113-114), isFinal (:154, the machine is
-    never final) and covIdx/covIdx' (:258-262) are off-chain Contract-monad
-    host code or helpers, not policy: none is translated (PAS-15(14), A7).
+(**
+   unit-id: CU-143-plutus-apps-use-case-governance
+   corpus-row: CC-0143
+   source-repo: IntersectMBO/plutus-apps
+   source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
+   source-path: plutus-use-cases/src/Plutus/Contracts/Governance.hs
+   source-sha256: 82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b
+   license: Apache-2.0
+   purpose: spending (the forwarding minting policy over the machine is library machinery with no authored conjunct in this file; the dual purpose is disclosed below and never swapped)
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-12-09
+   lane: w3d3-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
 
-    Dual-purpose disclosure: the voting tokens are minted under mph =
-    Scripts.forwardingMintingPolicyHash (typedValidator params) (:223) by the
-    MintTokens arm's mustMintValue (:191) - a transition constraint enforced
-    inside the spending validator, not by a separate policy script: this file
-    ships no minting-policy binding (the only forwarding-policy occurrence is
-    the hash at :223), so the forwarder is library machinery with no authored
-    conjunct here. The file's script purpose stays spending and no purpose is
-    swapped (the CU-084/CU-142 disposition).
+   plutus-apps use-case Governance (a basic governance contract), spending
+   purpose, re-expressed over the compositional PasCard surface (Wave 3d-3)
+   on the ORIGINAL wire shape. The source's on-chain subject is the state
+   machine transition (Governance.hs:183-208) compiled into the spending
+   validator mkValidator (:156-158) through SM.mkStateMachine Nothing (:152;
+   no thread token) with isFinal _ = False (:154). The pinned machinery
+   (StateMachine/OnChain.hs:101-140) finds the own input (findOwnInput, else
+   S0), runs the transition on the decoded state and input, and for every
+   non-final step demands S5: checkScriptContext of the transition's
+   constraints plus mustPayToTheScriptWithInlineDatum newData stateValue,
+   where stateValue is the value of the spent input (:109-112). The
+   constraint checker (plutus-tx-constraints Ledger/Tx/Constraints/OnChain/
+   V2.hs:43-125) reads MustPayToAddress addr as `vl leq valuePaidTo addr` (the
+   sum over EVERY output at the WHOLE Address, per asset) and, for an inline
+   datum, "SOME output carries a datum equal to it" (the two halves are
+   independent); MustMintValue as valueOf mint == v; MustValidateInTimeRange
+   as `toPlutusInterval interval contains` the validity range. The off-chain
+   endpoints, schema, client, proposalContract, mkTokenName, getLaw and
+   covIdx (:120-122, :167-172, :210-262) have no on-chain counterpart and are
+   not translated. The forwarding minting policy that actually mints the
+   voting tokens (:223) is library machinery: only its effect on the mint
+   field is constrained here (mustMintValue), the file's purpose stays
+   spending and no purpose is swapped.
 
-    Datum: the state GovState (:96-102) = { law :: Law (a newtype over
-    BuiltinByteString, :73), mph :: MintingPolicyHash, voting :: Maybe Voting }
-    with Voting (:89-94) = { proposal :: Proposal (:78-85: newLaw :: Law,
-    tokenName, votingDeadline :: POSIXTime), votes :: AssocMap.Map TokenName
-    Bool }. This surface spells datums only as records with PaymentKeyHash and
-    Integer fields (PAS-04/PAS-15(3)/(10)), and Maybe, assoc maps, bare byte
-    strings and policy hashes are unevidenced field shapes (the CU-142/CU-145
-    flattening); since the render below consumes no datum field at all, no
-    datum record is declared and the artifact is datum-blind: the machinery's
-    required decode of the spent GovState (OnChain.hs oldState/currentState)
-    has no input accessor on this surface (the CU-087/CU-088 precedent,
-    recorded by the CU-142/CU-145 siblings) and is a recorded gap, so the
-    artifact demands nothing of the datum where the source demands a decodable
-    machine state.
+   Wire shapes: GovState (:96-102, unstableMakeIsData :253) = Constr 0 [Law,
+   mph, Maybe Voting]; Law (:73, :247) = Constr 0 [bytes]; Voting (:89-92,
+   :251) = Constr 0 [Proposal, Map TokenName Bool]; Proposal (:78-85, :249) =
+   Constr 0 [Law, TokenName, POSIXTime]; Maybe: Just = Constr 0 [x], Nothing =
+   Constr 1 []; Bool: False = Constr 0 [], True = Constr 1 []. GovInput
+   (:104-111, :255) = MintTokens [TokenName] (0) | ProposeChange Address
+   Proposal (1) | AddVote Address TokenName Bool (2) | FinishVoting (3) |
+   Check (4). The state and the input decode strictly (every nested field is
+   read, the votes map entry by entry; an Address decodes as Constr 0
+   [Credential, Maybe StakingCredential]). Params (:125-132): initialHolders
+   (a Data list of Addresses) and requiredVotes (Integer) are the two
+   sidecar deployment parameters; baseTokenName is read only by the off-chain
+   mkTokenName and has no on-chain use.
 
-    Redeemer ABI: type GovInput = (MintTokens, ProposeChange, AddVote,
-    FinishVoting, Check) preserves the source declaration order (:104-111), so
-    the wire positions are Constr 0..4 (PAS-18). The constructor payloads
-    (MintTokens' [TokenName], ProposeChange's Address + Proposal, AddVote's
-    Address + TokenName + Bool) have no channel - redeemer operands ride only
-    through predicate checks (PAS-13) and none fits an evidenced predicate -
-    so only the constructor tags dispatch.
+   Transition (:185-208), keyed on (state, input); every other pair,
+   including Check, has no arm and is rejected (:208, S6):
+   - MintTokens from ANY state (:187-191): zip initialHolders tokenNames pairs
+     the deployment holders with the redeemer names (the shorter list
+     truncates); each pair needs the holder paid the one-unit voting token
+     (mph, name) (votingValue :174-177, mustPayToAddress :189), and for each
+     pairing name the minted quantity of (mph, name) must EQUAL how often the
+     name occurs among the pairs (foldMap merges the singletons, :188-191;
+     the ada entry is dropped by noAdaValue); the state is re-locked
+     unchanged (State s stateValue, :188).
+   - ProposeChange from voting == Nothing (:193-195): the owner is paid the
+     voting token of the proposal's tokenName (:194, ownsVotingToken
+     :180-181) and the new state is the same law and mph with Just (Voting
+     proposal AssocMap.empty).
+   - AddVote from Just (Voting p oldMap) (:197-202): the owner is paid the
+     vote token (:200), the transaction is valid before votingDeadline p - 1
+     (mustValidateInTimeRange (Interval.lessThan (deadline - 1)), :199, :201:
+     [-inf, deadline-1) contains the range, ValidityInterval.hs:78-82,
+     :104-105), and the new state carries AssocMap.insert tokenName vote
+     oldMap (:198): the FIRST entry of that name is replaced in place, an
+     absent name is appended last.
+   - FinishVoting from Just (Voting p votes) (:204-206): no tx constraints at
+     all (mempty); the aye count of the votes map (foldMap Sum, :205) against
+     requiredVotes picks newLaw p or the old law, and the new state closes the
+     voting (Nothing) with the same mph.
+   The S5 continuation (every accepted step): the sum of every asset of the
+   spent input's value over the outputs at the spent input's whole address
+   covers it, and some output carries the new state as an inline datum. The
+   new state is compared as Data (never decoded) after re-encoding: the
+   artifact builds the canonical serialisation of the expected state from the
+   decoded datum and redeemer (Serialise of the typed pieces, CBOR headers for
+   the fixed shapes and the inserted votes map) and compares it with the
+   serialisation of each inline datum, so unrelated outputs with datums of
+   any shape never abort the validator.
 
-    Validator parameters: Params (:125-132) = { baseTokenName (client-side
-    derivation stem, consumed on-chain by no transition arm), initialHolders
-    ([Address], consumed by the MintTokens arm :189-190), requiredVotes
-    (Integer, consumed by the FinishVoting tally :206) } has no surface form.
-    Datum relocation is not taken: it would reshape the source's GovState with
-    configuration its fields do not carry and move instance configuration to
-    output-datum configuration while buying no enforceable check (the
-    CU-135/CU-138/CU-145/CU-149 disposition, not the CU-144 relocation); no
-    address, token name or threshold literal is invented (A7/PAS-21(3)).
-
-    Per-leg rendering (transition :184-208; every other state/input
-    combination is rejected, the :208 catch-all falling to the machinery's
-    "S6"):
-    - MintTokens, from any state (the arm pattern GovState{mph} :187 binds a
-      field every state carries): the tx must mint the summed voting tokens
-      under mph with no ada component (:191, mustMintValue over
-      Value.noAdaValue) and pay one voting token votingValue mph nm =
-      Value.singleton (Value.mpsSymbol mph) nm 1 (:174-177) to each
-      (addr, nm) of zip initialHolders tokenNames (:189-190) - mint accessors
-      are evidenced only under the canonical minting shell (the W4 r1 F-1
-      ruling, the CU-142 record) and policy-symbol value construction has no
-      surface form (PAS-15(12)).
-    - ProposeChange, only from a state with voting == Nothing (:193): the tx
-      must pay one voting token under mph with the proposal's tokenName to
-      owner (:194, ownsVotingToken :180-181) - the same token-identity value
-      gap.
-    - AddVote, only from voting == Just (Voting p oldMap) (:197): the same
-      token payment (:200) plus mustValidateInTimeRange (Interval.lessThan
-      (votingDeadline p - 1)) (:199, :201): the pinned lessThan s =
-      ValidityInterval Nothing (Just s) (ValidityInterval.hs:78-82), the
-      exclusive upper bound [-inf, s); open upper bound via toUpperBound
-      :103-105 over deadline - 1 - an upper-bound fence plus arithmetic
-      (PAS-15(11));
-      no upper-bound Validity predicate exists on this surface (the recorded
-      CU-135/CU-136/CU-138/CU-145 gap) and no Starts* spelling may stand in
-      for an upper fence (the CU-145 ruling).
-    - FinishVoting, only from voting == Just (Voting p votes) (:204): no tx
-      constraints at all (mempty, :206); the policy content is the aye tally
-      over the datum-carried votes map (:205) selecting newLaw vs oldLaw for
-      the continuation (:206) - a continuing-output datum write with no
-      surface form (PAS-12/PAS-15(6)), consumed by nothing this artifact can
-      observe.
-    - Check (:109) has no transition arm: it falls to the :208 catch-all and
-      the machinery rejects it (OnChain.hs "S6") - a rejecting leg.
-
-    Posture (PAS-19): no arm has a spellable guard, and bare accept is barred
-    on every arm under the CU-061/CU-145 bar - each arm steps the machine
-    UTxO, and together they authorize the full unverified authority chain:
-    re-minting voting tokens under the forwarding policy (MintTokens),
-    opening a vote on arbitrary law text (ProposeChange), recording arbitrary
-    votes (AddVote) and swapping or preserving the law (FinishVoting), none
-    of which the source authorizes without the token-custody, time-fence and
-    threshold evidence recorded above; Check the source rejects outright. So
-    every branch fails closed (PAS-19(b)) on the PAS-21(3)/CU-144
-    instantiation placeholder: the const below is a 56-zero placeholder, not
-    a value taken from the source (the source fixes no key hash), and no real
-    key satisfies its signature - each branch rejects every transaction.
-
-    Net acceptance relation against the source: strictly stronger - the
-    artifact rejects every transaction; it accepts nothing the source accepts
-    and nothing it rejects (a disclosed liveness loss, the CU-144/CU-145
-    posture; the parallel karda sibling of this unit renders the same
-    reject-all relation).
-
-    unit-id: CU-143-plutus-apps-use-case-governance
-    corpus-row: CC-0143
-    source-repo: IntersectMBO/plutus-apps
-    source-commit: dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a
-    source-path: plutus-use-cases/src/Plutus/Contracts/Governance.hs
-    source-sha256: 82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b
-    license: Apache-2.0
-    purpose: spending (the forwarding minting policy over the machine is library machinery with no authored conjunct in this file; the dual purpose is disclosed above and never swapped)
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-29
-    lane: w5-cu-0143-pascard
-    reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
-    source-shaped scenarios (r27 battery CU-143.prefail, runner reports
-    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
-    The honest guard(s) below spell(s) the source check, but the operand is
-    inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery refs:
-    r27 battery CU-143.prefail (gap proof vs the current compiling form) and
-    CU-143.json (refusal, CLAIM-VERIFIED).
+   Claim: FAITHFUL on the original-shaped battery
+   (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-143.json, default and
+   -O1 under the pinned pluc; the row and accept/reject counts are in
+   LIMITATIONS.md and VERIFICATION.md): every row matches the source verdict.
+   Disclosed, not row-tested: a spent datum or redeemer carrying EXTRA
+   constructor fields (the generated unsafeFromBuiltinData reads positionally
+   and ignores trailing fields; the typed decode here demands the exact
+   arity); a votes map with DUPLICATE keys (AssocMap.insert on a non-canonical
+   map; the artifact replaces the first entry); an EMPTY validity range
+   (Interval.contains may accept it; ledger-unreachable); values given as
+   canonical nested maps; error trace strings are not carried.
 *)
 program PlutusAppsUseCaseGovernance;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; InitialHolders: Data; RequiredVotes: Integer;
 
-const
-  signatory: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+type
+  TValue = map of Bytes to map of Bytes to Integer;
+  TVotes = map of Bytes to Boolean;
+
+  { Law (Governance.hs:73, unstableMakeIsData :247): Constr 0 [bytes]. }
+  TLaw = record [constr 0]
+    Text: Bytes;
+  end;
+
+  { Proposal (:78-85, :249): newLaw, tokenName, votingDeadline. }
+  TProposal = record [constr 0]
+    NewLaw: TLaw;
+    TokName: Bytes;
+    Deadline: Integer;
+  end;
+
+  { Voting (:89-92, :251): proposal and the votes map TokenName -> Bool. }
+  TVoting = record [constr 0]
+    Prop: TProposal;
+    Votes: TVotes;
+  end;
+
+  { Maybe Voting: Just = Constr 0 [x], Nothing = Constr 1 []. }
+  TMaybeVoting = (
+    JustVoting [constr 0] (V: TVoting),
+    NoVoting [constr 1]
+  );
+
+  { GovState (:96-102, :253): law, mph, voting. }
+  TGov = record [constr 0]
+    Law: TLaw;
+    Mph: Bytes;
+    Voting: TMaybeVoting;
+  end;
+
+  { Address = Constr 0 [Credential, Maybe StakingCredential] (the V2 ledger shape). }
+  TCred = (
+    PkCred [constr 0] (H: Bytes),
+    ScCred [constr 1] (H2: Bytes)
+  );
+  TStake = (
+    StakeHash [constr 0] (Sc: TCred),
+    StakePtr [constr 1] (Slot: Integer; Tx: Integer; Cert: Integer)
+  );
+  TMaybeStake = (
+    JustStake [constr 0] (S: TStake),
+    NoStake [constr 1]
+  );
+  TAddress = record [constr 0]
+    Cred: TCred;
+    Stake: TMaybeStake;
+  end;
+
+  { GovInput (:104-111, :255). }
+  TInput = (
+    MintTokens [constr 0] (Names: list of Bytes),
+    ProposeChange [constr 1] (POwner: TAddress; PProp: TProposal),
+    AddVote [constr 2] (VOwner: TAddress; VName: Bytes; Vote: Boolean),
+    FinishVoting [constr 3],
+    Check [constr 4]
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+{ Quantity of one asset in a value (zero when absent). }
+function QtyOf(const V: TValue; const P: Bytes; const N: Bytes): Integer;
+var
+  E: Entry;
+  F: Entry;
+  Q: Integer;
+begin
+  Q := 0;
+  for E in MapEntries(V) do
+    if E.Key = P then
+      for F in MapEntries(E.Value) do
+        if F.Key = N then
+          Q := Q + F.Value;
+  QtyOf := Q
+end;
+
+{ The sum of one asset over every output at the whole Address (valuePaidTo
+  ptx addr = mconcat (outputsAt addr), Plutus.Script.Utils.V2.Contexts). }
+function PaidTo(const Addr: Data; const P: Bytes; const N: Bytes): Integer;
+var
+  O: TTxOut;
+  S: Integer;
+begin
+  S := 0;
+  for O in ctx.TxInfo.Outputs do
+    if O.Address = Addr then
+      S := S + QtyOf(O.ValueData, P, N);
+  PaidTo := S
+end;
+
+{ ownsVotingToken owner mph tokenName = mustPayToAddress owner (votingValue
+  mph tokenName) (:174-181): vl `leq` valuePaidTo ptx owner (OnChain/V2.hs:124). }
+function PaysVotingToken(const Owner: TAddress; const Mph: Bytes; const Tok: Bytes): Boolean;
+begin
+  PaysVotingToken := PaidTo(Owner, Mph, Tok) >= 1
+end;
+
+{ The checkOwnOutputConstraint value half (OnChain/V2.hs:69-74, 109-124): the
+  spent value (the state value, OnChain.hs:110-112) `leq` the sum paid to the
+  whole address of the own input, asset by asset. }
+function ValueKept(const Own: Data): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Addr: Data;
+  Ok: Integer;
+begin
+  Ok := 1;
+  Addr := Own.Output.Address;
+  for E in MapEntries(Own.ValueData) do
+    for F in MapEntries(E.Value) do
+      if PaidTo(Addr, E.Key, F.Key) < F.Value then
+        Ok := 0;
+  ValueKept := Ok = 1
+end;
+
+{ The datum half (OnChain/V2.hs:117-121 checkOutput (TxOutDatumInline dv)):
+  SOME output carries the inline datum equal to the new state. Data equality
+  is equality of the canonical serialisation. }
+function SomeOutputCarries(const Want: Bytes): Boolean;
+var
+  O: TTxOut;
+  Found: Integer;
+begin
+  Found := 0;
+  for O in ctx.TxInfo.Outputs do
+    if O.HasInlineDatum then
+      if Serialise(O.InlineDatum) = Want then
+        Found := 1;
+  SomeOutputCarries := Found = 1
+end;
+
+{ Bool = Constr 0 [] (False) | Constr 1 [] (True). }
+function SerBool(const B: Boolean): Bytes;
+begin
+  if B then
+    SerBool := Hex('d87a80')
+  else
+    SerBool := Hex('d87980')
+end;
+
+{ CBOR header of a definite-length map of N entries. }
+function MapHead(const N: Integer): Bytes;
+begin
+  if N < 24 then
+    MapHead := Cons(160 + N, '')
+  else if N < 256 then
+    MapHead := Cons(184, Cons(N, ''))
+  else if N < 65536 then
+    MapHead := Append(Hex('b9'), IntegerToByteString(true, 2, N))
+  else
+    MapHead := Append(Hex('ba'), IntegerToByteString(true, 4, N))
+end;
+
+{ AssocMap.insert tokenName vote oldMap (:198): the FIRST entry of that key is
+  replaced in place, an absent key is appended. MapEntries visits last to
+  first, so the entries are prepended in visiting order and the first match is
+  the K-th matching visit. Returns the canonical CBOR of the new map. }
+function InsertedVotes(const Votes: TVotes; const Tn: Bytes; const Vote: Boolean): Bytes;
+var
+  E: Entry;
+  K: Integer;
+  Seen: Integer;
+  Cnt: Integer;
+  R: Bytes;
+  Ent: Bytes;
+begin
+  K := 0;
+  for E in MapEntries(Votes) do
+    if E.Key = Tn then
+      K := K + 1;
+  Seen := 0;
+  Cnt := 0;
+  R := '';
+  for E in MapEntries(Votes) do
+  begin
+    Cnt := Cnt + 1;
+    Ent := Append(Serialise(BData(E.Key)), SerBool(E.Value));
+    if E.Key = Tn then
+    begin
+      Seen := Seen + 1;
+      if Seen = K then
+        Ent := Append(Serialise(BData(Tn)), SerBool(Vote))
+    end;
+    R := Append(Ent, R)
+  end;
+  if K = 0 then
+  begin
+    R := Append(R, Append(Serialise(BData(Tn)), SerBool(Vote)));
+    Cnt := Cnt + 1
+  end;
+  InsertedVotes := Append(MapHead(Cnt), R)
+end;
+
+{ Proposal (:78-85) decodes strictly: the law text is bytes, the token name is
+  bytes and the deadline is an integer. Re-encoding a typed record passes its
+  leaves through, so each leaf is read here. }
+function ProposalOk(const P: TProposal): Boolean;
+var
+  Dl: Integer;
+begin
+  Dl := P.Deadline;
+  ProposalOk := (Length(P.NewLaw.Text) >= 0) and (Length(P.TokName) >= 0)
+                and ((Dl >= 0) or (Dl < 0))
+end;
+
+{ The typed GovState decode (:96-102) reads every field: law text and mph are
+  bytes, and a Just voting carries a strict Proposal and a votes map whose
+  names are bytes and whose values are Bools (Voting, :89-92). }
+function StateOk(const G: TGov): Boolean;
+var
+  E: Entry;
+  Ok: Integer;
+begin
+  Ok := 1;
+  if Length(G.Law.Text) < 0 then
+    Ok := 0;
+  if Length(G.Mph) < 0 then
+    Ok := 0;
+  case G.Voting of
+    JustVoting(Tv):
+      begin
+        if not ProposalOk(Tv.Prop) then
+          Ok := 0;
+        for E in MapEntries(Tv.Votes) do
+          if Length(E.Key) + Length(SerBool(E.Value)) < 0 then
+            Ok := 0
+      end;
+    NoVoting:
+      begin
+        Ok := Ok
+      end
+  end;
+  StateOk := Ok = 1
+end;
+
+{ foldMap (\b -> Sum (if b then 1 else 0)) votes (:205). }
+function Ayes(const Votes: TVotes): Integer;
+var
+  E: Entry;
+  N: Integer;
+begin
+  N := 0;
+  for E in MapEntries(Votes) do
+    if E.Value then
+      N := N + 1;
+  Ayes := N
+end;
+
+{ MintTokens (:187-191): zip initialHolders tokenNames pays each holder the
+  voting token (mustPayToAddress, :189) and mints exactly how often a name
+  occurs among the pairs (mustMintValue (noAdaValue total) :191, valueOf mint
+  mph tn == v, OnChain/V2.hs:105-107). }
+function MintOk(const Mph: Bytes; const Names: list of Bytes): Boolean;
+var
+  Hs: list of TAddress;
+  Ho: TAddress;
+  Nm: Bytes;
+  Nm2: Bytes;
+  Holders: Integer;
+  I: Integer;
+  J: Integer;
+  K: Integer;
+  Cnt: Integer;
+  Ok: Integer;
+begin
+  Hs := InitialHolders as list of TAddress;
+  Holders := 0;
+  for Ho in Hs do
+    Holders := Holders + 1;
+  Ok := 1;
+  I := 0;
+  for Ho in Hs do
+  begin
+    J := 0;
+    for Nm in Names do
+    begin
+      if J = I then
+      begin
+        if not PaysVotingToken(Ho, Mph, Nm) then
+          Ok := 0;
+        { Value.noAdaValue drops only the ada entry. }
+        if not ((Mph = '') and (Nm = '')) then
+        begin
+          Cnt := 0;
+          K := 0;
+          for Nm2 in Names do
+          begin
+            if K < Holders then
+              if Nm2 = Nm then
+                Cnt := Cnt + 1;
+            K := K + 1
+          end;
+          if QtyOf(ctx.TxInfo.MintData, Mph, Nm) <> Cnt then
+            Ok := 0
+        end
+      end;
+      J := J + 1
+    end;
+    I := I + 1
+  end;
+  MintOk := Ok = 1
+end;
+
+{ mustValidateInTimeRange (Interval.lessThan (deadline - 1)) (:199, :201):
+  toPlutusInterval = [-inf, deadline - 1) contains the validity range
+  (OnChain/V2.hs:82-84, ValidityInterval.hs:78-82, :104-105): the lower bounds
+  always order, the range's inclusive upper bound must not exceed deadline - 2
+  (a NegInf upper bound passes, a PosInf one fails). }
+function InWindow(const Deadline: Integer): Boolean;
+var
+  Iv: TInterval;
+  Ok: Boolean;
+begin
+  Iv := ctx.TxInfo.Validity as TInterval;
+  Ok := false;
+  case Iv.Hi.Ext of
+    NegInf: Ok := true;
+    Finite(E):
+      if Iv.Hi.Closed then Ok := E < Deadline - 1
+      else Ok := E <= Deadline - 1;
+    PosInf: Ok := false
+  end;
+  InWindow := Ok
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
+  D: TGov;
+  Act: TInput;
+  Canon: Bytes;
+  Own: Data;
+  In: Data;
+  Found: Integer;
+  Nm: Bytes;
+  Forced: Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(MintTokensMintVotingTokensToHolders(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, signatory));
-      accept;
-    constr 1:
-      require(ProposeChangePaysVotingTokenToOwner(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, signatory));
-      accept;
-    constr 2:
-      require(AddVoteCastsVoteBeforeDeadline(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, signatory));
-      accept;
-    constr 3:
-      require(FinishVotingTalliesVotesToLaw(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, signatory));
-      accept;
-    constr 4:
-      require(NoCheckTransitionExists(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, signatory));
-      accept;
-  end;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  { The machine decodes the spent GovState and the GovInput strictly; encoding
+    the decoded datum back reads every field (and re-encodes it canonically:
+    State s stateValue carries s back out, :188). }
+  D := Spend.Datum as TGov;
+  Canon := Serialise(D);
+  require(Length(Canon) > 0);
+  require(StateOk(D));
+  Act := ctx.Redeemer as TInput;
+  { findOwnInput (OnChain.hs:107): the input of the spent reference, else S0. }
+  Found := 0;
+  Own := Spend.TxOutRef;
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+      if Found = 0 then
+      begin
+        Found := 1;
+        Own := In
+      end;
+  require(Found = 1);
+  { The continuation's value half holds for every transition (S5). }
+  require(ValueKept(Own));
+  case Act of
+    MintTokens(Names):
+      begin
+        for Nm in Names do
+          Forced := Length(Nm);
+        require(MintOk(D.Mph, Names));
+        require(SomeOutputCarries(Canon));
+        accept
+      end;
+    ProposeChange(POwner, PProp):
+      begin
+        require(Length(Serialise(POwner)) > 0);
+        require(ProposalOk(PProp));
+        case D.Voting of
+          NoVoting:
+            begin
+              { ownsVotingToken owner mph tokenName (:194) and the new state
+                GovState law mph (Just (Voting proposal empty)) (:195). }
+              require(PaysVotingToken(POwner, D.Mph, PProp.TokName));
+              require(SomeOutputCarries(
+                Append(Hex('d8799f'),
+                Append(Serialise(D.Law),
+                Append(Serialise(BData(D.Mph)),
+                Append(Hex('d8799fd8799f'),
+                Append(Serialise(PProp),
+                       Hex('a0ffffff'))))))));
+              accept
+            end;
+          JustVoting(Vp):
+            reject
+        end
+      end;
+    AddVote(VOwner, VName, Vote):
+      begin
+        require(Length(Serialise(VOwner)) > 0);
+        require(Length(SerBool(Vote)) > 0);
+        case D.Voting of
+          JustVoting(Vv):
+            begin
+              { ownsVotingToken <> mustValidateInTimeRange (:199-201) and the
+                new state with the vote inserted (:198, :202). }
+              require(PaysVotingToken(VOwner, D.Mph, VName));
+              require(InWindow(Vv.Prop.Deadline));
+              require(SomeOutputCarries(
+                Append(Hex('d8799f'),
+                Append(Serialise(D.Law),
+                Append(Serialise(BData(D.Mph)),
+                Append(Hex('d8799fd8799f'),
+                Append(Serialise(Vv.Prop),
+                Append(InsertedVotes(Vv.Votes, VName, Vote),
+                       Hex('ffffff')))))))));
+              accept
+            end;
+          NoVoting:
+            reject
+        end
+      end;
+    FinishVoting:
+      begin
+        case D.Voting of
+          JustVoting(Fv):
+            begin
+              { mempty constraints; the aye tally picks newLaw or oldLaw and
+                closes the voting (:204-206). }
+              if Ayes(Fv.Votes) >= RequiredVotes then
+                require(SomeOutputCarries(
+                  Append(Hex('d8799f'),
+                  Append(Serialise(Fv.Prop.NewLaw),
+                  Append(Serialise(BData(D.Mph)),
+                         Hex('d87a80ff'))))))
+              else
+                require(SomeOutputCarries(
+                  Append(Hex('d8799f'),
+                  Append(Serialise(D.Law),
+                  Append(Serialise(BData(D.Mph)),
+                         Hex('d87a80ff'))))));
+              accept
+            end;
+          NoVoting:
+            reject
+        end
+      end;
+    Check:
+      reject
+  end
 end.

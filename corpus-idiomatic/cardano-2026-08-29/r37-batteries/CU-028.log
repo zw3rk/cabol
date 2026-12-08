@@ -1,0 +1,202 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-028.json
+unit: CU-028-cardano-foundation-template-price-bet-sc  corpus-row: CC-0028
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "pricebet/fullstack/scalus/PricebetValidator.scala", "fetched_blob_sha256": "30ea79f62f3baf4f9c50fecb5bafbd25c87756a5ca72b50aa630ac467546c329", "note": "w3d2 FAITHFUL re-expression of the whole PricebetValidator.spend (:47-154) on the original wire shape (PricebetConfig Data param :14-17,56, PricebetState :30-36, Action :39-42); OracleState and the Scalus Rational Eq/Ord are outside the pinned file and are read as Constr 0 [timestamp, Rational] / cross-multiplication (disclosed); verdicts read from the pinned PricebetValidator.scala (SOURCE.md sha256 verified); isEntirelyAfter is Scalus library code (scalus ea3f939bdc3b v1 Contexts.scala)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplatePriceBetScalus
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-028-cardano-foundation-template-price-bet-sc/CU-028-cardano-foundation-template-price-bet-sc.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-028.params.json
+params sha256: c24994ac855e6d0b4756f0fe19c5d1ec69281d869b8871d51d9408465052f127
+params body: {"params": [{"data": "d8799f581c55555555555555555555555555555555555555555555555555555555ff", "name": "Config"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x387 (post-opt x63, pre-opt x324); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 129 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-join-valid                             expect=accept default=accept o1=accept OK
+  why: source accepts: datum present via datum.getOrFail (PricebetValidator.scala:54), own input found (:57), state.player.isEmpty (:62), exactly one output at the spent address (:65-70) with exactly 2x the spent lovelace (:73-79), an inline PricebetState (:82-85) with player defined and signed (:88-90), owner/deadline/rate unchanged (:93-99)
+row acc-join-rate-equal-by-cross-multiplication expect=accept default=accept o1=accept OK
+  why: source accepts: the rate is compared by value, 6/4 equals 3/2 (PricebetValidator.scala:95-99)
+row acc-join-extra-outputs-ignored             expect=accept default=accept o1=accept OK
+  why: source accepts: only outputs at the spent address are filtered (PricebetValidator.scala:65-66)
+row acc-join-spent-input-not-first             expect=accept default=accept o1=accept OK
+  why: source accepts: the spent input is not first; tx.findOwnInputOrFail(ownRef) (PricebetValidator.scala:57), matches by out-ref
+row acc-join-staked-address-preserved          expect=accept default=accept o1=accept OK
+  why: source accepts: the filter and the match use the full address, stake included (PricebetValidator.scala:66)
+row acc-join-continuation-extra-assets         expect=accept default=accept o1=accept OK
+  why: source accepts: only getLovelace is compared (PricebetValidator.scala:76-79)
+row acc-join-input-assets-pot-lovelace-only    expect=accept default=accept o1=accept OK
+  why: source accepts: the extra assets are ignored; initialBetAmount = ownInput.resolved.value.getLovelace (PricebetValidator.scala:73)
+row acc-join-player-is-owner                   expect=accept default=accept o1=accept OK
+  why: source accepts: no check forbids the joiner being the owner (PricebetValidator.scala:60-99)
+row acc-join-extra-signers                     expect=accept default=accept o1=accept OK
+  why: source accepts: isSignedBy needs the player among signers (PricebetValidator.scala:90)
+row rej-join-missing-spending-datum            expect=reject default=reject o1=reject OK
+  why: source rejects: no spending datum; datum.getOrFail('Datum must be present') (PricebetValidator.scala:54), fails
+row rej-join-spending-datum-integer            expect=reject default=reject o1=reject OK
+  why: source rejects: an integer datum; val state = datum.getOrFail(..).to[PricebetState] (PricebetValidator.scala:54), fails
+row rej-join-player-already-joined             expect=reject default=reject o1=reject OK
+  why: source rejects: require(state.player.isEmpty) fails (PricebetValidator.scala:62)
+row rej-join-no-continuation-output            expect=reject default=reject o1=reject OK
+  why: source rejects: continuationOutputs.length === 1 fails with none (PricebetValidator.scala:67-70)
+row rej-join-two-continuation-outputs          expect=reject default=reject o1=reject OK
+  why: source rejects: exactly one continuation output required (PricebetValidator.scala:67-70)
+row rej-join-continuation-other-script         expect=reject default=reject o1=reject OK
+  why: source rejects: no output at the spent address (PricebetValidator.scala:66)
+row rej-join-continuation-adds-stake           expect=reject default=reject o1=reject OK
+  why: source rejects: address === compares the staking credential (PricebetValidator.scala:66)
+row rej-join-continuation-drops-stake          expect=reject default=reject o1=reject OK
+  why: source rejects: the input has a stake credential the output lacks (PricebetValidator.scala:66)
+row rej-join-lovelace-not-doubled-unchanged    expect=reject default=reject o1=reject OK
+  why: source rejects: getLovelace === initialBetAmount * 2 fails (PricebetValidator.scala:76-79)
+row rej-join-lovelace-short-by-one             expect=reject default=reject o1=reject OK
+  why: source rejects: 2x - 1 is not exactly 2x (PricebetValidator.scala:77)
+row rej-join-lovelace-over-by-one              expect=reject default=reject o1=reject OK
+  why: source rejects: === is exact: 2x + 1 (PricebetValidator.scala:77)
+row rej-join-continuation-no-datum             expect=reject default=reject o1=reject OK
+  why: source rejects: 'Continuation must have inline datum' (PricebetValidator.scala:82-85)
+row rej-join-continuation-datum-hash           expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not OutputDatum, so case _ => fail (PricebetValidator.scala:83-84), the continuation datum must be inline
+row rej-join-continuation-malformed-datum      expect=reject default=reject o1=reject OK
+  why: source rejects: an integer continuation datum; d.to[PricebetState] (PricebetValidator.scala:83-84), fails
+row rej-join-new-player-none                   expect=reject default=reject o1=reject OK
+  why: source rejects: require(newState.player.isDefined) fails (PricebetValidator.scala:88)
+row rej-join-player-unsigned                   expect=reject default=reject o1=reject OK
+  why: source rejects: tx.isSignedBy(playerPkh) fails (PricebetValidator.scala:90)
+row rej-join-other-key-signed                  expect=reject default=reject o1=reject OK
+  why: source rejects: another key signs, not the new player (PricebetValidator.scala:90)
+row rej-join-owner-changed                     expect=reject default=reject o1=reject OK
+  why: source rejects: newState.owner === state.owner fails (PricebetValidator.scala:93)
+row rej-join-deadline-changed                  expect=reject default=reject o1=reject OK
+  why: source rejects: newState.deadline === state.deadline fails (PricebetValidator.scala:94)
+row rej-join-rate-changed                      expect=reject default=reject o1=reject OK
+  why: source rejects: the exchange rate must not change (PricebetValidator.scala:95-99); 7/2 vs 3/2
+row rej-join-rate-changed-numerator-only       expect=reject default=reject o1=reject OK
+  why: source rejects: 4/2 differs from 3/2 by value (PricebetValidator.scala:95-99)
+row rej-join-spent-input-missing               expect=reject default=reject o1=reject OK
+  why: source rejects: the spent input is absent; tx.findOwnInputOrFail(ownRef) (PricebetValidator.scala:57), fails
+row rej-spend-unknown-redeemer-tag             expect=reject default=reject o1=reject OK
+  why: source rejects: constructor 3 is none of Join, Win and Timeout (PricebetValidator.scala:39-42); val action = redeemer.to[Action] (PricebetValidator.scala:55), fails on it
+row rej-spend-integer-redeemer                 expect=reject default=reject o1=reject OK
+  why: source rejects: an integer redeemer; val action = redeemer.to[Action] (PricebetValidator.scala:55), fails
+row acc-win-valid                              expect=accept default=accept o1=accept OK
+  why: source accepts: a player is defined (PricebetValidator.scala:103) and signed (:105), the range is not after the deadline (:108), referenceInputs.at(0) is at the oracle script (:110-115) holding the ORACLE beacon (:122-126) with an inline OracleState (:128-131), the range is after the oracle timestamp (:135-138) and the oracle rate 2/1 exceeds 3/2 (:141-145)
+row acc-win-oracle-index-one                   expect=accept default=accept o1=accept OK
+  why: source accepts: oracleInput = tx.referenceInputs.at(index) (PricebetValidator.scala:110), selects the oracle
+row acc-win-other-reference-inputs-not-read    expect=accept default=accept o1=accept OK
+  why: source accepts: only the indexed reference input is read, a junk input at index 0 is ignored; oracleInput = tx.referenceInputs.at(index) (PricebetValidator.scala:110)
+row acc-win-rate-by-cross-multiplication       expect=accept default=accept o1=accept OK
+  why: source accepts: 151/100 > 3/2 by cross multiplication (PricebetValidator.scala:141-145)
+row acc-win-rate-above-with-bigger-denominator expect=accept default=accept o1=accept OK
+  why: source accepts: 7/4 > 3/2 (PricebetValidator.scala:143)
+row acc-win-oracle-staked-address-credential-only expect=accept default=accept o1=accept OK
+  why: source accepts: the oracle is matched on the payment credential only (PricebetValidator.scala:111-115)
+row acc-win-oracle-extra-assets                expect=accept default=accept o1=accept OK
+  why: source accepts: only the beacon quantity is tested (PricebetValidator.scala:122-126)
+row acc-win-lower-closed-just-after-timestamp  expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) with closed lower bound 5001 needs 5000 < 5001
+row acc-win-lower-open-at-timestamp            expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) with open lower bound 5000 needs 5000 <= 5000
+row acc-win-lower-closed-at-deadline           expect=accept default=accept o1=accept OK
+  why: source accepts: !isEntirelyAfter(10000) with closed lower bound 10000 (10000 < 10000 is false) (PricebetValidator.scala:108)
+row acc-win-open-upper-and-no-upper            expect=accept default=accept o1=accept OK
+  why: source accepts: the Win arm never reads the upper bound (PricebetValidator.scala:101-145); an infinite upper bound
+row acc-win-owner-also-signs                   expect=accept default=accept o1=accept OK
+  why: source accepts: isSignedBy(player) among several signers (PricebetValidator.scala:105)
+row rej-win-no-player-joined                   expect=reject default=reject o1=reject OK
+  why: source rejects: require(state.player.isDefined) fails (PricebetValidator.scala:103)
+row rej-win-player-unsigned                    expect=reject default=reject o1=reject OK
+  why: source rejects: tx.isSignedBy(playerPkh) fails (PricebetValidator.scala:105)
+row rej-win-owner-signs-not-player             expect=reject default=reject o1=reject OK
+  why: source rejects: the owner's signature is not the player's (PricebetValidator.scala:105)
+row rej-win-after-deadline-closed              expect=reject default=reject o1=reject OK
+  why: source rejects: isEntirelyAfter(10000) with closed lower bound 10001 (PricebetValidator.scala:108)
+row rej-win-after-deadline-open                expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) with open lower bound 10000 needs 10000 <= 10000 (PricebetValidator.scala:108)
+row rej-win-oracle-index-out-of-range          expect=reject default=reject o1=reject OK
+  why: source rejects: index 3 is out of range; tx.referenceInputs.at(index) (PricebetValidator.scala:110), fails
+row rej-win-oracle-index-negative              expect=reject default=reject o1=reject OK
+  why: source rejects: index -1 is out of range; tx.referenceInputs.at(index) (PricebetValidator.scala:110), fails
+row rej-win-no-reference-inputs                expect=reject default=reject o1=reject OK
+  why: source rejects: no reference inputs; tx.referenceInputs.at(index) (PricebetValidator.scala:110), fails
+row rej-win-oracle-at-key-address              expect=reject default=reject o1=reject OK
+  why: source rejects: a PubKeyCredential fails 'Oracle input must be locked by the oracle script' (PricebetValidator.scala:112)
+row rej-win-oracle-at-other-script             expect=reject default=reject o1=reject OK
+  why: source rejects: require(hash == config.oracleScriptHash) fails (PricebetValidator.scala:113-114)
+row rej-win-oracle-index-points-at-wrong-input expect=reject default=reject o1=reject OK
+  why: source rejects: at(0) is a key input, not the oracle (PricebetValidator.scala:110-112)
+row rej-win-oracle-no-beacon                   expect=reject default=reject o1=reject OK
+  why: source rejects: quantityOf(oracleScriptHash, ORACLE) === 1 fails with none (PricebetValidator.scala:122-126)
+row rej-win-oracle-beacon-other-policy         expect=reject default=reject o1=reject OK
+  why: source rejects: quantityOf(config.oracleScriptHash, OracleBeaconName) === BigInt(1) (PricebetValidator.scala:123-124), the beacon is under another policy
+row rej-win-oracle-beacon-other-name           expect=reject default=reject o1=reject OK
+  why: source rejects: the asset name is not ORACLE (PricebetValidator.scala:124,159)
+row rej-win-oracle-beacon-quantity-two         expect=reject default=reject o1=reject OK
+  why: source rejects: quantityOf === 1 fails with 2 (PricebetValidator.scala:124)
+row rej-win-oracle-no-datum                    expect=reject default=reject o1=reject OK
+  why: source rejects: 'Oracle must have inline datum' (PricebetValidator.scala:128-130)
+row rej-win-oracle-datum-hash                  expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not inline (PricebetValidator.scala:128-130)
+row rej-win-oracle-datum-malformed             expect=reject default=reject o1=reject OK
+  why: source rejects: an integer oracle datum; oracleState = d.to[pricebet.OracleState] (PricebetValidator.scala:128-131), fails
+row rej-win-timestamp-equals-lower-closed      expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) with closed lower bound 5000 needs 5000 < 5000
+row rej-win-timestamp-after-lower-open         expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) with open lower bound 4999 needs 5000 <= 4999
+row rej-win-lower-infinite                     expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) is false on a non-finite lower bound (PricebetValidator.scala:135-138)
+row rej-win-rate-equal                         expect=reject default=reject o1=reject OK
+  why: source rejects: oracleState.exchangeRate > rateToBeat is strict; 3/2 vs 3/2 (PricebetValidator.scala:141-145)
+row rej-win-rate-equal-by-value                expect=reject default=reject o1=reject OK
+  why: source rejects: 6/4 equals 3/2, not above (PricebetValidator.scala:141-145)
+row rej-win-rate-below                         expect=reject default=reject o1=reject OK
+  why: source rejects: 5/4 is below 3/2 (PricebetValidator.scala:143)
+row rej-win-rate-below-large                   expect=reject default=reject o1=reject OK
+  why: source rejects: 149/100 < 3/2 (PricebetValidator.scala:143)
+row rej-win-spent-input-missing                expect=reject default=reject o1=reject OK
+  why: source rejects: the spent input is absent; tx.findOwnInputOrFail(ownRef) (PricebetValidator.scala:57), precedes the dispatch
+row rej-win-missing-spending-datum             expect=reject default=reject o1=reject OK
+  why: source rejects: no spending datum; datum.getOrFail (PricebetValidator.scala:54), fails
+row acc-timeout-valid                          expect=accept default=accept o1=accept OK
+  why: source accepts: the owner signed (PricebetValidator.scala:149) and the range is entirely after the deadline (:152)
+row acc-timeout-no-player                      expect=accept default=accept o1=accept OK
+  why: source accepts: Timeout does not read the player (PricebetValidator.scala:147-152)
+row acc-timeout-lower-open-at-deadline         expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) with open lower bound 10000 needs 10000 <= 10000
+row acc-timeout-owner-among-signers            expect=accept default=accept o1=accept OK
+  why: source accepts: signatories.exists(_ === owner) (PricebetValidator.scala:149)
+row acc-timeout-with-upper-bound               expect=accept default=accept o1=accept OK
+  why: source accepts: only the lower bound matters (PricebetValidator.scala:152)
+row rej-timeout-owner-unsigned                 expect=reject default=reject o1=reject OK
+  why: source rejects: signatories.exists(_ === state.owner) fails (PricebetValidator.scala:149)
+row rej-timeout-player-signs-not-owner         expect=reject default=reject o1=reject OK
+  why: source rejects: only the owner may reclaim (PricebetValidator.scala:149)
+row rej-timeout-lower-closed-at-deadline       expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) with closed lower bound 10000 needs 10000 < 10000
+row rej-timeout-lower-open-before-deadline     expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) with open lower bound 9999 needs 10000 <= 9999
+row rej-timeout-lower-before-deadline          expect=reject default=reject o1=reject OK
+  why: source rejects: lower bound 5000 is not after the deadline (PricebetValidator.scala:152)
+row rej-timeout-lower-infinite                 expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from PricebetValidator.scala:108,136) is false on a non-finite lower bound
+row rej-timeout-spent-input-missing            expect=reject default=reject o1=reject OK
+  why: source rejects: the spent input is absent; tx.findOwnInputOrFail(ownRef) (PricebetValidator.scala:57), precedes the dispatch
+row rej-timeout-missing-spending-datum         expect=reject default=reject o1=reject OK
+  why: source rejects: no spending datum; datum.getOrFail (PricebetValidator.scala:54), fails
+row rej-timeout-malformed-spending-datum       expect=reject default=reject o1=reject OK
+  why: source rejects: an integer datum; val state = datum.getOrFail(..).to[PricebetState] (PricebetValidator.scala:54), fails
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: only spend is overridden; the Validator trait default fails (PricebetValidator.scala:45)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: source rejects: no withdraw handler (PricebetValidator.scala:45)
+rows_tested=88 accepts_matched=26 rejects_matched=62
+
+RESULT: CLAIM-VERIFIED FAITHFUL

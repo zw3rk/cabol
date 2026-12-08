@@ -1,0 +1,45 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-146.json
+unit: CU-146-plutus-apps-use-case-ping-pong  corpus-row: CC-0146
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/PingPong.hs", "fetched_blob_sha256": "8e4dc21900f0a9330cec32e487582032ef195f7f1868d379ccd6c07972176f6f", "note": "w3d2 FAITHFUL re-expression on the original wire shape: PingPongState Pinged/Ponged/Stopped constr 0/1/2 (PingPong.hs:53-60), Input Ping/Pong/Stop constr 0/1/2 (PingPong.hs:62-64), transition table (PingPong.hs:88-94); verdicts read from the pinned PingPong.hs (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCasePingPong
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-146-plutus-apps-use-case-ping-pong/CU-146-plutus-apps-use-case-ping-pong.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x188 (post-opt x37, pre-opt x151); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 77 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row stop-from-pinged                           expect=accept default=accept o1=accept OK
+  why: source accepts: (_, Stop) goes to final Stopped with no continuation output and no signature (PingPong.hs:90-91) // artifact accepts: the Stop arm needs only the decoded datum and redeemer
+row stop-from-ponged                           expect=accept default=accept o1=accept OK
+  why: source accepts: (_, Stop) wildcard from Ponged (PingPong.hs:90-91) // artifact accepts: the Stop arm needs only the decoded datum and redeemer
+row stop-from-stopped                          expect=accept default=accept o1=accept OK
+  why: source accepts: (_, Stop) wildcard from Stopped (PingPong.hs:90-91) // artifact accepts: the Stop arm needs only the decoded datum and redeemer
+row ping-from-ponged-continued                 expect=accept default=accept o1=accept OK
+  why: source accepts: (Ponged, Ping) keeps the spent value with the next state inline (PingPong.hs:93) // artifact accepts: value half 2M >= 2M and datum half finds Pinged
+row ping-from-pinged                           expect=reject default=reject o1=reject OK
+  why: source rejects: Pinged Ping has no Just, only Nothing (PingPong.hs:91-94) // artifact rejects: no case arm matches datum Pinged under redeemer Ping
+row minting-purpose-stop                       expect=reject default=reject o1=reject OK
+  why: source rejects: no transition out of a minting script info (PingPong.hs:89-94) // artifact rejects: the SpendingScript cast fails
+row pong-from-pinged-continued                 expect=accept default=accept o1=accept OK
+  why: source accepts: (Pinged, Pong) keeps the spent value with the next state inline (PingPong.hs:92) // artifact accepts: value half 2M >= 2M and datum half finds Ponged
+row ping-from-ponged-underfunded               expect=reject default=reject o1=reject OK
+  why: source rejects: continuation 1M covers less than spent 2M (PingPong.hs:93) // artifact rejects: Covered 1M >= SpentVal 2M fails
+row ping-from-ponged-wrong-state               expect=reject default=reject o1=reject OK
+  why: source rejects: continuation carries Ponged, not Pinged (PingPong.hs:93) // artifact rejects: no output carries Pinged inline
+row pong-from-pinged-no-continuation           expect=reject default=reject o1=reject OK
+  why: source rejects: no continuation output (PingPong.hs:92) // artifact rejects: value half 0 >= 2M fails and no output carries Ponged
+row pong-from-pinged-overfunded                expect=accept default=accept o1=accept OK
+  why: source accepts: continuation 3M covers spent 2M, greater-or-equal (PingPong.hs:92) // artifact accepts: Covered 3M >= SpentVal 2M and datum half finds Ponged
+rows_tested=11 accepts_matched=6 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED FAITHFUL

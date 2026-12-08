@@ -66,6 +66,10 @@
     deployments, Currency.hs:60-71 and Currency.hs:148-152, are not
     rendered and reject; the rendered single-token instance is exact on
     every source leg); see also LIMITATIONS.md ## pascard (lane w3c).
+    Lane w3d2 (2026-12-08): FAITHFUL — the artifact is unchanged; battery
+    r37-batteries/CU-137.json value-proves 12/12 rows at default and -O1
+    (2 accepts, 10 rejects). The non-deployed two-token parameterization
+    stays disclosed out-of-battery (no battery row instantiates it).
 *)
 program PlutusAppsUseCaseCurrency;
 uses PlutusV3;

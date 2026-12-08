@@ -1,0 +1,53 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-231.json
+unit: CU-231-pluto-assembler-examples  corpus-row: CC-0231
+oracle: {"repo": "Plutonomicon/pluto", "commit": "e0b3263702329be09a636a16b64251b15f5e1590", "path": "examples/contracts/sample/validator.pluto", "fetched_blob_sha256": "98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74", "note": "w3d2 FAITHFUL re-expression over the original wire shape: the datum is the bare beneficiary key hash, the redeemer is the ignored second argument, and the decision is the source's own hasElem walk over the signatories; verdicts read from the pinned validator.pluto (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutoAssemblerExamples
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-231-pluto-assembler-examples/CU-231-pluto-assembler-examples.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x16 (post-opt x2, pre-opt x14); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-beneficiary-signs                      expect=accept default=accept o1=accept OK
+  why: source accepts: hasElem finds pkh in txInfoSignatories, isBeneficiary (validator.pluto:56-61) // artifact accepts: SignedBy holds
+row rej-stranger-signs                         expect=reject default=reject o1=reject OK
+  why: source rejects: hasElem finds no match, Error (validator.pluto:28-36) // artifact rejects at require(SignedBy)
+row rej-nobody-signs                           expect=reject default=reject o1=reject OK
+  why: source rejects: hasElem on the empty list is False (validator.pluto:28-36) // artifact rejects at require(SignedBy)
+row rej-datum-names-another-key                expect=reject default=reject o1=reject OK
+  why: source rejects: the datum key is not in the signatories (validator.pluto:28-36) // artifact rejects at require(SignedBy)
+row rej-no-datum                               expect=reject default=reject o1=reject OK
+  why: source rejects: the validator takes the datum as its first argument (validator.pluto:49-50) // artifact rejects: strict Bytes decode of an absent datum
+row rej-minting-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source rejects: a spending datum argument is absent under minting (validator.pluto:49-50) // artifact rejects: unmatched purpose fails closed
+row rej-constr0-bytes-datum                    expect=reject default=reject o1=reject OK
+  why: source rejects: EqualsData of a Constr against a bytes signatory is False (validator.pluto:33) // artifact rejects: strict Bytes decode
+row rej-integer-datum                          expect=reject default=reject o1=reject OK
+  why: source rejects: EqualsData of an integer against a bytes signatory is False (validator.pluto:33) // artifact rejects: strict Bytes decode
+row acc-redeemer-constr1-ignored               expect=accept default=accept o1=accept OK
+  why: source accepts: the second lambda argument is ignored (validator.pluto:50) // artifact accepts: redeemer unread
+row acc-redeemer-integer-ignored               expect=accept default=accept o1=accept OK
+  why: source accepts: the second lambda argument is ignored (validator.pluto:50) // artifact accepts: redeemer unread
+row acc-27-byte-key-and-signer                 expect=accept default=accept o1=accept OK
+  why: source accepts: EqualsData compares raw bytes at any width (validator.pluto:33) // artifact accepts: SignedBy holds
+row rej-27-byte-key-28-byte-signer             expect=reject default=reject o1=reject OK
+  why: source rejects: differing lengths are not equal (validator.pluto:33) // artifact rejects at require(SignedBy)
+row acc-beneficiary-among-several              expect=accept default=accept o1=accept OK
+  why: source accepts: hasElem walks the whole list to the match (validator.pluto:28-36) // artifact accepts: SignedBy holds
+row rej-strangers-only-three-signers           expect=reject default=reject o1=reject OK
+  why: source rejects: the walk reaches the empty list, Error (validator.pluto:28-36) // artifact rejects at require(SignedBy)
+row rej-rewarding-purpose-twin                 expect=reject default=reject o1=reject OK
+  why: source rejects: the gift gate is spending-only, no datum under rewarding (validator.pluto:50-61) // artifact rejects: unmatched purpose fails closed
+rows_tested=15 accepts_matched=5 rejects_matched=10
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -2,7 +2,7 @@
  "unit": "CU-025-cardano-foundation-template-payment-spli",
  "corpus_row": "CC-025",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-025-cardano-foundation-template-payment-spli/CU-025-cardano-foundation-template-payment-spli.pascard",
- "artifact_sha256": "54f870e97a63b7b7277cd4826205c1f397b204bec60d3e13c1210eafc3252c0d",
+ "artifact_sha256": "5ab352a837ad79ef6e1b3fcb9a36856388f89099f25c1d8638bf4646b69dc17f",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
@@ -25,5 +25,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence fail-open/vacuity of the pre-conversion form"
+ "reason": "PROBE: expecting mismatch to evidence fail-open/vacuity of the pre-conversion form",
+ "superseded_by": "r37-batteries/CU-025.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

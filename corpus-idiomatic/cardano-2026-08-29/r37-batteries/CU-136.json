@@ -1,0 +1,322 @@
+{
+ "unit": "CU-136-plutus-apps-use-case-crowdfunding",
+ "corpus_row": "CC-0136",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs",
+  "fetched_blob_sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45",
+  "note": "w3d3 FAITHFUL: verdicts hand-derived from the pinned Crowdfunding.hs (validRefund :146-152, validCollection :154-160, mkValidator :170-175, ranges :124-132, datum type :137) for the sidecar Campaign {deadline 1000, collection deadline 2000, owner 11..}; the interval library semantics (ValidityInterval.interval/from as half-open [from,to) and Interval.contains order) are library facts outside the pinned file; the artifact now reads the redeemer by constructor index only (UnConstrTag, arguments unread), so the two former payload div- rows are accept/accept; the artifact was not run to derive the verdicts (SOURCE.md sha256 verified)"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict (Collect and Refund over the Campaign script parameters; raw validity interval; bare Bytes datum decoded on every arm; redeemer read by constructor index only); disclosed and not row-pinned: the interval library semantics are not in the pinned file and the ledger-unreachable bound corners are not battery-pinned, V2 context read as V3, spending-purpose cast; see unit header + LIMITATIONS.md ## pascard (lane w3d3); live battery r37-batteries/CU-136.json",
+ "reason": "Wave 3d-3 (lane w3d3): redeemer read by constructor index only closes the payload rows; every battery row (both arms, interval corners, decode corners) matches the source verdict",
+ "rows": [
+  {
+   "name": "acc-collect-in-window-owner",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "validCollection: tx range [1000,1999] inside collectionRange [1000,2000) (:126-127,:158) and the owner signed (:160)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-collect-inner-window",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "tx range [1200,1800] inside [1000,2000) (:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1200], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-collect-lower-open-at-deadline",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower endpoint 1000 OPEN at the deadline: Interval.contains lower order accepts an equal endpoint of either closure (:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-collect-upper-open-at-collection",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "upper endpoint 2000 OPEN at the collection deadline: the range excludes 2000, so it lies in [1000,2000) (:127,:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-upper-closed-at-collection",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "upper endpoint 2000 CLOSED includes the collection deadline, outside [1000,2000) (:127,:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 2000], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-upper-past",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "upper endpoint 2001 beyond the collection deadline (:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 2001], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-early-lower",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lower endpoint 999 before the deadline 1000 (:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-lower-open-early",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lower endpoint 999 open is still before 1000 (:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 0 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-no-upper",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "unbounded upper bound is not inside [1000,2000) (:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-no-lower",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "unbounded (NegInf) lower bound starts before the deadline (:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 1 [I 1500], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-always-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "an unbounded range is not inside the collection window (:158)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-wrong-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the contributor signed, not the campaign owner (:160)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-no-signers",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "no signatories (:160)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-collect-both-signed",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "owner among the signers (:160)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [B #55555555555555555555555555555555555555555555555555555555, B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-collect-datum-other-bytes",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "the datum is only decoded as PaymentPubKeyHash bytes on Collect (:137,:170): any byte string decodes",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #aabb]]]))"
+  },
+  {
+   "name": "rej-collect-datum-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the typed validator decodes the datum before dispatching (:170): an integer is not a PaymentPubKeyHash",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [I 5]]]))"
+  },
+  {
+   "name": "rej-collect-datum-constr-wrapped",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "PaymentPubKeyHash (de)serialises as the bare bytes (:137): a Constr-wrapped datum fails the decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]))"
+  },
+  {
+   "name": "acc-refund-after-collection",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "validRefund: tx range from 2000 inside refundRange [2000,+inf) (:131-132,:150) and the datum contributor signed (:152)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-refund-lower-open-at-collection",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower endpoint 2000 OPEN: equal endpoint of either closure passes the lower order (:150)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-refund-later",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower endpoint 3000 >= 2000 (:150)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 3000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-refund-bounded-upper",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "refundRange is unbounded above, so a bounded tx range from 2500 is inside (:132,:150)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 1 [I 3000], Constr 1 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-refund-lower-before",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lower endpoint 1999 before the collection deadline (:150)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-refund-lower-open-before",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lower endpoint 1999 open is still before 2000 (:150)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1999], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-refund-no-lower",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "unbounded (NegInf) lower bound is before the collection deadline (:150)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-refund-owner-not-contributor",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the campaign owner signed but the datum names another contributor (:152)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-refund-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "no signatories (:152)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-refund-stranger-signs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "a stranger signed (:152)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #66666666666666666666666666666666666666666666666666666666], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-refund-owner-is-contributor",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "datum contributor equals the owner key and signs (:152)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]]))"
+  },
+  {
+   "name": "rej-refund-datum-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "datum decoded before dispatch (:170): an integer rejects on Refund too",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [I 5]]]))"
+  },
+  {
+   "name": "rej-refund-datum-constr-wrapped",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "a Constr-wrapped datum fails the PaymentPubKeyHash decode (:137)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]))"
+  },
+  {
+   "name": "rej-redeemer-constr2",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "CampaignAction has Collect(0) and Refund(1) only (:99-101,:171-175)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-redeemer-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "an integer is not a CampaignAction (:99-101)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111, B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-collect-redeemer-payload",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the unstableMakeIsData decoder of CampaignAction dispatches on the constructor index (:101,:171-175) so Constr 0 [B] reads as Collect and the nullary constructor ignores its arguments; owner signed in the window; artifact reads only the redeemer tag",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #00], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-refund-redeemer-payload",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: Constr 1 [B] reads as Refund by constructor index, the argument list of the nullary constructor is unread (:101,:171-173); contributor signed after the collection deadline; artifact reads only the redeemer tag",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [B #00], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "acc-collect-redeemer-two-payload",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: Collect is nullary, any argument list is unread by the constructor-index dispatch (:101,:171-175); owner signed in the window as in acc-collect-in-window-owner",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, B #7a], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-collect-redeemer-payload-wrong-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a payload on Collect does not change validCollection, the contributor signed and not the campaign owner (:160)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 1 [I 1800], Constr 1 []]], List [B #55555555555555555555555555555555555555555555555555555555], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #7a], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-refund-redeemer-payload-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a payload on Refund does not change validRefund, no signatory (:152)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 7], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  },
+  {
+   "name": "rej-redeemer-list",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a List is not a CampaignAction (:99-101)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 1 [I 1999], Constr 1 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], List [], Constr 1 [Constr 0 [B #7171717171717171717171717171717171717171717171717171717171717171, I 0], Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]))"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-136.params.json"
+}

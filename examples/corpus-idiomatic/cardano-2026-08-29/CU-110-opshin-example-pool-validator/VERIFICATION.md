@@ -15,14 +15,15 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: OpshinExamplePoolValidator | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-110: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-110.json CLAIM-VERIFIED FAITHFUL (50/50 rows: 15 accepts e.g. acc-swap-honest, acc-deposit-exact-bound, acc-withdraw-honest; 35 rejects e.g. rej-swap-b-too-high, rej-earlier-output-lacks-nft-policy, rej-output-reference-script; pinned pluc, default and -O1 agree; r37-batteries/CU-110.log).
+- (superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (superseded w3d3) exit: 0
+- (superseded w3d3) mechanical state: parsed-clean
+- (superseded w3d3) diagnostic: name: OpshinExamplePoolValidator | params: [Context] | body: [case]
+- (superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d3) verdict battery pairs-3.json CU-110: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-110.prefail value-proves the r22 form wrong at default and -O1 (3 accept-of-reject rows: empty spends on all three arms accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (127:15), no artifact. R27 battery CU-110.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-110.prefail value-proves the r22 form wrong at default and -O1 (3 accept-of-reject rows: empty spends on all three arms accepted); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (127:15), no artifact. R27 battery CU-110.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

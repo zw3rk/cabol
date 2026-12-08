@@ -1,0 +1,113 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-164.json
+unit: CU-164-plinth-plutarch-comparison-vesting-spend  corpus-row: CC-0164
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Vesting/Contracts/Vesting.hs", "fetched_blob_sha256": "ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5", "note": "Wave 3d-3 (lane w3d3) FAITHFUL re-expression on the original wire shape: VestingDatum Constr 0 [beneficiary, startTimestamp, duration, amount] (Vesting.hs:171-188), Release Constr 0 [declaredAmount] (Vesting.hs:209-210); row verdicts are derived from the pinned mkVestingValidator (Vesting.hs:159-251); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlinthPlutarchComparisonVestingSpend
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-164-plinth-plutarch-comparison-vesting-spend/CU-164-plinth-plutarch-comparison-vesting-spend.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x400 (post-opt x41, pre-opt x359); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 102 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row valid-mid-schedule-release                 expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: t = 1500 reads the raw lower bound, vested 10000000 * 500 div 1000 = 5000000, released 0, declared 5000000, beneficiary out 7800000 = 5000000 + 3000000 - 200000, one equal-datum continuation. pgetEarliestTime (Vesting.hs:123-129); plinearVesting (Vesting.hs:143-153); declaredAmount (Vesting.hs:241-242); beneAdaOut (Vesting.hs:243-246); checkContractOutput (Vesting.hs:223-238).
+row rej-non-beneficiary-signs                  expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the beneficiary is not a signatory. pmustBeSignedBy (Vesting.hs:198-199).
+row rej-no-signatories                         expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: an empty signatory list never contains the beneficiary. pmustBeSignedBy (Vesting.hs:115-121).
+row valid-extra-signer                         expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: the signatory list is scanned whole, so an extra signer beside the beneficiary is fine. pmustBeSignedBy (Vesting.hs:115-121).
+row rej-declared-one-over                      expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: declared 5000001 is one over the releasable 5000000. declaredAmount (Vesting.hs:241-242).
+row rej-declared-one-under                     expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: declared 4999999 is one under the releasable 5000000. declaredAmount (Vesting.hs:241-242).
+row rej-beneficiary-output-one-short           expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: beneficiary outputs 7799999 differ from declared + inputs - fee = 7800000. beneAdaOut (Vesting.hs:243-246).
+row rej-beneficiary-output-one-over            expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: beneficiary outputs 7800001 differ from 7800000; the equation is exact, not at-least. beneAdaOut (Vesting.hs:243-246).
+row rej-fee-differs-from-assumed               expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: fee 300000 makes the required beneficiary total 7700000 but the outputs pay 7800000. beneAdaOut (Vesting.hs:243-246).
+row rej-continuation-datum-amount-changed      expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the continuing output datum carries another amount than the spent datum. outputDatum (Vesting.hs:235-236).
+row rej-continuation-datum-beneficiary-changed expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the continuing output datum names another beneficiary. outputDatum (Vesting.hs:235-236).
+row rej-continuation-datum-start-changed       expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the continuing output datum has another startTimestamp. outputDatum (Vesting.hs:235-236).
+row rej-continuation-datum-duration-changed    expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the continuing output datum has another duration. outputDatum (Vesting.hs:235-236).
+row rej-continuation-datum-hash                expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: an output datum hash is no inline datum, the read errors. pgetOutputDatum (Vesting.hs:131-137).
+row rej-continuation-no-datum                  expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: a continuing output without a datum, the read errors. pgetOutputDatum (Vesting.hs:131-137).
+row rej-no-continuation                        expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: a partial claim with no output at the contract address gives length 0. plistLength (Vesting.hs:229-231).
+row rej-two-continuations                      expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: two outputs at the contract address give length 2. plistLength (Vesting.hs:229-231).
+row rej-two-identical-continuations            expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: two byte-identical outputs at the contract address are two outputs. pgetOutputsByAddress (Vesting.hs:101-113); plistLength (Vesting.hs:229-231).
+row rej-continuation-other-script              expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: an output at another script address is not at the contract address. pgetOutputsByAddress (Vesting.hs:101-113).
+row rej-continuation-address-adds-stake-part   expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the whole address is compared, so an output with a stake credential is another address. pgetOutputsByAddress (Vesting.hs:101-113).
+row valid-continuation-plus-foreign-output     expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: an output at a foreign address is ignored and exactly one output matches the contract address. pgetOutputsByAddress (Vesting.hs:101-113); plistLength (Vesting.hs:229-231).
+row valid-full-release-after-schedule          expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: t = 2500 is past start + duration so vested 10000000, declared equals the contract holding, beneficiary out 12800000. totalAllocation (Vesting.hs:149-151); contractAmount (Vesting.hs:224-226); beneAdaOut (Vesting.hs:243-246).
+row valid-full-release-with-continuation-present expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: declared equals the contract holding so no continuation check runs; an extra contract output does not matter. contractAmount (Vesting.hs:224-226).
+row valid-before-start-zero-release            expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: t = 500 is before start so vested 0, declared 0, beneficiary out 2800000, one equal-datum continuation. startTimestamp (Vesting.hs:146-148); checkContractOutput (Vesting.hs:223-238).
+row valid-exactly-at-end-of-schedule           expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: t = 2000 is not past start + duration so the division yields 10000000 * 1000 div 1000 = 10000000. pdiv (Vesting.hs:149-152); contractAmount (Vesting.hs:224-226).
+row valid-exactly-at-start                     expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: t = 1000 is not before start so the division yields 0, declared 0 with an equal-datum continuation. pdiv (Vesting.hs:149-152); checkContractOutput (Vesting.hs:223-238).
+row valid-open-lower-bound-reads-raw-value     expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: the Finite value is read and the closure flag ignored, so an open bound 1500 is t = 1500. PFinite (Vesting.hs:127-128).
+row valid-neginf-lower-bound-reads-zero        expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: a non-finite lower bound reads t = 0, before start, so vested 0 and declared 0 passes. PFinite (Vesting.hs:127-129).
+row valid-posinf-lower-bound-reads-zero        expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: a PosInf lower bound also reads t = 0 (the wildcard arm). PFinite (Vesting.hs:127-129).
+row rej-neginf-lower-bound-mid-schedule-claim  expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: with a -inf lower bound t = 0 so the releasable amount is 0 and declared 5000000 differs. PFinite (Vesting.hs:127-129); declaredAmount (Vesting.hs:241-242).
+row valid-second-release                       expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: t = 1750 gives vested 7500000; the contract holds 5000000 so released = 5000000 and the releasable amount is 2500000; beneficiary out 5300000. releaseAmount (Vesting.hs:214-220); released (Vesting.hs:213); beneAdaOut (Vesting.hs:243-246).
+row rej-whole-holding-off-schedule             expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: declaring the whole 10000000 at t = 1500 differs from the releasable 5000000 although the continuation check would pass. declaredAmount (Vesting.hs:241-242).
+row valid-flooring-division                    expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: 10000001 * 500 div 1000 floors 5000000.5 to 5000000 and declared 5000000 matches. pdiv (Vesting.hs:149-152).
+row rej-flooring-division-one-over             expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: declared 5000001 is one over the floored releasable 5000000. pdiv (Vesting.hs:149-152); declaredAmount (Vesting.hs:241-242).
+row valid-negative-amount-floors-down          expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: amount -7 gives -7 * 500 div 1000 = floor(-3.5) = -4, released = -7 - 2000000 so the releasable amount is 2000003. pdiv (Vesting.hs:149-152); releaseAmount (Vesting.hs:214-220).
+row rej-negative-amount-truncating-differs     expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: a truncating division would give -3 and 2000004, but the division floors to -4 so declared 2000004 is one over. pdiv (Vesting.hs:149-152).
+row rej-zero-duration-at-start-divides-by-zero expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: duration 0 at t = start is in neither the before-start nor the after-end branch so the division by zero errors. pdiv (Vesting.hs:149-152).
+row valid-zero-duration-after-start            expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: duration 0 and t = 1500 past start gives the whole amount without a division, declared equals the contract holding. totalAllocation (Vesting.hs:149-151); contractAmount (Vesting.hs:224-226).
+row valid-beneficiary-staking-address-split-outputs expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: only the payment credential is tested so a stake part is free and the beneficiary outputs 4000000 + 3800000 sum to 7800000. pcredentialMatchesVkh (Vesting.hs:46-50); pfoldAdaByVkhOutputs (Vesting.hs:66-80).
+row rej-beneficiary-output-at-script-credential expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: only a pubkey credential output counts so a script-credential output with the beneficiary bytes pays nothing. pcredentialMatchesVkh (Vesting.hs:46-50).
+row rej-beneficiary-net-balance-without-input  expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: with no beneficiary-owned input the net equation needs 4800000 but the outputs pay 7800000. beneAdaIn (Vesting.hs:221-222); beneAdaOut (Vesting.hs:243-246).
+row rej-spent-reference-names-no-input         expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: no input carries the spent reference, the lookup errors. pfindOwnInput (Vesting.hs:36-44).
+row rej-spending-datum-absent                  expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: a spend without a datum errors. PDNothing (Vesting.hs:250).
+row rej-redeemer-not-a-release                 expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: a bare Integer redeemer is no Release constructor. PVestingRedeemer (Vesting.hs:175-177); PRelease (Vesting.hs:209-210).
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: a non-spending script info errors. perror (Vesting.hs:251).
+rows_tested=45 accepts_matched=16 rejects_matched=29
+
+RESULT: CLAIM-VERIFIED FAITHFUL

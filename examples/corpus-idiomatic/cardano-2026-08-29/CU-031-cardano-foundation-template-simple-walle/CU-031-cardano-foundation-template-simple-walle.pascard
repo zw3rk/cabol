@@ -1,77 +1,134 @@
-(** Family CU-031 funds vault: Withdraw arm exact via the owner
-    VerificationKeyHash script parameter (Cardano Foundation Aiken template,
-    spending purpose, funds.ak:15-18,20). The source validator
-    funds(owner, wallet_script_hash) gates its Withdraw arm only on
-    key_signed(owner). _datum_opt Option<Data> (funds.ak:22). Withdraw
-    arm key_signed owner (funds.ak:75). It ignores the datum; that policy
-    renders here as
-    require(SignedBy(ctx.TxInfo, owner)) on constr 1 with the source
-    parameter carried as a typed script parameter (PAS-26 `params ...
-    owner: PaymentKeyHash`, valued per instance from the deployment
-    sidecar r32-batteries/CU-031.params.json): key selection stays at
-    script configuration, exactly like the source's apply-time
-    instantiation; no owner key hash is invented and no key moves into
-    the datum (the retired r27 form relocated the parameter into the
-    datum and was fail-open — superseded). The datum stays unread (no
-    datum binding): the source ignores it, so every datum shape
-    (absent, unit, arbitrary) is accepted here exactly as the source
-    accepts it. The ExecuteTx arm (exactly-one intent input, inline
-    PaymentIntent datum read, marker re-check, exact payment, marker
-    burn, funds.ak:34-70) is dropped fail-closed: no constr-0 branch,
-    so every ExecuteTx-shaped spend rejects — including the
-    source-accepted full-valid claim (intent input, exact 5 ADA
-    payment, marker burned, owner signed), which the source accepts
-    and this artifact rejects. Battery rows (r32-batteries/CU-031.json,
-    8 rows): Withdraw acc-withdraw-owner-signed-nodatum and
-    acc-withdraw-owner-signed-anydatum accept, rej-withdraw-unsigned
-    and rej-withdraw-wrong-signer reject (all agreeing with the source);
-    ExecuteTx rej-executetx-no-intent rejects as source and
-    FAILCLOSED-executetx-source-accept rejects where the source accepts.
-    A non-spending purpose fails the
-    SpendingScript cast.
+(** Funds vault of the simple-wallet template (funds.ak, spend validator).
 
-    unit-id: CU-031-cardano-foundation-template-simple-walle
-    corpus-row: CC-0031
-    source-repo: cardano-foundation/cardano-templates
-    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
-    source-path: simple-wallet/onchain/aiken/validators/funds.ak
-    source-sha256: 1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019
-    license: MIT
-    purpose: spending
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-031-pascard
-    reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
-    ADDENDUM 16) — the Withdraw arm kept exact with the owner spelled
-    PaymentKeyHash (the surface's key-hash type, CU-148 precedent)
-    compiles and value-matches the source on all 7 Withdraw-shaped
-    rows (acc-withdraw-owner-signed-nodatum,
-    acc-withdraw-owner-signed-anydatum, rej-withdraw-unsigned,
-    rej-withdraw-wrong-signer, rej-executetx-no-intent,
-    rej-redeemer-tag2, rej-mint-purpose-twin) plus the FAILCLOSED
-    source-accept ExecuteTx row (FAILCLOSED-executetx-source-accept)
-    (r32-batteries/CU-031.json, pinned pluc, default and -O1).
+   unit-id: CU-031-cardano-foundation-template-simple-walle
+   corpus-row: CC-0031
+   source-repo: cardano-foundation/cardano-templates
+   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+   source-path: simple-wallet/onchain/aiken/validators/funds.ak
+   source-sha256: 1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019
+   license: MIT
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-12-08
+   lane: w3d2-cu-031-pascard
+   reviewer: queued
+
+   Wave 3d-2 FAITHFUL re-expression (lane w3d2): the r32 PARTIAL form is
+   retired. Both source parameters ride as typed script parameters
+   (PAS-26): `owner: PaymentKeyHash` (funds.ak:20) and
+   `wallet: ScriptHash` (funds.ak:20), valued per instance from the
+   deployment sidecar r37-batteries/CU-031.params.json (row
+   acc-executetx-honest-flow pins the honest intent flow at default
+   and -O1). Key selection stays at script configuration, exactly like
+   the source's apply-time instantiation; no key hash is invented and
+   no key moves into the datum (rows acc-withdraw-owner-signed-nodatum
+   and acc-withdraw-owner-signed-anydatum).
+
+   Withdraw (funds.ak:75) is the owner-only sweep: the artifact
+   requires SignedBy(ctx.TxInfo, owner) on constr 1 (row
+   acc-withdraw-owner-signed-nodatum), and rejects an unsigned
+   Withdraw (row rej-withdraw-unsigned) and a stranger-signed Withdraw
+   (row rej-withdraw-wrong-signer), exactly like the source. The spent
+   datum stays unread (no datum binding). _datum_opt Option<Data>
+   (funds.ak:22). The absent datum (row
+   acc-withdraw-owner-signed-nodatum) and the garbage Constr-9 datum
+   (row acc-withdraw-owner-signed-anydatum) accept here exactly as the
+   source accepts them.
+
+   ExecuteTx (funds.ak:34-70) is expressed: exactly one input carries
+   the INTENT_MARKER token under the wallet script hash with quantity
+   exactly 1 (funds.ak:35-36; rows acc-executetx-honest-flow,
+   rej-executetx-no-intent, rej-executetx-two-intent-inputs,
+   rej-executetx-marker-qty-two, rej-executetx-foreign-policy), and that
+   input's inline datum
+   decodes as PaymentIntent recipient/amount (funds.ak:37-38; rows
+   rej-executetx-no-inline-datum, rej-executetx-malformed-datum). The
+   lovelace summed over the outputs at the recipient address equals
+   the intent amount exactly (funds.ak:65-67; rows
+   rej-executetx-no-payment, rej-executetx-overpayment), the mint
+   carries the (wallet, INTENT_MARKER, -1) burn entry
+   (funds.ak:62-63; row rej-executetx-no-burn), and the owner signs
+   (funds.ak:67-70; row rej-executetx-no-owner). An extra plain input
+   is ignored by both sides (row acc-executetx-extra-input). Off-shape
+   redeemers reject on the strict Action cast exactly like the source
+   (funds.ak:15-18; rows rej-redeemer-tag2, rej-redeemer-int,
+   rej-redeemer-withdraw-payload, rej-redeemer-executetx-payload), and
+   any other purpose fails the SpendingScript cast exactly like the
+   source else arm (funds.ak:79-81; row rej-mint-purpose-twin).
+
+   Disclosed out-of-battery corner (shared with the cardalog FAITHFUL
+   cell): the source's marker-presence walk (funds.ak:41-49) finds the
+   first value entry by asset name alone and re-checks its policy, so
+   a value carrying the marker name under two policies with an
+   adversarial flatten order can diverge from the per-policy quantity
+   count; no battery row instantiates that shape.
 *)
 program CardanoFoundationTemplateSimpleWallet;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; owner: PaymentKeyHash;
+params ctx: PlutusV3.ScriptContext; owner: PaymentKeyHash; wallet: ScriptHash;
+
+type
+  TAction = (
+    ExecuteTx [constr 0],
+    Withdraw [constr 1]
+  );
+
+  TPaymentIntent = record [constr 0]
+    Recipient : Data;
+    Amt       : Integer;
+    Extra     : Bytes;
+  end;
 
 var
-  Spend: PlutusV3.SpendingScript;
+  Spend    : PlutusV3.SpendingScript;
+  Action   : TAction;
+  In       : Data;
+  Out      : TTxOut;
+  IntentIn : Data;
+  Intent   : TPaymentIntent;
+  Count    : Integer;
+  Paid     : Integer;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 1:
-      require(SignedBy(ctx.TxInfo, owner));
-      accept;
+  Action :=
+    ctx.Redeemer as TAction;
+  case Action of
+    ExecuteTx:
+      begin
+        { Exactly one input carries one marker token under the wallet
+          policy (funds.ak:35-36). }
+        Count := 0;
+        for In in ctx.TxInfo.Inputs do
+          if InAsset(In, wallet, 'INTENT_MARKER') = 1 then
+          begin
+            Count := Count + 1;
+            IntentIn := In
+          end;
+        require(Count = 1);
+        { The intent input carries the inline PaymentIntent datum
+          (funds.ak:37-38). }
+        require(InHasInlineDatum(IntentIn));
+        Intent := InInlineDatum(IntentIn) as TPaymentIntent;
+        { The recipient is paid exactly the intent amount
+          (funds.ak:65-67). }
+        Paid := 0;
+        for Out in ctx.TxInfo.Outputs do
+          if Out.Address = Intent.Recipient then
+            Paid := Paid + Out.Lovelace;
+        require(Paid = Intent.Amt);
+        { The intent marker is burned (funds.ak:62-63). }
+        require(MintQty(ctx.TxInfo, wallet, 'INTENT_MARKER') = -1);
+        { The owner co-signs (funds.ak:67-70). }
+        require(SignedBy(ctx.TxInfo, owner));
+        accept
+      end;
+    Withdraw:
+      begin
+        require(SignedBy(ctx.TxInfo, owner));
+        accept
+      end
   end;
 end.

@@ -8,6 +8,7 @@
   "path": "nft-multisig/pages/index.tsx",
   "note": "sha256 a5df812a verified; NFT1..NFT5 policy index.tsx:185-195"
  },
+ "superseded_by": "r37-batteries/CU-203.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MintedEqualsExactlyOneUnitOfPolicyNameAsset'",
  "rows": [],

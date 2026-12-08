@@ -2,7 +2,7 @@
  "unit": "CU-023-cardano-foundation-template-lottery-aike",
  "corpus_row": "CC-0023",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-023-cardano-foundation-template-lottery-aike/CU-023-cardano-foundation-template-lottery-aike.pascard",
- "artifact_sha256": "30030d33c76cdbdcd0515400a453fbe5f22bbdc50b4de0eda3429f9a141d3779",
+ "artifact_sha256": "87f4c74c02a1f2fc83eb1448a28b086f11c7b2d4961f3da742ed23dfe13c9f5d",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
@@ -49,5 +49,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence"
+ "reason": "PROBE: expecting CLAIM-NOT-VERIFIED as fail-open conversion evidence",
+ "superseded_by": "r37-batteries/CU-023.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

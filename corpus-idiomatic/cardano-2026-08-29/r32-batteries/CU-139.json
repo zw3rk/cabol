@@ -9,6 +9,7 @@
   "note": "r32 PARTIAL rewrite; rows in the ORIGINAL wire shape; original fetched at the pin (SOURCE.md sha256 verified)",
   "fetched_blob_sha256": "04399cfeb4f7be6fec3c07ea847261e06601520c09c0b2680e9584102cc0b756"
  },
+ "superseded_by": "r37-batteries/CU-139.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "params": null,
  "expect_compiles": true,
  "rows": [

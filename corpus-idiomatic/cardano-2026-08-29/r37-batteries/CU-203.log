@@ -1,0 +1,72 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-203.json
+unit: CU-203-nft-multisig  corpus-row: CC-0203
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "nft-multisig/pages/index.tsx", "fetched_blob_sha256": "a5df812adb7a5086fe9777734d4981347000471eb12e04b869d6f52a16945758", "note": "w3d2 FAITHFUL: verdicts read from the embedded Helios minting script (index.tsx:168-196) instantiated with the sidecar values (TX_ID 11*32 idx 0, BUYER 11*28, SELLER 22*28, name TKN, ADMIN literal :144); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: NftMultisig
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-203-nft-multisig/CU-203-nft-multisig.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-203.params.json
+params sha256: c48ce0cde4042dc31d68ef14feea17642ba781f5b11607d9a4ae700c2e0e6466
+params body: {
+ "params": [
+  {"name": "RefTxId", "data": "58201111111111111111111111111111111111111111111111111111111111111111"},
+  {"name": "RefIdx", "data": "00"},
+  {"name": "Buyer", "data": "581c11111111111111111111111111111111111111111111111111111111"},
+  {"name": "Seller", "data": "581c22222222222222222222222222222222222222222222222222222222"},
+  {"name": "TokName", "data": "43544b4e"}
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x88 (post-opt x2, pre-opt x86); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 26 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-honest-mint                            expect=accept default=accept o1=accept OK
+  why: source accepts: minted == Value::new(AssetClass(mph,name),1) (index.tsx:188), the picked input outputId is spent (:189-191), buyer/seller/admin sign (:192-194)
+row acc-extra-signers-too                      expect=accept default=accept o1=accept OK
+  why: source accepts: is_signed_by is membership, extra signers do not matter (index.tsx:192-194)
+row acc-ref-input-among-others                 expect=accept default=accept o1=accept OK
+  why: source accepts: tx.inputs.any finds the outputId among several inputs (index.tsx:189-191)
+row acc-redeemer-ignored                       expect=accept default=accept o1=accept OK
+  why: source accepts: main(ctx) never reads the redeemer (index.tsx:177-195; the driver sends ConstrData(0,[]) :212)
+row rej-mint-other-name                        expect=reject default=reject o1=reject OK
+  why: source rejects: minted is one unit of another name, != Value::new(assetclass,1) (index.tsx:188)
+row rej-mint-two-units                         expect=reject default=reject o1=reject OK
+  why: source rejects: two units != exactly one unit (index.tsx:188)
+row rej-mint-extra-foreign-token               expect=reject default=reject o1=reject OK
+  why: source rejects: minted also carries a foreign-policy token, so the whole Value differs from Value::new(assetclass,1) (index.tsx:185,188)
+row rej-mint-foreign-policy-only               expect=reject default=reject o1=reject OK
+  why: source rejects: the one unit is under a foreign policy, not the current minting policy hash (index.tsx:179-182,188)
+row rej-mint-burn                              expect=reject default=reject o1=reject OK
+  why: source rejects: quantity -1 != 1 (index.tsx:188)
+row rej-mint-empty                             expect=reject default=reject o1=reject OK
+  why: source rejects: empty minted Value != one unit (index.tsx:188)
+row rej-mint-two-names                         expect=reject default=reject o1=reject OK
+  why: source rejects: one unit of the name plus one unit of a second name differs from Value::new(assetclass,1) (index.tsx:188)
+row rej-ref-input-missing                      expect=reject default=reject o1=reject OK
+  why: source rejects: no input has the outputId, tx.inputs.any False (index.tsx:189-191)
+row rej-ref-index-differs                      expect=reject default=reject o1=reject OK
+  why: source rejects: same txid, index 1 != outputId index 0 (index.tsx:171-172,190)
+row rej-ref-txid-differs                       expect=reject default=reject o1=reject OK
+  why: source rejects: txid differs from TX_ID (index.tsx:170-172,190)
+row rej-buyer-unsigned                         expect=reject default=reject o1=reject OK
+  why: source rejects: BUYER missing from signatories (index.tsx:192)
+row rej-seller-unsigned                        expect=reject default=reject o1=reject OK
+  why: source rejects: SELLER missing from signatories (index.tsx:193)
+row rej-admin-unsigned                         expect=reject default=reject o1=reject OK
+  why: source rejects: ADMIN missing from signatories (index.tsx:194)
+row rej-no-signers                             expect=reject default=reject o1=reject OK
+  why: source rejects: no signatures at all (index.tsx:192-194)
+row rej-spending-purpose                       expect=reject default=reject o1=reject OK
+  why: source rejects: the Helios script is a minting script and has no current minting policy hash under a spending purpose (index.tsx:168,179)
+rows_tested=19 accepts_matched=4 rejects_matched=15
+
+RESULT: CLAIM-VERIFIED FAITHFUL

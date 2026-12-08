@@ -8,6 +8,7 @@
   "path": "validators/payment-multi-validator.ak",
   "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md af07f756. spend arm (:48-144) dispatches Extend/MerchantWithdraw/Unsubscribe/SubscriberWithdraw to validation legs; else fail (:146-148)"
  },
+ "superseded_by": "r37-batteries/CU-062.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'SubscriptionTokensHeld'",
  "rows": [],

@@ -1,0 +1,125 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-042.json
+unit: CU-042-cardano-foundation-template-vesting-scal  corpus-row: CC-0042
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vesting/fullstack/scalus/VestingValidator.scala", "fetched_blob_sha256": "3112661a5d401a1d159dcd57668295d5a35310b954581af9f10b974179534367", "note": "Wave 3d-3 pass 2 (lane w3d3) FAITHFUL re-expression on the original wire shape: VestingValidator.spend (VestingValidator.scala:41-122), linearVesting (:124-131); Config scala:14-20, Action scala:23; row wire data shared with the sibling karda battery, every verdict re-derived from the pinned source; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateVestingScalus
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1024 (post-opt x74, pre-opt x950); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 159 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-full-withdraw-after-end                expect=accept default=accept o1=accept OK
+  why: source accept: vesting window over: everything is available; requested == contract amount so no continuing output is needed (VestingValidator.scala:99)
+row acc-full-withdraw-at-end-boundary          expect=accept default=accept o1=accept OK
+  why: source accept: timestamp == start + duration reads as fully vested (VestingValidator.scala:128)
+row acc-partial-half                           expect=accept default=accept o1=accept OK
+  why: source accept: half vested: 50 ada available; partial withdrawal continues with the remainder and the same datum (VestingValidator.scala:101-121)
+row acc-partial-less-than-available            expect=accept default=accept o1=accept OK
+  why: source accept: requested 10 ada of 50 available (VestingValidator.scala:78-81)
+row acc-partial-with-beneficiary-input         expect=accept default=accept o1=accept OK
+  why: source accept: beneficiary inputs count, expectedOutput = requestedAmount + adaInInputs - txInfo.fee (VestingValidator.scala:91-92)
+row acc-partial-after-previous-release         expect=accept default=accept o1=accept OK
+  why: source accept: contract holds 60 ada (40 released): at 75% vested 35 ada remain available; 30 requested (VestingValidator.scala:70-72)
+row acc-partial-exactly-available-floored      expect=accept default=accept o1=accept OK
+  why: source accept: linearVesting floors initialAmount * (timestamp - startTimestamp) / duration, 100 ada * 500001 / 1000000 = 50000100 available (VestingValidator.scala:124-131)
+row rej-partial-one-lovelace-over-floored      expect=reject default=reject o1=reject OK
+  why: source reject: one lovelace above the floored available amount (VestingValidator.scala:78-81)
+row acc-partial-tiny-early-withdrawal          expect=accept default=accept o1=accept OK
+  why: source accept: linearVesting: one millisecond after startTimestamp only 100 lovelace of initialAmount is vested, initialAmount * (timestamp - startTimestamp) / duration (VestingValidator.scala:124-131)
+row acc-partial-split-beneficiary-outputs      expect=accept default=accept o1=accept OK
+  why: source accept: beneficiaryOutputs = txInfo.findOwnOutputsByCredential(beneficiaryCred), getAdaFromOutputs (VestingValidator.scala:86-89)
+row acc-partial-extra-unrelated-io             expect=accept default=accept o1=accept OK
+  why: source accept: other inputs and outputs at other credentials are ignored (VestingValidator.scala:59-62)
+row acc-signed-among-others                    expect=accept default=accept o1=accept OK
+  why: source accept: the beneficiary is one of several signatories (VestingValidator.scala:74-77)
+row acc-full-withdraw-token-utxo               expect=accept default=accept o1=accept OK
+  why: source accept: a full withdrawal of a UTxO that also holds a native token has no continuing-value check (VestingValidator.scala:99)
+row acc-lower-bound-open                       expect=accept default=accept o1=accept OK
+  why: source accept: getValidityStartTime reads the raw finite lower bound; its closure flag is not consulted (VestingValidator.scala:68)
+row acc-full-withdraw-with-contract-output     expect=accept default=accept o1=accept OK
+  why: source accept: requested == contract amount skips every continuing-output requirement, even an unrelated output at the script credential (VestingValidator.scala:99)
+row rej-unsigned                               expect=reject default=reject o1=reject OK
+  why: source reject: no signature from the beneficiary (VestingValidator.scala:74-77)
+row rej-stranger-signs                         expect=reject default=reject o1=reject OK
+  why: source reject: only another key signed (VestingValidator.scala:74-77)
+row rej-amount-zero                            expect=reject default=reject o1=reject OK
+  why: source reject: requested amount must be positive (VestingValidator.scala:51)
+row rej-amount-negative                        expect=reject default=reject o1=reject OK
+  why: source reject: requested amount must be positive (VestingValidator.scala:51)
+row rej-before-start                           expect=reject default=reject o1=reject OK
+  why: source reject: before the start nothing is vested (VestingValidator.scala:127)
+row rej-exceeds-available-by-one               expect=reject default=reject o1=reject OK
+  why: source reject: requested one lovelace above the 50 ada available (VestingValidator.scala:78-81)
+row rej-released-reduces-available             expect=reject default=reject o1=reject OK
+  why: source reject: earlier withdrawals (initial - contract amount) reduce the available amount (VestingValidator.scala:70-72)
+row rej-no-lower-bound                         expect=reject default=reject o1=reject OK
+  why: source reject: an unbounded validity start fails getValidityStartTime (VestingValidator.scala:68)
+row rej-beneficiary-output-one-short           expect=reject default=reject o1=reject OK
+  why: source reject: adaInOutputs must equal requested + adaInInputs - fee exactly (VestingValidator.scala:94-97)
+row rej-beneficiary-output-one-over            expect=reject default=reject o1=reject OK
+  why: source reject: the beneficiary equality is exact, an overpayment also fails (VestingValidator.scala:94-97)
+row rej-beneficiary-output-missing             expect=reject default=reject o1=reject OK
+  why: source reject: no output at the beneficiary credential: 0 != requested - fee (VestingValidator.scala:94-97)
+row rej-beneficiary-input-not-credited         expect=reject default=reject o1=reject OK
+  why: source reject: a beneficiary input raises the expected output by its ada, adaInInputs = Utils.getAdaFromInputs(beneficiaryInputs), expectedOutput (VestingValidator.scala:88-92)
+row rej-two-vesting-inputs                     expect=reject default=reject o1=reject OK
+  why: source reject: only one vesting input may be spent per transaction (VestingValidator.scala:59-62)
+row rej-two-vesting-inputs-other-stake-part    expect=reject default=reject o1=reject OK
+  why: source reject: inputs are counted by payment credential, a different staking part still counts (VestingValidator.scala:59-62)
+row rej-continuing-output-missing              expect=reject default=reject o1=reject OK
+  why: source reject: a partial withdrawal needs exactly one contract output (VestingValidator.scala:101)
+row rej-two-contract-outputs                   expect=reject default=reject o1=reject OK
+  why: source reject: two outputs at the script credential are not exactly one (VestingValidator.scala:101)
+row rej-continuing-stake-part-differs          expect=reject default=reject o1=reject OK
+  why: source reject: the continuing output must keep the exact own-input address (VestingValidator.scala:108)
+row rej-continuing-value-one-short             expect=reject default=reject o1=reject OK
+  why: source reject: continuing value must be own value minus the requested lovelace (VestingValidator.scala:113-116)
+row rej-continuing-value-one-over              expect=reject default=reject o1=reject OK
+  why: source reject: continuing value must be exactly the remainder (VestingValidator.scala:113-116)
+row rej-continuing-datum-different             expect=reject default=reject o1=reject OK
+  why: source reject: the continuing inline datum must equal the spent datum (VestingValidator.scala:118-121)
+row rej-continuing-datum-hash                  expect=reject default=reject o1=reject OK
+  why: source reject: a datum hash is not OutputDatum(vestingDatum) (VestingValidator.scala:119)
+row rej-continuing-no-datum                    expect=reject default=reject o1=reject OK
+  why: source reject: NoOutputDatum is not OutputDatum(vestingDatum) (VestingValidator.scala:119)
+row rej-continuing-strips-token                expect=reject default=reject o1=reject OK
+  why: source reject: the continuing value must keep native tokens: a lovelace-only remainder fails (VestingValidator.scala:110-116)
+row rej-own-input-missing                      expect=reject default=reject o1=reject OK
+  why: source reject: txInfo.findOwnInputOrFail(txOutRef) (VestingValidator.scala:53)
+row rej-no-spent-datum                         expect=reject default=reject o1=reject OK
+  why: source reject: datum.getOrFail(DatumNotFound) (VestingValidator.scala:47)
+row rej-redeemer-bare-int                      expect=reject default=reject o1=reject OK
+  why: source reject: the redeemer must decode as Action (VestingValidator.scala:49)
+row rej-redeemer-no-fields                     expect=reject default=reject o1=reject OK
+  why: source reject: Action(amount) needs its field (VestingValidator.scala:49)
+row rej-datum-bare-int                         expect=reject default=reject o1=reject OK
+  why: source reject: the datum is a bare integer, vestingDatum.to[Config] (VestingValidator.scala:47-49)
+row rej-full-withdraw-exceeds-available        expect=reject default=reject o1=reject OK
+  why: source reject: requested == contract amount still needs requested <= available (VestingValidator.scala:78-81): only 50 ada vested
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source reject: Validator only implements spend; other purposes fail (VestingValidator.scala:41-46)
+row acc-partial-preserves-token                expect=accept default=accept o1=accept OK
+  why: source accept: a partial withdrawal that keeps the native token: continuing value == own value - lovelace(requested) (VestingValidator.scala:113-116)
+row acc-partial-preserves-two-tokens           expect=accept default=accept o1=accept OK
+  why: source accept: two native tokens stay in the continuing value (VestingValidator.scala:113-116)
+row rej-continuing-token-quantity-changed      expect=reject default=reject o1=reject OK
+  why: source reject: the continuing value must carry the token quantity unchanged (VestingValidator.scala:113-116)
+row rej-continuing-extra-token                 expect=reject default=reject o1=reject OK
+  why: source reject: the continuing value may not gain a token the own value did not hold (VestingValidator.scala:113-116)
+row rej-continuing-other-token-name            expect=reject default=reject o1=reject OK
+  why: source reject: a different token name is a different asset (VestingValidator.scala:113-116)
+row rej-continuing-drops-one-of-two-tokens     expect=reject default=reject o1=reject OK
+  why: source reject: one of two tokens missing from the continuing value (VestingValidator.scala:113-116)
+rows_tested=51 accepts_matched=16 rejects_matched=35
+
+RESULT: CLAIM-VERIFIED FAITHFUL

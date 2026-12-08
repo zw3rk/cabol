@@ -8,6 +8,7 @@
   "path": "examples/smart_contracts/wrapped_token.py",
   "note": "mint+spend wrap/unwrap; artifact reads TxInfo view inputs/out_ref outside the sanctioned view list, check refuses located"
  },
+ "superseded_by": "r37-batteries/CU-113.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "KARD-E2827.*out_ref",
  "rows": [],

@@ -1,4 +1,80 @@
 (**
+   Cardano Foundation template: self-sovereign identity state cell (Aiken
+   spend handler identity.ak:41-111), re-expressed over the compositional
+   PasCard surface (Wave 3d-3) on the ORIGINAL wire shape. The datum is
+   IdentityDatum = Constr 0 [owner, delegates] holding a list of Delegate =
+   Constr 0 [key, expires] (identity.ak:20-28); the redeemer is Action =
+   TransferOwner Constr 0 [new_owner] | AddDelegate Constr 1 [delegate,
+   expires] | RemoveDelegate Constr 2 [delegate] (identity.ak:30-34).
+
+   DECIDED IN FULL (every leg of identity.ak:41-111):
+   - Like the source, the artifact never reads the ScriptInfo datum
+     (datum_opt is unused, identity.ak:41-55): the spent input is the first
+     input with the spent out-ref (find_input, identity.ak:50) and its own
+     INLINE datum is the state (identity.ak:54-55). A ScriptInfo without a
+     datum decides exactly like one with it (rows
+     datumless-scriptinfo-accepts, scriptinfo-datum-present-accepts); a spent
+     input that is absent or carries a datum hash rejects (rows
+     spent-input-absent, transfer-input-hash-datum).
+   - Exactly one output sits at the spent input's full address
+     (identity.ak:57-62) and it carries an inline IdentityDatum
+     (identity.ak:63-68): zero or two continuing outputs, another script
+     address, a datum hash, a missing datum or a malformed datum reject (rows
+     transfer-no-continuing-output, transfer-two-continuing-outputs,
+     transfer-continuing-other-script-address, transfer-output-hash-datum,
+     transfer-output-no-datum, output-datum-bare-int-off-wire); an extra
+     output at another address is ignored (row other-address-output-ignored).
+   - Every arm needs the owner signature (key_signed, identity.ak:70) and the
+     whole spent Value equal to the whole continuing Value on all three arms
+     (identity.ak:75-82,86-97,100-109): rows transfer-not-owner-signed, transfer-no-signatures,
+     transfer-lovelace-changed and transfer-extra-asset-in-output reject,
+     rows transfer-owner-among-sigs and transfer-same-assets-kept accept.
+   - TransferOwner (identity.ak:75-82): the new datum owner is new_owner and
+     the delegate list is carried over unchanged, expiries included (rows
+     transfer-owner-rotates, transfer-keeps-delegates accept; rows
+     transfer-new-owner-mismatch, transfer-delegates-changed,
+     transfer-delegate-expiry-changed reject).
+   - AddDelegate (identity.ak:86-97): owner unchanged, the key was not a
+     delegate and is one afterwards, the list grew by exactly one, the key is
+     not the owner, and the transaction upper bound lies before expires
+     (valid_before, identity.ak:94). Rows add-delegate-valid and
+     add-delegate-appends-to-existing accept; rows
+     add-delegate-not-owner-signed, add-delegate-expired,
+     add-delegate-duplicate, add-delegate-self, add-delegate-owner-changed,
+     add-delegate-not-in-new, add-delegate-length-plus-two and
+     add-delegate-value-changed reject.
+   - RemoveDelegate (identity.ak:100-109): owner unchanged, the key was a
+     delegate and is none afterwards, the list shrank by exactly one. Rows
+     remove-delegate-valid and remove-one-of-two accept; rows
+     remove-delegate-absent, remove-delegate-still-present,
+     remove-delegate-length-minus-two, remove-delegate-not-owner-signed,
+     remove-delegate-owner-changed and remove-delegate-value-changed reject.
+   - The source helper has_delegate = list.any over the delegates comparing
+     d.key == key (identity.ak:36-38) is a bounded for loop over the typed
+     delegate list comparing the key field; list lengths are Length
+     arithmetic; the delegate lists and the Values are compared as Data.
+   - Malformed shapes reject: Action tag 3 or a bare integer redeemer, a
+     Constr 1, a one-field or a bare-integer IdentityDatum (rows
+     redeemer-unknown-tag, redeemer-bare-int, datum-tag1-off-wire,
+     datum-fewer-field-off-wire, datum-bare-int-off-wire), and a non-spending
+     ScriptInfo (row minting-purpose).
+
+   Claim: FAITHFUL on the 47-row original-shaped battery
+   (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-013.json, 12 accepts,
+   35 rejects, default and -O1 under the pinned pluc): every row matches the
+   verdict derived by hand from identity.ak, with no disclosed-difference
+   row. Disclosed limits (no row asserts them): (1) valid_before comes from
+   the imported cocktail/vodka_validity_range library that is not part of the
+   pinned file, so the artifact takes the conservative reading (a finite
+   upper bound strictly below expires, a non-finite upper bound rejects) and
+   no row sits on the equality boundary or on an unbounded range; (2) the
+   two Aiken test blocks (identity.ak:116-202) are not carried as a test
+   form, only as the accepting shapes of rows transfer-owner-rotates and
+   add-delegate-valid; (3) error strings are not carried (a failed require
+   rejects without a message); (4) the Value comparison is Data equality of
+   the raw Value maps (order-sensitive); no row asserts a reordered but
+   equal Value, and ledger-built Values arrive in canonical order.
+
    unit-id: CU-013-cardano-foundation-template-decentralize
    corpus-row: CC-0013
    source-repo: cardano-foundation/cardano-templates
@@ -8,72 +84,9 @@
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-27
-   lane: w3-cu-0013-pascard
+   date: 2026-12-08
+   lane: w3d3-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
-
-   Self-sovereign identity state cell (Cardano Foundation Aiken template,
-   spend validator) under the locked PasCard surface, route-register shell 2
-   of PAS-17 (params-before-purpose; CU-029/CU-022 shape; CU-039 is the
-   same-template sibling treatment). The source models one non-terminating
-   UTxO whose inline datum holds the owner key hash and a list of time-bounded
-   delegates; all three actions are owner-gated state transitions into exactly
-   one continuing output at the script address with the value unchanged —
-   "Value never moves". That line is the source comment (identity.ak:17).
-   Action type TransferOwner new_owner AddDelegate delegate expires
-   RemoveDelegate delegate (identity.ak:30-34). The redeemer ABI is preserved
-   in source constructor order TransferOwner=Constr 0, AddDelegate=Constr 1,
-   RemoveDelegate=Constr 2 (PAS-18). The arm key_signed extra_signatories
-   owner (identity.ak:70). Expressed: the owner signature gate on every arm —
-   as Context.Tx.SignedBy(Datum.owner) against the state cell's own datum. The
-   surface spelling of the source's inline-datum unwrap (`expect
-   InlineDatum... = input_datum`, identity.ak:52-55) keeps the owner field
-   datum-carried exactly as in the source, so no parameter relocation or
-   placeholder constant is needed (PAS-21.3 not triggered).
-
-   Dropped as capability gaps: the delegates list itself —
-   List<Delegate> of {key, expires} pairs (identity.ak:20-28) has no
-   carrier on this surface (no list-of-T type, PAS-15(9); no nested
-   record fields), so the datum record keeps the owner field only and
-   this artifact's datum ABI is one field against the source's two; the
-   exactly-one-continuing-output check and the continuing-output inline
-   decode into new_state (identity.ak:57-68) — no output scan or
-   FindOutput form (PAS-12, PAS-15(6)/(8)); value conservation
-   input_value == output_value on all three arms (identity.ak:80,95,107)
-   — no value equality (PAS-15(12)); TransferOwner's new_state.owner ==
-   new_owner and delegates-unchanged legs (identity.ak:78-79) — no
-   continuing-output datum read, no list equality, no redeemer payload
-   binding (PAS-13); AddDelegate's owner-unchanged, no-duplicate,
-   present-in-new, length+1 and delegate != owner legs
-   (identity.ak:86-93) — list membership needs iteration (PAS-15(6)),
-   length arithmetic needs operators (PAS-15(11)); AddDelegate's
-   valid_before(validity_range, expires) fence (identity.ak:94) — the
-   redeemer payload expires is not bindable (PAS-13) and the upper-bound
-   fence has no spelling: only StartsAfter/StartsAtOrAfter lower-bound
-   predicates are evidenced and no Ends* predicate exists in any fixture
-   or example (CU-022 precedent, grep-verified); RemoveDelegate's
-   membership and length-1 legs (identity.ak:100-106); fn
-   has_delegate(delegates, key) (identity.ak:36-38) — no function
-   declarations (PAS-15(7));
-   and the two Aiken test blocks (identity.ak:116-202) — no test form.
-   VerificationKeyHash is coarsened to PaymentKeyHash, the surface's
-   only key-hash type (CU-029 precedent).
-
-   (Retired form) Net acceptance relation was: weaker — the source
-   accepts only owner-signed transactions that also satisfy the
-   continuing-output, delegate-list and value legs; the retired
-   artifact accepted every owner-signed transaction on all three arms,
-   so an owner-signed tx could rotate ownership to an arbitrary key,
-   rewrite or drop the delegate set the datum cannot carry, destroy
-   the state cell, or move its value. The current unit ships no
-   artifact (RECORDED GAP below).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-
-    RECORDED GAP (lane 88 r27 batch B2; wording lane 88 r31, review r30 B3c): the retired form accepted on the owner signature alone on all three arms with no continuing-UTxO, datum-rewrite, or value checks; value-proven fail-open at default and -O1 (r27 battery CU-013.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-013.prefail (gap proof vs the retired form, CLAIM-NOT-VERIFIED) and CU-013.json (refusal, CLAIM-VERIFIED).
 *)
 program CardanoFoundationTemplateDecentralize;
 uses PlutusV3;
@@ -81,31 +94,133 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  IdentityDatum = record
-    owner: PaymentKeyHash;
+  TDelegate = record [constr 0]
+    Key : Bytes;
+    Expires : Integer;
+  end;
+
+  TIdentity = record [constr 0]
+    Owner : Bytes;
+    Delegates : list of TDelegate;
+  end;
+
+  TAction = (
+    TransferOwner [constr 0] (NewOwner : Bytes),
+    AddDelegate [constr 1] (Delegate : Bytes; DelegateExpires : Integer),
+    RemoveDelegate [constr 2] (Removed : Bytes)
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T : Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
+  TNoStake = record [constr 1]
   end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: IdentityDatum;
+  Spend  : PlutusV3.SpendingScript;
+  Action : TAction;
+  Iv     : TInterval;
+  In     : Data;
+  SIn    : Data;
+  Out    : TTxOut;
+  COut   : Data;
+  St     : TIdentity;
+  NewSt  : TIdentity;
+  D      : TDelegate;
+  Found  : Integer;
+  ContN  : Integer;
+  OldHit : Integer;
+  NewHit : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as IdentityDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.owner));
-      require(TransferRotatesOwnerInSingleContinuingOutput(ctx.TxInfo, D.owner));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.owner));
-      require(AddAppendsDelegateWithExpiryInSingleContinuingOutput(ctx.TxInfo, D.owner));
-      accept;
-    constr 2:
-      require(SignedBy(ctx.TxInfo, D.owner));
-      require(RemoveDropsDelegateInSingleContinuingOutput(ctx.TxInfo, D.owner));
-      accept;
-  end;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Action := ctx.Redeemer as TAction;
+  Iv := ctx.TxInfo.Validity as TInterval;
+  Found := 0;
+  ContN := 0;
+  OldHit := 0;
+  NewHit := 0;
+  SIn := TNoStake();
+  COut := TNoStake();
+  { expect Some(spent_input) = find_input(inputs, spent_ref) (identity.ak:50):
+    the first input carrying the spent out-ref; none rejects. }
+  for In in ctx.TxInfo.Inputs do
+    if Found = 0 then
+      if In.OutRef = Spend.TxOutRef then
+      begin
+        Found := 1;
+        SIn := In
+      end;
+  require(Found = 1);
+  require(SIn.HasInlineDatum);
+  { expect InlineDatum(input_data) and expect IdentityDatum with owner and
+    delegates (identity.ak:54-55). }
+  St := SIn.InlineDatum as TIdentity;
+  { continuing_outputs: the outputs at the spent input's full address,
+    exactly one of them (identity.ak:57-62), with an inline new_state
+    (identity.ak:63-68). }
+  for Out in ctx.TxInfo.Outputs do
+    if Out.Address = (SIn.Output as TTxOut).Address then
+    begin
+      ContN := ContN + 1;
+      COut := Out
+    end;
+  require(ContN = 1);
+  require((COut as TTxOut).HasInlineDatum);
+  NewSt := (COut as TTxOut).InlineDatum as TIdentity;
+  { owner_signed = key_signed(extra_signatories, owner) (identity.ak:70) and
+    input_value == output_value on every arm (identity.ak:75-82). }
+  require(SignedBy(ctx.TxInfo, St.Owner));
+  require(SIn.ValueData = (COut as TTxOut).ValueData);
+  case Action of
+    TransferOwner(N):
+      begin
+        require(NewSt.Owner = N);
+        require(NewSt.Delegates = St.Delegates);
+        accept
+      end;
+    AddDelegate(K, Ex):
+      begin
+        require(NewSt.Owner = St.Owner);
+        for D in St.Delegates do
+          if D.Key = K then OldHit := OldHit + 1;
+        require(OldHit = 0);
+        for D in NewSt.Delegates do
+          if D.Key = K then NewHit := NewHit + 1;
+        require(NewHit > 0);
+        require(Length(NewSt.Delegates) = Length(St.Delegates) + 1);
+        require(K <> St.Owner);
+        { valid_before(validity_range, expires) (identity.ak:94): a finite
+          upper bound strictly below expires; see the header disclosure. }
+        case Iv.Hi.Ext of
+          Finite(U): require(U < Ex);
+          NegInf: reject;
+          PosInf: reject
+        end;
+        accept
+      end;
+    RemoveDelegate(R):
+      begin
+        require(NewSt.Owner = St.Owner);
+        for D in St.Delegates do
+          if D.Key = R then OldHit := OldHit + 1;
+        require(OldHit > 0);
+        for D in NewSt.Delegates do
+          if D.Key = R then NewHit := NewHit + 1;
+        require(NewHit = 0);
+        require(Length(NewSt.Delegates) + 1 = Length(St.Delegates));
+        accept
+      end
+  end
 end.

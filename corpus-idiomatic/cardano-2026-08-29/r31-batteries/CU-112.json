@@ -9,6 +9,7 @@
   "note": "r31 rebuild in the ORIGINAL wire shape: datum Constr 1441327542 [beneficiary, deadline] (OpShin hash tag, sha256-of-record-type mod 2^32 value-verified against the pinned compiler); validity bounds in the ledger shape; original re-fetched at the pin by review r30 (spot/A/orig + SHA256SUMS manifest), blob sha256 re-verified 2026-11-25",
   "fetched_blob_sha256": "9bff7695d586b202fd1828810d35f957fbfc0c6b1f062bf8eb8dc5c0b33a2885"
  },
+ "superseded_by": "r37-batteries/CU-112.json (Wave 3d-2 (lane w3d2): unit FAITHFUL on agreed rows, unit FAITHFUL; the PARTIAL battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

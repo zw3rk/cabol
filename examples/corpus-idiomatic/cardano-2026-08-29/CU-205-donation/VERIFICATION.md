@@ -36,14 +36,15 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: Donation | params: [Context] | body: [case]
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-205.json CLAIM-VERIFIED FAITHFUL (46/46 rows: 17 accepts e.g. acc-spend-10-ada-order, acc-spend-order-rounds-down, acc-refund-honest; 29 rejects e.g. rej-spend-no-admin-signature, rej-spend-merchant-over-by-one, rej-refund-no-refund-output; pinned pluc, default and -O1 agree; r37-batteries/CU-205.log).
+- (superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (superseded w3d3) exit: 0
+- (superseded w3d3) mechanical state: parsed-clean
+- (superseded w3d3) diagnostic: name: Donation | params: [Context] | body: [case]
 
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-6.json CU-205: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts with 6 documented partial-twin flips (see pairs file allow_flip)).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-205.prefail value-proves the pre-r27 form fail-open (wrong-split and merchant-less spends pass the AtLeast subset); exact-amount/head-selection legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (117:15), no artifact. R27 battery CU-205.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d3) verdict battery pairs-6.json CU-205: BASE-vs-HEAD agree (pinned pluc, default and -O1, 20 contexts with 6 documented partial-twin flips (see pairs file allow_flip)).
+- (superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-205.prefail value-proves the pre-r27 form fail-open (wrong-split and merchant-less spends pass the AtLeast subset); exact-amount/head-selection legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (117:15), no artifact. R27 battery CU-205.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R4-P3 R4P3 provenance
 

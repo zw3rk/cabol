@@ -8,170 +8,293 @@
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-29
-   lane: w5-cu-0027-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
+   date: 2026-12-08
+   lane: w3d2-cu-027-pascard
+   reviewer: queued
 
-   Family CU-027 price bet: oracle-resolved price wager (Cardano
-   Foundation Aiken template, validators/bet.ak thin spend entry over
-   lib/price_bet.ak) under the locked PasCard surface, route-register
-   shell 2 of style-guide PAS-17 (the CU-007/CU-008 sibling shape). The
-   source project is single-purpose: bet.ak is the only validator
-   (validators/price_bet_test.ak holds Aiken test blocks, not policy),
-   so unlike the CU-007/CU-008 bet twins there is no minting leg to
-   drop. Source lifecycle (price_bet.ak:49-166): Join - a player
-   matches the owner's stake before the deadline and the script UTxO
-   datum is rewritten with player set (53-84); Win - the joined player
-   claims the pot when a REFERENCED, not consumed, oracle UTxO - pinned
-   by its script hash in the datum - reports price >= target_rate with
-   a fresh-enough price (91-138); Timeout - the owner reclaims after
-   the deadline (143-165). All three constructors are kept in source
-   declaration order, wire positions 0/1/2 (PAS-18).
+   Oracle-resolved price bet (Cardano Foundation Aiken template),
+   Wave 3d-2 FAITHFUL re-expression: the retired r27 recorded-gap
+   refusal is replaced by the whole validate_bet (lib/price_bet.ak
+   :34-167, called by the thin spend entry validators/bet.ak:8-18).
 
-   Win's expressible subset: the joined player's signature
-   list.has(extra_signatories, player) (price_bet.ak:92-94) spelled
-   Context.Tx.SignedBy(Datum.player). player: Option<VerificationKeyHash>
-   (price_bet.ak:21). The source datum field is that player field; Option
-   has no surface form (PAS-15(8)), so the record flattens it to a plain
-   field with
-   the 56-zero hash as the unjoined sentinel - an instantiation
-   convention, not a source value (PAS-21(3)): a joined bet
-   (source Some(p)) names the real player and the guard is exact; an
-   unjoined bet (source None -> sentinel) requires the zero key to sign
-   and fails closed, matching the source's expect Some(player)
-   rejection. This slot's datum ABI differs from the source wire datum
-   (Constr Some/None there, plain key hash here) - a disclosed
-   datum-shape change. Dropped legs on this branch: discovery of the
-   oracle UTxO among REFERENCE inputs by script payment credential ==
-   datum.oracle_vkh (96-106) - this surface has no reference-input
-   access at all, a gap beyond the PAS-15 register; the oracle inline
-   datum decode and price-map read get_oracle_price (109-112;
-   oracle_datum.ak:32-41) - no other-output datum access, no map
-   traversal; the settlement condition current_price >= target_rate
-   (130) - no price value exists to compare; the oracle-freshness check
-   is_oracle_valid(oracle, tx_upper) (124-127; oracle_datum.ak:78-80) -
-   needs the upper-bound endpoint and the oracle datum, both absent;
-   the payout floor to from_verification_key(player) covering the whole
-   pot (114-122) - no output scan (PAS-12, PAS-15(6)) and the pot is
-   the spent value, not a datum field, so ValuePaidToAtLeast has
-   nothing to name (the CU-007/CU-008 record); and the pre-deadline
-   fence tx_upper <= deadline (133-136) - this surface evidences only
-   lower-bound validity spellings (StartsAfter/StartsAtOrAfter), no
-   upper-bound endpoint method: a capability gap beyond the PAS-15
-   register (the CU-007/CU-008 upper-fence record). Net acceptance
-   relation for this branch: strictly weaker than the source - any
-   joined-player-signed Win is accepted regardless of price,
-   freshness, deadline, or payout routing; non-player-signed Wins
-   reject; nothing the source accepts is rejected.
+   Wire ABI is the original's: the datum PriceBetDatum is Constr 0 with
+   six fields (owner, Option player, oracle_vkh, target_rate, deadline,
+   bet_amount; price_bet.ak:19-26; Some = Constr 0, None = Constr 1) and
+   the redeemer Join/Win/Timeout is Constr 0/1/2 (price_bet.ak:28-32).
+   A missing spending datum rejects (bet.ak:15). The own input is the
+   first input named by the spent out-ref in every arm.
 
-   Join has no expressible leg and its policy is load-bearing (it
-   authorizes the pot-doubling datum rewrite), so documented fail-open
-   is barred and the branch fails closed (PAS-19(b); CU-007 Join
-   precedent): it requires the 56-zero const nobody to have signed
-   (PAS-21(3) instantiation placeholder, not a source value), which no
-   real key satisfies. Inexpressible legs: the joined-state guard
-   datum.player == None (54) - no Option (PAS-15(8)); the single
-   continuing script output with inline updated datum (56-64) - no
-   output scan or continuing-output datum access (PAS-12,
-   PAS-15(6)/(8)); the joiner's signature, which reads the CONTINUING
-   output's datum option.or_else(updated_datum.player, ...) (66-70) -
-   SignedBy of the spent datum's field would name the pre-join sentinel
-   and is not a guard (the CU-007 adjudication); the unchanged-field
-   checks owner / oracle_vkh / target_rate / deadline / bet_amount
-   (71-75) - the new datum is inaccessible; the pot doubling
-   lovelace_of >= 2 * bet_amount (76) - no value arithmetic or
-   aggregation (PAS-15(11)/(12)); and the pre-deadline fence
-   tx_upper <= deadline (79-82) - the upper-bound spelling ships
-   (EndsBefore, CU-136, above); the arm stays dropped on its
-   oracle/price legs, so the fence is not instantiated. Net acceptance relation for this branch: strictly stronger
-   than the source - it rejects everything, including source-valid
-   joins (a liveness loss, disclosed).
+   Join (price_bet.ak:53-84): the datum has no player yet; exactly one
+   output sits at the spent address (full address) with an inline
+   PriceBetDatum; its player is set and signed the transaction; owner,
+   oracle, target, deadline and bet amount are unchanged; it holds at
+   least 2 * bet_amount lovelace; the RAW upper validity bound is finite
+   and <= the deadline (the source compares the endpoint and ignores its
+   closure). Win (price_bet.ak:91-138): a player has joined and signed;
+   the FIRST reference input at the script credential named by the datum
+   carries an inline OracleDatum (oracle_datum.ak:10-22) whose
+   GenericData price map has price (key 0) >= target_rate and expiry
+   (key 2) >= the raw upper bound; some output pays the player's
+   stake-less key address at least the spent lovelace; the raw upper
+   bound is <= the deadline. Timeout (price_bet.ak:143-165): the RAW
+   lower bound is finite and > the deadline, the owner signed, and some
+   output pays the owner's key address at least the spent lovelace.
+   Raw bounds are read through `Ctx.TxInfo.Validity as` an Interval
+   record (Bound = Constr 0 [Extended, Closure]). Any other purpose
+   fails (no else handler).
 
-   Timeout keeps the expressible subset: the post-deadline fence
-   tx_lower > deadline on a finite lower bound, non-finite -> False
-   (144-148), spelled Context.Validity.StartsAfter(Datum.deadline) -
-   STRICT; the surface validity view evaluates the effective finite
-   lower bound (closed t -> t, open t -> t + 1 ms, infinite/malformed
-   reject; PHASE8-DESIGN-ACTIONS), so the closed and no-lower-bound
-   arms are exact and the open-bound arm is one tick weaker than the
-   source's raw-bound comparison. The reclaim authorization
-   list.has(extra_signatories, datum.owner) (150) is spelled
-   Context.Tx.SignedBy(Datum.owner). Dropped leg: the payout floor to
-   from_verification_key(datum.owner) covering the whole pot (152-158)
-   - as on Win, no output scan and no spent-value operand. Net
-   acceptance relation for this branch: strictly weaker than the
-   source - an owner-signed post-deadline reclaim that routes the pot
-   anywhere is accepted; unsigned or pre-deadline reclaims reject.
-   Across the whole spend entry the artifact is neither weaker nor
-   stronger than the source (Join strictly stronger; Win and Timeout
-   strictly weaker).
+   Disclosed limits: the Aiken stdlib helpers (list.has, list.find,
+   pairs.get_first, interval, from_verification_key) are not in the
+   source cache and are read by their documented meaning; malformed
+   shapes in inputs, outputs and reference inputs fail closed where the
+   source reads them lazily and are not battery rows.
 
-   The PriceBetDatum record preserves source field order (owner,
-   player, oracle_vkh, target_rate, deadline, bet_amount,
-   price_bet.ak:19-26); multiword fields are camelCased
-   oracleVkh/targetRate/betAmount (PAS-14 snake_case ban; the
-   CU-031/CU-038/CU-132/CU-210 rename precedent); VerificationKeyHash
-   and ScriptHash both map to PaymentKeyHash, the only evidenced
-   key-hash field type (recorded nominal coarsening; the
-   CU-007/CU-008/CU-029/CU-037 precedent). oracleVkh is declared but
-   never dereferenced here (its only source use is the inexpressible
-   reference-input credential match), as are targetRate and betAmount
-   (their only uses are the inexpressible settlement and doubling
-   checks). The source's expect Some(datum) = datum entry unwrap
-   (bet.ak:15) becomes the surface's typed datum decode: a missing or
-   malformed datum rejects. The source's implicit failure paths
-   (expect aborts, the when _ -> False arms) stay fail-closed here: a
-   failed require aborts silently (no reject channel, PAS-07). The
-   oracle library's PriceData/GenericData price-map structure
-   (oracle_datum.ak:6-17) is unrendered - its getters are the
-   inexpressible oracle-read legs recorded above. The Aiken test
-   blocks (validators/price_bet_test.ak create_oracle_datum blocks, oracle_datum.ak:117-195) are
-   host-side harness code, not policy; not translated (A7).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
+   (retired form, superseded w3d2) lane l88 r27 RECORDED GAP: the
+   fail-open Join/Win arms were refused.
 *)
 program CardanoFoundationTemplatePriceBet;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext;
 
 type
-  PriceBetDatum = record
-    owner: PaymentKeyHash;
-    player: PaymentKeyHash;
-    oracleVkh: PaymentKeyHash;
-    targetRate: Integer;
-    deadline: Integer;
-    betAmount: Integer;
-    price_map: Pairs;
+  TBet = record [constr 0]
+    Owner      : Bytes;
+    Player     : option of Bytes;
+    OracleVkh  : Bytes;
+    TargetRate : Integer;
+    Deadline   : Integer;
+    BetAmount  : Integer;
+  end;
+  TAction = (
+    Join    [constr 0],
+    Win     [constr 1],
+    Timeout [constr 2]
+  );
+  TPriceData = (
+    SharedData   [constr 0],
+    ExtendedData [constr 1],
+    GenericData  [constr 2] (PriceMap : map of Integer to Integer)
+  );
+  TOracle = record [constr 0]
+    PriceData : TPriceData;
+  end;
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T : Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+  TPkCred = record [constr 0]
+    H : Bytes;
+  end;
+  TAddr = record [constr 0]
+    Pay   : Data;
+    Stake : Data;
+  end;
+  TNoStake = record [constr 1]
   end;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+{ from_verification_key (price_bet.ak:120,156): the stake-less key address. }
+function KeyAddr(const H: Bytes): Data;
+begin
+  KeyAddr := TAddr(TPkCred(H), TNoStake())
+end;
+
+{ option.is_some / expect Some(player) (price_bet.ak:67,92). }
+function Joined(const P: option of Bytes): Boolean;
+var
+  R : Integer;
+begin
+  R := 0;
+  case P of
+    Some(X): R := 1;
+    None: R := 0
+  end;
+  Joined := R = 1
+end;
+
+{ option.or_else(player, #"") (price_bet.ak:70). }
+function PlayerKey(const P: option of Bytes): Bytes;
+var
+  R : Bytes;
+begin
+  R := '';
+  case P of
+    Some(X): R := X;
+    None: R := ''
+  end;
+  PlayerKey := R
+end;
+
+{ get_oracle_price / get_expiry (oracle_datum.ak:32-71): the first pair
+  with the key in a GenericData map; any other shape or a missing key
+  fails. }
+function OracleValue(const O: TOracle; const Key: Integer): Integer;
+var
+  R : Integer;
+begin
+  R := 0;
+  case O.PriceData of
+    GenericData(M):
+      case Lookup(M, Key) of
+        Some(V): R := V;
+        None: reject
+      end;
+    SharedData: reject;
+    ExtendedData: reject
+  end;
+  OracleValue := R
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: PriceBetDatum;
+  Spend    : TSpendingScript;
+  D        : TBet;
+  Act      : TAction;
+  Iv       : TInterval;
+  Upd      : TBet;
+  Oracle   : TOracle;
+  In       : Data;
+  SelIn    : Data;
+  RefIn    : Data;
+  OracleIn : Data;
+  Out      : TTxOut;
+  Cont     : TTxOut;
+  Who      : Bytes;
+  HiFin    : Integer;
+  HiVal    : Integer;
+  LoFin    : Integer;
+  LoVal    : Integer;
+  Found    : Integer;
+  OFound   : Integer;
+  Cnt      : Integer;
+  Paid     : Integer;
+  Pot      : Integer;
+  Price    : Integer;
+  Expiry   : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as PriceBetDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, nobody));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.player));
-      accept;
-    constr 2:
-      require(StartsAfter(ctx.TxInfo.Validity, D.deadline));
-      require(SignedBy(ctx.TxInfo, D.owner));
-      accept;
+  Spend := Ctx.ScriptInfo as TSpendingScript;
+  D := Spend.Datum as TBet;
+  Act := Ctx.Redeemer as TAction;
+
+  { The raw validity bounds (price_bet.ak:79-82,124-136,145-148). }
+  Iv := Ctx.TxInfo.Validity as TInterval;
+  HiFin := 0;
+  HiVal := 0;
+  case Iv.Hi.Ext of
+    Finite(T):
+      begin
+        HiFin := 1;
+        HiVal := T
+      end;
+    NegInf: HiFin := 0;
+    PosInf: HiFin := 0
   end;
+  LoFin := 0;
+  LoVal := 0;
+  case Iv.Lo.Ext of
+    Finite(T):
+      begin
+        LoFin := 1;
+        LoVal := T
+      end;
+    NegInf: LoFin := 0;
+    PosInf: LoFin := 0
+  end;
+
+  { expect Some(own_input) = find_input(inputs, context): the first input
+    named by the spent out-ref (price_bet.ak:56,114,152). }
+  Found := 0;
+  SelIn := TNoStake();
+  for In in Ctx.TxInfo.Inputs do
+    if Found = 0 then
+      if In.OutRef = Spend.TxOutRef then
+      begin
+        Found := 1;
+        SelIn := In
+      end;
+  require(Found = 1);
+  Pot := InLovelace(SelIn);
+
+  case Act of
+    Join:
+      begin
+        require(not Joined(D.Player));
+        { expect [continuing_output]: exactly one output at the spent
+          address (price_bet.ak:58-61). }
+        Cnt := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if Out.Address = InOutput(SelIn).Address then
+          begin
+            Cnt := Cnt + 1;
+            Cont := Out
+          end;
+        require(Cnt = 1);
+        require(Cont.HasInlineDatum);
+        Upd := Cont.InlineDatum as TBet;
+        require(Joined(Upd.Player));
+        require(SignedBy(Ctx.TxInfo, PlayerKey(Upd.Player)));
+        require(Upd.Owner = D.Owner);
+        require(Upd.OracleVkh = D.OracleVkh);
+        require(Upd.TargetRate = D.TargetRate);
+        require(Upd.Deadline = D.Deadline);
+        require(Upd.BetAmount = D.BetAmount);
+        require(Cont.Lovelace >= 2 * D.BetAmount);
+        require(HiFin = 1);
+        require(HiVal <= D.Deadline);
+        accept
+      end;
+    Win:
+      begin
+        require(Joined(D.Player));
+        Who := PlayerKey(D.Player);
+        require(SignedBy(Ctx.TxInfo, Who));
+        { The oracle UTxO: the first reference input at the script
+          credential named by the datum (price_bet.ak:96-106). }
+        OFound := 0;
+        OracleIn := TNoStake();
+        for RefIn in Ctx.TxInfo.ReferenceInputs do
+          if OFound = 0 then
+            if RefIn.ScriptHash = SomeScript(D.OracleVkh) then
+            begin
+              OFound := 1;
+              OracleIn := RefIn
+            end;
+        require(OFound = 1);
+        require(InHasInlineDatum(OracleIn));
+        Oracle := InInlineDatum(OracleIn) as TOracle;
+        Price := OracleValue(Oracle, 0);
+        Expiry := OracleValue(Oracle, 2);
+        require(Price >= D.TargetRate);
+        require(HiFin = 1);
+        require(HiVal <= Expiry);
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if (Out.Address = KeyAddr(Who)) and (Out.Lovelace >= Pot) then
+            Paid := 1;
+        require(Paid = 1);
+        require(HiVal <= D.Deadline);
+        accept
+      end;
+    Timeout:
+      begin
+        require(LoFin = 1);
+        require(LoVal > D.Deadline);
+        require(SignedBy(Ctx.TxInfo, D.Owner));
+        Paid := 0;
+        for Out in Ctx.TxInfo.Outputs do
+          if (Out.Address = KeyAddr(D.Owner)) and (Out.Lovelace >= Pot) then
+            Paid := 1;
+        require(Paid = 1);
+        accept
+      end
+  end
 end.

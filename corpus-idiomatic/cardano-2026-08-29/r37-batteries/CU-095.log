@@ -1,0 +1,99 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-095.json
+unit: CU-095-mesh-nft-minting-machine  corpus-row: CC-0095
+oracle: {"repo": "MeshJS/mesh", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak", "fetched_blob_sha256": "b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021", "note": "w3d3 FAITHFUL: verdicts hand-derived from plutus_nft.ak (RMint :21-32: exactly one oracle-policy input :23, inline OracleDatum :24-25, name collection ++ ' (' ++ count ++ ')' :26-30, only_minted_token(mint, policy, name, 1) :31; RBurn :34; else(_) fail :38-40) and the source's own seven tests (:43-160). The vodka helpers (inputs_with_policy, only_minted_token, check_policy_only_burn, convert_int_to_bytes) are outside the pinned bytes: rows rest on the tests and the plain meaning of the helper names; library-dependent corners without a source-derivable verdict (negative counts, empty-mint burn, foreign positive mint under RBurn) have no row; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MeshNftMintingMachine
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-095.params.json
+params sha256: 91eb39a4db4ea144b446104af99dba7b06a54f44dfde657a709e71b9327798e3
+params body: {
+ "params": [
+  {
+   "name": "CollectionName",
+   "data": "4a636f6c6c656374696f6e"
+  },
+  {
+   "name": "OracleNft",
+   "data": "581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x528 (post-opt x21, pre-opt x507); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 201 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-count-0                           expect=accept default=accept o1=accept OK
+  why: success_mint (plutus_nft.ak:43-64): one oracle input with inline OracleDatum count 0, minted name 'collection (0)' quantity 1 under the own policy; the handler accepts (plutus_nft.ak:21-31)
+row rej-incorrect-name                         expect=reject default=reject o1=reject OK
+  why: fail_mint_with_incorrect_name (plutus_nft.ak:66-87): count 0 but the minted name is 'collection (1)'; only_minted_token pins collection_name ++ ' (' ++ count ++ ')' (plutus_nft.ak:26-31)
+row rej-mint-with-mix                          expect=reject default=reject o1=reject OK
+  why: fail_mint_with_mix (plutus_nft.ak:89-111): the right own-policy token is minted but 'collection (0)' is also minted under the oracle policy; only_minted_token pins the whole mint (plutus_nft.ak:31)
+row acc-mint-count-7                           expect=accept default=accept o1=accept OK
+  why: count 7: asset_name = 'collection' ++ ' (' ++ convert_int_to_bytes(7) ++ ')' = 'collection (7)' (plutus_nft.ak:26-30), minted once under the own policy (plutus_nft.ak:31); decimal rendering is the vodka_converter reading (library outside the pinned bytes), pinned only at count 0 by success_mint (plutus_nft.ak:43-64)
+row acc-mint-count-10                          expect=accept default=accept o1=accept OK
+  why: count 10: asset_name = 'collection (10)' (plutus_nft.ak:26-30), one entry of quantity 1 (plutus_nft.ak:31); decimal rendering is the vodka_converter reading
+row acc-mint-count-123456                      expect=accept default=accept o1=accept OK
+  why: count 123456: asset_name = 'collection (123456)' (plutus_nft.ak:26-30), one entry of quantity 1 (plutus_nft.ak:31); decimal rendering is the vodka_converter reading
+row acc-mint-count-9                           expect=accept default=accept o1=accept OK
+  why: count 9: asset_name = 'collection (9)' (plutus_nft.ak:26-30), one entry of quantity 1 (plutus_nft.ak:31); decimal rendering is the vodka_converter reading
+row acc-mint-count-19-digits                   expect=accept default=accept o1=accept OK
+  why: count 10^18 (19 digits): asset_name = 'collection (1000000000000000000)' is 32 bytes, the ledger maximum (plutus_nft.ak:26-30), one entry of quantity 1 (plutus_nft.ak:31); decimal rendering is the vodka_converter reading
+row rej-count-10-name-of-9                     expect=reject default=reject o1=reject OK
+  why: count 10 but the minted name carries '9': the name is rebuilt from the datum count and compared whole (plutus_nft.ak:26-31)
+row rej-leading-zero-name                      expect=reject default=reject o1=reject OK
+  why: count 0 but the minted name is 'collection (00)': only the exact name of success_mint ('collection (0)', plutus_nft.ak:43-64) is accepted, any other name fails (plutus_nft.ak:31, fail_mint_with_incorrect_name :66-87)
+row rej-name-without-count                     expect=reject default=reject o1=reject OK
+  why: the minted name is the bare collection_name 'collection': the ' (' count ')' suffix is part of the pinned name (plutus_nft.ak:26-30)
+row rej-quantity-2                             expect=reject default=reject o1=reject OK
+  why: only_minted_token(mint, policy_id, asset_name, 1) (plutus_nft.ak:31) pins quantity 1; two units of the right name differ
+row rej-quantity-neg1                          expect=reject default=reject o1=reject OK
+  why: quantity -1 of the right name under RMint: only_minted_token wants quantity 1 (plutus_nft.ak:31)
+row rej-extra-own-token                        expect=reject default=reject o1=reject OK
+  why: two names minted under the own policy (the right one and 'x'): only_minted_token pins the whole mint to the single (policy, name, 1) entry (plutus_nft.ak:31; fail_mint_with_mix :89-111)
+row rej-mint-under-foreign-policy-only         expect=reject default=reject o1=reject OK
+  why: the right name is minted under a foreign policy, not the own policy: only_minted_token checks the own policy_id (plutus_nft.ak:31)
+row rej-no-oracle-input                        expect=reject default=reject o1=reject OK
+  why: no input carries the oracle policy: expect [auth_input] = inputs_with_policy(inputs, oracle_nft) fails on an empty list (plutus_nft.ak:23)
+row rej-no-inputs                              expect=reject default=reject o1=reject OK
+  why: no inputs at all: expect [auth_input] = inputs_with_policy(inputs, oracle_nft) fails on an empty list (plutus_nft.ak:23)
+row rej-two-oracle-inputs                      expect=reject default=reject o1=reject OK
+  why: two inputs carry the oracle policy: expect [auth_input] pattern-matches exactly one element (plutus_nft.ak:23)
+row acc-oracle-input-among-others              expect=accept default=accept o1=accept OK
+  why: an extra input without the oracle policy beside the oracle input: inputs_with_policy keeps only the oracle input, so exactly one remains (plutus_nft.ak:23); the rest of the mint is as in success_mint (plutus_nft.ak:43-64)
+row rej-oracle-datum-hash                      expect=reject default=reject o1=reject OK
+  why: the oracle input carries a datum hash, not an inline datum: expect InlineDatum(input_datum) = auth_input.output.datum fails (plutus_nft.ak:24)
+row rej-oracle-no-datum                        expect=reject default=reject o1=reject OK
+  why: the oracle input carries no datum: expect InlineDatum(input_datum) = auth_input.output.datum fails (plutus_nft.ak:24)
+row rej-oracle-count-not-integer               expect=reject default=reject o1=reject OK
+  why: the inline oracle datum's first field is a byte string, not an integer: expect OracleDatum { count, .. }: OracleDatum fails (plutus_nft.ak:25)
+row rej-oracle-datum-wrong-constructor         expect=reject default=reject o1=reject OK
+  why: the inline oracle datum is Constr 1, not the OracleDatum constructor (oracle.ak OracleDatum is a one-constructor record, test shapes plutus_nft.ak:54-58): expect OracleDatum { count, .. }: OracleDatum fails (plutus_nft.ak:25)
+row rej-redeemer-unknown-constr                expect=reject default=reject o1=reject OK
+  why: redeemer Constr 2 is not RMint or RBurn (plutus_nft.ak:13-16): the MintPolarity cast fails (plutus_nft.ak:19-20)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: the else(_) handler fails every purpose except minting (plutus_nft.ak:38-40)
+row rej-spending-purpose                       expect=reject default=reject o1=reject OK
+  why: a spending ScriptInfo reaches else(_) { fail } (plutus_nft.ak:38-40)
+row acc-burn-one                               expect=accept default=accept o1=accept OK
+  why: success_burn (plutus_nft.ak:113-123): a single -1 own-policy entry; check_policy_only_burn(tx.mint, policy_id) holds (plutus_nft.ak:34)
+row acc-burn-two-own-names                     expect=accept default=accept o1=accept OK
+  why: success_burn_with_other_minting (plutus_nft.ak:125-135): several negative own-policy entries are still a pure burn (plutus_nft.ak:34)
+row rej-burn-with-mint                         expect=reject default=reject o1=reject OK
+  why: fail_burn_with_mint (plutus_nft.ak:137-147): a positive own-policy entry under RBurn fails check_policy_only_burn (plutus_nft.ak:34)
+row rej-burn-with-mix                          expect=reject default=reject o1=reject OK
+  why: fail_burn_with_mix (plutus_nft.ak:149-159): a negative and a positive own-policy entry fail check_policy_only_burn (plutus_nft.ak:34)
+row rej-burn-spending-purpose                  expect=reject default=reject o1=reject OK
+  why: RBurn under a spending ScriptInfo reaches else(_) { fail } (plutus_nft.ak:38-40)
+rows_tested=31 accepts_matched=9 rejects_matched=22
+
+RESULT: CLAIM-VERIFIED FAITHFUL

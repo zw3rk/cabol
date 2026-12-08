@@ -39,10 +39,11 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateSimpleTransfer | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-030: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-3.json CU-030: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-030.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row plus 1 reject-of-accept row on Deposit); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (74:23), no artifact. R27 battery CU-030.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-030.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row plus 1 reject-of-accept row on Deposit); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (74:23), no artifact. R27 battery CU-030.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-030.json CLAIM-VERIFIED FAITHFUL (51/51 rows: 13 accepts, 38 rejects, 0 disclosed differences; source-shaped Value payload redeemers; pinned pluc, default and -O1 agree).
 
 ## RC N-1 provenance
 

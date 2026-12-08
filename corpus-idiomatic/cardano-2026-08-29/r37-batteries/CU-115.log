@@ -1,0 +1,180 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a90c3ac4b9e6d1a9f/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-115.json
+unit: CU-115-teddyswap-uada  corpus-row: CC-0115
+oracle: {"repo": "teddy-swap/uada-contracts", "commit": "b961f5e9b2516d8aff3956af0bdb610c6e33a5a8", "path": "uada/onchain/uada.py", "fetched_blob_sha256": "2045e5ea34cd48842308f7c4b1b4cd5a729a32d88f5ef0035a9ad2189ed8791a", "note": "w3d3 FAITHFUL: verdicts derived by reading the pinned uada/onchain/uada.py and its sibling uada/onchain/util.py (get_script_hash :21-33, UAdaStakingPosition :36-45, check_mint_exactly_n_with_name :137-145, token_present_in_output :158-167); the wire shapes (Plutus V3 ScriptContext rows) come from the CardaLog w3d3 battery of the same unit and each verdict was re-read against the Python text, not taken from any artifact. Assumptions outside the pinned snapshot (the fetched cache holds only uada.py and util.py): OpShin 0.20.0 prelude resolve_datum_unsafe (prelude.py:77-90), std/fractions.py ceil_fraction (:110-111), std/math.py sign (:10-11), compiler.py negative list-index wrap (:655-667), and uada/onchain/utils/ext_fraction.py mul_fraction_int (:4-6); the source targets the V2 ledger API (tx_info.wdrl StakingHash) and this wire is Plutus V3 where the withdrawal key and rewarding payload are the Credential itself."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: TeddySwapUada
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a90c3ac4b9e6d1a9f/examples/corpus-idiomatic/cardano-2026-08-29/CU-115-teddyswap-uada/CU-115-teddyswap-uada.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-115.params.json
+params sha256: 9a6f93675ecb0af6d6ae78c2c52d256bbefe61564d6b989c596a00d34fde9597
+params body: {"params": [{"data": "581c44444444444444444444444444444444444444444444444444444444", "name": "ParameterAuthNftPolicyId"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x569 (post-opt x59, pre-opt x510); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 222 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row mint-withdrawal-present                    expect=accept default=accept o1=accept OK
+  why: Mint: the own ScriptCredential is a withdrawals key (:142, :70-80): ACCEPT (uada.py:138-145 check_withdrawal_invoked)
+row mint-withdrawal-absent                     expect=reject default=reject o1=reject OK
+  why: Mint: the withdrawals map is empty (:78-80): REJECT (uada.py:70-80 check_withdrawal_invoked)
+row mint-withdrawal-key-is-a-pubkey-credential expect=reject default=reject o1=reject OK
+  why: Mint: the own hash only as a PubKeyCredential key, not StakingHash(ScriptCredential) (:77-79): REJECT (uada.py:77-79)
+row mint-withdrawal-for-another-script         expect=reject default=reject o1=reject OK
+  why: Mint: only another script's credential withdraws (:79): REJECT (uada.py:77-79)
+row mint-own-among-several-withdrawals         expect=accept default=accept o1=accept OK
+  why: Mint: the own credential among several withdrawal keys (:79): ACCEPT (uada.py:79)
+row spend-ok-nft-at-input-1                    expect=accept default=accept o1=accept OK
+  why: Spend: withdrawal present and the NFT is held by the input at redeemer index 1 (:155-162): ACCEPT (uada.py:147-162)
+row spend-ok-nft-at-own-input-0                expect=accept default=accept o1=accept OK
+  why: Spend: index 0 is the spent input itself, which holds the NFT (:159-162): ACCEPT (uada.py:159-162)
+row spend-no-withdrawal                        expect=reject default=reject o1=reject OK
+  why: Spend: the withdrawals map is empty (:155, :78-80): REJECT (uada.py:155 check_withdrawal_invoked)
+row spend-withdrawal-pubkey-credential         expect=reject default=reject o1=reject OK
+  why: Spend: the own hash withdraws only as a PubKeyCredential (:77-79): REJECT (uada.py:77-79 own_staking_credential)
+row spend-nft-quantity-zero                    expect=reject default=reject o1=reject OK
+  why: Spend: the indexed input lists the NFT at quantity 0 (token_name, util.py:164-167, > 0): REJECT (uada.py:160-162)
+row spend-nft-in-another-input                 expect=reject default=reject o1=reject OK
+  why: Spend: the NFT sits in input 1 but the redeemer index names input 0 (:159-162): REJECT (uada.py:159-162)
+row spend-index-out-of-range                   expect=reject default=reject o1=reject OK
+  why: Spend: the redeemer index 7 is beyond the input list (:159): REJECT (uada.py:159-162 redeemer.unique_nft_input_index)
+row spend-nft-other-token-name                 expect=reject default=reject o1=reject OK
+  why: Spend: the indexed input holds the NFT policy under another token name (util.py:164-167): REJECT (uada.py:160-162)
+row spend-nft-other-policy                     expect=reject default=reject o1=reject OK
+  why: Spend: the indexed input holds the token name under another policy (util.py:164-167): REJECT (uada.py:160-162)
+row spend-datum-is-nothing                     expect=reject default=reject o1=reject OK
+  why: Spend: the datum is Nothing (constructor 6), not a UAdaStakingPosition (:149): REJECT (uada.py:149)
+row spend-no-datum                             expect=reject default=reject o1=reject OK
+  why: Spend: the spent input carries no datum, so the datum is Nothing (:121, :149): REJECT (uada.py:147-151 isinstance(datum, UAdaStakingPosition))
+row spend-redeemer-contract-interaction        expect=reject default=reject o1=reject OK
+  why: Spend: a ContractInteractionRedeemer is not a WithdrawUAdaStakingPosition, falling to assert False (:150, :214-215): REJECT (uada.py:148-151)
+row spend-redeemer-nothing                     expect=reject default=reject o1=reject OK
+  why: Spend: a Nothing redeemer (constructor 6) is not a WithdrawUAdaStakingPosition (:150, :214-215): REJECT (uada.py:148-151)
+row spend-own-ref-not-among-inputs             expect=reject default=reject o1=reject OK
+  why: Spend: the own reference is absent from the inputs, so get_script_hash fails first (:135, util.py:21-27): REJECT (uada.py:135)
+row reward-mint-ok                             expect=accept default=accept o1=accept OK
+  why: Reward: net mint of 100 ada, uADA minted exactly, 1 percent fee paid to the treasury (:172-213): ACCEPT (uada.py:163-213)
+row reward-burn-ok                             expect=accept default=accept o1=accept OK
+  why: Reward: net burn of 100 ada charges the withdrawal fee, the mint fee is ignored (:194-203): ACCEPT (uada.py:194-203)
+row reward-mint-quantity-mismatch              expect=reject default=reject o1=reject OK
+  why: Reward: the minted uADA differs from locked minus unlocked (:178-181, util.py:144): REJECT (uada.py:179-181)
+row reward-burn-sign-mismatch                  expect=reject default=reject o1=reject OK
+  why: Reward: a net burn of 100 ada with a positive mint of 100 ada (:178-181): REJECT (uada.py:178-181)
+row reward-extra-token-under-own-policy        expect=reject default=reject o1=reject OK
+  why: Reward: a second token name under the own policy (util.py:145, len == 1): REJECT (uada.py:179-181)
+row reward-wrong-token-name                    expect=reject default=reject o1=reject OK
+  why: Reward: the minted name is uADB not uADA (:170, util.py:144 key lookup): REJECT (uada.py:170)
+row reward-no-mint-entry-zero-diff             expect=reject default=reject o1=reject OK
+  why: Reward: locked equals unlocked and no own-policy mint entry exists, so the subscript fails (util.py:144): REJECT (uada.py:179-181)
+row reward-zero-mint-zero-diff                 expect=accept default=accept o1=accept OK
+  why: Reward: locked equals unlocked with a zero uADA entry, mint fee 500000 is below the threshold (:110, :204-213): ACCEPT (uada.py:194-213)
+row reward-other-policy-mint-only              expect=reject default=reject o1=reject OK
+  why: Reward: uADA is minted under another policy only (util.py:144 key lookup): REJECT (uada.py:179-181)
+row reward-two-script-inputs-counted           expect=accept default=accept o1=accept OK
+  why: Reward: two identical-valued own-script inputs both count as unlocked, 10 ada (:46-51): ACCEPT (uada.py:44-51)
+row reward-key-address-same-hash-not-counted   expect=accept default=accept o1=accept OK
+  why: Reward: an output at a PubKeyCredential with the own hash is not at the ScriptCredential (:49, :65): ACCEPT (uada.py:49 script_credential == payment_cred)
+row reward-foreign-script-output-not-counted   expect=accept default=accept o1=accept OK
+  why: Reward: an output at another script credential is not locked in this script (:64-66): ACCEPT (uada.py:63-66)
+row reward-staked-script-output-counted        expect=accept default=accept o1=accept OK
+  why: Reward: a locked output at the own script credential with a staking part still counts (:64-66): ACCEPT (uada.py:63-66)
+row reward-auth-nft-missing                    expect=reject default=reject o1=reject OK
+  why: Reward: the reference input holds no auth NFT (:187-189): REJECT (uada.py:187-189)
+row reward-auth-nft-other-policy               expect=reject default=reject o1=reject OK
+  why: Reward: the reference input holds an NFT of another policy (:187-189): REJECT (uada.py:187-189)
+row reward-auth-nft-quantity-zero              expect=reject default=reject o1=reject OK
+  why: Reward: the auth NFT is listed at quantity 0 (token_name, util.py:164-167, > 0): REJECT (uada.py:187-189)
+row reward-auth-nft-wrong-token-name           expect=reject default=reject o1=reject OK
+  why: Reward: the auth policy is held under a non-empty token name, the check names the empty one (:188): REJECT (uada.py:187-189)
+row reward-ref-index-selects-nft-input         expect=accept default=accept o1=accept OK
+  why: Reward: the redeemer index 1 selects the second reference input, which carries the NFT (:184-186): ACCEPT (uada.py:184-186)
+row reward-ref-index-selects-bare-input        expect=reject default=reject o1=reject OK
+  why: Reward: index 0 selects the reference input without the NFT although input 1 has it (:184-189): REJECT (uada.py:184-189)
+row reward-ref-index-out-of-range              expect=reject default=reject o1=reject OK
+  why: Reward: reference input index 4 is beyond the list (:184-186): REJECT (uada.py:184-186)
+row reward-fee-params-hash-resolved            expect=accept default=accept o1=accept OK
+  why: Reward: the fee parameters come by datum hash from the witness map (prelude.py:83-84): ACCEPT (uada.py:190-193)
+row reward-fee-params-hash-unresolved          expect=reject default=reject o1=reject OK
+  why: Reward: the datum hash has no witness (prelude.py:83-84, dict subscript): REJECT (uada.py:190-193)
+row reward-fee-params-no-datum                 expect=reject default=reject o1=reject OK
+  why: Reward: the reference input carries no datum (prelude.py:85-89): REJECT (uada.py:190-193)
+row reward-fraction-ceil-1-3                   expect=accept default=accept o1=accept OK
+  why: Reward: fee = ceil(100000000 / 3) = 33333334, paid in full (:93-96): ACCEPT (uada.py:91-96)
+row reward-fraction-floor-1-3-short            expect=reject default=reject o1=reject OK
+  why: Reward: 33333333 paid is below ceil(100000000 / 3) (:93-96, :114-116): REJECT (uada.py:93-96)
+row reward-fraction-exact-3-2                  expect=accept default=accept o1=accept OK
+  why: Reward: fee = 3 * 100000000 / 2 = 150000000 exactly (:93-96): ACCEPT (uada.py:93-96 mul_fraction_int, ceil_fraction)
+row reward-fraction-exact-3-2-short            expect=reject default=reject o1=reject OK
+  why: Reward: 149999999 paid against the exact fee 150000000 (:114-116): REJECT (uada.py:114-116 expected_fee)
+row reward-fraction-below-min-fee              expect=accept default=accept o1=accept OK
+  why: Reward: ceil is 100, below the min fee 2000000, so the min fee is charged (:94-96): ACCEPT (uada.py:91-96)
+row reward-fraction-below-min-fee-short        expect=reject default=reject o1=reject OK
+  why: Reward: the min fee 2000000 is owed although the fraction is smaller (:91-96, :114-116): REJECT (uada.py:114-116 expected_fee)
+row reward-fraction-zero-denominator           expect=reject default=reject o1=reject OK
+  why: Reward: a zero denominator makes ceil_fraction divide by zero (:93, std fractions.py:110-111): REJECT (uada.py:93)
+row reward-nothing-percent-min-fee             expect=accept default=accept o1=accept OK
+  why: Reward: Nothing percent charges the min fee exactly, 3000000 paid (:91-92, :204-213): ACCEPT (uada.py:91-92)
+row reward-mint-fee-not-withdrawal-fee         expect=reject default=reject o1=reject OK
+  why: Reward: a net mint charges the mint fee 3000000, not the withdrawal fee 1000000 (:204-213): REJECT (uada.py:204-213)
+row reward-burn-fraction-withdrawal-fee        expect=accept default=accept o1=accept OK
+  why: Reward: a net burn charges withdrawal fee ceil(1/50 * 100000000) = 2000000, not the mint fee (:194-203): ACCEPT (uada.py:194-203)
+row reward-burn-fraction-short                 expect=reject default=reject o1=reject OK
+  why: Reward: 1999999 paid against the withdrawal fee 2000000 (:114-116): REJECT (uada.py:114-116 expected_fee)
+row reward-fee-below-threshold-no-payout       expect=accept default=accept o1=accept OK
+  why: Reward: min fee 999999 is below 1000000, so no payout is needed and the payout index is never read (:110): ACCEPT (uada.py:110-111 expected_fee, payout_index)
+row reward-fee-at-threshold-needs-payout       expect=accept default=accept o1=accept OK
+  why: Reward: min fee 1000000 reaches the threshold and the payout is checked (:110-116): ACCEPT (uada.py:110-116)
+row reward-fee-at-threshold-payout-short       expect=reject default=reject o1=reject OK
+  why: Reward: 999999 paid against the fee 1000000 (:114-116): REJECT (uada.py:114-116 expected_fee)
+row reward-payout-index-out-of-range           expect=reject default=reject o1=reject OK
+  why: Reward: a fee of 1000000 with a payout index 9 beyond the outputs (:111): REJECT (uada.py:110-111 txouts[payout_index])
+row reward-payout-wrong-address                expect=reject default=reject o1=reject OK
+  why: Reward: the payout output is not at the treasury address (:112): REJECT (uada.py:112)
+row reward-payout-treasury-stake-part-differs  expect=reject default=reject o1=reject OK
+  why: Reward: the payout address differs from the treasury address in its staking part (:112, full Address equality): REJECT (uada.py:112)
+row reward-payout-wrong-datum                  expect=reject default=reject o1=reject OK
+  why: Reward: the payout output datum differs from treasury_out_datum (:113): REJECT (uada.py:113)
+row reward-payout-no-datum                     expect=reject default=reject o1=reject OK
+  why: Reward: the payout output has no datum while treasury_out_datum is inline (:113): REJECT (uada.py:113)
+row reward-payout-datum-hash-form              expect=accept default=accept o1=accept OK
+  why: Reward: treasury_out_datum is a datum hash and the payout carries that same hash (:113): ACCEPT (uada.py:113)
+row reward-payout-index-picks-wrong-output     expect=reject default=reject o1=reject OK
+  why: Reward: a treasury output exists at index 0 but the redeemer index names the script output (:111-112): REJECT (uada.py:111-112)
+row reward-payout-first-of-two                 expect=accept default=accept o1=accept OK
+  why: Reward: the indexed payout is the first of two treasury outputs, the second is ignored (:111): ACCEPT (uada.py:110-112 payout_tx_out)
+row reward-payout-surplus-ok                   expect=accept default=accept o1=accept OK
+  why: Reward: the payout holds more than the fee (:114-116, >=): ACCEPT (uada.py:114-116)
+row reward-redeemer-withdraw                   expect=reject default=reject o1=reject OK
+  why: Reward: a WithdrawUAdaStakingPosition redeemer is not a ContractInteractionRedeemer (:163-165, :214-215): REJECT (uada.py:163-165)
+row reward-redeemer-nothing                    expect=reject default=reject o1=reject OK
+  why: Reward: a Nothing redeemer is not a ContractInteractionRedeemer (:163-165, :214-215): REJECT (uada.py:163-165)
+row certifying-purpose                         expect=reject default=reject o1=reject OK
+  why: A certifying purpose reaches assert False (:135, util.py:32, :214-215): REJECT (uada.py:214-215)
+row voting-purpose                             expect=reject default=reject o1=reject OK
+  why: A voting purpose reaches assert False (:135, util.py:32, :214-215): REJECT (uada.py:214-215)
+row spend-negative-index-1-last-input          expect=accept default=accept o1=accept OK
+  why: Spend: redeemer index -1 wraps to the last input, which holds the NFT (:159, LessThanInteger over LengthList in compiler.py:660-666): ACCEPT (uada.py:159-162)
+row spend-negative-index-2-first-input         expect=reject default=reject o1=reject OK
+  why: Spend: redeemer index -2 wraps to input 0, which holds no NFT (:159-162): REJECT (uada.py:159-162)
+row spend-negative-index-before-the-start      expect=reject default=reject o1=reject OK
+  why: Spend: redeemer index -3 is before the first of two inputs (:159): REJECT (uada.py:159-162 redeemer.unique_nft_input_index)
+row reward-ref-index-1-last-input              expect=accept default=accept o1=accept OK
+  why: Reward: reference index -1 wraps to the last reference input, which carries the NFT (:184-186): ACCEPT (uada.py:184-186)
+row reward-ref-index-2-first-input             expect=reject default=reject o1=reject OK
+  why: Reward: reference index -2 wraps to the first reference input, which has no NFT (:184-189): REJECT (uada.py:184-189)
+row reward-payout-index-1-last-output          expect=accept default=accept o1=accept OK
+  why: Reward: payout index -1 wraps to the last output, the treasury payout (:111-116): ACCEPT (uada.py:111-116)
+row reward-payout-index-2-script-output        expect=reject default=reject o1=reject OK
+  why: Reward: payout index -2 wraps to the script output, not the treasury (:111-112): REJECT (uada.py:111-112)
+row reward-payout-index-before-the-start       expect=reject default=reject o1=reject OK
+  why: Reward: payout index -3 is before the first of two outputs (:111): REJECT (uada.py:110-111 txouts[payout_index])
+rows_tested=77 accepts_matched=26 rejects_matched=51
+
+RESULT: CLAIM-VERIFIED FAITHFUL

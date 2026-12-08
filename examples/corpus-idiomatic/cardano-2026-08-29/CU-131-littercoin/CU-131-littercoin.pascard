@@ -1,86 +1,94 @@
-(**
-   unit-id: CU-131-littercoin
-   corpus-row: CC-0131
-   source-repo: lley154/littercoin
-   source-commit: 1e5a9a71d27d493292766601f76a2118124a4fac
-   source-path: src/lcValidator.hl
-   source-sha256: 85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80
-   license: Apache-2.0
-   purpose: spending
-   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-27
-   lane: w3-cu-0131-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
+(** Family CU-131 Littercoin validator: thread-token spending validator
+    with AddAda, Mint and Burn arms (lley154/littercoin, lcValidator.hl).
 
-   Littercoin reward-pool spending validator (lley154/littercoin, Helios
-   lcValidator.hl, declared "spending validator" at :1) under the locked
-   PasCard surface, route-register shell 2 of style-guide PAS-17
-   (params-before-purpose with const + record + case; CU-021/CU-035/CU-210
-   shape). The source dispatches a three-constructor redeemer — AddAda=0,
-   Mint=1, Burn{pkhBA, tnBA}=2 (lcValidator.hl:12-19); the constructor
-   order is the wire ABI and is preserved exactly (PAS-18), while the Burn
-   payload — the merchant key hash and merchant token name — has no
-   surface form (PAS-15(3); PAS-13 forbids constructor payload binding),
-   so merchant selection is dropped as a recorded capability gap.
+    unit-id: CU-131-littercoin
+    corpus-row: CC-0131
+    source-repo: lley154/littercoin
+    source-commit: 1e5a9a71d27d493292766601f76a2118124a4fac
+    source-path: src/lcValidator.hl
+    source-sha256: 85592aafe041018bd6dda5e75898a57fec6118672a883a528623df8ffbd5ab80
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-12-08
+    lane: w3d3-pascard
+    reviewer: queued
 
-   Every source policy leg is evaluated against the single continuing
-   output locked at the validator address (tx.outputs_locked_by(vHash)
-   with length == 1 and an inline-datum decode, lcValidator.hl:62-87,
-   90-115, 118-156) and against transaction value equality and integer
-   arithmetic, none of which this surface can express (no output scan
-   PAS-15(6); no Option match PAS-15(8); no Value operations PAS-15(12);
-   no arithmetic operators PAS-15(11); no minted-value comparison). The
-   dropped legs, by source line: the locked-value equalities
-   tx.value_locked_by(vHash) == ttVal + adaVal (LCV1 :79, LCV7 :106,
-   LCV20 :152); the minted-value equalities (LCV3 :81, LCV8 :107, LCV16
-   :148, with lcBurnVal = lcAssetClass x lcDatumAmt * (-1) at :125); the
-   datum-delta arithmetic and floors (LCV2 :80, LCV6 :105, LCV10 :109,
-   LCV13 :145, LCV14 :146, LCV15 :147), including the ada/lc ratio
-   get_ratio (:7-9) consumed at :126-127; and the merchant legs
-   (outputs_sent_to(merchPkh) length >= 2 at :130,149, merchant output
-   value equalities LCV18 :150, LCV19 :151). Constants without a surface
-   carrier are dropped: minAda 2,000,000 lovelace (:21-22) and the four
-   28-byte policy hashes TT_MPH (:25), LC_MPH (:34), REWARDS_MPH (:42),
-   MERCHANT_MPH (:50) with the "Thread Token Littercoin", "Littercoin",
-   "Donation Rewards Littercoin" token-name byte strings (:27-47) — no
-   PolicyId/AssetClass/ByteArray const forms exist on this surface
-   (CU-035 precedent). The trace labels LCV1-LCV23 are dropped (no trace
-   form; a failed require aborts silently).
+    Wave 3d-3 FAITHFUL re-expression (lane w3d3): the retired located
+    refusal is replaced by the validator itself, all three redeemer arms of
+    main (lcValidator.hl:57-162). The wire shape is the source's: the
+    Helios struct Datum is a bare two-item list [adaAmount, lcAmount] read
+    by position, and the enum Redeemer is AddAda = Constr 0 [], Mint =
+    Constr 1 [] and Burn = Constr 2 [pkhBA, tnBA] (:12-19). The five
+    policy ids, the three token names ("Thread Token Littercoin",
+    "Littercoin", "Donation Rewards Littercoin") and the owner key are the
+    source constants (:21-55). Every arm first requires exactly one output
+    locked at the validator (the script credential only, the staking part
+    is ignored) carrying an inline datum, else false (:62,66-68,85-87,
+    90-92,113-115,118-120,155-159; rows rej-addada-two-locked-outputs,
+    rej-addada-no-locked-output, rej-addada-datum-hash-output,
+    rej-addada-no-datum-output, rej-mint-two-locked-outputs,
+    rej-mint-datum-hash-output, rej-burn-two-locked-outputs,
+    rej-burn-datum-hash-output, acc-addada-staking-part-still-locked,
+    acc-addada-other-outputs-ignored); a non-spending purpose has no
+    current validator hash (row rej-minting-purpose). In every arm
+    tx.value_locked_by(vHash) == thread token + lovelace(datum ada), exact
+    and zero-tolerant (rows rej-addada-output-lacks-thread-token,
+    rej-addada-output-extra-token, rej-addada-output-ada-differs-from-datum,
+    rej-mint-thread-token-missing, rej-burn-thread-token-not-returned).
+    tx.minted == Value::new(...) is the WHOLE mint (rows
+    rej-addada-rewards-plus-extra-mint, rej-mint-extra-mint-entry,
+    rej-burn-extra-mint-entry). Int division is quotientInteger.
 
-   Expressed: the owner signature leg — tx.is_signed_by(ownerPkh) on Mint
-   (LCV9 :108) and Burn (LCV21 :153) — via the typed 56-hex const below,
-   a real source value (OWNER_PKH :54), not a placeholder. The datum
-   record keeps the source field order (adaAmount, lcAmount, :3-10) but
-   is unread in policy: every datum-consuming leg is one of the dropped
-   gaps, so the record documents the datum wire ABI only. AddAda has no
-   expressible leg at all and takes the documented fail-open bare accept —
-   a recorded deviation, not a silence (PAS-19; CU-005 dead-branch
-   precedent): the source demands the donation-rewards mint and the
-   locked thread-token + ada value there, and this artifact does not.
+    - AddAda (:65-88): at least minAda (2000000) was added to the datum ada
+      and exactly (added / 1000000) donation rewards were minted (rows
+      acc-addada-honest, acc-addada-minimum, acc-addada-rewards-round-down,
+      acc-addada-lc-field-free, rej-addada-add-below-minimum,
+      rej-addada-rewards-too-few, rej-addada-rewards-too-many,
+      rej-addada-no-rewards, rej-addada-wrong-rewards-name,
+      rej-addada-ada-decreased).
+    - Mint (:89-116): the datum ada is unchanged, exactly the datum's
+      littercoin increase is minted, the owner signs and 0 < increase < the
+      ada (rows acc-mint-honest, acc-mint-one-littercoin,
+      acc-mint-upper-bound, acc-mint-extra-signers, rej-mint-not-signed,
+      rej-mint-other-signer, rej-mint-ada-changed, rej-mint-amount-too-few,
+      rej-mint-amount-too-many, rej-mint-nothing-minted,
+      rej-mint-lc-not-increased, rej-mint-lc-decreased,
+      rej-mint-lc-reaches-ada, rej-mint-wrong-asset-minted).
+    - Burn (:117-160): ratio = datum ada / datum littercoin, adaWithdraw =
+      littercoin removed * ratio; the remaining datum ada and adaWithdraw are
+      at least minAda, the ada removed equals adaWithdraw, exactly the removed
+      littercoin are burned, at least two outputs are sent to the redeemer's
+      key and the FIRST holds exactly minAda + the merchant token (tnBA under
+      the merchant policy) while the SECOND holds exactly adaWithdraw
+      lovelace, and the owner signs (rows acc-burn-honest,
+      acc-burn-ratio-rounds-down, acc-burn-other-outputs-interleaved,
+      acc-burn-other-merchant-and-token, acc-burn-negative-lc-datum-quotient,
+      rej-burn-negative-lc-datum-floored, rej-burn-not-signed,
+      rej-burn-withdraw-mismatch, rej-burn-withdraw-below-min,
+      rej-burn-remaining-ada-below-min, rej-burn-burn-too-little,
+      rej-burn-burn-too-much, rej-burn-mint-instead-of-burn,
+      rej-burn-one-merchant-output, rej-burn-merchant-token-missing,
+      rej-burn-merchant-first-output-more-ada,
+      rej-burn-merchant-outputs-swapped, rej-burn-withdraw-output-short,
+      rej-burn-withdraw-output-with-token,
+      rej-burn-merchant-token-wrong-policy, rej-burn-merchant-outputs-at-wrong-key,
+      rej-burn-zero-datum-lc).
+    The trace labels LCV1 to LCV23 have no surface form and are cosmetic.
 
-   Net acceptance relation against the source (PAS-19): strictly weaker
-   on every branch — AddAda accepts unconditionally where the source
-   demands the single-continuing-output inline-datum gate, the locked
-   thread-token + ada equality, the 2-ada delta floor, and the exact
-   donation-rewards mint; Mint and Burn reduce to the owner signature
-   alone, losing the ada-unchanged, mint-quantity-range, burn-value,
-   merchant-payment, and continuing-output legs. No constraint is added
-   anywhere, so no branch is stronger than the source. Review sets the
-   posture.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
-    source-shaped scenarios (r27 battery CU-131.prefail, runner reports
-    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
-    The honest guard(s) below spell(s) the source check, but the operand is
-    inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery refs:
-    r27 battery CU-131.prefail (gap proof vs the current compiling form) and
-    CU-131.json (refusal, CLAIM-VERIFIED).
+    Disclosed out-of-battery corners: (1) the Helios exhaustive switch has no
+    else arm and its last arm (Burn) may be the fallback for an
+    out-of-range redeemer tag; the artifact decodes the redeemer strictly
+    and no row asserts that wire shape. (2) Datum fields are read by
+    position where the arm uses them (AddAda reads only adaAmount); no row
+    asserts over-long or ill-typed lists. (3) Duplicate-key Value maps and
+    a duplicated own out-ref (ledger unreachable) are not instantiated. All
+    rows are proven by r37-batteries/CU-131.json (pinned pluc, default and
+    -O1), each also cross-checked against an independent transcription of
+    the source.
+
+    (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): the located
+    refusal shipped no artifact.
 *)
 program Littercoin;
 uses PlutusV3;
@@ -88,35 +96,231 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  LittercoinDatum = record
-    adaAmount: Integer;
-    lcAmount: Integer;
+  TInner = map of Bytes to Integer;
+  TValue = map of Bytes to TInner;
+  TDataList = list of Data;
+  { Not-yet-read field placeholder: fails every decode, like a datum list
+    that is too short. }
+  TAbsent = record [constr 1]
   end;
+  { One flattened mint entry (policy, token name, quantity). }
+  TMintEntry = record [constr 0]
+    Policy   : Bytes;
+    Token    : Bytes;
+    Quantity : Integer;
+  end;
+  { Redeemer: AddAda = Constr 0, Mint = Constr 1, Burn = Constr 2
+    [pkhBA, tnBA] (lcValidator.hl:12-18). }
+  TAction = (
+    AddAda [constr 0],
+    Mint   [constr 1],
+    Burn   [constr 2] (PkhBA: Bytes; TnBA: Bytes)
+  );
 
 const
-  owner: PaymentKeyHash =
+  minAda = 2000000;
+  ownerPkh: PaymentKeyHash =
     PaymentKeyHash('b9abcf6867519e28042048aa11207214a52e6d5d3288b752d1c27682');
 
+{ The N-th item of a Data list (a Helios struct is a bare list). }
+function Nth(const L: Data; const N: Integer): Data;
 var
-  Spend: PlutusV3.SpendingScript;
-  D: LittercoinDatum;
+  X: Data;
+  Idx: Integer;
+  Got: Data;
+begin
+  Idx := 0;
+  Got := TAbsent();
+  for X in (L as TDataList) do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  Nth := Got
+end;
+
+{ Value == Value::lovelace(Ada) + Value::new(assetClass(Pol, Tn), Q) (a
+  Q of zero means no such asset): Helios compares quantity-wise over the
+  merged keys with absent entries read as zero. }
+function ValueIs(const V: TValue; const Ada: Integer; const Pol: Bytes;
+                 const Tn: Bytes; const Q: Integer): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  AdaSum: Integer;
+  QSum: Integer;
+  Other: Integer;
+begin
+  AdaSum := 0;
+  QSum := 0;
+  Other := 0;
+  for E in MapEntries(V) do
+    for F in MapEntries(E.Value) do
+      begin
+        if (E.Key = '') and (F.Key = '') then
+          AdaSum := AdaSum + F.Value
+        else if (E.Key = Pol) and (F.Key = Tn) then
+          QSum := QSum + F.Value
+        else if F.Value <> 0 then
+          Other := Other + 1
+      end;
+  ValueIs := (Other = 0) and (AdaSum = Ada) and (QSum = Q)
+end;
+
+{ tx.minted == Value::new(assetClass(Pol, Tn), Q): the whole mint is that
+  one entry. }
+function MintIs(const Tx: TTxInfo; const Pol: Bytes; const Tn: Bytes;
+                const Q: Integer): Boolean;
+var
+  M: Data;
+  Ent: TMintEntry;
+  QSum: Integer;
+  Other: Integer;
+begin
+  QSum := 0;
+  Other := 0;
+  for M in Tx.Mint do
+  begin
+    Ent := M as TMintEntry;
+    if (Ent.Policy = Pol) and (Ent.Token = Tn) then
+      QSum := QSum + Ent.Quantity
+    else if Ent.Quantity <> 0 then
+      Other := Other + 1
+  end;
+  MintIs := (Other = 0) and (QSum = Q)
+end;
+
+var
+  Spend    : PlutusV3.SpendingScript;
+  Action   : TAction;
+  Fields   : TDataList;
+  OFields  : TDataList;
+  In       : Data;
+  OwnIn    : Data;
+  OwnCount : Integer;
+  Out      : TTxOut;
+  HeadC    : Data;
+  NC       : Integer;
+  NM       : Integer;
+  M0       : Data;
+  M1       : Data;
+  InAda    : Data;
+  InLc     : Data;
+  OutAdaD  : Data;
+  OutLcD   : Data;
+  OutAda   : Integer;
+  LockedOk : Boolean;
+  Added    : Integer;
+  AdaDiff  : Integer;
+  LcDiff   : Integer;
+  Ratio    : Integer;
+  Withdraw : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as LittercoinDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(AddAdaLocksThreadTokenAndMintsRewards(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, owner));
-      require(MintPreservesLockedAdaValue(ctx.TxInfo, D.lcAmount));
-      accept;
-    constr 2:
-      require(SignedBy(ctx.TxInfo, owner));
-      require(BurnPaysMerchantAndPreservesValue(ctx.TxInfo, D.lcAmount));
-      accept;
-  end;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  { vHash = ctx.get_current_validator_hash() (lcValidator.hl:60). }
+  OwnCount := 0;
+  OwnIn := TAbsent();
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      if OwnCount = 0 then OwnIn := In;
+      OwnCount := OwnCount + 1
+    end;
+  require(OwnCount >= 1);
+  { txOutputs = tx.outputs_locked_by(vHash) (:62): exactly one in every arm,
+    carrying an inline datum (:66-68,90-92,118-120). }
+  NC := 0;
+  HeadC := TAbsent();
+  for Out in ctx.TxInfo.Outputs do
+    if Out.ScriptHash = SomeScript(InScriptHash(OwnIn)) then
+    begin
+      if NC = 0 then HeadC := Out;
+      NC := NC + 1
+    end;
+  Fields := Spend.Datum as TDataList;
+  Action := ctx.Redeemer as TAction;
+  require(NC = 1);
+  require((HeadC as TTxOut).HasInlineDatum);
+  OFields := (HeadC as TTxOut).InlineDatum as TDataList;
+  InAda := Nth(Fields, 0);
+  InLc := Nth(Fields, 1);
+  OutAdaD := Nth(OFields, 0);
+  OutLcD := Nth(OFields, 1);
+  OutAda := OutAdaD as Integer;
+  { tx.value_locked_by(vHash) == ttVal + Value::lovelace(outDat.adaAmount)
+    (LCV1, LCV7, LCV20): with one locked output, that output holds exactly
+    the thread token and the datum's ada. }
+  LockedOk := ValueIs((HeadC as TTxOut).ValueData, OutAda,
+                      Hex('7cde2c528ab729454520b42c6116f67e312f15c004452cca40a493fd'),
+                      Hex('54687265616420546f6b656e204c6974746572636f696e'), 1);
+  Added := 0;
+  AdaDiff := 0;
+  LcDiff := 0;
+  Ratio := 0;
+  Withdraw := 0;
+  NM := 0;
+  M0 := TAbsent();
+  M1 := TAbsent();
+  case Action of
+    AddAda:
+      begin
+        { LCV1 to LCV3 (:70-81): at least 2 ada were added and exactly
+          (added / 1000000) donation rewards were minted. }
+        Added := OutAda - (InAda as Integer);
+        require(LockedOk);
+        require(Added >= minAda);
+        require(MintIs(ctx.TxInfo,
+                       Hex('8c74386d45ae55d78f2494e2496af7dac397d65850da6206a547be33'),
+                       Hex('446f6e6174696f6e2052657761726473204c6974746572636f696e'),
+                       Added div 1000000));
+        accept
+      end;
+    Mint:
+      begin
+        { LCV6 to LCV10 (:94-109): no change in ada, exactly the new
+          littercoin are minted, the owner signs and 0 < new littercoin <
+          ada. }
+        AdaDiff := OutAda - (InAda as Integer);
+        LcDiff := (OutLcD as Integer) - (InLc as Integer);
+        require(AdaDiff = 0);
+        require(LockedOk);
+        require(MintIs(ctx.TxInfo,
+                       Hex('1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04'),
+                       Hex('4c6974746572636f696e'), LcDiff));
+        require(SignedBy(ctx.TxInfo, ownerPkh));
+        require((0 < LcDiff) and (LcDiff < OutAda));
+        accept
+      end;
+    Burn(PkhBA, TnBA):
+      begin
+        { LCV13 to LCV21 (:122-153). The ratio uses Helios Int division
+          (quotientInteger). }
+        AdaDiff := (InAda as Integer) - OutAda;
+        LcDiff := (InLc as Integer) - (OutLcD as Integer);
+        Ratio := (InAda as Integer) div (InLc as Integer);
+        Withdraw := LcDiff * Ratio;
+        for Out in ctx.TxInfo.Outputs do
+          if Out.PaymentKey = SomeKey(PkhBA) then
+          begin
+            if NM = 0 then M0 := Out;
+            if NM = 1 then M1 := Out;
+            NM := NM + 1
+          end;
+        require(OutAda >= minAda);
+        require(Withdraw >= minAda);
+        require(AdaDiff = Withdraw);
+        require(MintIs(ctx.TxInfo,
+                       Hex('1a1df02adf31cb98acbc7183429948be151715dcd853f529c6035d04'),
+                       Hex('4c6974746572636f696e'), 0 - LcDiff));
+        require(NM >= 2);
+        require(ValueIs((M0 as TTxOut).ValueData, minAda,
+                        Hex('10009086d699dfdd386ab1ddbfb6d6492228e039172f78af780f4686'),
+                        TnBA, 1));
+        require(ValueIs((M1 as TTxOut).ValueData, Withdraw, '', '', 0));
+        require(LockedOk);
+        require(SignedBy(ctx.TxInfo, ownerPkh));
+        accept
+      end
+  end
 end.

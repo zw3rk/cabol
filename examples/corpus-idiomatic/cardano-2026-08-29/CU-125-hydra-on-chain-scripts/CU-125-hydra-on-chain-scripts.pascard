@@ -1,59 +1,356 @@
-(** unit-id: CU-125-hydra-on-chain-scripts
-    corpus-row: CC-0125
-    source-repo: cardano-scaling/hydra
-    source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
-    source-path: hydra-plutus/validators/deposit.ak
-    source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
-    license: Apache-2.0
-    purpose: spending
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-10-13
-    lane: rc-cc0125-pascard
-    reviewer: queued
+(**
+   unit-id: CU-125-hydra-on-chain-scripts
+   corpus-row: CC-0125
+   source-repo: cardano-scaling/hydra
+   source-commit: 59737ae56946d1acb57e3c1aa536e1ff3395285d
+   source-path: hydra-plutus/validators/deposit.ak
+   source-sha256: 40992a4543b4a30d69987dfd2be9f89274e30a4f48a9aac8dc780ab5a224e33f
+   license: Apache-2.0
+   purpose: spending
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-12-08
+   lane: w3d3-pascard
+   reviewer: queued
 
-    Whole-policy gap under PAS-19, round 2. deposit.ak is a spending
-    validator. Its datum is head_id bytes, an integer deadline, and a
-    list of commits. This program declares that record and no signer.
-    pascard parse of this file reports only PASC-P5-E010 at
-    commits: List (the ByteArray field is not also reported). An
-    empty body whose only illegal field is ByteArray reports both
-    PASC-P5-E005 and PASC-P5-E012. This body stays empty: no fence
-    and no accept, because a require would be an unclaimed guard
-    and a bare accept would be a fail-open the source is not.
-    The route refuses the file before a validator is checked.
+   Hydra deposit validator (Aiken spend validator, hydra-plutus),
+   FAITHFUL on the original wire shape (Wave 3d-3, lane w3d3): the r27
+   refusal form is retired. The datum is Constr 0 [head_id, deadline,
+   commits] with commits a list of Commit Constr 0 [OutputReference,
+   preSerializedOutput] (deposit.ak:12-23), the redeemer Claim is constr 0
+   and Recover(Int) is constr 1 (deposit.ak:25-28). The validator has no
+   parameters. The head token name is the util.ak constant
+   hydra_head_v2 = "HydraHeadV2" (hydra-plutus/validators/util.ak at the
+   pinned commit).
 
-    The canonical route has no reject statement (a six-line canonical
-    reject probe is PASC-P5-E012). A newer locked route can spell
-    reject and can compile it. That route is outside the supplied
-    corpus register (PAS-15(4)) and is not used here. Admitting it
-    would be a register change, not a translation of this file.
+   Claim (deposit.ak:67-71) needs both of two checks. before_deadline
+   (deposit.ak:170-175), holds when the validity upper bound is finite and
+   not after the deadline; the inclusivity flag is not read (rows
+   acc-claim-honest, acc-claim-upper-bound-before-deadline and
+   acc-claim-upper-bound-open-at-deadline accept; rows
+   rej-claim-after-deadline, rej-claim-no-upper-bound and
+   rej-claim-neg-inf-upper-bound reject). expect_increment_redeemer
+   (deposit.ak:85-91), takes the FIRST input holding exactly one
+   (head_id, HydraHeadV2) token (rows acc-claim-head-input-not-first and
+   acc-claim-head-token-quantity-two-skipped accept; rows
+   rej-claim-no-head-input, rej-claim-head-token-wrong-policy,
+   rej-claim-head-token-quantity-two-only reject), looks up the redeemer
+   of its Spend purpose (deposit.ak:96-103, rows acc-claim-other-redeemers-ignored
+   accepts; rows rej-claim-no-head-redeemer,
+   rej-claim-head-redeemer-under-other-purpose,
+   rej-claim-first-head-input-has-no-redeemer reject), requires
+   constructor tag 0 (deposit.ak:118-120, row rej-claim-head-redeemer-not-increment
+   rejects) and that the single IncrementRedeemer field list
+   [_signature, _snapshot_number, claimed, ..] names this deposit
+   (deposit.ak:135-138, rows acc-claim-three-field-increment-redeemer accepts;
+   rows rej-claim-increment-claims-other-deposit,
+   rej-claim-increment-claims-other-index, rej-claim-increment-two-payload-fields,
+   rej-claim-increment-too-few-fields, rej-claim-increment-claim-not-an-outref
+   reject).
 
-    Recover in the source is constructor 1 with one integer. A
-    canonical enum arm is nullary, so it is not that ABI. A richer
-    locked record can declare Bytes, Data, and list-of-Data and still
-    fails the checked datum leg. Parse, check, and compile are
-    separate: this artifact's recorded refusal is the parse of the
-    canonical datum below.
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-125-hydra-on-chain-scripts
-    (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch F1): the bare accept is value-proven fail-open (r27 battery CU-125.prefail: late, boundless and unclaimed deposits and unstructured recoveries are accepted here while the source rejects them - the deadline fences, the head-increment claim proof and the commit-hash output match (deposit.ak:67-199) cannot be spelled on the locked surface). The honest guards above spell those source checks (Claim first, Recover folded into the second: the Recover redeemer payload has no constructor-payload form), but the operands are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-125.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-125.json (refusal, rows [], runner reports CLAIM-VERIFIED).
+   Recover (deposit.ak:72-76) needs three checks. after_deadline
+   (deposit.ak:177-182), holds when the validity lower bound is finite
+   and strictly after the deadline (rows acc-recover-honest and
+   acc-recover-validity-upper-bound-ignored accept; rows
+   rej-recover-at-deadline, rej-recover-no-lower-bound and
+   rej-recover-pos-inf-lower-bound reject). only_own_deposit_spent
+   (deposit.ak:161-167), finds the own input and requires exactly one
+   input at its payment credential, a stake part not hiding a copy (rows
+   acc-recover-staked-foreign-input-other-credential accepts; rows
+   rej-recover-second-deposit-same-credential,
+   rej-recover-second-deposit-with-stake-part, rej-recover-own-input-missing
+   reject). recover_outputs (deposit.ak:189-198), compares the sha2_256 of
+   the concatenated serialised first n outputs with the sha2_256 of the
+   concatenated preSerializedOutput of the commits sorted by output
+   reference (rows acc-recover-extra-outputs-ignored,
+   acc-recover-n-exceeds-outputs, acc-recover-nothing-to-recover,
+   acc-recover-negative-n-takes-nothing, acc-recover-one-commit-two-outputs
+   accept; rows rej-recover-output-differs, rej-recover-output-address-differs,
+   rej-recover-too-few-outputs, rej-recover-extra-output-in-n,
+   rej-recover-no-outputs, rej-recover-order-of-chunks-matters reject).
+   The sort hashPreSerializedCommits (deposit.ak:206-210), is the stdlib
+   insertion sort list.sort over output_reference.compare: transaction ids
+   first, output indexes next, and equal references keep the later list
+   element first (rows acc-recover-commits-sorted-by-reference,
+   acc-recover-index-breaks-txid-tie, acc-recover-three-commits and
+   acc-recover-duplicate-references-later-first accept; rows
+   rej-recover-outputs-in-datum-order and
+   rej-recover-duplicate-references-wrong-tie-order reject). The artifact
+   spells it as a selection sort over the commit list (the artifact has no
+   recursion): OrderKey makes transaction ids compare as bytes compare
+   lexicographically for ids of at most 32 bytes, and the function After
+   orders (id, index, position).
+
+   A missing or non-record datum rejects (rows rej-no-datum,
+   rej-datum-malformed), an unknown redeemer tag rejects (row
+   rej-redeemer-unknown-constructor) and the source else(_) { fail } arm
+   (deposit.ak:80-82) is the SpendingScript cast: Minting and Rewarding
+   purposes reject (rows rej-purpose-minting, rej-purpose-rewarding). The
+   Hydra trace error codes (D01-D10) have no reject-message channel here.
+
+   Disclosed out-of-battery corners: the stdlib list.sort, list.reduce,
+   list.take, output_reference.compare and pairs.get_first were read from
+   aiken-lang/stdlib tag v2; transaction ids of the commits longer than
+   32 bytes (ledger-unreachable) are outside OrderKey; the own input is a
+   script input, so its payment credential is its script hash and a key
+   credential (ledger-unreachable) fails closed in OwnScriptHash; the
+   commits list is decoded only on Recover, as the source reads it only
+   there; the sort and the selection run in time quadratic in the number
+   of commits (the pinned pluc measures about 0.3 billion CPU units for two
+   commits and about 0.5 billion for three, of the 10 billion per
+   transaction), against the source's n log n, so a transaction recovering
+   many commits can exhaust the execution budget where the source would
+   not; a duplicated own out-ref (ledger-unreachable) takes the first match
+   like list.find.
+
+   (retired form, superseded w3d3) lane l88 r27 batch F1 (RECORDED GAP):
+   the bare accept was value-proven fail-open and the unit refused with
+   the located unknown-predicate diagnostic, shipping no artifact.
 *)
-program HydraOnChainScripts;
+program HydraDeposit;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
+type
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+  TOutRef = record [constr 0]
+    TxId: Bytes;
+    Index: Integer;
+  end;
+  TCommit = record [constr 0]
+    Input: TOutRef;
+    Pre: Bytes;
+  end;
+  TCommitList = list of TCommit;
+  TDatum = record [constr 0]
+    HeadId: Bytes;
+    Deadline: Integer;
+    Commits: Data;
+  end;
+  TAction = (
+    Claim [constr 0],
+    Recover [constr 1] (N: Integer)
+  );
+  TSpendPurpose = record [constr 1]
+    Ref: Data;
+  end;
+
+{ Order key of a transaction id (at most 32 bytes on the ledger): the id
+  zero-padded to 32 bytes read big-endian, scaled by 64, plus its length.
+  Two ids compare as bytes compare lexicographically (stdlib
+  bytearray.compare) exactly when their keys compare as integers. }
+function OrderKey(const B: Bytes): Integer;
+begin
+  OrderKey :=
+    ByteStringToInteger(true,
+      Slice(0, 32, Append(B, Hex('0000000000000000000000000000000000000000000000000000000000000000'))))
+    * 64 + Length(B)
+end;
+
+{ Position (K1, I1, P1) comes after position (K2, I2, P2) in the order of
+  stdlib list.sort over output_reference.compare: K is the OrderKey of the
+  transaction id, I the output index, and P the position in the list. Equal
+  references keep the later list element first (insertion sort of list.sort,
+  list.ak), so a larger position comes earlier. }
+function After(const K1: Integer; const I1: Integer; const P1: Integer;
+               const K2: Integer; const I2: Integer; const P2: Integer): Boolean;
+begin
+  After :=
+    (K1 > K2)
+    or ((K1 = K2) and (I1 > I2))
+    or ((K1 = K2) and (I1 = I2) and (P1 < P2))
+end;
+
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Spend: PlutusV3.SpendingScript;
+  D: TDatum;
+  Action: TAction;
+  Iv: TInterval;
+  In: Data;
+  OwnIn: Data;
+  HeadIn: Data;
+  X: Data;
+  Red: Data;
+  IncR: Data;
+  Claimed: Data;
+  RedFields: list of Data;
+  IncFields: list of Data;
+  P: TSpendPurpose;
+  ClaimedRef: TOutRef;
+  OwnRef: TOutRef;
+  Out: TTxOut;
+  S: TCommit;
+  A: TCommit;
+  Found: Integer;
+  Idx: Integer;
+  Pos: Integer;
+  KA: Integer;
+  LastK: Integer;
+  LastI: Integer;
+  LastP: Integer;
+  BestK: Integer;
+  BestI: Integer;
+  BestP: Integer;
+  BestPre: Bytes;
+  HaveLast: Boolean;
+  HaveBest: Boolean;
+  Ok: Boolean;
+  OwnCount: Integer;
+  OutBytes: Bytes;
+  CommitBytes: Bytes;
+  OwnH: ScriptHash;
+  Commits: TCommitList;
 
 begin
-  SpendScript :=
+  Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
-  require(DepositClaimedByHeadIncrementBeforeDeadline(ctx.TxInfo));
-  require(OnlyOwnDepositSpentAfterDeadlineWithMatchingHash(ctx.TxInfo));
-  accept
+  D :=
+    Spend.Datum as TDatum;
+  Action :=
+    ctx.Redeemer as TAction;
+  Iv :=
+    ctx.TxInfo.Validity as TInterval;
+  case Action of
+    Claim:
+      begin
+        { before_deadline (deposit.ak:170-175): the upper bound is finite
+          and not after the deadline. }
+        case Iv.Hi.Ext of
+          Finite(U): require(U <= D.Deadline);
+          NegInf: reject;
+          PosInf: reject
+        end;
+        { expect_increment_redeemer (deposit.ak:85-114): the first input
+          holding exactly one (head_id, HydraHeadV2) token ... }
+        Found := 0;
+        for In in ctx.TxInfo.Inputs do
+          if (Found = 0)
+             and (AssetOf(In.Output.Value, D.HeadId, 'HydraHeadV2') = 1) then
+          begin
+            Found := 1;
+            HeadIn := In
+          end;
+        require(Found = 1);
+        { ... is spent with a redeemer, found by its Spend purpose ... }
+        P := TSpendPurpose(HeadIn.OutRef);
+        case ctx.TxInfo.RedeemerOf(P) of
+          Some(Rd): Red := Rd;
+          None: reject
+        end;
+        { ... that is Increment (constructor tag 0, deposit.ak:118-120) ... }
+        require(UnConstrTag(Red) = 0);
+        { ... and whose IncrementRedeemer names exactly this deposit
+          (deposit.ak:131-139): [increment_redeemer], then
+          [_signature, _snapshot_number, claimed, ..]. }
+        RedFields := UnConstrFields(Red);
+        require(Length(RedFields) = 1);
+        for X in RedFields do
+          IncR := X;
+        IncFields := UnConstrFields(IncR);
+        require(Length(IncFields) >= 3);
+        Idx := 0;
+        for X in IncFields do
+        begin
+          if Idx = 2 then Claimed := X;
+          Idx := Idx + 1
+        end;
+        ClaimedRef := Claimed as TOutRef;
+        OwnRef := Spend.TxOutRef as TOutRef;
+        require((ClaimedRef.TxId = OwnRef.TxId) and (ClaimedRef.Index = OwnRef.Index));
+        accept
+      end;
+    Recover(N):
+      begin
+        { after_deadline (deposit.ak:177-182): the lower bound is finite and
+          after the deadline. }
+        case Iv.Lo.Ext of
+          Finite(L): require(L > D.Deadline);
+          NegInf: reject;
+          PosInf: reject
+        end;
+        { only_own_deposit_spent (deposit.ak:160-168): no other input at the
+          own payment credential (the own input is a script input, so the
+          credential is its script hash). }
+        Found := 0;
+        for In in ctx.TxInfo.Inputs do
+          if (Found = 0) and (In.OutRef = Spend.TxOutRef) then
+          begin
+            Found := 1;
+            OwnIn := In
+          end;
+        require(Found = 1);
+        OwnH := OwnScriptHash(ctx.TxInfo, Spend.TxOutRef);
+        OwnCount := 0;
+        for In in ctx.TxInfo.Inputs do
+          if In.ScriptHash = SomeScript(OwnH) then
+            OwnCount := OwnCount + 1;
+        require(OwnCount = 1);
+        { recover_outputs (deposit.ak:184-199): the sha2_256 of the
+          concatenated serialised first n outputs equals the sha2_256 of the
+          concatenated preSerializedOutput of the commits, sorted by output
+          reference (stable insertion sort of stdlib list.sort: equal
+          references keep the later list element first). }
+        OutBytes := '';
+        Idx := 0;
+        for Out in ctx.TxInfo.Outputs do
+        begin
+          if Idx < N then
+            OutBytes := Append(OutBytes, Serialise(Out as Data));
+          Idx := Idx + 1
+        end;
+        Commits := D.Commits as TCommitList;
+        CommitBytes := '';
+        HaveLast := false;
+        LastK := 0;
+        LastI := 0;
+        LastP := 0;
+        for S in Commits do
+        begin
+          { select the smallest commit that comes after the last emitted }
+          HaveBest := false;
+          BestK := 0;
+          BestI := 0;
+          BestP := 0;
+          BestPre := '';
+          Pos := 0;
+          for A in Commits do
+          begin
+            KA := OrderKey(A.Input.TxId);
+            Ok := true;
+            if HaveLast then
+              Ok := After(KA, A.Input.Index, Pos, LastK, LastI, LastP);
+            if Ok then
+              if (not HaveBest)
+                 or After(BestK, BestI, BestP, KA, A.Input.Index, Pos) then
+              begin
+                HaveBest := true;
+                BestK := KA;
+                BestI := A.Input.Index;
+                BestP := Pos;
+                BestPre := A.Pre
+              end;
+            Pos := Pos + 1
+          end;
+          CommitBytes := Append(CommitBytes, BestPre);
+          HaveLast := true;
+          LastK := BestK;
+          LastI := BestI;
+          LastP := BestP
+        end;
+        require(Sha256(OutBytes) = Sha256(CommitBytes));
+        accept
+      end
+  end
 end.

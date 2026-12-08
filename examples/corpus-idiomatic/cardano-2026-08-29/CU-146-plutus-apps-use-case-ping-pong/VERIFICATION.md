@@ -15,6 +15,7 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard parse` exit 0 (`name: PlutusAppsUseCasePingPong`); `pascard check` exit 0; `pascard compile` default and `pascard compile -O 1` exit 0 with artifacts. Value battery r37-batteries/CU-146.json on original-shaped ScriptContext data (pinned pluc, default and -O1 agree): 11/11 rows match (6 accepts: rows stop-from-pinged, stop-from-ponged, stop-from-stopped, ping-from-ponged-continued, pong-from-pinged-continued, pong-from-pinged-overfunded; 5 rejects: rows ping-from-pinged, minting-purpose-stop, ping-from-ponged-underfunded, ping-from-ponged-wrong-state, pong-from-pinged-no-continuation). RESULT: CLAIM-VERIFIED FAITHFUL (r37-batteries/CU-146.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean

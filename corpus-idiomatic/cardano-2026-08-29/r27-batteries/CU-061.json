@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate '(MultisigSignThresholdMet|MultisigUpdateThresholdMet|MultisigRemoveThresholdMet)'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "vacuous fail-closed (zero-key witness rejects source-accepted threshold signatures); m-of-n evaluation inexpressible, located refusal, no artifact ships"
+ "reason": "vacuous fail-closed (zero-key witness rejects source-accepted threshold signatures); m-of-n evaluation inexpressible, located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-061.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

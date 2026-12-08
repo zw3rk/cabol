@@ -1,0 +1,35 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-236.json
+unit: CU-236-pyscc-prototype-example  corpus-row: CC-0236
+oracle: {"repo": "OpShin/pyscc", "commit": "252a1e091b03785ac0d8240fabcdf6bee8020246", "path": "examples/real_sc.py", "note": "w3d2 FAITHFUL: signer-membership policy exact on the unit datum; expected verdicts derived from reading real_sc.py (no executed on-chain original), following the karda and cardalog FAITHFUL cells; see unit header + LIMITATIONS.md ## pascard (lane w3d2)", "fetched_blob_sha256": "117a7bbd711281bd8c3213a8b54e832fa832dd1d76ebd08597d2f4716bd686b2"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PysccPrototypeExample
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-236-pyscc-prototype-example/CU-236-pyscc-prototype-example.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x16 (post-opt x2, pre-opt x14); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 11 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-pubkeyhash-signed                   expect=accept default=accept o1=accept OK
+  why: source accepts: any(datum.pubkeyhash == s.value for s in signatories) is True (real_sc.py:13-14); artifact accepts: SignedBy(D.pubkeyhash)
+row accept-pubkeyhash-signed-extra-signer      expect=accept default=accept o1=accept OK
+  why: source accepts: any() needs one match only; artifact accepts
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source returns False (no match) = on-chain script failure; artifact rejects: SignedBy fails
+row reject-missing-signature                   expect=reject default=reject o1=reject OK
+  why: source returns False over empty signatories; artifact rejects
+row reject-malformed-datum                     expect=reject default=reject o1=reject OK
+  why: source rejects: Constr 0 [] undecodable as one-field CancelDatum (real_sc.py:4-6); artifact rejects: typed Datum cast fails
+row reject-mint-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: 3-arg spending validator applied at minting purpose fails; artifact rejects: MintingScript cast fails
+rows_tested=6 accepts_matched=2 rejects_matched=4
+
+RESULT: CLAIM-VERIFIED FAITHFUL

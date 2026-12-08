@@ -1,0 +1,119 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-207.json
+unit: CU-207-gimbalabs-helios-faucet  corpus-row: CC-0207
+oracle: {"repo": "gimbalabs/ppbl-2024-helios-examples", "commit": "59037411336a80e8e48555a0b6173aa5ff55dddd", "path": "contracts/faucet.hl", "fetched_blob_sha256": "aff230e8edcdca094744dcdb3a711fd90267a29961bf7b58121178419d4f2c03", "note": "w3d3 FAITHFUL: verdicts hand-derived from faucet.hl (Datum = Helios list [withdrawalAmount, faucetTokenName]; Redeemer Withdraw = Constr 0 [senderPkh, accessTokenName]; both symbol consts are the empty bytes of the pinned source, so the faucet and access asset classes live under the empty policy; Value.get errors when the asset class is absent, HeliosLang makeRawFuncs value__get); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: GimbalabsHeliosFaucet
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-207-gimbalabs-helios-faucet/CU-207-gimbalabs-helios-faucet.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x349 (post-opt x52, pre-opt x297); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 139 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-honest-withdraw                        expect=accept default=accept o1=accept OK
+  why: accept: one contract output, one sender output; in-out = 100 = withdrawalAmount, sender gets 100 and 1 access token, datum returned unchanged inline; txOutputsContract.length == 1 && txOutputsPkh.length >= 1 (faucet.hl:38-39); faucetAssetValIn - faucetAssetValOut == datumIn.withdrawalAmount (SPV1, faucet.hl:44); faucetAssetPkhOut == datumIn.withdrawalAmount (SPV2, faucet.hl:45); accessTokenPkhOut == 1 (SPV3, faucet.hl:46); datumOut == datumIn (SPV4, faucet.hl:50)
+row acc-sender-output-first                    expect=accept default=accept o1=accept OK
+  why: accept: outputs_locked_by and outputs_sent_to filter independently of order; outputs_locked_by(vHash) (faucet.hl:21); outputs_sent_to(red.senderPkh) (faucet.hl:37)
+row acc-other-withdrawal-amount                expect=accept default=accept o1=accept OK
+  why: accept: amount 250 from 1000 leaves 750 (SPV1), sender gets 250 (SPV2)
+row acc-contract-output-staking-part           expect=accept default=accept o1=accept OK
+  why: accept: outputs_locked_by tests only the script credential, not the staking part; outputs_locked_by(vHash) (faucet.hl:21)
+row acc-sender-output-staking-part             expect=accept default=accept o1=accept OK
+  why: accept: outputs_sent_to tests only the pubkey credential; outputs_sent_to(red.senderPkh) (faucet.hl:37)
+row acc-second-sender-output-ignored           expect=accept default=accept o1=accept OK
+  why: accept: only txOutputsPkh.head is read; a later sender output is irrelevant; txOutputsPkh.head.value.get(faucetTokenAssetClass) (faucet.hl:42)
+row acc-foreign-outputs-ignored                expect=accept default=accept o1=accept OK
+  why: accept: outputs at other keys and other scripts are not counted; outputs_locked_by(vHash) (faucet.hl:21); outputs_sent_to(red.senderPkh) (faucet.hl:37)
+row acc-second-script-input-irrelevant         expect=accept default=accept o1=accept OK
+  why: accept: other inputs, even at the own script, are not inspected; only get_current_input() (faucet.hl:22)
+row acc-contract-output-ada-not-checked        expect=accept default=accept o1=accept OK
+  why: accept: only the faucet asset class is compared, lovelace on the contract output is free; txOutputsContract.head.value.get(faucetTokenAssetClass) (faucet.hl:40)
+row acc-extra-tokens-allowed                   expect=accept default=accept o1=accept OK
+  why: accept: the contract output may carry additional tokens; only the faucet asset class is counted
+row acc-different-token-name                   expect=accept default=accept o1=accept OK
+  why: accept: faucetTokenName comes from the datum; AssetClass::new(faucetTokenSymbol, datumIn.faucetTokenName) (faucet.hl:27-30)
+row acc-redeemer-access-name-other             expect=accept default=accept o1=accept OK
+  why: accept: accessTokenName comes from the redeemer; AssetClass::new(accessTokenSymbol, red.accessTokenName) (faucet.hl:33-36)
+row acc-sender-other-key                       expect=accept default=accept o1=accept OK
+  why: accept: senderPkh is the redeemer's key; outputs_sent_to(red.senderPkh) (faucet.hl:37)
+row acc-input-datum-ref-in-script-info-only    expect=accept default=accept o1=accept OK
+  why: accept: the spent datum is the ScriptInfo datum; input datum field is not read; main(datumIn: Datum, redeemer: Redeemer, ctx: ScriptContext) (faucet.hl:18); ctx.get_current_input().value (faucet.hl:22)
+row acc-ada-access-token                       expect=accept default=accept o1=accept OK
+  why: accept: an empty accessTokenName names the lovelace asset class; the sender output then carries lovelace 1 (SPV3 reads get = 1)
+row rej-two-contract-outputs                   expect=reject default=reject o1=reject OK
+  why: reject: txOutputsContract.length == 1 fails; txOutputsContract.length == 1 && txOutputsPkh.length >= 1 (SPV5, faucet.hl:38-39); false.trace (SPV5, faucet.hl:56)
+row rej-no-contract-output                     expect=reject default=reject o1=reject OK
+  why: reject: no continuing output, length == 0; txOutputsContract.length == 1 && txOutputsPkh.length >= 1 (SPV5, faucet.hl:38-39)
+row rej-no-sender-output                       expect=reject default=reject o1=reject OK
+  why: reject: txOutputsPkh.length >= 1 fails; txOutputsPkh.length >= 1 (SPV5, faucet.hl:39)
+row rej-sender-output-at-other-key             expect=reject default=reject o1=reject OK
+  why: reject: outputs_sent_to(senderPkh) finds nothing for another key; outputs_sent_to(red.senderPkh) (faucet.hl:37)
+row rej-sender-hash-as-script-credential       expect=reject default=reject o1=reject OK
+  why: reject: an output whose SCRIPT credential has the sender hash is not sent to the pubkey; outputs_sent_to(red.senderPkh) (faucet.hl:37)
+row rej-contract-output-drains-too-much        expect=reject default=reject o1=reject OK
+  why: reject: in - out = 101 != 100; faucetAssetValIn - faucetAssetValOut == datumIn.withdrawalAmount (SPV1, faucet.hl:44)
+row rej-contract-output-drains-too-little      expect=reject default=reject o1=reject OK
+  why: reject: in - out = 99 != 100; faucetAssetValIn - faucetAssetValOut == datumIn.withdrawalAmount (SPV1, faucet.hl:44)
+row rej-sender-gets-too-little                 expect=reject default=reject o1=reject OK
+  why: reject: sender receives 99 != 100; faucetAssetPkhOut == datumIn.withdrawalAmount (SPV2, faucet.hl:45)
+row rej-sender-gets-too-much                   expect=reject default=reject o1=reject OK
+  why: reject: sender receives 101 != 100; faucetAssetPkhOut == datumIn.withdrawalAmount (SPV2, faucet.hl:45)
+row rej-no-access-token                        expect=reject default=reject o1=reject OK
+  why: reject: the sender output lacks the access token, Value.get errors; accessTokenPkhOut = txOutputsPkh.head.value.get(accessTokenAssetClass) (faucet.hl:43); accessTokenPkhOut == 1 (SPV3, faucet.hl:46)
+row rej-two-access-tokens                      expect=reject default=reject o1=reject OK
+  why: reject: accessTokenPkhOut == 1 fails for 2; accessTokenPkhOut == 1 (SPV3, faucet.hl:46)
+row rej-wrong-access-token-name                expect=reject default=reject o1=reject OK
+  why: reject: the redeemer names ACC but the sender holds only BCC; AssetClass::new(accessTokenSymbol, red.accessTokenName) (faucet.hl:33-36); accessTokenPkhOut == 1 (SPV3, faucet.hl:46)
+row rej-sender-output-lacks-faucet-token       expect=reject default=reject o1=reject OK
+  why: reject: the head sender output has no faucet token, Value.get errors; txOutputsPkh.head.value.get(faucetTokenAssetClass) (faucet.hl:42)
+row rej-head-sender-output-incomplete          expect=reject default=reject o1=reject OK
+  why: reject: head selects the FIRST sender output; a complete second one does not help; txOutputsPkh.head.value.get(faucetTokenAssetClass) (faucet.hl:42)
+row rej-contract-output-lacks-faucet-token     expect=reject default=reject o1=reject OK
+  why: reject: the continuing output has no faucet token, Value.get errors; txOutputsContract.head.value.get(faucetTokenAssetClass) (faucet.hl:40)
+row rej-own-input-lacks-faucet-token           expect=reject default=reject o1=reject OK
+  why: reject: the spent input has no faucet token, Value.get errors; faucetAssetVal.get(faucetTokenAssetClass) (faucet.hl:41)
+row rej-datum-changed-amount                   expect=reject default=reject o1=reject OK
+  why: reject: datumOut != datumIn; datumOut == datumIn (SPV4, faucet.hl:50)
+row rej-datum-changed-token-name               expect=reject default=reject o1=reject OK
+  why: reject: datumOut != datumIn, token name differs (SPV4)
+row rej-continuing-output-datum-hash           expect=reject default=reject o1=reject OK
+  why: reject: a datum-hash output is not Inline; else => false.trace (SPV4 else branch, faucet.hl:52)
+row rej-continuing-output-no-datum             expect=reject default=reject o1=reject OK
+  why: reject: a datum-less output is not Inline; else => false.trace (SPV4 else branch, faucet.hl:52)
+row rej-continuing-output-datum-extra-field    expect=reject default=reject o1=reject OK
+  why: reject: an inline datum with a third field is not data-equal to datumIn; datumOut == datumIn (SPV4, faucet.hl:50)
+row rej-redeemer-wrong-tag                     expect=reject default=reject o1=reject OK
+  why: reject: the only variant is tag 0; false (SPV6, faucet.hl:59-60) => tag 1 hits else => false; else => false.trace (SPV6, faucet.hl:59) => false (SPV6, faucet.hl:59-60)
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: reject: a non-constr redeemer cannot be switched on; redeemer.switch (faucet.hl:24)
+row rej-redeemer-missing-access-name           expect=reject default=reject o1=reject OK
+  why: reject: red.accessTokenName is read and the field is absent; AssetClass::new(accessTokenSymbol, red.accessTokenName) (faucet.hl:33-36)
+row rej-redeemer-pkh-not-bytes                 expect=reject default=reject o1=reject OK
+  why: reject: red.senderPkh is read as a PubKeyHash and an Integer is not bytes; senderPkh: PubKeyHash (faucet.hl:10)
+row rej-datum-too-short                        expect=reject default=reject o1=reject OK
+  why: reject: faucetTokenName is read and a one-item datum list has none; AssetClass::new(faucetTokenSymbol, datumIn.faucetTokenName) (faucet.hl:27-30)
+row rej-datum-amount-not-integer               expect=reject default=reject o1=reject OK
+  why: reject: withdrawalAmount is read as an Int; withdrawalAmount: Int (faucet.hl:4)
+row rej-datum-name-not-bytes                   expect=reject default=reject o1=reject OK
+  why: reject: faucetTokenName is read as a ByteArray; faucetTokenName: ByteArray (faucet.hl:5)
+row rej-datum-constr-not-list                  expect=reject default=reject o1=reject OK
+  why: reject: the Helios struct Datum is a bare list; a Constr cannot be unListData'd
+row rej-own-input-at-key-address               expect=reject default=reject o1=reject OK
+  why: reject: get_current_validator_hash fails when the spent input is at a pubkey address; vHash = ctx.get_current_validator_hash() (faucet.hl:20)
+row rej-own-input-missing                      expect=reject default=reject o1=reject OK
+  why: reject: get_current_input finds no input for the ScriptInfo out-ref; ctx.get_current_input() (faucet.hl:22)
+row rej-contract-output-at-other-script        expect=reject default=reject o1=reject OK
+  why: reject: an output at another script hash is not locked by the own validator; outputs_locked_by(vHash) (faucet.hl:21)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: reject: the script is a Helios spending script, get_current_input fails outside spending; ctx.get_current_input() (faucet.hl:22)
+rows_tested=48 accepts_matched=15 rejects_matched=33
+
+RESULT: CLAIM-VERIFIED FAITHFUL

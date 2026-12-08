@@ -1,142 +1,420 @@
-(** CU-060 Pyth crosschain — Cardano components (pyth-network/pyth-crosschain
-    Lazer Cardano contract, validator pyth_price) under the locked PasCard
-    surface, clauseless shell 1 of style-guide PAS-17 (no era clause, no
-    purpose clause — the CU-085 precedent for an unspellable purpose).
+(**
+   unit-id: CU-060-pyth-crosschain-cardano-components
+   corpus-row: CC-0060
+   source-repo: pyth-network/pyth-crosschain
+   source-commit: 465e8dcb5592c57b4909a6cb933d58d6d6b50a43
+   source-path: lazer/contracts/cardano/validators/pyth_price.ak
+   source-sha256: e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9
+   license: Apache-2.0
+   purpose: certifying/rewarding
+   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+   date: 2026-12-09
+   lane: w3d3-pascard
+   reviewer: queued
 
-    Subject and purposes. The pinned file is the Pyth Lazer price-update
-    withdrawal validator, a dual-purpose Aiken validator parameterized over
-    pyth_id: StateId (pyth_price.ak:16; lib/state.ak:14-15 — StateId =
-    PolicyId, the state NFT policy): publish (pyth_price.ak:14-20) is the
-    CERTIFYING leg — a Never redeemer with a certificate argument
-    pattern-matched against RegisterCredential, then True; withdraw
-    (pyth_price.ak:22-40) is the REWARDING leg carrying the data-feed policy;
-    else(_) fail (:42-44). Both source purposes are unexercised on this
-    surface (PAS-15(13): only spending/minting are evidenced), so no purpose
-    clause is written and the purpose: header value carries the disclosure
-    (the CU-085 device for PAS-15(13)). The units.jsonl split note
-    ("multi-script; split at wave selection") makes pyth_price.ak this row's
-    pinned subject; the sibling validators pyth_state.ak and wormhole_state.ak
-    and the lib modules are the disclosed dropped alternatives (the CU-056
-    same-repo wording), all outside the pinned path.
+   Pyth Lazer price-update validator pyth_price(pyth_id: StateId)
+   (pyth_price.ak:16-45), FAITHFUL on the original wire shape (Wave 3d-3,
+   lane w3d3): the r27 refusal form is retired. A dual-purpose validator,
+   dispatched with `case Ctx.ScriptInfo of Certifying: ...; Rewarding: ...`;
+   every other purpose has no arm and rejects (else(_) { fail },
+   pyth_price.ak:42-44; battery rows spending-purpose-rejects,
+   minting-purpose-rejects, voting-purpose-rejects and
+   proposing-purpose-rejects). pyth_id, the state-NFT policy id, is the script
+   parameter PythId, bound from the --params sidecar.
 
-    Every policy leg is below the locked surface's expressive subset.
-    (1) State lookup — state.find(pyth_state.config, pyth_id,
-    self.reference_inputs) (pyth_price.ak:23-24) scans the transaction's
-    reference inputs for the output holding the state NFT
-    (assets.has_nft_strict) at a script address carrying an inline datum
-    (lib/state.ak:17-33); this surface has no reference-input access, no
-    collection iteration or lookup, and no Option/Some plumbing
-    (PAS-15(6), (8)). (2) Withdraw-script currency — expect Script(hash) =
-    credential, is_active_withdraw_script-gated (pyth_price.ak:25-26) plus is_active_withdraw_script (:26,
-    :47-58): accept when the credential hash equals the state's current
-    withdraw_script, or equals a deprecated_withdraw_scripts entry whose
-    recorded validity interval includes the transaction's validity range (the
-    upgrade trail GovernanceAction.UpgradeWithdrawScript leaves behind,
-    lib/pyth/governance.ak:17-24); this needs hash equality (only >= is
-    evidenced, PAS-15(11)), disjunction (PAS-15(11)), list.any over
-    validity/hash pairs (PAS-15(6)), an interval-includes verb (the evidenced
-    interval forms are the Validity endpoint checks, PAS-10), and inspection
-    of the executing withdrawal's own credential (no form). (3) Price-update
-    verification — for each ByteArray update, message.parse_and_verify(update,
-    pyth.trusted_signers, self.validity_range) (pyth_price.ak:27-38) parses
-    and verifies a signed Lazer price message against the state's trusted
-    signers within the validity range; this needs ByteArray decoding (no
-    byte-array type or parsing on this surface — the corpus row's own "VAA
-    byte-parsing budget" flag), list iteration (PAS-15(6)), and a
-    signature-verification verb — the only evidenced cryptographic predicate
-    is the redeemer Sha256 check (PAS-13). The file's own fail-tests pin the
-    intended rejections — outdated signer window (:137-151), wrong signer
-    (:169-188), absent state input (:190-198), missing state NFT (:200-214) —
-    none expressible.
+   publish (:17-20), CERTIFYING: the certificate carried by the ScriptInfo
+   (not the transaction certificate list) must be RegisterCredential, the
+   TxCert constructor 0. The redeemer (Never) is never read and the
+   certificate fields are not read either.
 
-    Snapshot completeness (stated, not papered over): the pinned snapshot's
-    12 Aiken files do not include the validator's pyth (the Pyth state
-    record) or pyth/message (price-message verification) modules — both
-    live in the aiken.lock-pinned external dependency
-    pyth-network/pyth-lazer-cardano (carried by the corpus at
-    repositories/pyth-network/pyth-lazer-cardano/217b5917228b/), so their
-    bodies are known only at their use sites here; pyth_state IS in the
-    snapshot — validators/pyth_state.ak:16-17 defines the imported config
-    (state_nft: "Pyth State", owner_nft: "Pyth Ops"), whose values feed
-    only the already-gapped state.find leg (PAS-15(6), (8));
-    lib/state.ak (StateId, find) and lib/pyth/governance.ak
-    (UpdateTrustedSigner(VerificationKey, Option<ValidityRange>), :18) are
-    present and ground the readings above. The subtree's Wormhole VAA path
-    verify_ecdsa-verifies off-chain-recovered secp256k1 keys via verify_ecdsa_signature (lib/secp256k1.ak:52-59;
-    DESIGN.md "recover keys off-chain"); the price-message signature scheme
-    itself is not evidenced in the snapshot — the file's own tests bind
-    32-byte (64-hex) verification keys with validity windows
-    (pyth_price.ak:84-85, :126). No signature-scheme claim is made beyond
-    that, and on this surface the question would not change expressibility
-    (no signature verb exists, PAS-13).
+   withdraw (:22-40), REWARDING, redeemer updates: List<ByteArray>:
+   1. State lookup (:23-24; lib/state.ak:17-33): the FIRST reference input
+      whose value is, besides Ada, exactly the policy PythId holding exactly
+      the one asset "Pyth State" at quantity one (assets.has_nft_strict,
+      stdlib v3.0.0 assets.ak:299-316) is the carrier; a later carrier is
+      never tried. It must sit at a script payment credential and hold an
+      inline datum (state.ak:24-25). The datum is cast to the whole Pyth
+      record (:23; pyth-lazer-cardano lib/pyth.ak:24-36: governance,
+      trusted_signers, deprecated_withdraw_scripts, withdraw_script); the
+      artifact reads every governance field, signer entry and deprecated
+      entry (WellFormed), because the source cast checks all of them.
+   2. The withdrawn credential must be a script that is the active
+      withdraw_script or a deprecated entry whose validity window includes
+      the transaction validity range (:25-26, :47-58). interval.includes is
+      written out over the raw Interval (IsEmpty, CompareBound; stdlib
+      v3.0.0 interval.ak:388-411, :653-664, :823-879: an empty other is
+      always included, an empty self never, both bounds compare after
+      inclusive normalisation).
+   3. Every update (:27-38, message.parse_and_verify, pyth-lazer-cardano
+      lib/pyth/message.ak:43-72): magic b9011a82 (4 bytes), ed25519
+      signature (64), verification key (32), little-endian u16 payload size
+      (2), exactly that many payload bytes and nothing after (parser.run
+      needs full consumption); VerifyEd25519 over the payload only; and the
+      key's FIRST trusted_signers entry (pairs.get_first, message.ak:20)
+      must include the validity range. An empty updates list accepts
+      (list.for_each over []).
 
-    Redeemer ABI: the withdraw redeemer is List<ByteArray> and the publish
-    redeemer is Never — neither is an action enum, so no constructor order
-    exists to preserve and PAS-18 has nothing to carry (the CU-085 wording).
-    The validator parameter pyth_id (the state NFT policy id) takes the CU-025
-    treatment: the validator-parameter form ships (declaration plus datum
-    relocation carry parameters, CU-148 precedent); the only
-    consumer (the state lookup) is a recorded gap end-to-end, and the artifact
-    neither instantiates the parameter nor fabricates a policy id (a typed
-    placeholder const would type a PolicyId as a key hash and feed nothing;
-    PAS-21(3)). The Pyth state lives in a reference-input inline datum, not a
-    spending datum, so no datum record is declared; the source adds no
-    signer, deadline, value, or datum field this artifact could carry — none
-    is added (A7).
+   The pyth and pyth/message modules are the aiken.lock-pinned dependency
+   pyth-network/pyth-lazer-cardano (aiken.toml, version main), outside the
+   pinned snapshot; they were read at revision
+   217b5917228b17f015719b27dd616a75ad6bd800, the head of main when
+   aiken.lock was generated, so the claim is bound to that revision. The
+   source's own tests (:121-214) are battery rows 1-6. The Aiken test blocks
+   themselves are test scaffolding, not policy.
 
-    Posture: the expressible subset is the program skeleton alone with a bare
-    accept — documented fail-open (PAS-19(c), the CU-084/CU-085/CU-025
-    precedent); a recorded deviation, not a silence. No reject channel exists
-    (PAS-15(4)) and no leg has an expressible guard, so no fail-closed
-    spelling is available; the posture is left for the queued senior review
-    (the CU-085 round-1 review confirmed this same bare-accept posture for
-    its twin shape).
-    Net acceptance relation against the source: strictly WEAKER on the
-    withdraw branch — the retired form accepted a transaction carrying none of
-    the state-NFT, script-currency, or price-authenticity evidence the source
-    demands (pyth_price.ak:23-38) — and identical on the publish branch within
-    its purpose, which returns True for every RegisterCredential certificate
-    (:17-20). Since neither purpose is spellable (PAS-15(13)), the relation is
-    stated branch-wise against the source, not against a surface route. The
-    six Aiken test blocks (:121-214) and their byte fixtures are test
-    scaffolding, off-surface.
+   Disclosed out-of-battery corners: verdicts are read off the Aiken text
+   (the Aiken original was not executed); the Certificate payload beyond its
+   constructor tag is not read (the source pattern is
+   RegisterCredential (any fields)); the zero-field interval bound
+   constructors are read by tag only; non-canonical Plutus Data encodings of
+   the state record are not exercised.
 
-    unit-id: CU-060-pyth-crosschain-cardano-components
-    corpus-row: CC-0060
-    source-repo: pyth-network/pyth-crosschain
-    source-commit: 465e8dcb5592c57b4909a6cb933d58d6d6b50a43
-    source-path: lazer/contracts/cardano/validators/pyth_price.ak
-    source-sha256: e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9
-    license: Apache-2.0
-    purpose: certifying/rewarding (dual-purpose source validator — certifying publish + rewarding withdraw; both unexercised on this surface per PAS-15(13), no purpose clause written — the CU-085 device)
-    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-29
-    lane: w5-cu-060-pascard
-    reviewer: queued (a senior review is pending; you never self-accept)
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-060-pyth-crosschain-cardano-components
-    (pinned pluc, default and -O1).
-   RECORDED GAP (lane 88 r27, C4): the body accepts every spending-shaped input (fail-open: the source has no spend arm) and rejects every gov-shaped input by construction (SpendingScript cast; the source conditionally accepts publish/withdraw). Wormhole sig verification + reference-state reads inexpressible. The prior body is kept except that the
-   inexpressible guard is spelled honestly as require(PythPriceUpdatesVerified) - an unknown predicate,
-   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
-   [PASC-EP-E008] unknown-predicate diagnostic (measured line:col recorded
-   in CU-060.verification.md), `pascard parse` still exits 0, and no artifact ships.
-   Batteries: CU-060.json (refusal) + CU-060.prefail.json (conversion evidence).
+   (retired form, superseded w3d3) lane l88 r27 recorded gap: the
+   spending-shaped shell guarded by an unknown PythPriceUpdatesVerified
+   predicate refused with the located [PASC-EP-E008] diagnostic and shipped
+   no artifact; wormhole signature verification and reference-input state
+   reads were then inexpressible.
 *)
-program PythCrosschainCardanoComponents;
+program PythPrice;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext; PythId: Bytes;
+
+type
+  TCred = (
+    KeyCred    [constr 0] (H: Bytes),
+    ScriptCred [constr 1] (H: Bytes)
+  );
+  { An Address; only the payment credential is read, the stake part stays
+    opaque (state.ak:24 reads payment_credential alone). }
+  TAddr = record [constr 0]
+    Payment: TCred;
+    Stake: Data;
+  end;
+  { aiken/interval: IntervalBoundType NegativeInfinity 0 | Finite 1 |
+    PositiveInfinity 2; IntervalBound; Interval = ValidityRange. }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+  { pyth-lazer-cardano lib/pyth.ak:24-36. }
+  TGov = record [constr 0]
+    Wormhole: Bytes;
+    Chain: Integer;
+    Emitter: Bytes;
+    Seen: Integer;
+  end;
+  TSigners = map of Bytes to TInterval;
+  TRetired = map of TInterval to Bytes;
+  TPyth = record [constr 0]
+    Gov: TGov;
+    Signers: TSigners;
+    Retired: TRetired;
+    Script: Bytes;
+  end;
+  TNone = record [constr 1]
+  end;
+  TUpdates = list of Bytes;
+  TValue = map of Bytes to map of Bytes to Integer;
+
+{ assets.has_nft_strict (stdlib v3.0.0 assets.ak:299-316): besides Ada the
+  value holds exactly the one policy Id with exactly the one asset
+  "Pyth State" at quantity one. }
+function IsStateNft(const V: TValue; const Id: Bytes): Boolean;
+var
+  E: Entry;
+  T: Entry;
+  Others: Integer;
+  Hits: Integer;
+  Tokens: Integer;
+  Named: Integer;
+begin
+  Others := 0;
+  Hits := 0;
+  for E in V do
+    if Length(E.Key) > 0 then
+      begin
+        Others := Others + 1;
+        if E.Key = Id then
+          begin
+            Tokens := 0;
+            Named := 0;
+            for T in E.Value do
+              begin
+                Tokens := Tokens + 1;
+                if (T.Key = 'Pyth State') and (T.Value = 1) then
+                  Named := Named + 1
+              end;
+            if (Tokens = 1) and (Named = 1) then
+              Hits := Hits + 1
+          end
+      end;
+  IsStateNft := (Others = 1) and (Hits = 1)
+end;
+
+{ interval.is_empty (stdlib v3.0.0 interval.ak:388-411). }
+function IsEmpty(const V: TInterval): Boolean;
+var
+  L: Integer;
+  R: Boolean;
+begin
+  R := false;
+  L := 0;
+  case V.Lo.Ext of
+    NegInf: R := false;
+    PosInf:
+      case V.Hi.Ext of
+        PosInf: R := false;
+        NegInf: R := true;
+        Finite(U): R := true
+      end;
+    Finite(L0):
+      begin
+        L := L0;
+        if not V.Lo.Closed then
+          L := L0 + 1;
+        case V.Hi.Ext of
+          NegInf: R := true;
+          PosInf: R := false;
+          Finite(Rt):
+            if V.Hi.Closed then
+              R := L > Rt
+            else
+              R := L >= Rt
+        end
+      end
+  end;
+  IsEmpty := R
+end;
+
+{ Order rank of a bound extent: -inf < finite < +inf. }
+function Rank(const E: TExt): Integer;
+var
+  R: Integer;
+begin
+  R := 1;
+  case E of
+    NegInf: R := 0;
+    Finite(T): R := 1;
+    PosInf: R := 2
+  end;
+  Rank := R
+end;
+
+{ The finite time of an extent (0 for an infinite one, never compared). }
+function Point(const E: TExt): Integer;
+var
+  R: Integer;
+begin
+  R := 0;
+  case E of
+    NegInf: R := 0;
+    Finite(T): R := T;
+    PosInf: R := 0
+  end;
+  Point := R
+end;
+
+{ compare_bound over inclusive_lower_bound / inclusive_upper_bound
+  (interval.ak:823-879): -1 Less, 0 Equal, 1 Greater. An exclusive finite
+  lower bound counts as x + 1, an exclusive finite upper bound as x - 1. }
+function CompareBound(const A: TBound; const B: TBound; const Lower: Boolean): Integer;
+var
+  RA: Integer;
+  RB: Integer;
+  PA: Integer;
+  PB: Integer;
+  R: Integer;
+begin
+  RA := Rank(A.Ext);
+  RB := Rank(B.Ext);
+  PA := Point(A.Ext);
+  PB := Point(B.Ext);
+  if (RA = 1) and (not A.Closed) then
+    if Lower then
+      PA := PA + 1
+    else
+      PA := PA - 1;
+  if (RB = 1) and (not B.Closed) then
+    if Lower then
+      PB := PB + 1
+    else
+      PB := PB - 1;
+  R := 0;
+  if RA < RB then
+    R := -1
+  else if RA > RB then
+    R := 1
+  else if RA = 1 then
+    if PA < PB then
+      R := -1
+    else if PA > PB then
+      R := 1;
+  CompareBound := R
+end;
+
+{ interval.includes(self, other) (interval.ak:653-664): an empty other is
+  always included, an empty self never, otherwise both bounds compare on
+  inclusive-normalised points. }
+function Includes(const Self: TInterval; const Other: TInterval): Boolean;
+var
+  R: Boolean;
+begin
+  R := false;
+  if IsEmpty(Other) then
+    R := true
+  else if IsEmpty(Self) then
+    R := false
+  else
+    R := (CompareBound(Self.Lo, Other.Lo, true) <= 0)
+      and (CompareBound(Self.Hi, Other.Hi, false) >= 0);
+  Includes := R
+end;
+
+{ Every bound of an interval is read once: the Pyth cast checks them all. }
+function TouchSpan(const S: TInterval): Integer;
+var
+  N: Integer;
+begin
+  N := Rank(S.Lo.Ext) + Rank(S.Hi.Ext) + Point(S.Lo.Ext) + Point(S.Hi.Ext);
+  if S.Lo.Closed then
+    N := N + 1;
+  if S.Hi.Closed then
+    N := N + 1;
+  TouchSpan := N
+end;
+
+{ expect pyth: Pyth = state (pyth_price.ak:23) checks the whole record: every
+  governance field, every trusted signer entry, every deprecated entry. }
+function WellFormed(const St: TPyth): Boolean;
+var
+  E: Entry;
+  D: Entry;
+  N: Integer;
+  Ints: Integer;
+begin
+  N := Length(St.Gov.Wormhole) + Length(St.Gov.Emitter) + Length(St.Script);
+  Ints := St.Gov.Chain + St.Gov.Seen;
+  for E in St.Signers do
+    N := N + Length(E.Key) + TouchSpan(E.Value);
+  for D in St.Retired do
+    N := N + Length(D.Value) + TouchSpan(D.Key);
+  WellFormed := (N >= N) and (Ints >= Ints)
+end;
+
+{ is_active_withdraw_script (pyth_price.ak:47-58). }
+function ActiveScript(const St: TPyth; const Range: TInterval; const Hash: Bytes): Boolean;
+var
+  D: Entry;
+  R: Boolean;
+begin
+  R := St.Script = Hash;
+  for D in St.Retired do
+    if (D.Value = Hash) and Includes(D.Key, Range) then
+      R := true;
+  ActiveScript := R
+end;
+
+{ message.parse_and_verify (message.ak:43-72) of one update: magic b9011a82
+  (4), signature (64), key (32), little-endian u16 payload size (2), exactly
+  that many payload bytes and nothing after, the ed25519 signature over the
+  payload only, and the key's FIRST trusted_signers entry (pairs.get_first,
+  message.ak:20) covering the validity range. }
+function UpdateOk(const Msg: Bytes; const Signers: TSigners; const Range: TInterval): Boolean;
+var
+  E: Entry;
+  Size: Integer;
+  Key: Bytes;
+  Seen: Boolean;
+  Trusted: Boolean;
+begin
+  require(Length(Msg) >= 102);
+  require(Slice(0, 4, Msg) = Hex('b9011a82'));
+  Size := ByteStringToInteger(false, Slice(100, 2, Msg));
+  require(Length(Msg) = 102 + Size);
+  Key := Slice(68, 32, Msg);
+  require(VerifyEd25519(Key, Slice(102, Size, Msg), Slice(4, 64, Msg)));
+  Seen := false;
+  Trusted := false;
+  for E in Signers do
+    if (not Seen) and (E.Key = Key) then
+      begin
+        Seen := true;
+        Trusted := Includes(E.Value, Range)
+      end;
+  UpdateOk := Trusted
+end;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Cert: TCertifyingScript;
+  Rew: TRewardingScript;
+  Who: TCred;
+  Updates: TUpdates;
+  Range: TInterval;
+  RefIn: Data;
+  Carrier: Data;
+  Addr: TAddr;
+  St: TPyth;
+  U: Bytes;
+  Found: Integer;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-
-  require(PythPriceUpdatesVerified(ctx.TxInfo));
-  accept
+  case Ctx.ScriptInfo of
+    Certifying:
+      begin
+        Cert := Ctx.ScriptInfo as TCertifyingScript;
+        { publish (pyth_price.ak:17-20): expect RegisterCredential (any
+          fields) = certificate; the redeemer (Never) is not read. }
+        require(UnConstrTag(Cert.Certificate) = 0);
+        accept
+      end;
+    Rewarding:
+      begin
+        Rew := Ctx.ScriptInfo as TRewardingScript;
+        { withdraw (pyth_price.ak:22-40). }
+        Updates := Ctx.Redeemer as TUpdates;
+        Who := Rew.Credential as TCred;
+        Range := Ctx.TxInfo.Validity as TInterval;
+        { state.find (state.ak:17-33): the FIRST reference input carrying
+          the strict state NFT; it must sit at a script credential with an
+          inline datum; a later carrier is never tried. }
+        Found := 0;
+        Carrier := TNone();
+        for RefIn in Ctx.TxInfo.ReferenceInputs do
+          if Found = 0 then
+            if IsStateNft(RefIn.ValueData, PythId) then
+              begin
+                Found := 1;
+                Carrier := RefIn
+              end;
+        require(Found = 1);
+        Addr := Carrier.Output.Address as TAddr;
+        case Addr.Payment of
+          KeyCred(Kh): reject;
+          ScriptCred(Sh): require(Length(Sh) >= 0)
+        end;
+        require(Carrier.HasInlineDatum);
+        St := Carrier.InlineDatum as TPyth;
+        require(WellFormed(St));
+        case Who of
+          KeyCred(Wk): reject;
+          ScriptCred(Wh):
+            begin
+              require(ActiveScript(St, Range, Wh));
+              for U in Updates do
+                require(UpdateOk(U, St.Signers, Range))
+            end
+        end;
+        accept
+      end
+  end
 end.

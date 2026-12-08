@@ -15,19 +15,20 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean (controller re-gate 2026-09-30)
-- diagnostic: name: PaymentSubscription | params: [Context] | body: [case]
+- lane w3d3 (FAITHFUL, 2026-12-09): `pascard parse`, `check` and `compile` (default and -O1) exit 0 (script parameters via r37-batteries/CU-062.params.json). Battery r37-batteries/CU-062.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 259 rows (47 accepts, 212 rejects, e.g. rows init-subscription-with-a-token-fee-and-three-installments and terminate-burns-one-payment-token accept, rows init-start-before-the-validity-upper-bound and extend-spent-datum-is-penalty reject), default and -O1 agree on every row. Log: r37-batteries/CU-062.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean (controller re-gate 2026-09-30)
+- (retired form, superseded w3d3) diagnostic: name: PaymentSubscription | params: [Context] | body: [case]
 
-- controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
+- (retired form, superseded w3d3) controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
   canonical order and the comment terminator relocated to the prose end — comment-position edit only,
   values verified against units.jsonl (coverage controller_fix).
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-062: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
+- (retired form, superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-3.json CU-062: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-062.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted Extend and MerchantWithdraw spends; the nobody key admits no witness); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (172:11), no artifact. R27 battery CU-062.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-062.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted Extend and MerchantWithdraw spends; the nobody key admits no witness); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (172:11), no artifact. R27 battery CU-062.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

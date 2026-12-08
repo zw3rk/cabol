@@ -9,6 +9,7 @@
   "path": "src/substandards/freeze-and-seize/validators/blacklist_mint.ak",
   "note": "pinned commit unfetchable from GitHub (404 on raw; repo path absent at HEAD too); oracle from SOURCE.md + LIMITATIONS.md pascard quotes: Init one-shot/node-shape legs (blacklist_mint.ak:28-43, linked_list.ak:136-155), Insert length/order/single-mint legs (:51,77-84), Remove burn/merge legs (:108-130), manager-signer legs (:39-43,92-96)"
  },
+ "superseded_by": "r37-batteries/CU-053.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

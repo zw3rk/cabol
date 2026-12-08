@@ -6,74 +6,404 @@
    source-path: auction/fullstack/scalus/Auction.scala
    source-sha256: 425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc
    license: MIT
-   purpose: spending
+   purpose: spending+minting
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-006-pascard
+   date: 2026-12-08
+   lane: w3d2-cu-006-pascard
    reviewer: queued
 
-   First-price single-item auction (Cardano Foundation template, Scalus)
-   under the locked PasCard surface, spending purpose. The source is a
-   dual-purpose DataParameterizedValidator (spend + mint, parameterized by
-   a one-shot TxOutRef); this single-file artifact keeps the spending
-   redeemer ABI in source constructor order START/BID/END (Constr 0/1/2)
-   and expresses the settlement path: the validity lower bound strictly
-   after the datum auction end (source isEntirelyAfter), and - flattened
-   from their conditional source legs, which fails closed - the seller
-   signature and a payment of at least the highest bid to the seller.
-   The Start branch accepts although the source unconditionally fails
-   Start spends (no reject statement on this surface; branch kept for its
-   wire position), and the Bid branch accepts although every source Bid
-   condition reads the continuing output's datum, the transaction values,
-   redeemer payloads, or the validity upper bound, none of which the
-   locked surface can address; both are recorded deviations, not
-   silences. The datum record types the four expressible fields: the
-   Option highestBidder is flattened to a plain PaymentKeyHash (sentinel
-   unenforceable), PosixTime becomes Integer, and the ByteString itemId
-   is omitted - recorded capability gaps. The minting policy, the one-shot
-   parameter, and the off-chain factory and driver classes are unmapped.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
+   First-price single-item auction (Cardano Foundation template, Scalus),
+   Wave 3d-2 FAITHFUL re-expression: the retired r27 recorded-gap form is
+   replaced by the whole AuctionValidator (Auction.scala:104-467), a
+   dual-purpose validator rendered with a multi-purpose
+   `case Ctx.ScriptInfo of Spending: ...; Minting: ... end` dispatch;
+   any other purpose fails closed (the Validator trait defaults).
 
-    RECORDED GAP (lane 88 r27 batch B2): the Start arm accepts though the source fails all Start spends, and the Bid arm is guard-free (every Bid condition reads the continuing output, values, redeemer payloads, or the validity upper bound); value-proven fail-open at default and -O1 (r27 battery CU-006.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-006.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-006.json (refusal, CLAIM-VERIFIED).
+   Wire ABI is the original's: Datum is Constr 0 with five fields
+   (seller, Option highestBidder, highestBid, auctionEndTime, itemId;
+   Auction.scala:34-41; Some = Constr 0, None = Constr 1) and the
+   redeemer Action is Start = Constr 0 (4 fields), Bid = Constr 1
+   (5 fields), End = Constr 2 (3 fields) (Auction.scala:57-93; End is
+   spelled Settle because `end` is a Pascal keyword). The one-shot
+   TxOutRef is the script parameter OneShot, passed as Data
+   (Auction.scala:101-114).
+
+   Spend (Auction.scala:107-365): the spending datum is ignored
+   (Auction.scala:109); the auction state is the INLINE datum of the
+   input chosen by the redeemer index (`txInfo.inputs.at(inputIdx)`),
+   which must be the spent out-ref, sit at a script credential and carry
+   an inline Datum (Auction.scala:119-130,144-155). Start rejects
+   (Auction.scala:159-160). Bid (Auction.scala:162-255) checks the
+   validity upper bound before the end time, the bidder signature,
+   bidder <> seller, a strictly higher bid, the continuing output at the
+   stake-less script address with the rebuilt datum, one auction NFT and
+   lovelace >= the bid, and the exact refund to the previous bidder.
+   End is handleEnd (Auction.scala:257-365), which checks the validity
+   lower bound after the end time, exactly one auction NFT spent from the script address, and
+   then either the winner routing plus the seller payout tagged with the
+   script hash, or (no bid) the seller signature and the item returned
+   to the seller. Output and input lookups by index are counted loops
+   (a negative or out-of-range index selects nothing and rejects, as
+   `at` fails).
+
+   Mint (Auction.scala:367-466): Start needs the one-shot input
+   (Auction.scala:394), the seller signature (:400), exactly one token
+   name under the policy equal to itemId with quantity one (:405-413),
+   the end time in the future (:418), a positive starting bid (:424),
+   exactly one output at the stake-less script address of the policy
+   holding the NFT with the exact initial datum (:429-455). Any other
+   action may only burn: every own-policy amount negative (:457-466).
+
+   Disclosed limits: isEntirelyBefore/isEntirelyAfter are Scalus library
+   code (scalus ea3f939bdc3b, v1 Contexts.scala) outside the pinned
+   file; EndsBefore/StartsAfter reproduce them exactly (closed, open and
+   infinite bounds are battery rows); malformed-length hashes and
+   Value-shape corruption are not battery rows; the Value library
+   (`tokens` on a Value lacking the policy) is not in the source cache,
+   so no row depends on it. The off-chain AuctionContract,
+   AuctionFactory and AuctionInstance (Auction.scala:473-863) have no
+   on-chain form.
+
+   (retired form, superseded w3d2) lane l88 r27 RECORDED GAP: the
+   fail-open Start/Bid arms and the flattened Settle guards were
+   refused. Battery r37-batteries/CU-006.json (default and -O1).
 *)
 program CardanoFoundationTemplateAuctionScal;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params Ctx: TScriptContext; OneShot: Data;
 
 type
-  AuctionDatum = record
-    seller: PaymentKeyHash;
-    highest_bidder: PaymentKeyHash;
-    highest_bid: Integer;
-    auction_end_time: Integer;
+  TBidder = (
+    SomeBid [constr 0] (Who : Bytes),
+    NoBid   [constr 1]
+  );
+  TDatum = record [constr 0]
+    Seller        : Bytes;
+    HighestBidder : TBidder;
+    HighestBid    : Integer;
+    EndTime       : Integer;
+    ItemId        : Bytes;
   end;
+  TAction = (
+    Start  [constr 0] (StartItem : Bytes; StartSeller : Bytes; StartBid : Integer; StartEnd : Integer),
+    Bid    [constr 1] (Amount : Integer; Bidder : Bytes; InputIdx : Integer; OutputIdx : Integer; RefundIdx : Integer),
+    Settle [constr 2] (EndInput : Integer; SellerIdx : Integer; WinnerIdx : Integer)
+  );
+  TPkCred = record [constr 0]
+    H : Bytes;
+  end;
+  TScCred = record [constr 1]
+    H : Bytes;
+  end;
+  TAddr = record [constr 0]
+    Pay   : Data;
+    Stake : Data;
+  end;
+  TNoStake = record [constr 1]
+  end;
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
+  end;
+  TOutRec = record [constr 0]
+    Address : Data;
+    Value   : map of Bytes to Data;
+    Datum   : Data;
+    RefScr  : Data;
+  end;
+  TMintRec = record [constr 0]
+    Policy : Bytes;
+    Token  : Bytes;
+    Qty    : Integer;
+  end;
+  TTokens = map of Bytes to Integer;
+
+{ Address.fromScriptHash / Address.fromPubKeyHash: stake-less addresses
+  (Auction.scala:203,246,275,301,320,352,430). }
+function ScriptAddr(const H: Bytes): Data;
+begin
+  ScriptAddr := TAddr(TScCred(H), TNoStake())
+end;
+
+function KeyAddr(const H: Bytes): Data;
+begin
+  KeyAddr := TAddr(TPkCred(H), TNoStake())
+end;
+
+{ A map entry is Data [key, value]; read the value by position. }
+function PairVal(const E: Data): Data;
+var
+  Items : list of Data;
+  X     : Data;
+  Idx   : Integer;
+  V     : Data;
+begin
+  Items := E as list of Data;
+  Idx := 0;
+  V := E;
+  for X in Items do
+  begin
+    if Idx = 1 then
+      V := X;
+    Idx := Idx + 1
+  end;
+  PairVal := V
+end;
+
+{ value.tokens(policy).values.foldLeft(0)(_ + _)
+  (Auction.scala:278,307,357): all token quantities of one policy in
+  the TxOut's value. }
+function PolicyTotal(const O: Data; const Pol: Bytes): Integer;
+var
+  R   : TOutRec;
+  E   : Data;
+  Tot : Integer;
+begin
+  R := O as TOutRec;
+  Tot := 0;
+  case Lookup(R.Value, Pol) of
+    Some(T):
+      for E in (T as TTokens) do
+        Tot := Tot + (PairVal(E) as Integer);
+    None: Tot := 0
+  end;
+  PolicyTotal := Tot
+end;
+
+{ txInfo.outputs.at(idx) (Auction.scala:199,244,299,318,350): the
+  idx-th output; no output at idx (negative or too large) rejects. }
+function OutAt(const Tx: TTxInfo; const Idx: Integer): TTxOut;
+var
+  O     : TTxOut;
+  R     : TTxOut;
+  I     : Integer;
+  Found : Integer;
+begin
+  I := 0;
+  Found := 0;
+  for O in Tx.Outputs do
+  begin
+    if I = Idx then
+    begin
+      Found := 1;
+      R := O
+    end;
+    I := I + 1
+  end;
+  require(Found = 1);
+  OutAt := R
+end;
+
+{ txInfo.inputs.at(idx) (Auction.scala:119,144). }
+function InAt(const Tx: TTxInfo; const Idx: Integer): Data;
+var
+  In    : Data;
+  R     : Data;
+  I     : Integer;
+  Found : Integer;
+begin
+  I := 0;
+  Found := 0;
+  for In in Tx.Inputs do
+  begin
+    if I = Idx then
+    begin
+      Found := 1;
+      R := In
+    end;
+    I := I + 1
+  end;
+  require(Found = 1);
+  InAt := R
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: AuctionDatum;
+  Spend   : TSpendingScript;
+  Mnt     : TMintingScript;
+  Act     : TAction;
+  Cur     : TDatum;
+  SelIn   : Data;
+  In      : Data;
+  O       : TTxOut;
+  M       : Data;
+  Cont    : TTxOut;
+  Ref     : TTxOut;
+  WOut    : TTxOut;
+  SOut    : TTxOut;
+  AuctOut : TTxOut;
+  Sh      : ScriptHash;
+  InIdx   : Integer;
+  Spent   : Integer;
+  Cnt     : Integer;
+  Hit     : Integer;
+  Ok      : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as AuctionDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(StartSpendHasNoAcceptingPath(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(BidRebuildsContinuingDatumWithHigherBid(ctx.TxInfo, D.highest_bid));
-      accept;
-    constr 2:
-      require(StartsAfter(ctx.TxInfo.Validity, D.auction_end_time));
-      require(SignedBy(ctx.TxInfo, D.seller));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.highest_bid));
-      require(EndClosesWithoutContinuingOutputAndRoutesItemToWinner(ctx.TxInfo, D.seller));
-      accept;
-  end;
+  case Ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := Ctx.ScriptInfo as TSpendingScript;
+        Act := Ctx.Redeemer as TAction;
+
+        { Redeemer dispatch: Start is mint-only (Auction.scala:159-160);
+          Bid and End name the auction input by index. }
+        InIdx := 0;
+        case Act of
+          Start(SItem, SSeller, SBid, SEnd): reject;
+          Bid(BAmt, BWho, BIn, BOut, BRef): InIdx := BIn;
+          Settle(EIn, ESeller, EWinner): InIdx := EIn
+        end;
+
+        { inputs.at(inputIdx): the spent out-ref, at a script credential,
+          with an inline Datum (Auction.scala:119-130,144-155). The
+          spending datum is never read (Auction.scala:109). }
+        SelIn := InAt(Ctx.TxInfo, InIdx);
+        require(InOutRef(SelIn) = Spend.TxOutRef);
+        require(InHasInlineDatum(SelIn));
+        Sh := InScriptHash(SelIn);
+        Cur := InInlineDatum(SelIn) as TDatum;
+
+        case Act of
+          Start(SItem, SSeller, SBid, SEnd): reject;
+          Bid(BAmt, BWho, BIn, BOut, BRef):
+            begin
+              { 1-4: before the end, bidder signs, not the seller, strictly
+                higher (Auction.scala:175-196). }
+              require(EndsBefore(Ctx.TxInfo.Validity, Cur.EndTime));
+              require(SignedBy(Ctx.TxInfo, BWho));
+              require(BWho <> Cur.Seller);
+              require(BAmt > Cur.HighestBid);
+
+              { 5-9: the continuing output (Auction.scala:199-234). }
+              Cont := OutAt(Ctx.TxInfo, BOut);
+              require(Cont.Address = ScriptAddr(Sh));
+              require(Cont.HasInlineDatum);
+              require((Cont.InlineDatum as TDatum) =
+                TDatum(Cur.Seller, SomeBid(BWho), BAmt, Cur.EndTime, Cur.ItemId));
+              require(AssetOf(Cont.Value, Sh, Cur.ItemId) = 1);
+              require(Cont.Lovelace >= BAmt);
+
+              { 10: the previous bidder is refunded exactly
+                (Auction.scala:236-255). }
+              Ref := Cont;
+              case Cur.HighestBidder of
+                SomeBid(Prev):
+                  begin
+                    require(BRef >= 0);
+                    Ref := OutAt(Ctx.TxInfo, BRef);
+                    require(Ref.Address = KeyAddr(Prev));
+                    require(Ref.Lovelace = Cur.HighestBid)
+                  end;
+                NoBid: ;
+              end;
+              accept
+            end;
+          Settle(EIn, ESeller, EWinner):
+            begin
+              { 1: after the end (Auction.scala:268-271). }
+              require(StartsAfter(Ctx.TxInfo.Validity, Cur.EndTime));
+
+              { 2: exactly one auction NFT is spent from the script
+                address (Auction.scala:275-284). }
+              Spent := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if In.Output.Address = ScriptAddr(Sh) then
+                  Spent := Spent + PolicyTotal((In as TTxIn).Resolved, Sh);
+              require(Spent = 1);
+
+              SOut := OutAt(Ctx.TxInfo, ESeller);
+              WOut := SOut;
+              case Cur.HighestBidder of
+                SomeBid(Winner):
+                  begin
+                    { 3: the winner receives exactly this auction's NFT
+                      (Auction.scala:289-315). }
+                    require(Winner <> Cur.Seller);
+                    require(EWinner >= 0);
+                    WOut := OutAt(Ctx.TxInfo, EWinner);
+                    require(WOut.Address = KeyAddr(Winner));
+                    require(PolicyTotal(WOut, Sh) = 1);
+                    require(AssetOf(WOut.Value, Sh, Cur.ItemId) = 1);
+                    { the seller receives the bid, tagged with the script
+                      hash as inline datum (Auction.scala:318-340). }
+                    SOut := OutAt(Ctx.TxInfo, ESeller);
+                    require(SOut.Address = KeyAddr(Cur.Seller));
+                    require(SOut.Lovelace >= Cur.HighestBid);
+                    require(SOut.HasInlineDatum);
+                    require((SOut.InlineDatum as Bytes) = Sh)
+                  end;
+                NoBid:
+                  begin
+                    { no bids: the seller signs and the NFT returns to
+                      the seller (Auction.scala:345-365). }
+                    require(SignedBy(Ctx.TxInfo, Cur.Seller));
+                    SOut := OutAt(Ctx.TxInfo, ESeller);
+                    require(SOut.Address = KeyAddr(Cur.Seller));
+                    require(PolicyTotal(SOut, Sh) = 1);
+                    require(AssetOf(SOut.Value, Sh, Cur.ItemId) = 1)
+                  end
+              end;
+              accept
+            end
+        end
+      end;
+    Minting:
+      begin
+        Mnt := Ctx.ScriptInfo as TMintingScript;
+        Act := Ctx.Redeemer as TAction;
+        case Act of
+          Start(Item, Seller, StartBid, EndT):
+            begin
+              { 1: the one-shot UTxO is spent (Auction.scala:393-396). }
+              Hit := 0;
+              for In in Ctx.TxInfo.Inputs do
+                if In.OutRef = OneShot then
+                  Hit := 1;
+              require(Hit = 1);
+              { 2: the seller signs (Auction.scala:399-402). }
+              require(SignedBy(Ctx.TxInfo, Seller));
+              { 3: exactly one token name under the policy, the item id
+                in quantity one (Auction.scala:405-413). }
+              Cnt := 0;
+              for M in Ctx.TxInfo.Mint do
+                if (M as TMintRec).Policy = Mnt.Policy then
+                  Cnt := Cnt + 1;
+              require(Cnt = 1);
+              require(MintQty(Ctx.TxInfo, Mnt.Policy, Item) = 1);
+              { 4-5: the end is in the future, the starting bid is
+                positive (Auction.scala:417-426). }
+              require(EndsBefore(Ctx.TxInfo.Validity, EndT));
+              require(StartBid > 0);
+              { 6-8: exactly one output at the script address, holding the
+                NFT with the exact initial datum (Auction.scala:429-455). }
+              Cnt := 0;
+              for O in Ctx.TxInfo.Outputs do
+                if O.Address = ScriptAddr(Mnt.Policy) then
+                begin
+                  Cnt := Cnt + 1;
+                  AuctOut := O
+                end;
+              require(Cnt = 1);
+              require(AssetOf(AuctOut.Value, Mnt.Policy, Item) = 1);
+              require(AuctOut.HasInlineDatum);
+              require((AuctOut.InlineDatum as TDatum) =
+                TDatum(Seller, NoBid, StartBid, EndT, Item));
+              accept
+            end
+        else
+          begin
+            { Burn (Auction.scala:457-466): every amount minted under the
+              own policy is negative. }
+            Ok := 1;
+            for M in Ctx.TxInfo.Mint do
+              if (M as TMintRec).Policy = Mnt.Policy then
+                if (M as TMintRec).Qty >= 0 then
+                  Ok := 0;
+            require(Ok = 1);
+            accept
+          end
+        end
+      end
+  end
 end.

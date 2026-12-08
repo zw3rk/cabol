@@ -2,13 +2,14 @@
  "unit": "CU-095-mesh-nft-minting-machine",
  "corpus_row": "CC-0095",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.pascard",
- "artifact_sha256": "249d2f0eeb2f650f59600c4f3170c3ef3ed1778ff89d3c06ab7d62d15dc9b513",
+ "artifact_sha256": "a98219460ffed5344b820b5961b0fd9b574ea0f52694139db664e95dee32522e",
  "oracle": {
   "repo": "MeshJS/mesh",
   "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
   "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak",
   "note": "fetched at pinned commit 2026-11-24, sha256 match; RMint :21-31, RBurn :34, tests :43-160"
  },
+ "superseded_by": "r37-batteries/CU-095.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

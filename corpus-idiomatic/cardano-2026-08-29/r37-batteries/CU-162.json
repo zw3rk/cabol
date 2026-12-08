@@ -1,0 +1,578 @@
+{
+ "unit": "CU-162-plinth-plutarch-comparison-guardrail-pro",
+ "corpus_row": "CC-0162",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-162-plinth-plutarch-comparison-guardrail-pro/CU-162-plinth-plutarch-comparison-guardrail-pro.pascard",
+ "oracle": {
+  "repo": "seungheonoh/plinth-plutarch-comparison",
+  "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
+  "path": "src/Constitution/Contracts/ConstitutionSorted.hs",
+  "fetched_blob_sha256": "ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc",
+  "note": "Wave 3d-3 rewrite; verdicts derived from the pinned ConstitutionSorted.hs (pwithChangedParams :245-266, prunRules :197-232, pvalidateParamValue :156-187, integer and rational predicate walks :42-146, mkConstitutionValidator :272-276); the configuration wire shapes (ParamValue Constr 0-3, PredKey Constr 0-2, pairs Constr 0 [a, b], PConfigEntry Constr 0 [id, value]) are Constitution/Types/ConstitutionConfig.hs, a library file outside the pinned blob, read as the original's own type definitions; the configuration is the applied PData argument (:272-275), bound from the params sidecar"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: the Conway proposing guardrail rendered in full over the original wire shape (ParameterChange: merge-join of the configuration against the changed parameters with ParamInteger, ParamRational by cross-multiplication, ParamList and ParamAny validation; TreasuryWithdrawals accepted outright; every other action and purpose rejected); ParamList nesting unrolled to four levels (static termination bound, deeper nesting rejects); unit header + LIMITATIONS.md ## pascard (lane w3d3); live battery r37-batteries/CU-162.json",
+ "reason": "Wave 3d-3 FAITHFUL re-expression: every row matches the source verdict at default and -O1",
+ "rows": [
+  {
+   "name": "acc-empty-changed",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:228 (ParameterChange with an empty changed map: cparams exhausted, True)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id1-in-range",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:213-221 (id 1 value 50 within [10, 100], then both lists end)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id1-at-min",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:56 (MinValue 10 <= 10)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 10)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 10)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id1-at-max",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:57 (MaxValue 100 >= 100)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 100)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 100)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id1-below-min",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:56 (MinValue 10 <= 9 false)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 9)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 9)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id1-above-max",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:57 (MaxValue 100 >= 101 false)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 101)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 101)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id1-not-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:161 (pasInt on bytes traps)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, B #aa)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, B #aa)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id2-differs",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:58, 61-63 (NotEqual 7 and 8 both hold for 9)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 2, I 9)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 2, I 9)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id2-first-excluded",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:58 (NotEqual 7 fails)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 2, I 7)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 2, I 7)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id2-second-excluded",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:58, 61-63 (the second expected value is checked too)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 2, I 8)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 2, I 8)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id3-rational-inside",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:110-112 (1/5 within [1/10, 1/2] by cross-multiplication)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 5])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 5])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id3-rational-unnormalised",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:110-112 (2/10 compared without normalisation)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 2, I 10])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 2, I 10])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id3-rational-at-max",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:111 (MaxValue 1/2 >= 1/2)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 2])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 2])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id3-rational-at-min",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:110 (MinValue 1/10 <= 1/10)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 10])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 10])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id3-rational-above-max",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:111 (MaxValue 1/2 >= 3/5 false)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 3, I 5])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 3, I 5])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id3-rational-below-min",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:110 (MinValue 1/10 <= 1/20 false)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 20])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 20])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id3-rational-extra-element",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:163-165 (only head and head of tail are read)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 5, I 99])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 5, I 99])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id3-rational-negative",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:110 (cross-multiplication -5 <= -10 false, no sign handling)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I -1, I -5])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I -1, I -5])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id3-rational-one-element",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:164-165 (head of tail of a one-element list traps)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id3-value-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:163 (pasList on an integer traps)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, I 1)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, I 1)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id4-list-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:167-186 (Min 0 holds for 3, ParamAny takes bytes)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I 3, B #aa])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I 3, B #aa])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id4-first-below-min",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:56, 174-179 (elementwise validation fails on the first element)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I -1, I 2])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I -1, I 2])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id4-actuals-exhausted",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:181 (pv remains, actuals empty)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I 3])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I 3])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id4-extra-actual",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:184 (pvs exhausted, actuals non-empty)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I 3, I 4, I 5])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, List [I 3, I 4, I 5])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id4-value-not-list",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:168 (pasList on an integer traps)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, I 3)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 4, I 3)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id5-nested-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:174-179 (inner Max 10 >= 7, NotEqual 5 holds for 6)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 7], I 6])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 7], I 6])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id5-inner-above-max",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:57 (inner MaxValue 10 >= 11 false)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 11], I 6])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 11], I 6])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id5-second-excluded",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:58 (NotEqual 5 fails)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 7], I 5])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 7], I 5])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id5-inner-length-mismatch",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:184 (inner pvs exhausted, inner actuals non-empty)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 7, I 8], I 6])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 5, List [List [I 7, I 8], I 6])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id8-any-integer",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:187 (ParamAny holds for any value)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 8, I 123456)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 8, I 123456)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id8-any-bytes",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:187 (ParamAny holds for any value)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 8, B #616263)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 8, B #616263)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id10-no-predicates",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:87 (empty predicate list is vacuously true)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 10, I 42)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 10, I 42)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id11-empty-expected",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:65 (empty expected list is vacuously true)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 11, I 0)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 11, I 0)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id12-empty-list",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:184 (pvs empty and actuals empty: pnull actuals)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 12, List [])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 12, List [])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id12-nonempty-actuals",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:184 (pvs empty, actuals non-empty)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 12, List [I 1])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 12, List [I 1])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id13-both-differ",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:112, 120-121 (1/2 differs from 1/3 and from 2/6)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 13, List [I 1, I 2])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 13, List [I 1, I 2])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id13-equals-first",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:112 (1*3 == 1*3)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 13, List [I 1, I 3])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 13, List [I 1, I 3])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id13-equals-second",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:112, 114-118 (2*9 == 3*6 on the second pair)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 13, List [I 3, I 9])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 13, List [I 3, I 9])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-id14-three-levels",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:167-186 (Min 1 <= 5 through three ParamList levels)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 14, List [List [List [I 5]]])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 14, List [List [List [I 5]]])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id14-three-levels-invalid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:56 (Min 1 <= 0 false at the innermost level)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 14, List [List [List [I 0]]])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 14, List [List [List [I 0]]])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-ids-1-3-8",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:213-228 (merge-join advances both sides on each equal id)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50), (I 3, List [I 1, I 5]), (I 8, I 0)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50), (I 3, List [I 1, I 5]), (I 8, I 0)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-ids-1-2-second-invalid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:58, 218-221 (the conjunction fails on the second changed parameter)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50), (I 2, I 7)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50), (I 2, I 7)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-ids-1-2-first-invalid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:56, 215-218 (the first changed parameter already fails)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 5), (I 2, I 9)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 5), (I 2, I 9)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-last-config-id-only",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:222-224 (thirteen unchanged config entries are skipped)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 14, List [List [List [I 5]]])], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 14, List [List [List [I 5]]])], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id0-below-first",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:225 (changed id below the config id is unsanctioned)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 0, I 1)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 0, I 1)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id6-between",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:222-225 (skip entry 5, then 6 < 8 fails)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 6, I 1)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 6, I 1)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id99-beyond",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:231 (config exhausted with a changed parameter left)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 99, I 1)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 99, I 1)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-id1-then-id99",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:231 (config exhausted after id 1 with id 99 left)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50), (I 99, I 1)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50), (I 99, I 1)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-ids-descending",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:225 (after id 3 the pointer is past id 1, which fails)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 5]), (I 1, I 50)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 3, List [I 1, I 5]), (I 1, I 50)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-ids-duplicate",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:225 (after id 1 matched, the second id 1 sits below the next config id)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50), (I 1, I 60)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50), (I 1, I 60)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-prev-action-and-guardrail",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:256 (fields 0 and 2 are never read)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0]], Map [(I 1, I 50)], Constr 0 [B #00000000000000000000000000000000000000000000000000000000]]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 0 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0]], Map [(I 1, I 50)], Constr 0 [B #00000000000000000000000000000000000000000000000000000000]]]]]))"
+  },
+  {
+   "name": "rej-key-not-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:211 (pfromData on a bytes key traps)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(B #01, I 5)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(B #01, I 5)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-field1-not-map",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:260 (pasMap on a list traps)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], List [], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], List [], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-one-field",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:256 (phead of ptail of a one-field list traps)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-treasury-withdrawals",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:263 (TreasuryWithdrawals is accepted outright)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 2 [Map [(Constr 0 [B #00000000000000000000000000000000000000000000000000000000], I 5)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 2 [Map [(Constr 0 [B #00000000000000000000000000000000000000000000000000000000], I 5)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-treasury-withdrawals-empty",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:263 (TreasuryWithdrawals is accepted outright)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 2 [Map [], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 2 [Map [], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-treasury-no-fields",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:263 (only the constructor index is read)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 2 []]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 2 []]]]))"
+  },
+  {
+   "name": "rej-info-action",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:265 (InfoAction index 6 is not 0 or 2)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 6 []]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 6 []]]]))"
+  },
+  {
+   "name": "rej-hard-fork",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:265 (index 1 is not 0 or 2)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 1 [Constr 1 [], I 0]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 1 [Constr 1 [], I 0]]]]))"
+  },
+  {
+   "name": "rej-no-confidence",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:265 (index 3 is not 0 or 2)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 3 [Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 3 [Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-new-constitution",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:265 (index 5 is not 0 or 2)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 5 [Constr 1 [], I 0]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 5 [Constr 1 [], I 0]]]]))"
+  },
+  {
+   "name": "rej-unknown-index-9",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:265 (any other index is perror)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 9 []]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 9 []]]]))"
+  },
+  {
+   "name": "acc-redeemer-ignored",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:272-276 (the redeemer is never read)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50)], Constr 1 []]]], Constr 1 [], Constr 1 []], I 99, Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "acc-script-info-wins-valid",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "ConstitutionSorted.hs:246-250 (the action comes from the ScriptInfo, not txInfo proposals)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 5)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-script-info-wins-invalid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:246-250 (an invalid ScriptInfo action rejects despite a valid tx proposal)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 50)], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 5 [I 0, Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [(I 1, I 5)], Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-purpose-spending",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:266 (non-proposing ScriptInfo is perror)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-purpose-minting",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:266 (non-proposing ScriptInfo is perror)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #00000000000000000000000000000000000000000000000000000000]]))"
+  },
+  {
+   "name": "rej-purpose-rewarding",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:266 (non-proposing ScriptInfo is perror)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000]]]))"
+  },
+  {
+   "name": "rej-purpose-certifying",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:266 (non-proposing ScriptInfo is perror)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 3 [I 0, Constr 2 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000]]]]))"
+  },
+  {
+   "name": "rej-purpose-voting",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "ConstitutionSorted.hs:266 (non-proposing ScriptInfo is perror)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd, Map [], List [Constr 0 [I 1000000, Constr 0 [B #00000000000000000000000000000000000000000000000000000000], Constr 0 [Constr 1 [], Map [], Constr 1 []]]], Constr 1 [], Constr 1 []], Constr 0 [], Constr 4 [Constr 0 [Constr 0 [B #00000000000000000000000000000000000000000000000000000000]]]]))"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-162.params.json"
+}

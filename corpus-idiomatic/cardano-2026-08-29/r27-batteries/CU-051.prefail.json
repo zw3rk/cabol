@@ -9,6 +9,7 @@
   "path": "validators/encoins.ak",
   "note": "pinned commit unfetchable from GitHub (404; commit ref gone); logic confirmed against HEAD 2026-11-24 (cond0 list-match :84-85, cond1 ed25519-over-sha2_256(serialise) :88, cond2-7 ledger/beacon/conservation/output-shape/fee/balance rules) + LIMITATIONS.md pascard quotes (encoins.ak:40-43,73,84-100,127-161)"
  },
+ "superseded_by": "r37-batteries/CU-051.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

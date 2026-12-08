@@ -36,14 +36,15 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateUpgradableProxy | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-038: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard parse`, `check` and `compile` (default and -O1) exit 0. Battery r37-batteries/CU-038.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 46 rows (14 accepts, 32 rejects, e.g. rows acc-call-valid and acc-upgrade-valid and acc-call-extra-withdrawal and acc-upgrade-same-logic accept, rows rej-call-no-withdrawal and rej-upgrade-unsigned and rej-call-value-more and rej-call-two-proxy-inputs reject), default and -O1 agree on every row. Log: r37-batteries/CU-038.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: CardanoFoundationTemplateUpgradableProxy | params: [Context] | body: [case]
+- (retired form, superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-3.json CU-038: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-038.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row plus 1 reject-of-accept row on delegated Calls); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (91:29), no artifact. R27 battery CU-038.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-038.prefail value-proves the r22 form wrong at default and -O1 (1 accept-of-reject row plus 1 reject-of-accept row on delegated Calls); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (91:29), no artifact. R27 battery CU-038.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R1 K4 provenance
 

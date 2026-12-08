@@ -15,20 +15,23 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean (controller re-gate 2026-09-30)
-- diagnostic: name: SmartContractsForAiInferencePayments | params: [Context] | body: [case]
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, `pascard compile` exit 0 at default and -O1 (frozen pascard_main.exe); value battery r37-batteries/CU-118.json CLAIM-VERIFIED FAITHFUL (90/90 rows, pinned pluc at default and -O1: 32 accepts e.g. acc-pause-honest, acc-resume-honest, acc-unlock-honest; 58 rejects e.g. rej-pause-funds-drained, rej-resume-not-paused, rej-pause-lower-bound-neginf; r37-batteries/CU-118.log). The Pause/Resume arm is rendered under the stated reading of contract.py:131.
+- (retired form, superseded w3d3) lane w3d3 (PARTIAL, 2026-12-08): `pascard check` exit 0, `pascard compile` exit 0 at default and -O1 (frozen pascard_main.exe); value battery r37-batteries/CU-118.json CLAIM-VERIFIED PARTIAL (52 rows, pinned pluc at default and -O1: 22 accepts, 30 rejects, all matching the source). Former div- rows now accept/accept: acc-update-redeemer-extra-field, acc-update-datum-six-fields, acc-update-datum-other-tag, acc-unlock-redeemer-extra-field; new corner rows e.g. acc-unlock-datum-trailing-field, rej-update-datum-empty, rej-unlock-datum-short-token. The Pause arm stays unrendered (no row).
+- (superseded w3d3) lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-118.json CLAIM-VERIFIED PARTIAL (41 rows by source verdict: 19 accepts, 22 rejects; 37 agree, 4 disclosed div- rows): UpdateSubscription and UnlockPayment (after_ext fence, index-selected input/output, token floor); PauseResumeSubscription rejects (contract.py:131 has no defined semantics against utils.py).
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean (controller re-gate 2026-09-30)
+- (retired form, superseded w3d3) (retired form, superseded w3d2) diagnostic: name: SmartContractsForAiInferencePayments | params: [Context] | body: [case]
 
-- controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
+- (retired form, superseded w3d3) controller r1 gate note: the lane's provenance key block sat after the prose banner inside the
   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
   canonical order and the comment terminator relocated to the prose end — comment-position edit only,
   values verified against units.jsonl (coverage controller_fix).
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-118: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
-- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): superseded — r27 battery CU-118.json verified 7/7 rows at default and -O1 on the ARTIFACT's 6-field datum shape, not the source's 8-field wire shape with Time/Token/Bool fields; the PARTIAL classification is withdrawn.
-- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (MAIN worktree CLI, artifacts to /tmp). Battery r32-batteries/CU-118.json: 8 spec rows (2 accepts + 2 FC + 4 rejects); probe run log shows 6 OK, 2 FAIL-CLOSED (Pause arm, 6-field strict row) at default and -O1.
-- lane l88 r30 (RECORDED GAP): r30 refusal battery corpus-idiomatic/cardano-2026-08-29/r30-batteries/CU-118.json — `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown predicate 'DatumHasEightFields' and no artifact is written (CLAIM-VERIFIED RECORDED-GAP). Retired-form gap proof: r30 wire probes corpus-idiomatic/cardano-2026-08-29/r30-batteries/cu118_sourcedatum.r30.log (source-shaped 8-field UpdateSubscription rejects on the retired form at both levels), run against the original fetched at the pinned commit (r30/fetch/ORIGINALS.md, sha256 == SOURCE.md).
+- (retired form, superseded w3d3) (retired form, superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) (retired form, superseded w3d2) verdict battery pairs-3.json CU-118: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+- (retired form, superseded w3d3) (retired form, superseded w3d2) lane l88 r27 (PARTIAL, ADDENDUM 13(3)): superseded — r27 battery CU-118.json verified 7/7 rows at default and -O1 on the ARTIFACT's 6-field datum shape, not the source's 8-field wire shape with Time/Token/Bool fields; the PARTIAL classification is withdrawn.
+- (retired form, superseded w3d3) (retired form, superseded w3d2) lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (MAIN worktree CLI, artifacts to /tmp). Battery r32-batteries/CU-118.json: 8 spec rows (2 accepts + 2 FC + 4 rejects); probe run log shows 6 OK, 2 FAIL-CLOSED (Pause arm, 6-field strict row) at default and -O1.
+- (retired form, superseded w3d3) (retired form, superseded w3d2) lane l88 r30 (RECORDED GAP): r30 refusal battery corpus-idiomatic/cardano-2026-08-29/r30-batteries/CU-118.json — `pascard parse` exits 0, `pascard check` and `pascard compile` (default, -O1) refuse with the located [PASC-EP-E008] unknown predicate 'DatumHasEightFields' and no artifact is written (CLAIM-VERIFIED RECORDED-GAP). Retired-form gap proof: r30 wire probes corpus-idiomatic/cardano-2026-08-29/r30-batteries/cu118_sourcedatum.r30.log (source-shaped 8-field UpdateSubscription rejects on the retired form at both levels), run against the original fetched at the pinned commit (r30/fetch/ORIGINALS.md, sha256 == SOURCE.md).
 
 ## adabasic
 

@@ -1,0 +1,71 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-201.json
+unit: CU-201-nft-mint  corpus-row: CC-0201
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "nft/contracts/nft.hl", "fetched_blob_sha256": "aeb154b9982fb039278f2771b615adf38d2352deb5840d0f85385769ffa110e3", "note": "w3d3 FAITHFUL: verdicts hand-derived from nft.hl (NFT1 :22-23 mint == Value::new(AssetClass(own mph, empty TN), 1); NFT2 :24-27 some input has output_id == TxOutputId(TxId(#abc123), 0)); the 3-byte #abc123 authority is the source literal, compared verbatim; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: NftMint
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-201-nft-mint/CU-201-nft-mint.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x42 (post-opt x3, pre-opt x39); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 19 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-honest-mint                            expect=accept default=accept o1=accept OK
+  why: accept: mint is exactly one unit of (own policy, empty name) (nft.hl:22-23) and the pinned out-ref abc123#0 is spent (nft.hl:24-27)
+row acc-pinned-input-among-others              expect=accept default=accept o1=accept OK
+  why: accept: the pinned input need only be some input (tx.inputs.any, nft.hl:24-27); other inputs are irrelevant
+row acc-pinned-input-last                      expect=accept default=accept o1=accept OK
+  why: accept: any position in the input list satisfies tx.inputs.any (nft.hl:24-27)
+row acc-redeemer-ignored-constr1               expect=accept default=accept o1=accept OK
+  why: accept: main(_, ctx) binds the redeemer to _ (nft.hl:13); any redeemer value is accepted
+row acc-redeemer-ignored-int                   expect=accept default=accept o1=accept OK
+  why: accept: the redeemer is never decoded (nft.hl:13)
+row acc-other-own-policy-script-hash           expect=accept default=accept o1=accept OK
+  why: accept: a different policy id with matching mint accepts, the own policy is whatever the ScriptInfo names; mph = ctx.get_current_minting_policy_hash() (nft.hl:15)
+row acc-pinned-input-other-address             expect=accept default=accept o1=accept OK
+  why: accept: the check is on the out-ref only, not the input's address or value (nft.hl:25)
+row rej-no-pinned-input                        expect=reject default=reject o1=reject OK
+  why: reject: no input has output id abc123#0, NFT2 fails (nft.hl:24-27)
+row rej-no-inputs                              expect=reject default=reject o1=reject OK
+  why: reject: any over an empty input list is false (nft.hl:24-27)
+row rej-pinned-txid-wrong-index                expect=reject default=reject o1=reject OK
+  why: reject: abc123#1 is not abc123#0; TX_IDX = 0 (nft.hl:9)
+row rej-pinned-txid-index-two                  expect=reject default=reject o1=reject OK
+  why: reject: abc123#2 is not abc123#0 (nft.hl:9)
+row rej-txid-padded-32-bytes                   expect=reject default=reject o1=reject OK
+  why: reject: a 32-byte id that merely starts with abc123 is not TxId(#abc123), ByteArray equality is whole-string; txId = TxId::new(TX_ID) (nft.hl:8); input.output_id == outputId (nft.hl:25)
+row rej-txid-prefix-only                       expect=reject default=reject o1=reject OK
+  why: reject: #abc1 differs from #abc123; TX_ID = #abc123 (nft.hl:7); input.output_id == outputId (nft.hl:25)
+row rej-txid-one-nibble-off                    expect=reject default=reject o1=reject OK
+  why: reject: #abc124 differs from #abc123; TX_ID = #abc123 (nft.hl:7); input.output_id == outputId (nft.hl:25)
+row rej-mint-two-units                         expect=reject default=reject o1=reject OK
+  why: reject: two units of the NFT differ from Value::new(ac, 1) (nft.hl:22-23)
+row rej-mint-zero-units-is-empty               expect=reject default=reject o1=reject OK
+  why: reject: an empty mint is not one unit (nft.hl:22-23)
+row rej-mint-burn                              expect=reject default=reject o1=reject OK
+  why: reject: a burn (-1) is not +1 (nft.hl:22-23)
+row rej-mint-other-name                        expect=reject default=reject o1=reject OK
+  why: reject: token name "nft" differs from the empty name TN; AssetClass::new(mph, TN.encode_utf8()) (nft.hl:17-20); value_minted == Value::new(tt_assetclass, 1) (nft.hl:23)
+row rej-mint-foreign-policy-only               expect=reject default=reject o1=reject OK
+  why: reject: a foreign policy's token is not the own asset class; AssetClass::new(mph, TN.encode_utf8()) (nft.hl:17-20); value_minted == Value::new(tt_assetclass, 1) (nft.hl:23)
+row rej-mint-extra-foreign-token               expect=reject default=reject o1=reject OK
+  why: reject: own unit plus a foreign token makes the minted value differ from Value::new (nft.hl:22-23)
+row rej-mint-two-names                         expect=reject default=reject o1=reject OK
+  why: reject: own empty name plus a second own name differs from Value::new (nft.hl:22-23)
+row rej-mint-extra-foreign-burn                expect=reject default=reject o1=reject OK
+  why: reject: own unit plus a foreign burn differs from Value::new (nft.hl:22-23)
+row rej-spending-purpose                       expect=reject default=reject o1=reject OK
+  why: reject: ctx.get_current_minting_policy_hash fails outside a minting purpose; mph = ctx.get_current_minting_policy_hash() (nft.hl:15)
+row rej-spending-purpose-pinned-input-is-spent-ref expect=reject default=reject o1=reject OK
+  why: reject: a Spending ScriptInfo naming the pinned ref still has no minting policy; mph = ctx.get_current_minting_policy_hash() (nft.hl:15)
+rows_tested=24 accepts_matched=7 rejects_matched=17
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -6,139 +6,155 @@
    source-path: packages/mesh-contract/src/giftcard/aiken-workspace-v2/validators/oneshot.ak
    source-sha256: 59abdd35d8549ef468239d11f154d0758f70af311951f048912aeaf22c7d81d9
    license: Apache-2.0
-   purpose: minting
+   purpose: minting+spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-27
-   lane: w3-cu-0092-pascard
+   date: 2026-12-08
+   lane: w3d2-cu-092-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   MeshJS mesh gift card (Aiken workspace v2) under the locked PasCard
-   surface, minting purpose, shell 2 of style-guide PAS-17 (params before
-   purpose, no era clause; the FC04 minting clause order, the CU-052
-   minting case-dispatch arrangement). The source file holds two
-   validators: gift_card (oneshot.ak:30-50), the minting policy this
-   artifact translates, and redeem (oneshot.ak:10-23), a spending
-   validator. A spending purpose would be a second program, which no
-   fixture allows (CU-050 precedent), so the single-file artifact keeps
-   the minting leg and leaves the redeem spend validator unmapped - the
-   subject choice is disclosed here (PAS-20): the gift_card policy
-   carries the row's policy content (one-shot authority reference plus
-   exact mint quantity), while every conjunct of redeem - reading the
-   tx's mint field and demanding exactly -1 of the named token
-   (oneshot.ak:12-17) - is below the surface regardless (PAS-11 forbids
-   invented mint accessors; PAS-15(12)). The source's else(_) { fail }
-   arms (oneshot.ak:20-22,47-49) are the purpose pinning of this
-   artifact (CU-019 wording).
+   Wave 3d-2 FAITHFUL re-expression (lane w3d2): the RECORDED-GAP refusal
+   form (unknown predicate GiftCardTokenNamePinned) and the retired
+   vacuous fail-closed nobody-key form are replaced by the source's own
+   token-name and quantity checks. The pinned source holds two validators
+   (oneshot.ak): `gift_card` (the minting policy, :30-50) and `redeem`
+   (the paired-burn spending validator, :10-23). Both are rendered here as
+   the two arms of one program dispatched on the ScriptInfo purpose,
+   exactly like the sibling cells (the cardalog cell is one module with a
+   spending and a minting entry): the script parameters of both
+   validators ride as typed deployment parameters (PAS-26), valued from
+   the sidecar r37-batteries/CU-092.params.json: TokName (the redeem
+   token_name parameter, oneshot.ak:10, and the gift_card token_name
+   parameter, oneshot.ak:30), GiftPolicy (the redeem policy_id parameter,
+   oneshot.ak:10), RefTxId and RefIdx (the gift_card utxo_ref parameter,
+   oneshot.ak:30).
 
-   Expressed legs - the Mint branch keeps its two expressible
-   conjuncts: the one-shot input test
-   list.find(inputs, fn(input) { input.output_reference == utxo_ref })
-   (oneshot.ak:39-40) maps to Context.Tx.AuthoritySpent, which accepts
-   iff the frozen (tx id, index) reference occurs among the inputs
-   exactly once (residual_sc_fragment.mli:162-168), and the mint-value
-   test expect [Pair(asset_name, amount)] = mint |>
-   assets.tokens(policy_id) |> dict.to_pairs() with amount == 1
-   (oneshot.ak:33-36,41) maps to Context.Tx.MintsExactlyOne() - the
-   own-policy projection (the policy is taken from ScriptInfo, never
-   supplied; a second own-policy entry rejects,
-   residual_sc_fragment.mli:140-152), which is the deployed reading of
-   the source's policy_id parameter (an instantiated parameterized
-   policy's id is its own hash; CU-201 precedent). The third conjunct
-   is the asset_name token_name pin. Burn amount asset_name token_name
-   (oneshot.ak:17,41,43), is inexpressible in a case arm: value
-   predicates are flat-body guards (PAS-22 DON'T) and value
-   predicates in case arms stay refused (PAS-36 DON'T), so no
-   asset/mint predicate carrying a token operand can be spelled
-   here - and token_name itself is a validator parameter with no
-   pinned source value (PAS-21(3); no ByteArray/AssetName type and no
-   mint-name accessor exist - PAS-11 forbids invented
-   MintsToken-style helpers). A wrong-name +1 mint is a well-formed
-   wrong token value, not malformed unread data, so the
-   decoding-strictness decision does not cover it (r6 ruling). The
-   Mint branch therefore fails closed (PAS-19 rung b) with the
-   PasCard fail-closed idiom: require Context.Tx.SignedBy(nobody),
-   where nobody is the all-zero 28-byte key hash const - satisfying
-   it needs a key whose blake2b-224 hash is all zeros, which is
-   computationally infeasible, so every Mint rejects, including
-   correctly-named source-valid mints (disclosed).
+   Minting arm (gift_card.mint, oneshot.ak:31-45): the own-policy census
+   expect [Pair(asset_name, amount)] over assets.tokens(policy_id)
+   (oneshot.ak:33-36) demands exactly one minted asset name under the own
+   policy (rows rej-mint-two-names, rej-mint-nothing-under-own-policy,
+   rej-burn-two-names; foreign-policy entries are ignored, rows
+   acc-mint-with-foreign-policy-entry and acc-burn-with-foreign-policy-entry).
+   The redeemer decodes as the Action enum in source order
+   Mint = Constr 0, Burn = Constr 1 (oneshot.ak:25-28). Mint
+   (oneshot.ak:38-42) requires the utxo_ref input to be spent
+   (oneshot.ak:39-40; rows rej-mint-utxo-ref-not-spent,
+   rej-mint-utxo-ref-wrong-index; extra inputs are fine, row
+   acc-mint-extra-inputs), the amount to be exactly 1 and the name to
+   equal token_name (oneshot.ak:41; rows acc-mint-honest,
+   rej-mint-amount-two, rej-mint-amount-minus-one, rej-mint-wrong-name).
+   Burn: amount == -1 && asset_name == token_name (oneshot.ak:43); that is
+   amount exactly -1 and the same name pin with no input requirement (rows acc-burn-honest,
+   acc-burn-no-ref-input-needed, rej-burn-plus-one, rej-burn-minus-two,
+   rej-burn-wrong-name).
 
-   Validator parameters: token_name and utxo_ref have no
-   script-parameter form on this surface (PAS-21(3)). utxo_ref is
-   instantiated as the all-zero 64-hex tx id with index 0 inside
-   AuthoritySpent - an instantiation placeholder, never a source value
-   (the CU-019 zero-const precedent); a deployment substitutes the
-   actual reference, and until then the guard fails closed.
-
-   Redeemer ABI: type GiftCardAction = (Mint, Burn) preserves the
-   source declaration order (oneshot.ak:25-28) - Mint binds Constr 0,
-   Burn binds Constr 1 (PAS-18). The Burn branch carries an
-   unsatisfiable SignedBy(nobody) require and fails closed (PAS-19(b);
-   the CU-063 precedent). Burn amount asset_name token_name
-   (oneshot.ak:43). The source demands amount == -1 and the name pin;
-   no negative-quantity form exists, and
-   MintsExactlyOne would twist, not translate, the branch (it demands a
-   mint on a burn; CU-052 wording) - a bare accept would let a +1
-   own-policy mint pass on the Burn redeemer. nobody is the 56-zero
-   instantiation placeholder const (PAS-21(3)), not a source value.
+   Spending arm (redeem.spend, oneshot.ak:11-18): the datum
+   (Option<Data>) and the redeemer (Data) are ignored (oneshot.ak:11; rows
+   acc-redeem-no-datum, acc-redeem-datum-and-odd-redeemer). The check is
+   the same one-pair census, but under the GiftPolicy parameter rather
+   than the own policy, with amount == -1 and asset_name == token_name
+   (oneshot.ak:13-17; rows acc-redeem-honest,
+   acc-redeem-with-foreign-policy-entry, rej-redeem-wrong-name,
+   rej-redeem-minus-two, rej-redeem-plus-one, rej-redeem-two-names,
+   rej-redeem-no-mint, rej-redeem-mint-under-other-policy). Any other
+   purpose falls to the source else(_) { fail } arms
+   (oneshot.ak:20-22,47-49; row rej-rewarding-purpose-twin).
 
    The mocktail test suite (oneshot.ak:52-164) is off-chain scaffolding,
-   not on-chain policy; it is not translated.
-
-   Net acceptance relation vs the source, on the artifact's redeemer
-   ABI: on Mint it is strictly stronger (fail-closed via the nobody
-   signature where the source accepts correctly-named +1 mints; the
-   authority and single-entry amount == 1 conjuncts are carried by
-   AuthoritySpent and MintsExactlyOne). On Burn it is strictly
-   stronger (fail-closed where the source demands the exact -1 named
-   burn). The redeem spend validator is unmapped entirely, so the
-   source's coupling of redemption to the burn is not represented
-   here. The source has no datum at the mint endpoint and no signer,
-   deadline, payment-amount or validity-interval constraint; none is
-   added.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-    r27 lane-88 C6 refusal: the corpus form is vacuous fail-closed (SignedBy
-    of the 56-zero key in both arms rejects every source-accepted correct
-    mint and burn; oneshot.ak:41,43 and the oneshot.ak:74-80 success_mint test) and
-    the asset_name == token_name pin is inexpressible in a case arm, so the
-    unit refuses instead of shipping the vacuous case: both arms keep their
-    corpus legs byte-identical and append the honest gate
-    require(GiftCardTokenNamePinned(ctx.TxInfo, ctx.Redeemer)) spelling the
-    source's token_name pin (the redeemer stands in as a shape placeholder;
-    no key is fabricated, PAS-21(3)). `pascard parse` stays exit 0;
-    `pascard check` and `pascard compile` (default and -O1) refuse with the
-    located [PASC-EP-E008] unknown-predicate diagnostic (136:15) and no
-    artifact is written. Batteries: CU-092.prefail (fail-closed proof) and
-    CU-092 (refusal).
+   not on-chain policy, and is not translated; its success_mint,
+   fail_mint_with_more_than_1_mint, fail_mint_without_param_name_minted,
+   success_redeem, fail_redeem_without_correct_name and
+   fail_redeem_without_correct_mint_info cases appear as the matching
+   battery rows. Disclosed out-of-battery corner: a redeemer whose tag is
+   neither 0 nor 1 does not decode as Action here (strict decode); the source
+   Aiken `when` on a two-constructor type is not instantiated by any
+   battery row, so that corner carries no source verdict.
 *)
 program MeshGiftCard;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; TokName: AssetName; GiftPolicy: PolicyId; RefTxId: TxId; RefIdx: Integer;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+type
+  GiftCardAction = (
+    Mint [constr 0],
+    Burn [constr 1]
+  );
+  TMintEntry = record [constr 0]
+    Policy   : PolicyId;
+    Token    : Bytes;
+    Quantity : Integer;
+  end;
 
 var
-  Mint: PlutusV3.MintingScript;
+  Spend  : PlutusV3.SpendingScript;
+  Minter : PlutusV3.MintingScript;
+  Action : GiftCardAction;
+  M      : Data;
+  In     : Data;
+  Count  : Integer;
+  Qty    : Integer;
+  Name   : Bytes;
+  Found  : Integer;
 
 begin
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(AuthoritySpent(ctx.TxInfo, '0000000000000000000000000000000000000000000000000000000000000000', 0));
-      require(MintsExactlyOne(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, nobody));
-      require(GiftCardTokenNamePinned(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, nobody));
-      require(GiftCardTokenNamePinned(ctx.TxInfo, ctx.Redeemer));
-      accept;
-  end;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        { redeem.spend (oneshot.ak:11-18): datum and redeemer are ignored;
+          exactly one asset name under the GiftPolicy parameter is minted
+          and it is the token_name pin with amount -1. }
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        Count := 0;
+        Qty := 0;
+        Name := '';
+        for M in ctx.TxInfo.Mint do
+          if (M as TMintEntry).Policy = GiftPolicy then
+          begin
+            Count := Count + 1;
+            Qty := Qty + (M as TMintEntry).Quantity;
+            Name := (M as TMintEntry).Token
+          end;
+        require(Count = 1);
+        require(Qty = -1);
+        require(Name = TokName);
+        accept
+      end;
+    Minting:
+      begin
+        { gift_card.mint (oneshot.ak:31-45): exactly one asset name under
+          the own policy (the ScriptInfo policy). }
+        Minter := ctx.ScriptInfo as PlutusV3.MintingScript;
+        Action := ctx.Redeemer as GiftCardAction;
+        Count := 0;
+        Qty := 0;
+        Name := '';
+        for M in ctx.TxInfo.Mint do
+          if (M as TMintEntry).Policy = Minter.Policy then
+          begin
+            Count := Count + 1;
+            Qty := Qty + (M as TMintEntry).Quantity;
+            Name := (M as TMintEntry).Token
+          end;
+        require(Count = 1);
+        require(Name = TokName);
+        case Action of
+          Mint:
+            begin
+              { The utxo_ref input is spent (oneshot.ak:39-40). }
+              Found := 0;
+              for In in ctx.TxInfo.Inputs do
+                if (In.OutRefTxId = RefTxId) and (In.OutRefIdx = RefIdx) then
+                  Found := 1;
+              require(Found = 1);
+              require(Qty = 1);
+              accept
+            end;
+          Burn:
+            begin
+              require(Qty = -1);
+              accept
+            end
+        end
+      end
+  end
 end.

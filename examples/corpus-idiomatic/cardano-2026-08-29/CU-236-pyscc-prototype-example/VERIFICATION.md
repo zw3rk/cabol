@@ -15,6 +15,7 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard parse`/`check`/`compile` (default and -O1) all exit 0 on the unchanged artifact. Value battery r37-batteries/CU-236.json on original-shaped ScriptContext data (pinned pluc, default and -O1 agree): 6/6 rows match (2 accepts: rows accept-pubkeyhash-signed, accept-pubkeyhash-signed-extra-signer; 4 rejects: rows reject-wrong-signer, reject-missing-signer, reject-malformed-datum, reject-mint-purpose-twin). RESULT: CLAIM-VERIFIED FAITHFUL (r37-batteries/CU-236.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean (controller re-gate 2026-09-30)

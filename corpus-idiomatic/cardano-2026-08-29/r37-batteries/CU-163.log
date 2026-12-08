@@ -1,0 +1,239 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-af9e78e0d99d704bf/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-163.json
+unit: CU-163-plinth-plutarch-comparison-crowdfund-spe  corpus-row: CC-0163
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Crowdfund/Contracts/Crowdfund.hs", "fetched_blob_sha256": "d0cbbcd94fc4878ec62546f0ffbb41363779bf6c8c18ad2f5939cc867067394f", "note": "w3d3 PasCard re-expression of the Plutarch crowdfund validator: datum CrowdfundDatum = Constr 0 [recipient, goal, deadline, wallets] (wallets Map PubKeyHash Integer; CrowdfundState.hs:91-96) and redeemer Donate(amount, donor)=Constr 0 / Withdraw=Constr 1 / Reclaim=Constr 2 (CrowdfundState.hs:50-55) as in the sibling file; verdicts are read off Crowdfund.hs (mkCrowdfundValidator :361-372, preamble :322-340, pcheckDonate :182-242, pcheckWithdraw :248-260, pcheckReclaim :266-316, pmustStartBeforeTimeout :118-124, pgetLovelace :83-95) and cross-checked by an independent Python transcription of those functions (model() in the spec) on every structured row; the raw-shape rows carry a verdict derived by reading the cited lines; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlinthPlutarchComparisonCrowdfund
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-af9e78e0d99d704bf/examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1198 (post-opt x60, pre-opt x1138); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 320 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-donate-new-donor                       expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:182-242 new donor D3 appends 50, ledger and lovelace grow by the amount
+row acc-donate-existing-donor                  expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:220-222 plookup PJust previousAmount: existing donor D1 adds 25 (100 -> 125)
+row acc-donate-second-entry-donor              expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:220-222 plookup PJust previousAmount: existing donor D2 (second entry) adds 60
+row acc-donate-new-entry-first                 expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: pfilterOutKey keeps the non-donor order; the new donor entry sits first
+row acc-donate-donor-entry-moves               expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: the donor's own entry moves, the others stay in order
+row rej-donate-non-donor-swap                  expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: order-sensitive list equality: non-donor entries swapped
+row rej-donate-ada-short                       expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:230-233 lovelace out short of pot + amount
+row rej-donate-ada-over                        expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:230-233 lovelace out above pot + amount
+row rej-donate-two-contract-outputs            expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:194 plistLength contractOutputs == 1 fails with two
+row rej-donate-no-contract-output              expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:194 no contract output
+row rej-donate-datum-hash-output               expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:173-176 pgetOutputDatum: a datum-hash continuing output is perror
+row rej-donate-no-datum-output                 expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:173-176 pgetOutputDatum: a datum-less continuing output is perror
+row rej-donate-recipient-changed               expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:234-235 outRecipient == pcfRecipient
+row rej-donate-goal-changed                    expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:236-237 outGoal == pcfGoal
+row rej-donate-deadline-changed                expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:238-239 outDeadline == pcfDeadline
+row rej-donate-non-donor-value-altered         expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: a non-donor wallet value altered
+row rej-donate-non-donor-dropped               expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: a non-donor wallet dropped
+row rej-donate-extra-wallet-added              expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: an extra non-donor wallet added
+row rej-donate-new-entry-not-amount            expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:221 PNothing amount outputWalletAmount: a new donor's entry must equal the amount
+row rej-donate-entry-not-prev-plus-amount      expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:222 an existing donor's entry must equal previous + amount
+row rej-donate-donor-entry-missing             expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:218-223 plookup PNothing pconstant: plookup donor outputWallets is PNothing
+row rej-donate-donor-unsigned                  expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:227-229 pmustBeSignedBy donor
+row acc-donate-donor-among-signers             expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:126-135 pmustBeSignedBy scans every signatory
+row rej-donate-no-signers                      expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:227-229 no signatories
+row rej-donate-lower-bound-at-deadline         expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:123 pfromData t deadline: t < deadline: a lower bound at the deadline is not before it
+row acc-donate-open-lower-bound                expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:123 pfromData t deadline: raw t, closure ignored: an open lower bound at deadline-1 is before the deadline
+row rej-donate-lower-bound-neg-inf             expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:124 pconstant False: a non-finite lower bound is False
+row rej-donate-lower-bound-pos-inf             expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:124 pconstant False: a +inf lower bound is False
+row acc-donate-zero-amount                     expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:222 no sign check on the amount: zero for an existing donor
+row acc-donate-negative-amount                 expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:222 no sign check: a negative amount for an existing donor
+row acc-donate-dup-donor-input-first-is-prev   expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:149-168 pfilterOutKey pelimList pcons: :218-222 filter removes every donor entry, plookup is the first match
+row rej-donate-dup-donor-input-sums-both       expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:222 plookup is the first match: previous is 100, not 107
+row acc-donate-dup-donor-output-first-read     expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:214-216 walletsUnchanged pfilterOutKey: :218 the filter drops every donor entry of the output, the first is read
+row rej-donate-own-ada-differs-from-pot        expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:336-339 contract input lovelace must equal the wallet sum
+row acc-donate-staked-output-ignored           expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:69-81 full-address filter: an output at the same script with a staking part is not a contract output
+row rej-donate-continuing-at-staked            expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:194 the continuing output sits at a different staking part: no contract output
+row acc-donate-other-outputs-ignored           expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:69-81 outputs elsewhere are ignored
+row rej-donate-two-contract-inputs-raise-gate  expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:332 contractInputs pgetInputsByAddress: contractInputs, :336-339 two contract inputs overshoot the wallet sum
+row rej-donate-continuing-datum-not-crowdfund  expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:170-176 pgetOutputDatum POutputDatum punsafeCoerce: pfromData of an output datum that is not a four-field CrowdfundDatum fails
+row rej-donate-donor-not-bytes                 expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:343-349 PDonate pcheckDonate pfromData: pfromData pdonateDonor: a non-bytes donor is perror
+row rej-donate-amount-not-integer              expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:343-349 PDonate pcheckDonate pfromData: pfromData pdonateAmount: a non-integer amount is perror
+row rej-donate-wallet-value-not-integer        expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: psumWallets unI traps on a non-integer wallet value
+row acc-withdraw-at-deadline                   expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:248-260 pcheckWithdraw pmustBeSignedBy pnot: recipient signs, lower bound at the deadline, pot 300 >= goal 250
+row acc-withdraw-after-deadline                expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:257-258 pnot pmustStartBeforeTimeout: lower bound after the deadline
+row rej-withdraw-before-deadline               expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:123 pfromData t deadline: :257-258 lower bound at deadline-1
+row rej-withdraw-open-before-deadline          expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:123 pfromData t deadline: raw t, closure ignored: open lower bound at deadline-1
+row acc-withdraw-lower-neg-inf                 expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:124 pconstant False: :257-258 a -inf lower bound makes pmustStartBeforeTimeout False, pnot passes
+row acc-withdraw-lower-pos-inf                 expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:124 pconstant False: :257-258 a +inf lower bound makes pmustStartBeforeTimeout False, pnot passes
+row rej-withdraw-recipient-unsigned            expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:254-256 the recipient does not sign
+row rej-withdraw-no-signers                    expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:254-256 no signatories
+row acc-withdraw-recipient-among-signers       expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:126-135 the recipient among several signers
+row rej-withdraw-pot-below-goal                expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:259-260 pot 300 below goal 301
+row acc-withdraw-pot-equals-goal               expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:259-260 pot equals goal: >= is inclusive
+row rej-withdraw-own-ada-below-pot             expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:336-339 contract input lovelace below the wallet sum
+row rej-withdraw-own-ada-above-pot             expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:336-339 contract input lovelace above the wallet sum
+row acc-withdraw-two-contract-inputs           expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:97-106 pgetAdaFromInputs pelimList: :332 two contract inputs add up to the wallet sum
+row rej-withdraw-two-contract-inputs-overshoot expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:97-106 pgetAdaFromInputs pelimList: :336-339 two contract inputs overshoot the wallet sum
+row acc-withdraw-outputs-not-examined          expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:248-260 pcheckWithdraw pmustBeSignedBy pnot: Withdraw never reads the outputs
+row acc-withdraw-duplicate-wallet-keys-summed  expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: psumWallets adds every entry: 100 + 150 = 250 >= goal 250
+row rej-withdraw-negative-wallet-lowers-pot    expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: :259-260 a negative wallet value lowers the pot below goal 401
+row acc-withdraw-negative-wallet-pot-ok        expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: :259-260 negative wallet value, pot 400 >= goal 400
+row rej-withdraw-wallet-value-not-integer      expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: psumWallets unI traps on a non-integer wallet value
+row acc-withdraw-first-policy-not-ada          expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: pgetLovelace is positional: the first policy entry's first quantity (300) is read, not ADA
+row rej-withdraw-ada-second-first-wrong        expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: positional pgetLovelace reads 7 from the first policy entry
+row rej-withdraw-empty-value                   expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: an empty value reads as 0 lovelace, below the wallet sum 300
+row acc-withdraw-empty-everything-zero-goal    expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: :137-144 empty wallets, empty value, zero goal: 0 == 0 and 0 >= 0
+row acc-withdraw-first-token-only              expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:83-95 pgetLovelace pelimList: only the first token of the first policy entry counts
+row acc-withdraw-non-bytes-wallet-key-unread   expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:137-144 psumWallets pfromData pelimList: psumWallets reads the values only; the key of (I 5, I 200) is never decoded in Withdraw
+row acc-reclaim-first-donor                    expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:266-316 the first donor leaves, wallets rebuilt without it, 300 - 100 = 200
+row acc-reclaim-second-donor                   expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:282-313 the second donor leaves
+row acc-reclaim-at-deadline                    expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:285-286 pnot pmustStartBeforeTimeout: a lower bound at the deadline is not before it
+row rej-reclaim-before-deadline                expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:285-286 pnot pmustStartBeforeTimeout: a lower bound before the deadline
+row rej-reclaim-open-before-deadline           expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:123 pfromData t deadline: raw t: an open lower bound at deadline-1 is before the deadline
+row acc-reclaim-lower-neg-inf                  expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:124 pconstant False: :285-286 a -inf lower bound passes pnot
+row rej-reclaim-signer-not-donor               expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:282-283 plookup signer wallets is PNothing
+row rej-reclaim-first-signer-not-donor         expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:280-283 phead signatories is not a donor
+row acc-reclaim-first-signer-donor-others-ignored expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:280-283 only the first signatory counts
+row rej-reclaim-no-signers                     expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:281 currentSigner pfromData phead: phead of an empty signatory list
+row rej-reclaim-signer-entry-stays             expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:312-313 the signer's entry stays in the output wallets
+row rej-reclaim-ada-over                       expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:304-305 pgetAdaFromOutputs pgetAdaFromInputs withdrawAmount: lovelace out above input minus withdrawn
+row rej-reclaim-ada-under                      expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:304-305 pgetAdaFromOutputs pgetAdaFromInputs withdrawAmount: lovelace out below input minus withdrawn
+row rej-reclaim-remaining-reordered            expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:312-313 order-sensitive: the remaining wallets reordered
+row acc-reclaim-remaining-in-order             expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:312-313 the remaining wallets kept in order
+row rej-reclaim-remaining-value-altered        expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:312-313 a remaining wallet value altered
+row rej-reclaim-recipient-changed              expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:306-307 outRecipient == pcfRecipient
+row rej-reclaim-goal-changed                   expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:308-309 outGoal == pcfGoal
+row rej-reclaim-deadline-changed               expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:310-311 outDeadline == pcfDeadline
+row rej-reclaim-two-contract-outputs           expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:289-291 two contract outputs
+row rej-reclaim-no-contract-output-two-wallets expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:289-291 two wallets need one continuing output
+row rej-reclaim-datum-hash-output              expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:173-176 a datum-hash continuing output is perror
+row rej-reclaim-no-datum-output                expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:173-176 a datum-less continuing output is perror
+row acc-reclaim-single-wallet-closes           expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:316 one wallet: no contract output remains
+row rej-reclaim-single-wallet-output-remains   expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:316 one wallet but a contract output remains
+row rej-reclaim-single-wallet-before-deadline  expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:285-286 pnot pmustStartBeforeTimeout: one wallet before the deadline
+row rej-reclaim-own-ada-differs                expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:336-339 the lovelace gate fails
+row acc-reclaim-dup-signer-first-match         expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:282-284 :168 plookup is the first match; the filter drops every signer entry
+row rej-reclaim-dup-signer-withdraw-both       expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:282-284 :304-305 withdrawing both entries leaves 200, not 250
+row acc-reclaim-two-entries-one-donor-empty-ledger expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:287-288 pif pmapSize wallets: :313 two entries for the one donor close to an empty ledger
+row rej-reclaim-output-wallets-keep-signer     expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:312-313 the output wallets still hold a signer entry
+row acc-reclaim-payout-to-donor-unexamined     expect=accept default=accept o1=accept OK
+  why: Crowdfund.hs:266-316 payouts to the donor are not examined
+row rej-reclaim-continuing-at-staked           expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:289-291 the continuing output at a different staking part is no contract output
+row rej-redeemer-constr-3                      expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:342-355 there is no fourth redeemer constructor
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:369 redeemer pfromData punsafeCoerce: the redeemer coercion to PCrowdfundRedeemer fails on an integer
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:371-372 PDNothing perror the: a non-spending ScriptInfo is perror
+row rej-spending-without-datum                 expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:371 PDNothing -> perror
+row rej-own-input-absent                       expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:37-52 pfindOwnInput traps when no input spends the out-ref
+row rej-datum-three-fields                     expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:334 PCrowdfundDatum pcfWallets: pcfWallets: a three-field datum has no wallets
+row rej-datum-wallets-not-map                  expect=reject default=reject o1=reject OK
+  why: Crowdfund.hs:144 pto m: the wallets field is not a map
+rows_tested=108 accepts_matched=37 rejects_matched=71
+
+RESULT: CLAIM-VERIFIED FAITHFUL

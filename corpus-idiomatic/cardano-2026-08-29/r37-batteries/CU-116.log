@@ -1,0 +1,101 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-116.json
+unit: CU-116-muesliswap-on-chain-token-verification  corpus-row: CC-0116
+oracle: {"repo": "MuesliSwapTeam/onchain-token-verification", "commit": "2714c9955eff7b6f08110949bbdf08b142bffeb7", "path": "onchain_token_verification/contracts/token_trust.py", "fetched_blob_sha256": "cffda1c914fc000e259d15f2e2910aebe729268b51d77c6b8dd29d28f7ba1ecf", "note": "w3d3 FAITHFUL: verdicts hand-derived from token_trust.py:15-48 (read from the byte-identical single-file fetch /tmp/w3a/karda/originals/MuesliSwapTeam__onchain-token-verification, sha256 equal to SOURCE.md; the pascard originals cache lists the unit in fetch-failures.json because the upstream repo is gone), each also cross-checked by an independent Python transcription of the source over the parsed row Data. The imported cip68.py and util.py (token_trust.py:1-2) are outside the fetched bytes: own_address(pid) is modelled as Address(Script(pid), no staking part), resolve_spent_utxo as the input named by the spent out-ref and policy_id_from_address as the payment credential hash; the Registration constructor tag and the Token/CIP68Datum shapes are modelled, only field 1 (the signer bytes) is ever read (:22,46). No row feeds a key-credential own input or a duplicated own out-ref."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MuesliswapOnChainTokenVerification
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-116-muesliswap-on-chain-token-verification/CU-116-muesliswap-on-chain-token-verification.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x409 (post-opt x79, pre-opt x330); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 156 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-token-to-own-address-signer-signs expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:17-19,32-33,46-48 token at own_addr, successor signer signs
+row acc-mint-signer-is-a-minting-policy-key    expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:46-48 signer in mint.keys()
+row acc-mint-hash-datum-resolved               expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:37-41 datum hash resolved in tx_info.data
+row acc-mint-burn-no-outputs                   expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:28 loop over no outputs
+row acc-mint-other-outputs-ignored             expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:32-35 outputs elsewhere without the token need no datum
+row acc-mint-two-own-outputs-both-valid        expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:28-48 every own output is checked
+row acc-mint-zero-quantity-elsewhere           expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:32 only a positive quantity must sit at own_addr
+row acc-mint-foreign-policy-trusted-name-elsewhere expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:32 the token is (own pid, trusted)
+row acc-mint-own-output-without-token-still-needs-datum-and-has-it expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:35-48 an own-address output with a datum
+row rej-mint-token-sent-elsewhere              expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:32-33 Sending tokens to wrong address
+row rej-mint-token-split-one-copy-elsewhere    expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:28-33 every output is checked
+row rej-mint-own-output-no-datum               expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:44-45 Outputs to contract address need a datum
+row rej-mint-own-output-hash-unresolved        expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:39-41,46 data.get(hash, Nothing()) has no signer
+row rej-mint-successor-signer-unsigned         expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:46-48 signer neither a signatory nor a mint key
+row rej-mint-signer-equals-token-name-not-policy expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:47 mint.keys() are policy ids, not token names
+row rej-mint-second-own-output-bad             expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:35-45 a second own output lacks the datum
+row rej-mint-token-at-staked-own-address       expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:33 the whole Address must equal own_addr
+row rej-mint-token-at-key-address-same-hash    expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:33 a key credential is not own_addr
+row rej-mint-successor-signer-not-bytes        expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:46 signer is a PubKeyHash
+row rej-mint-successor-datum-has-one-field     expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:8,46 no field 1 to read
+row acc-spend-continue-with-successor          expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:20-25,28-48 datum signer signs, successor valid
+row acc-spend-burn-no-outputs                  expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:29-31 tokens not sent to the contract are burned
+row acc-spend-own-address-with-staking-part    expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:24 own_addr is the spent input's whole address
+row acc-spend-datum-tag-agnostic               expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:5-9,22 field 1 read positionally, no constructor-tag check (stated modelling limit, see unit header)
+row acc-spend-successor-signer-is-a-mint-key   expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:46-48 signer in mint.keys()
+row acc-spend-hash-datum-successor             expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:37-41 hash resolved in tx_info.data
+row acc-spend-successor-signer-differs-but-signs expect=accept default=accept o1=accept OK
+  why: accept: token_trust.py:46-47 successor signer is a signatory
+row rej-spend-datum-signer-absent              expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:21-23 Designated signer is not present
+row rej-spend-token-moved-to-other-address     expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:32-33 Sending tokens to wrong address
+row rej-spend-own-input-missing                expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:24 resolve_spent_utxo finds no input
+row rej-spend-successor-no-datum               expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:44-45 Outputs to contract address need a datum
+row rej-spend-successor-hash-unresolved        expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:39-41,46 Nothing() has no signer
+row rej-spend-successor-signer-unsigned        expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:46-48 successor signer neither signs nor mints
+row rej-spend-token-at-plain-address-while-own-staked expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:33 the plain script address is not the staked own_addr
+row rej-spend-no-datum                         expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:15,22 the datum is required
+row rej-spend-datum-not-constr                 expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:5-9,22 the datum is a Registration
+row rej-spend-datum-one-field                  expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:8,22 no field 1 (signer)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:26-27 Wrong purpose
+row rej-certifying-purpose                     expect=reject default=reject o1=reject OK
+  why: reject: token_trust.py:26-27 Wrong purpose
+rows_tested=39 accepts_matched=16 rejects_matched=23
+
+RESULT: CLAIM-VERIFIED FAITHFUL

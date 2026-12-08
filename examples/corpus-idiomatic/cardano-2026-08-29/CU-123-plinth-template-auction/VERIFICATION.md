@@ -36,13 +36,14 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: PlinthTemplateAuction | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-4.json CU-123: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-123.prefail value-proves the pre-r27 form fail-open (guard-free NewBid accepts everything; Payout at-least accepts overpayments the source rejects); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (68:15), no artifact. R27 battery CU-123.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1 (with sidecar r37-batteries/CU-123.params.json); value battery r37-batteries/CU-123.json CLAIM-VERIFIED FAITHFUL (52/52 rows: 17 accepts e.g. acc-first-bid-at-min, acc-later-bid-higher-with-refund, acc-payout-with-bid; 35 rejects e.g. rej-bid-no-refund, rej-bid-two-continuing-outputs, rej-payout-lower-bound-neg-inf; pinned pluc, default and -O1 agree; r37-batteries/CU-123.log).
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: PlinthTemplateAuction | params: [Context] | body: [case]
+- (retired form, superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-4.json CU-123: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-123.prefail value-proves the pre-r27 form fail-open (guard-free NewBid accepts everything; Payout at-least accepts overpayments the source rejects); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (68:15), no artifact. R27 battery CU-123.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## R4-P2 CU-123-plinth-template-auction provenance (lane R4P2L, 2026-10-13)
 

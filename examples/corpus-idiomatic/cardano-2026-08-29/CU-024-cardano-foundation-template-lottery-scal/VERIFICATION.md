@@ -34,15 +34,17 @@
 
 ## pascard
 
+- lane w3d3 (FAITHFUL, 2026-12-09): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (frozen compiler); `python3 -I scripts/test/pascard/run_battery.py corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-024.json` (pinned pluc) RESULT: CLAIM-VERIFIED FAITHFUL, log r37-batteries/CU-024.log: 68 rows, 13 accepts (e.g. rows empty-reveal1-accept, one-lose-accept, two-timeout-accept) and 55 rejects (e.g. rows one-reveal2-reject-late, two-lose-reject-underpay, empty-reveal1-reject-two-continuations) match the source verdict at default and -O1, zero disclosed-difference rows. The r27 battery CU-024.json is retired history (`superseded_by`).
+
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateLotteryScal | params: [ctx] | body: [case]
-- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 1
-- diagnostic: CU-024-cardano-foundation-template-lottery-scal.pascard:44:1: error: [PASC-EP-E008] the datum record holds values the legs cannot read
-- `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 44:1 diagnostic)
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-024.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
+- (superseded w3d3) command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- (superseded w3d3) exit: 1
+- (superseded w3d3) diagnostic: CU-024-cardano-foundation-template-lottery-scal.pascard:44:1: error: [PASC-EP-E008] the datum record holds values the legs cannot read
+- (superseded w3d3) `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 44:1 diagnostic)
+- (superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-024.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
 
 ## R1 K3 provenance
 

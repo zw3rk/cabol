@@ -8,6 +8,7 @@
   "path": "donation/contracts/donation.hl",
   "note": "sha256 51c0f129 verified; split arithmetic + exact head outputs donation.hl:39-74"
  },
+ "superseded_by": "r37-batteries/CU-205.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MerchantRemainderAndDonorExactHeadOutputs'",
  "rows": [],

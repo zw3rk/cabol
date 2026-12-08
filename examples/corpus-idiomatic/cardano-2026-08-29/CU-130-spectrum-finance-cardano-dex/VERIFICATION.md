@@ -19,9 +19,7 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: SpectrumFinanceCardanoDex | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-130: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-130.prefail value-proves the pre-r27 form fail-open (deposit/swap/destroy/stake-change arms bare-accept source-rejects); successor/invariant legs inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (119:15), no artifact. R27 battery CU-130.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3: `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-130.json CLAIM-VERIFIED FAITHFUL (87/87 rows: 35 accepts, 52 rejects, 0 disclosed; pinned pluc, default and -O1; source-derived oracle over the Plutarch V2 original, not executed on this wire). The shipped artifact renders all five actions on the original wire shape (Deposit, Redeem, Swap, Destroy and ChangeStakingPool), for example acc-deposit-proportional, acc-swap-x-in, acc-destroy-lq-exactly-1000 and acc-stake-head-admin-mints-one.
 
 ## adabasic
 

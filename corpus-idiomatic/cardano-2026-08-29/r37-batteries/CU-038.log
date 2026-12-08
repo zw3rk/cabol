@@ -1,0 +1,115 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-038.json
+unit: CU-038-cardano-foundation-template-upgradable-p  corpus-row: CC-0038
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "upgradable-proxy/fullstack/scalus/UpgradeableProxyValidator.scala", "fetched_blob_sha256": "6ea102065058f814b6c1d53086a3bc4fd02d38556ac6d27cd707502175802f2f", "note": "Wave 3d-3 pass 2 (lane w3d3) FAITHFUL re-expression on the original wire shape: ProxyValidator.spend Call/Upgrade (UpgradeableProxyValidator.scala:43-92); ProxyDatum scala:26, ProxyRedeemer scala:28-31; row wire data shared with the sibling karda battery, every verdict re-derived from the pinned source; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateUpgradableProxy
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-038-cardano-foundation-template-upgradable-p/CU-038-cardano-foundation-template-upgradable-p.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x236 (post-opt x39, pre-opt x197); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 80 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-call-valid                             expect=accept default=accept o1=accept OK
+  why: source accept: one proxy input, a continuation at the full own address with an inline datum, value preserved, a withdrawal from script credential L1, datum unchanged (UpgradeableProxyValidator.scala:56-84)
+row acc-call-owner-also-signs                  expect=accept default=accept o1=accept OK
+  why: source accept: Call never reads the signatories, so an extra owner signature is harmless (UpgradeableProxyValidator.scala:77-84)
+row acc-call-extra-withdrawal                  expect=accept default=accept o1=accept OK
+  why: source accept: the logic credential is among several withdrawals (getOrFail finds it, UpgradeableProxyValidator.scala:80)
+row acc-call-nonzero-withdrawal                expect=accept default=accept o1=accept OK
+  why: source accept: getOrFail only needs the key, the withdrawn amount is free (UpgradeableProxyValidator.scala:80)
+row acc-call-value-with-token                  expect=accept default=accept o1=accept OK
+  why: source accept: a multi-asset value carried unchanged to the continuation (UpgradeableProxyValidator.scala:71-74)
+row acc-call-staked-address                    expect=accept default=accept o1=accept OK
+  why: source accept: the continuation sits at the same FULL address, stake part included (UpgradeableProxyValidator.scala:62-63)
+row acc-call-unrelated-outputs-first           expect=accept default=accept o1=accept OK
+  why: source accept: outputs at other addresses are filtered out before the continuation is taken (UpgradeableProxyValidator.scala:62-64)
+row acc-call-unrelated-key-input               expect=accept default=accept o1=accept OK
+  why: source accept: only inputs at the proxy credential are counted, a key input rides along (UpgradeableProxyValidator.scala:56-59)
+row acc-call-second-own-output-ignored         expect=accept default=accept o1=accept OK
+  why: source accept: headOption takes the FIRST own-address output; a second output at the own address is never read (UpgradeableProxyValidator.scala:62-64)
+row rej-call-no-withdrawal                     expect=reject default=reject o1=reject OK
+  why: source reject: no withdrawal from the logic credential, LogicNotInvoked (UpgradeableProxyValidator.scala:80)
+row rej-call-withdrawal-other-script           expect=reject default=reject o1=reject OK
+  why: source reject: the withdrawal is from another script credential (UpgradeableProxyValidator.scala:79-80)
+row rej-call-withdrawal-key-credential         expect=reject default=reject o1=reject OK
+  why: source reject: a key credential with the logic hash bytes is not ScriptCredential(logic) (UpgradeableProxyValidator.scala:79-80)
+row rej-call-logic-changed                     expect=reject default=reject o1=reject OK
+  why: source reject: continuation datum logicHash differs, LogicHashChanged (UpgradeableProxyValidator.scala:83)
+row rej-call-owner-changed                     expect=reject default=reject o1=reject OK
+  why: source reject: continuation datum owner differs, OwnerChanged (UpgradeableProxyValidator.scala:84)
+row rej-call-value-less                        expect=reject default=reject o1=reject OK
+  why: source reject: continuation value below the input value, ValueMustBePreserved (UpgradeableProxyValidator.scala:71-74)
+row rej-call-value-more                        expect=reject default=reject o1=reject OK
+  why: source reject: value equality is exact, extra lovelace on the continuation is not preserved (UpgradeableProxyValidator.scala:71-74)
+row rej-call-token-dropped                     expect=reject default=reject o1=reject OK
+  why: source reject: the continuation drops a token the input held (UpgradeableProxyValidator.scala:71-74)
+row rej-call-token-added                       expect=reject default=reject o1=reject OK
+  why: source reject: the continuation carries a token the input did not (UpgradeableProxyValidator.scala:71-74)
+row rej-call-no-continuation                   expect=reject default=reject o1=reject OK
+  why: source reject: no output at the own address, MissingContinuation (UpgradeableProxyValidator.scala:61-65)
+row rej-call-continuation-other-stake          expect=reject default=reject o1=reject OK
+  why: source reject: the only own-credential output has a different stake part, so the full-address filter finds none (UpgradeableProxyValidator.scala:62-65)
+row rej-call-continuation-datum-hash           expect=reject default=reject o1=reject OK
+  why: source reject: the continuation datum is a hash, ContinuationMustHaveInlineDatum (UpgradeableProxyValidator.scala:67-69)
+row rej-call-continuation-no-datum             expect=reject default=reject o1=reject OK
+  why: source reject: the continuation carries no datum (UpgradeableProxyValidator.scala:67-69)
+row rej-call-continuation-datum-not-proxy      expect=reject default=reject o1=reject OK
+  why: source reject: the inline continuation datum does not decode as ProxyDatum (UpgradeableProxyValidator.scala:67-69)
+row rej-call-first-own-output-bad              expect=reject default=reject o1=reject OK
+  why: source reject: the continuation is the first own-address output, filter(out => out.address === ownInput.resolved.address).headOption (UpgradeableProxyValidator.scala:62-64); it changed logicHash, LogicHashChanged (UpgradeableProxyValidator.scala:83)
+row rej-call-two-proxy-inputs                  expect=reject default=reject o1=reject OK
+  why: source reject: two inputs at the proxy credential, MultipleProxyInputs (UpgradeableProxyValidator.scala:56-59)
+row rej-call-second-input-other-stake          expect=reject default=reject o1=reject OK
+  why: source reject: inputs are counted by payment credential, a second input with another stake part still counts (UpgradeableProxyValidator.scala:56-59)
+row rej-no-input-datum                         expect=reject default=reject o1=reject OK
+  why: source reject: no datum, MissingDatum (UpgradeableProxyValidator.scala:49)
+row rej-redeemer-third-constructor             expect=reject default=reject o1=reject OK
+  why: source reject: the redeemer is not a ProxyRedeemer, redeemer.to[ProxyRedeemer] (UpgradeableProxyValidator.scala:49-50)
+row rej-redeemer-bare-integer                  expect=reject default=reject o1=reject OK
+  why: source reject: the redeemer is not a ProxyRedeemer, redeemer.to[ProxyRedeemer] (UpgradeableProxyValidator.scala:49-50)
+row rej-redeemer-upgrade-without-hash          expect=reject default=reject o1=reject OK
+  why: source reject: Upgrade carries newLogicHash, Constr 1 [] does not decode (UpgradeableProxyValidator.scala:31)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source reject: ProxyValidator defines only the spend handler (UpgradeableProxyValidator.scala:43)
+row acc-upgrade-valid                          expect=accept default=accept o1=accept OK
+  why: source accept: owner signed, continuation datum carries the new logic hash and the same owner, value preserved, no withdrawal needed (UpgradeableProxyValidator.scala:87-92)
+row acc-upgrade-other-signers-too              expect=accept default=accept o1=accept OK
+  why: source accept: the owner is among several signatories (UpgradeableProxyValidator.scala:88)
+row acc-upgrade-same-logic                     expect=accept default=accept o1=accept OK
+  why: source accept: newLogicHash equal to the current logic hash is a valid no-op upgrade (UpgradeableProxyValidator.scala:91)
+row acc-upgrade-with-withdrawal                expect=accept default=accept o1=accept OK
+  why: source accept: a logic withdrawal is allowed but not required on Upgrade (UpgradeableProxyValidator.scala:87-92)
+row acc-upgrade-second-own-output-ignored      expect=accept default=accept o1=accept OK
+  why: source accept: the first own-address output is the continuation, a second one is never read (UpgradeableProxyValidator.scala:62-64)
+row rej-upgrade-unsigned                       expect=reject default=reject o1=reject OK
+  why: source reject: Upgrade needs the owner signature, NotSignedByOwner (UpgradeableProxyValidator.scala:88)
+row rej-upgrade-wrong-signer                   expect=reject default=reject o1=reject OK
+  why: source reject: a stranger signed, not the owner (UpgradeableProxyValidator.scala:88)
+row rej-upgrade-logic-mismatch                 expect=reject default=reject o1=reject OK
+  why: source reject: continuation logic hash is not newLogicHash, LogicHashMismatch (UpgradeableProxyValidator.scala:91)
+row rej-upgrade-owner-changed                  expect=reject default=reject o1=reject OK
+  why: source reject: Upgrade may not rotate the owner, OwnerChanged (UpgradeableProxyValidator.scala:92)
+row rej-upgrade-value-changed                  expect=reject default=reject o1=reject OK
+  why: source reject: value must be preserved on Upgrade too (UpgradeableProxyValidator.scala:71-74)
+row rej-upgrade-no-continuation                expect=reject default=reject o1=reject OK
+  why: source reject: no continuation output, MissingContinuation (UpgradeableProxyValidator.scala:61-65)
+row rej-upgrade-continuation-no-inline-datum   expect=reject default=reject o1=reject OK
+  why: source reject: continuation datum is not inline (UpgradeableProxyValidator.scala:67-69)
+row rej-upgrade-two-proxy-inputs               expect=reject default=reject o1=reject OK
+  why: source reject: two inputs at the proxy credential (UpgradeableProxyValidator.scala:56-59)
+row rej-datum-bare-integer                     expect=reject default=reject o1=reject OK
+  why: source reject: the datum is not a ProxyDatum, datum.getOrFail(MissingDatum).to[ProxyDatum] (UpgradeableProxyValidator.scala:49-50)
+row rej-datum-missing-owner                    expect=reject default=reject o1=reject OK
+  why: source reject: the datum is not a ProxyDatum, datum.getOrFail(MissingDatum).to[ProxyDatum] (UpgradeableProxyValidator.scala:49-50)
+rows_tested=46 accepts_matched=14 rejects_matched=32
+
+RESULT: CLAIM-VERIFIED FAITHFUL

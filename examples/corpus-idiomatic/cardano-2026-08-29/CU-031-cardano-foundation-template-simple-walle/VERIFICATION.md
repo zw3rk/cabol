@@ -34,6 +34,7 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard parse` exit 0 (`name: CardanoFoundationTemplateSimpleWallet`); `pascard check` exit 0; `pascard compile` default and `pascard compile -O 1` exit 0 with artifacts (DeepNesting/ExcessiveBuiltinApplications BE-UPLC-STRUCT-W warnings only) with `--params r37-batteries/CU-031.params.json` (owner + wallet hash). Value battery r37-batteries/CU-031.json on original-shaped ScriptContext data (pinned pluc, default and -O1 agree): 21/21 rows match (4 accepts: rows acc-withdraw-owner-signed-nodatum, acc-withdraw-owner-signed-anydatum, acc-executetx-honest-flow, acc-executetx-extra-input; 17 rejects: rows rej-withdraw-unsigned, rej-withdraw-wrong-signer, rej-executetx-no-owner, rej-executetx-no-intent, rej-executetx-no-payment, rej-executetx-no-burn, rej-redeemer-tag2, rej-redeemer-int, rej-redeemer-withdraw-payload, rej-redeemer-executetx-payload, rej-mint-purpose-twin, rej-executetx-overpayment, rej-executetx-two-intent-inputs, rej-executetx-no-inline-datum, rej-executetx-foreign-policy, rej-executetx-marker-qty-two, rej-executetx-malformed-datum). RESULT: CLAIM-VERIFIED FAITHFUL (r37-batteries/CU-031.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean

@@ -2,13 +2,14 @@
  "unit": "CU-205-donation",
  "corpus_row": "CC-0205",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.pascard",
- "artifact_sha256": "a8cbd67e5c7a64485fb39f25aea80aecccbd9ef13acb0f415ec1be5e81f1e4cc",
+ "artifact_sha256": "101abb45916ec8653adcea60e60def2a4cd7c27a93121dde480a586a9373fe94",
  "oracle": {
   "repo": "lley154/helios-examples",
   "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d",
   "path": "donation/contracts/donation.hl",
   "note": "sha256 verified 51c0f129 vs SOURCE.md; getDonationAmt/SPLIT=90/minAda DN1..DN5 donation.hl:39-74"
  },
+ "superseded_by": "r37-batteries/CU-205.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

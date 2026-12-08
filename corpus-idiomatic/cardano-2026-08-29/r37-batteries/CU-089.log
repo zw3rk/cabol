@@ -1,0 +1,103 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-089.json
+unit: CU-089-validity-range-handling  corpus-row: CC-0089
+oracle: {"repo": "Anastasia-Labs/aiken-design-patterns", "commit": "dab059406035ed30a9464211822b1e5520d21cfc", "path": "lib/aiken-design-patterns/validity-range-normalization.ak", "fetched_blob_sha256": "6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9", "note": "w3d2 PARTIAL: the source is a total classifier with no accept/reject relation; the harness relation (redeemer claim equals normalize_time_range of the tx validity interval) is an addition of the artifact. Row verdicts apply that relation to the source classification derived by hand from ak:40-59 and the resolve helpers ak:62-76; the artifact was not run to derive them (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: _build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: ValidityRangeHandling
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-089-validity-range-handling/CU-089-validity-range-handling.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x109 (post-opt x17, pre-opt x92); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 59 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-always                                 expect=accept default=accept o1=accept OK
+  why: source classifies (NegInf, PosInf) as Always (ak:41); claim Always matches
+row rej-always-claimed-invalid                 expect=reject default=reject o1=reject OK
+  why: source returns Always for (NegInf, PosInf) (ak:41); claim InvalidRange differs
+row rej-always-claimed-fromneginf              expect=reject default=reject o1=reject OK
+  why: source returns Always (ak:41), not FromNegInf (ak:42-43)
+row acc-fromneginf-inclusive                   expect=accept default=accept o1=accept OK
+  why: (NegInf, Finite 100 inclusive): FromNegInf{upper: resolve_upper 100 True = 100} (ak:42-43, ak:70-73)
+row rej-fromneginf-inclusive-off-by-minus-one  expect=reject default=reject o1=reject OK
+  why: inclusive upper stays 100 (ak:71-72); claim 99 differs
+row rej-fromneginf-inclusive-off-by-plus-one   expect=reject default=reject o1=reject OK
+  why: inclusive upper stays 100 (ak:71-72); claim 101 differs
+row acc-fromneginf-exclusive                   expect=accept default=accept o1=accept OK
+  why: (NegInf, Finite 100 exclusive): upper = 100 - 1 = 99 (ak:42-43, ak:74)
+row rej-fromneginf-exclusive-unadjusted        expect=reject default=reject o1=reject OK
+  why: exclusive upper is decremented (ak:74); claim 100 differs
+row rej-fromneginf-claimed-closedrange         expect=reject default=reject o1=reject OK
+  why: source returns FromNegInf (ak:42-43), not ClosedRange
+row acc-toposinf-inclusive                     expect=accept default=accept o1=accept OK
+  why: (Finite 50 inclusive, PosInf): ToPosInf{lower: resolve_lower 50 True = 50} (ak:56-57, ak:62-65)
+row acc-toposinf-exclusive                     expect=accept default=accept o1=accept OK
+  why: (Finite 50 exclusive, PosInf): lower = 50 + 1 = 51 (ak:56-57, ak:66)
+row rej-toposinf-exclusive-unadjusted          expect=reject default=reject o1=reject OK
+  why: exclusive lower is incremented (ak:66); claim 50 differs
+row rej-toposinf-claimed-fromneginf            expect=reject default=reject o1=reject OK
+  why: source returns ToPosInf (ak:56-57), not FromNegInf
+row acc-closed-both-inclusive                  expect=accept default=accept o1=accept OK
+  why: (Finite 10 incl, Finite 20 incl): lower 10, upper 20, 10 < 20 so ClosedRange{10,20} (ak:44-55)
+row rej-closed-wrong-upper                     expect=reject default=reject o1=reject OK
+  why: upper resolves to 20 (ak:46, ak:71); claim ClosedRange{10,21} differs
+row rej-closed-wrong-lower                     expect=reject default=reject o1=reject OK
+  why: lower resolves to 10 (ak:45, ak:63); claim ClosedRange{11,20} differs
+row acc-closed-lower-exclusive                 expect=accept default=accept o1=accept OK
+  why: lower exclusive 10 -> 11 (ak:66), upper inclusive 20: ClosedRange{11,20}
+row acc-closed-upper-exclusive                 expect=accept default=accept o1=accept OK
+  why: lower inclusive 10, upper exclusive 20 -> 19 (ak:74): ClosedRange{10,19}
+row acc-closed-both-exclusive                  expect=accept default=accept o1=accept OK
+  why: lower exclusive 10 -> 11, upper exclusive 20 -> 19: ClosedRange{11,19}
+row rej-closed-both-exclusive-unadjusted       expect=reject default=reject o1=reject OK
+  why: both exclusive bounds are adjusted (ak:66, ak:74); claim ClosedRange{10,20} differs
+row acc-closed-minimal-width                   expect=accept default=accept o1=accept OK
+  why: inclusive 10..11: lower 10 < upper 11 so ClosedRange{10,11} (ak:50-54)
+row acc-closed-negative-times                  expect=accept default=accept o1=accept OK
+  why: inclusive -5..5: ClosedRange{-5,5} (ak:44-55)
+row acc-equal-bounds-invalid                   expect=accept default=accept o1=accept OK
+  why: inclusive 20..20: lower 20 >= upper 20 so InvalidRange (ak:50-51)
+row rej-equal-bounds-claimed-closed            expect=reject default=reject o1=reject OK
+  why: lower >= upper yields InvalidRange (ak:50-51), not ClosedRange{20,20}
+row acc-reversed-invalid                       expect=accept default=accept o1=accept OK
+  why: inclusive 20..10: lower 20 >= upper 10 so InvalidRange (ak:50-51)
+row acc-both-exclusive-collapse-invalid        expect=accept default=accept o1=accept OK
+  why: exclusive 10..12: lower 11, upper 11, 11 >= 11 so InvalidRange (ak:66, ak:74, ak:50-51)
+row acc-both-exclusive-width-one               expect=accept default=accept o1=accept OK
+  why: exclusive 10..13: lower 11, upper 12, 11 < 12 so ClosedRange{11,12}
+row acc-both-exclusive-adjacent-invalid        expect=accept default=accept o1=accept OK
+  why: exclusive 10..11: lower 11, upper 10 so InvalidRange (ak:50-51)
+row rej-invalid-claimed-closed                 expect=reject default=reject o1=reject OK
+  why: exclusive 10..12 normalizes to InvalidRange (ak:50-51); claim ClosedRange{11,11} differs
+row rej-valid-claimed-invalid                  expect=reject default=reject o1=reject OK
+  why: inclusive 10..20 normalizes to ClosedRange (ak:53); claim InvalidRange differs
+row acc-neginf-neginf-invalid                  expect=accept default=accept o1=accept OK
+  why: (NegInf, NegInf) hits the wildcard arm: InvalidRange (ak:58)
+row rej-neginf-neginf-claimed-always           expect=reject default=reject o1=reject OK
+  why: (NegInf, NegInf) is InvalidRange (ak:58), not Always (ak:41)
+row acc-posinf-posinf-invalid                  expect=accept default=accept o1=accept OK
+  why: (PosInf, PosInf) hits the wildcard arm: InvalidRange (ak:58)
+row acc-posinf-finite-invalid                  expect=accept default=accept o1=accept OK
+  why: (PosInf, Finite 5) hits the wildcard arm: InvalidRange (ak:58)
+row acc-posinf-neginf-invalid                  expect=accept default=accept o1=accept OK
+  why: (PosInf, NegInf) hits the wildcard arm: InvalidRange (ak:58)
+row acc-finite-neginf-invalid                  expect=accept default=accept o1=accept OK
+  why: (Finite 5, NegInf) hits the wildcard arm: InvalidRange (ak:58)
+row rej-finite-neginf-claimed-toposinf         expect=reject default=reject o1=reject OK
+  why: (Finite 5, NegInf) is InvalidRange (ak:58), not ToPosInf (ak:56-57)
+row rej-redeemer-unknown-constructor           expect=reject default=reject o1=reject OK
+  why: harness: Constr 5 is not one of the five NormalizedTimeRange constructors (ak:16-22)
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: harness: an integer redeemer is not a NormalizedTimeRange value (ak:16-22)
+row rej-redeemer-wrong-arity                   expect=reject default=reject o1=reject OK
+  why: harness: ClosedRange carries two fields (ak:17); a one-field Constr 0 is malformed
+rows_tested=40 accepts_matched=21 rejects_matched=19
+
+RESULT: CLAIM-VERIFIED FAITHFUL

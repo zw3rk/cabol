@@ -1,19 +1,5 @@
 (** CU-147 plutus-apps use-case Prism credential state machine
-    (spending purpose). Rendered arm: (Active, RevokeCredential)
-    (StateMachine.hs:71-75): the authority signs (mustBeSignedBy authority,
-    StateMachine.hs:73) and the credential token is burned (mustMintValue
-    (inv ucToken), StateMachine.hs:74, a -1 mint of the credential token
-    credSym/credName, Credential.hs:66-73). The UserCredential parameter
-    pieces ride as typed script params: authority (CredentialAuthority, a
-    newtype over PaymentPubKeyHash), credSym (the currency symbol of the
-    authority's minting policy) and credName (the token name). The burn is
-    read from the Tx.Mint entries of the transaction: the entries of the
-    credential token must sum to -1. The datum Active is the zero-field
-    `record constr 0 end` cast; the redeemer Constr order
-    PresentCredential=0/RevokeCredential=1 is preserved
-    (StateMachine.hs:42-46). PresentCredential (the continuing-output
-    Active-kept leg, StateMachine.hs:66-69) is not rendered (no case
-    branch). A non-spending purpose fails the SpendingScript cast.
+    (spending purpose) over the compositional PasCard surface.
 
     unit-id: CU-147-plutus-apps-use-case-prism
     corpus-row: CC-0147
@@ -24,50 +10,184 @@
     license: Apache-2.0
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-27
-    lane: w3-cu-0147-pascard
+    date: 2026-12-08
+    lane: w3d2-cu-147-pascard
     reviewer: queued
 
-    Wave 3A re-expression (lane w3a, 2026-12-07): the earlier forms used
-    the retired SpendsAssetExactly/MintsAssetExactly verbs (refused with
-    [PASC-EP-E011]); the compositional surface reads Tx.Mint directly.
-    Battery r37-batteries/CU-147.json with sidecar
-    r37-batteries/CU-147.params.json (pinned pluc, default and -O1).
-    Disclosure: PresentCredential arm dropped fail-closed (row
-    FAILCLOSED-present-holder-signed-continued); the burn is
-    the sum of the credential-token mint entries (an exact -1 as in
-    mustMintValue, StateMachine.hs:74).
-*)
+    Wave 3d-2 re-expression (lane w3d2): both live transitions of the
+    state machine (StateMachine.hs:62-77) run through the framework
+    validator mkValidator (OnChain.hs:114-141). With no thread token the
+    machine check is trivial. The check is smCheck = True (OnChain.hs:94),
+    and checkThreadToken Nothing = True (ThreadToken.hs:99-100). The earlier forms (retired verbs;
+    then the w3a PARTIAL that dropped PresentCredential) are retired.
+
+    Datum and redeemer. The datum IDState is Active = Constr 0 [] and
+    Revoked = Constr 1 [] (StateMachine.hs:36-40); the redeemer IDAction
+    keeps the source order PresentCredential = 0, RevokeCredential = 1
+    (StateMachine.hs:42-46); both constructor indexes come from
+    unstableMakeIsData over IDState and IDAction (StateMachine.hs:118-119).
+    The state is cast strictly to the Active record, so a Revoked datum
+    rejects, as does any non-IDState datum. That arm is _ -> Nothing
+    (StateMachine.hs:77, S6 at OnChain.hs:140). Any other redeemer tag
+    fails the strict cast. The UserCredential pieces
+    (StateMachine.hs:49-60) ride as typed script params: Holder
+    (ucAddress, a PaymentPubKeyHash), Authority (credAuthority, a newtype
+    over PaymentPubKeyHash, Credential.hs:35-49), CredSym and CredName
+    (the token ucToken = Credential.token, Credential.hs:66-73). A
+    non-spending purpose fails the SpendingScript cast. The spent input is
+    the UTxO named by the ScriptInfo out-ref and must exist.
+    The own input, findOwnInput (OnChain.hs:117-118), is looked up by the framework.
+
+    (Active, PresentCredential) (StateMachine.hs:66-69): the holder signs
+    (mustBeSignedBy ucAddress) and the machine keeps state Active with the
+    spent value (stateValue = currentValue). The framework turns the kept
+    state into mustPayToTheScriptWithInlineDatum Active currentValue
+    (OnChain.hs:132-139, S5), which the on-chain constraint checker
+    verifies as two independent halves exactly as the CU-146 PingPong
+    cell reads them: the value half needs every asset of the spent value
+    (the credential token included, not only lovelace) covered by the sum
+    of the outputs at the spent input's whole address, and the datum half
+    needs some output carrying the Active datum inline.
+
+    (Active, RevokeCredential) (StateMachine.hs:71-75): the authority
+    signs (mustBeSignedBy authority) and the credential token is burned
+    (mustMintValue (inv ucToken): the minted quantity of CredSym/CredName
+    is exactly -1). The successor state Revoked is final, isFinal newData (OnChain.hs:129-131),
+    its value is mempty (S3 holds trivially) and no continuation is
+    required.
+
+    Oracle assumption (disclosed): the constraint checker (checkScriptContext,
+    mustBeSignedBy, mustMintValue, mustPayToTheScriptWithInlineDatum) lives
+    in plutus-apps ledger-constraints, which is not in the local original
+    cache; its semantics are read as signatory membership, exact valueOf
+    equality on the minted token, and the two S5 halves above (the CU-146
+    reading). Battery rows are restricted to shapes whose verdict does not
+    depend on how surplus value on the continuing outputs is compared.
+    The off-chain client wiring is host code and is not translated:
+    machineClient and mkMachineClient (StateMachine.hs:96-113). *)
+
 program PlutusAppsUseCasePrism;
 uses PlutusV3;
 plutus v3;
-params Ctx: TScriptContext; Authority: PaymentKeyHash; CredSym: PolicyId; CredName: AssetName;
+params ctx: PlutusV3.ScriptContext; Holder: PaymentKeyHash; Authority: PaymentKeyHash; CredSym: PolicyId; CredName: AssetName;
 
 type
   TActive = record [constr 0]
   end;
+  TAction = (
+    PresentCredential [constr 0],
+    RevokeCredential [constr 1]
+  );
   { one flattened Tx.Mint entry: (policy, token name, quantity) }
   TMintEntry = record [constr 0]
     Policy   : PolicyId;
     Token    : AssetName;
     Quantity : Integer;
   end;
+  TInner = map of Bytes to Integer;
+  TValue = map of Bytes to TInner;
+  TDataList = list of Data;
+  TNone = record [constr 1]
+  end;
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
+  end;
+  TOutRec = record [constr 0]
+    Address : Data;
+    Value   : TValue;
+    Datum   : Data;
+    RefScr  : Data;
+  end;
+
+{ The N-th component of a map entry (pairs are Data lists of two). }
+function Nth(const L: Data; const N: Integer): Data;
+var
+  X: Data;
+  Idx: Integer;
+  Got: Data;
+begin
+  Idx := 0;
+  Got := TNone();
+  for X in (L as TDataList) do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  Nth := Got
+end;
+
+{ The sum of one asset over the outputs at an address. }
+function PaidAt(const Tx: TTxInfo; const Addr: Data;
+                const Cs: Bytes; const Tn: Bytes): Integer;
+var
+  Out: TTxOut;
+  Total: Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.Address = Addr then
+      Total := Total + AssetOf(Out.Value, Cs, Tn);
+  PaidAt := Total
+end;
 
 var
-  Spend : TSpendingScript;
-  D     : TActive;
-  M     : Data;
-  Net   : Integer;
+  Spend: PlutusV3.SpendingScript;
+  D: TActive;
+  Act: TAction;
+  In: Data;
+  SpentIn: Data;
+  SpentCount: Integer;
+  SpentRec: TOutRec;
+  Out: TTxOut;
+  E: Data;
+  F: Data;
+  M: Data;
+  Net: Integer;
+  Found: Integer;
 
 begin
-  Spend := Ctx.ScriptInfo as TSpendingScript;
-  D     := Spend.Datum as TActive;
-  case Ctx.Redeemer of
-    constr 1:
+  Spend :=
+    ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D :=
+    Spend.Datum as TActive;
+  Act :=
+    ctx.Redeemer as TAction;
+  { findOwnInput (OnChain.hs:118): the UTxO named by the out-ref. }
+  SpentCount := 0;
+  SpentIn := TNone();
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      SpentCount := SpentCount + 1;
+      SpentIn := In
+    end;
+  require(SpentCount = 1);
+  case Act of
+    PresentCredential:
       begin
-        require(SignedBy(Ctx.TxInfo, Authority));
+        require(SignedBy(ctx.TxInfo, Holder));
+        SpentRec := (SpentIn as TTxIn).Resolved as TOutRec;
+        { S5 value half: the spent value is covered at the same address. }
+        for E in SpentRec.Value do
+          for F in (Nth(E, 1) as TInner) do
+            require(PaidAt(ctx.TxInfo, SpentRec.Address,
+                           Nth(E, 0) as Bytes, Nth(F, 0) as Bytes)
+                    >= (Nth(F, 1) as Integer));
+        { S5 datum half: some output carries Active inline. }
+        Found := 0;
+        for Out in ctx.TxInfo.Outputs do
+          if Out.HasInlineDatum then
+            if Out.InlineDatum = TActive() then
+              Found := 1;
+        require(Found = 1);
+        accept
+      end;
+    RevokeCredential:
+      begin
+        require(SignedBy(ctx.TxInfo, Authority));
         Net := 0;
-        for M in Ctx.TxInfo.Mint do
+        for M in ctx.TxInfo.Mint do
           if ((M as TMintEntry).Policy = CredSym) and ((M as TMintEntry).Token = CredName) then
             Net := Net + (M as TMintEntry).Quantity;
         require(Net + 1 = 0);

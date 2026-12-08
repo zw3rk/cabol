@@ -1,0 +1,172 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a3b232e7f748a7e11/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-060.json
+unit: CU-060-pyth-crosschain-cardano-components  corpus-row: CC-0060
+oracle: {"repo": "pyth-network/pyth-crosschain", "commit": "465e8dcb5592c57b4909a6cb933d58d6d6b50a43", "path": "lazer/contracts/cardano/validators/pyth_price.ak", "fetched_blob_sha256": "e5f18e6d42b6b22d5ab40fee9b71fb626f2f32a5fa7b9848779266e02b90dbf9", "note": "Wave 3d-3 PasCard re-expression, original wire shape: validator pyth_price(pyth_id) with a publish (CERTIFYING, ScriptInfo Constr 3 [index, cert]; RegisterCredential = TxCert Constr 0) and a withdraw (REWARDING, ScriptInfo Constr 2 [credential]; redeemer List<ByteArray> of Wormhole-framed ed25519-signed updates; state = Pyth record Constr 0 [Governance, Pairs<VerificationKey,Interval>, Pairs<Interval,ScriptHash>, ScriptHash] as the inline datum of the first reference input carrying the strict 'Pyth State' NFT). pyth_id = PARAM PythId (41f4 x14, the source's own test_pyth_id). The pyth and pyth/message library modules are the aiken.lock-pinned dependency pyth-network/pyth-lazer-cardano at revision 217b5917228b17f015719b27dd616a75ad6bd800 (outside the pinned snapshot); aiken-lang/stdlib v3.0.0 supplies has_nft_strict and interval.includes. Rows 1-6 are the source's own tests (pyth_price.ak:121-214); the other updates are signed with PyNaCl ed25519 over fixed seeds. Every verdict is read off the Aiken text, not off the artifact."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PythPrice
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a3b232e7f748a7e11/examples/corpus-idiomatic/cardano-2026-08-29/CU-060-pyth-crosschain-cardano-components/CU-060-pyth-crosschain-cardano-components.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-060.params.json
+params sha256: 19bca4687027937a4aa47e230fb731d5cf88ab4298780718542af4dddc79a3a1
+params body: {"params": [{"data": "581c41f441f441f441f441f441f441f441f441f441f441f441f441f441f4", "name": "PythId"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x4 (post-opt x2, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 541 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row single-real-price-accepts                  expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:121-135 validate_single_price
+row signer-window-ends-before-the-range-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:137-151 validate_outdated_signer
+row two-prices-accept                          expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:153-167 validate_multiple_prices
+row untrusted-signer-key-rejects               expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:169-188 validate_wrong_signer
+row no-reference-inputs-rejects                expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:190-198 validate_no_signer_set
+row state-output-without-the-NFT-rejects       expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:200-214 validate_missing_nft
+row generated-signer-one-update-accepts        expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:23-40 a genuine signature by a trusted key
+row generated-signer-two-payloads-accept       expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 every update is verified
+row no-updates-accepts                         expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-39 list.for_each over an empty list
+row key-credential-withdrawal-rejects          expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:25 expect Script(hash) = credential
+row neither-active-nor-deprecated-script-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:26 is_active_withdraw_script (:47-58)
+row deprecated-script-whose-window-covers-the-range-accepts expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:52-56 deprecated entry covers the range
+row deprecated-script-whose-window-ends-early-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:52-56 interval.includes fails
+row covering-window-recorded-for-another-script-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:52-56 deprecated == hash fails
+row second-deprecated-entry-matches-accepts    expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:52-56 list.any over the deprecated entries
+row one-message-with-a-corrupted-signature-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:27-38 message.ak:49-54 every update must verify
+row signature-over-a-different-payload-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:32-36 message.ak:49-54 signature is over the payload
+row bad-magic-with-a-valid-signature-rejects   expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:32-36 message.ak:65 expect magic
+row payload-shorter-than-its-size-field-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:32-36 message.ak:69 parser.bytes(size)
+row payload-longer-than-its-size-field-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:32-36 message.ak:59-61 parser.run needs full consumption
+row message-shorter-than-the-header-rejects    expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:32-36 message.ak:63-72 header parse fails
+row empty-message-rejects                      expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:32-36 message.ak:64 parser.bytes(4) on empty
+row empty-payload-with-a-valid-signature-accepts expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 a zero-length payload parses and verifies
+row signer-key-on-a-pubkey-shifted-by-one-byte-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:32-36 message.ak:49-54 the signature fails under another key
+row signed-by-a-second-key-that-is-trusted-accepts expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 message.ak:55 trusted second signer
+row signed-by-a-key-that-is-not-listed-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:27-38 message.ak:55 is_trusted false
+row state-output-at-a-pubkey-address-rejects   expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 state.ak:24 expect Script(_)
+row state-output-with-a-datum-hash-rejects     expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 state.ak:25 expect InlineDatum
+row state-output-without-a-datum-rejects       expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 state.ak:25 expect InlineDatum
+row unrelated-reference-input-before-the-state-output-accepts expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:23-24 state.ak:19-31 find_map skips non-NFT inputs
+row first-NFT-output-at-a-pubkey-address-aborts-the-lookup expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 state.ak:19-31 the first NFT carrier decides
+row first-NFT-output-wins-over-a-later-bad-one expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:23-24 state.ak:19-31 find_map stops at the first match
+row first-NFT-output-wins-over-a-later-good-one expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 state.ak:19-31 the later carrier is never tried
+row NFT-with-a-second-asset-of-the-same-policy-is-not-strict expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 assets.has_nft_strict
+row NFT-beside-another-policys-token-is-not-strict expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 assets.has_nft_strict
+row non-strict-carrier-is-skipped-for-a-later-strict-one expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:23-24 state.ak:22-29 non-strict carriers are skipped
+row NFT-quantity-two-rejects                   expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 assets.has_nft_strict quantity one
+row other-asset-name-rejects                   expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 the asset is "Pyth State"
+row NFT-of-another-policy-rejects              expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23-24 the policy is pyth_id
+row NFT-with-more-lovelace-accepts             expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:23-24 assets.has_nft_strict ignores the lovelace amount
+row first-entry-for-the-key-wins-when-it-is-expired expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:27-38 message.ak:20 pairs.get_first
+row first-entry-for-the-key-wins-when-it-is-valid expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 message.ak:20 pairs.get_first
+row signer-window-upper-exclusive-at-the-range-end-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:27-38 interval.includes upper bound normalised to 999
+row signer-window-upper-exclusive-one-past-the-range-end-accepts expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 interval.includes upper bound normalised to 1000
+row signer-window-starting-after-the-range-start-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:27-38 interval.includes lower bound
+row signer-window-lower-exclusive-at-the-range-start-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:27-38 interval.includes lower bound normalised to 1
+row signer-window-lower-exclusive-below-the-range-start-accepts expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 interval.includes lower bound normalised to 0
+row signer-window-with-an-infinite-upper-bound-accepts expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 interval.includes positive infinity upper
+row unbounded-signer-window-accepts            expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 interval.includes both bounds infinite
+row range-unbounded-above-needs-an-unbounded-signer-window expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:27-38 interval.includes a finite upper cannot cover +inf
+row range-unbounded-above-under-an-unbounded-signer-window-accepts expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 interval.includes +inf covers +inf
+row empty-signer-window-rejects                expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:27-38 interval.includes is_empty(self)
+row empty-validity-range-is-included-by-any-window expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:27-38 interval.includes is_empty(other)
+row signer-window-that-is-an-integer-rejects   expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23 expect pyth: Pyth checks every signer entry
+row signer-window-with-a-bad-bound-type-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23 expect pyth: Pyth checks the interval bound type
+row deprecated-entry-that-is-not-a-window-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23 expect pyth: Pyth checks every deprecated entry
+row governance-with-a-non-integer-chain-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23 expect pyth: Pyth checks governance.emitter_chain
+row state-datum-short-of-withdraw_script-rejects expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23 expect pyth: Pyth needs all four fields
+row state-datum-that-is-an-integer-rejects     expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:23 expect pyth: Pyth needs a constructor
+row integer-redeemer-rejects                   expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:22 updates is a List<ByteArray>
+row update-that-is-not-bytes-rejects           expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:27-38 each update is a ByteArray
+row constructor-redeemer-rejects               expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:22 updates is a List<ByteArray>
+row register-credential-certificate-accepts    expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:17-20 expect RegisterCredential { .. }
+row unregister-credential-certificate-rejects  expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:18 UnregisterCredential is not RegisterCredential
+row delegate-credential-certificate-rejects    expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:18 DelegateCredential is not RegisterCredential
+row register-and-delegate-certificate-rejects  expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:18 RegisterAndDelegateCredential is not RegisterCredential
+row pool-registration-certificate-rejects      expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:18 RegisterStakePool is not RegisterCredential
+row registration-in-the-script-info-beats-the-transaction-list expect=accept default=accept o1=accept OK
+  why: pyth_price.ak:17-20 the handler certificate is the script info payload
+row deregistration-in-the-script-info-loses-to-a-listed-registration expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:17-20 the handler certificate is the script info payload
+row spending-purpose-rejects                   expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:42-44 else(_) fail
+row minting-purpose-rejects                    expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:42-44 else(_) fail
+row voting-purpose-rejects                     expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:42-44 else(_) fail
+row proposing-purpose-rejects                  expect=reject default=reject o1=reject OK
+  why: pyth_price.ak:42-44 else(_) fail
+rows_tested=73 accepts_matched=22 rejects_matched=51
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -1,0 +1,266 @@
+{
+ "unit": "CU-095-mesh-nft-minting-machine",
+ "corpus_row": "CC-0095",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-095-mesh-nft-minting-machine/CU-095-mesh-nft-minting-machine.pascard",
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-095.params.json",
+ "oracle": {
+  "repo": "MeshJS/mesh",
+  "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
+  "path": "packages/mesh-contract/src/plutus-nft/aiken-workspace/validators/plutus_nft.ak",
+  "fetched_blob_sha256": "b77aab8e9233eba372a68d4e5d3a9d5624d69fb4429e20b433d9751dbbdf2021",
+  "note": "w3d3 FAITHFUL: verdicts hand-derived from plutus_nft.ak (RMint :21-32: exactly one oracle-policy input :23, inline OracleDatum :24-25, name collection ++ ' (' ++ count ++ ')' :26-30, only_minted_token(mint, policy, name, 1) :31; RBurn :34; else(_) fail :38-40) and the source's own seven tests (:43-160). The vodka helpers (inputs_with_policy, only_minted_token, check_policy_only_burn, convert_int_to_bytes) are outside the pinned bytes: rows rest on the tests and the plain meaning of the helper names; library-dependent corners without a source-derivable verdict (negative counts, empty-mint burn, foreign positive mint under RBurn) have no row; SOURCE.md sha256 verified"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; see unit header + LIMITATIONS.md ## pascard (lane w3d3); live battery r37-batteries/CU-095.json",
+ "reason": "Wave 3d-3 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-mint-count-0",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "success_mint (plutus_nft.ak:43-64): one oracle input with inline OracleDatum count 0, minted name 'collection (0)' quantity 1 under the own policy; the handler accepts (plutus_nft.ak:21-31)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-incorrect-name",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "fail_mint_with_incorrect_name (plutus_nft.ak:66-87): count 0 but the minted name is 'collection (1)'; only_minted_token pins collection_name ++ ' (' ++ count ++ ')' (plutus_nft.ak:26-31)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283129, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-mint-with-mix",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "fail_mint_with_mix (plutus_nft.ak:89-111): the right own-policy token is minted but 'collection (0)' is also minted under the oracle policy; only_minted_token pins the whole mint (plutus_nft.ak:31)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "acc-mint-count-7",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "count 7: asset_name = 'collection' ++ ' (' ++ convert_int_to_bytes(7) ++ ')' = 'collection (7)' (plutus_nft.ak:26-30), minted once under the own policy (plutus_nft.ak:31); decimal rendering is the vodka_converter reading (library outside the pinned bytes), pinned only at count 0 by success_mint (plutus_nft.ak:43-64)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 7, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283729, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "acc-mint-count-10",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "count 10: asset_name = 'collection (10)' (plutus_nft.ak:26-30), one entry of quantity 1 (plutus_nft.ak:31); decimal rendering is the vodka_converter reading",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 10, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e2028313029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "acc-mint-count-123456",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "count 123456: asset_name = 'collection (123456)' (plutus_nft.ak:26-30), one entry of quantity 1 (plutus_nft.ak:31); decimal rendering is the vodka_converter reading",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 123456, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e202831323334353629, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "acc-mint-count-9",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "count 9: asset_name = 'collection (9)' (plutus_nft.ak:26-30), one entry of quantity 1 (plutus_nft.ak:31); decimal rendering is the vodka_converter reading",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 9, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283929, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "acc-mint-count-19-digits",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "count 10^18 (19 digits): asset_name = 'collection (1000000000000000000)' is 32 bytes, the ledger maximum (plutus_nft.ak:26-30), one entry of quantity 1 (plutus_nft.ak:31); decimal rendering is the vodka_converter reading",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 1000000000000000000, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283130303030303030303030303030303030303029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-count-10-name-of-9",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "count 10 but the minted name carries '9': the name is rebuilt from the datum count and compared whole (plutus_nft.ak:26-31)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 10, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283929, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-leading-zero-name",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "count 0 but the minted name is 'collection (00)': only the exact name of success_mint ('collection (0)', plutus_nft.ak:43-64) is accepted, any other name fails (plutus_nft.ak:31, fail_mint_with_incorrect_name :66-87)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e2028303029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-name-without-count",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the minted name is the bare collection_name 'collection': the ' (' count ')' suffix is part of the pinned name (plutus_nft.ak:26-30)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-quantity-2",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "only_minted_token(mint, policy_id, asset_name, 1) (plutus_nft.ak:31) pins quantity 1; two units of the right name differ",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-quantity-neg1",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "quantity -1 of the right name under RMint: only_minted_token wants quantity 1 (plutus_nft.ak:31)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-extra-own-token",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "two names minted under the own policy (the right one and 'x'): only_minted_token pins the whole mint to the single (policy, name, 1) entry (plutus_nft.ak:31; fail_mint_with_mix :89-111)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1), (B #78, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-mint-under-foreign-policy-only",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the right name is minted under a foreign policy, not the own policy: only_minted_token checks the own policy_id (plutus_nft.ak:31)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #22222222222222222222222222222222222222222222222222222222, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-no-oracle-input",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "no input carries the oracle policy: expect [auth_input] = inputs_with_policy(inputs, oracle_nft) fails on an empty list (plutus_nft.ak:23)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-no-inputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "no inputs at all: expect [auth_input] = inputs_with_policy(inputs, oracle_nft) fails on an empty list (plutus_nft.ak:23)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-two-oracle-inputs",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "two inputs carry the oracle policy: expect [auth_input] pattern-matches exactly one element (plutus_nft.ak:23)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "acc-oracle-input-among-others",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "an extra input without the oracle policy beside the oracle input: inputs_with_policy keeps only the oracle input, so exactly one remains (plutus_nft.ak:23); the rest of the mint is as in success_mint (plutus_nft.ak:43-64)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #abababababababababababababababababababababababababababababababab, I 3], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [I 5, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]], Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-oracle-datum-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the oracle input carries a datum hash, not an inline datum: expect InlineDatum(input_datum) = auth_input.output.datum fails (plutus_nft.ak:24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 1 [B #dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-oracle-no-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the oracle input carries no datum: expect InlineDatum(input_datum) = auth_input.output.datum fails (plutus_nft.ak:24)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-oracle-count-not-integer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the inline oracle datum's first field is a byte string, not an integer: expect OracleDatum { count, .. }: OracleDatum fails (plutus_nft.ak:25)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [B #7a65726f, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-oracle-datum-wrong-constructor",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the inline oracle datum is Constr 1, not the OracleDatum constructor (oracle.ak OracleDatum is a one-constructor record, test shapes plutus_nft.ak:54-58): expect OracleDatum { count, .. }: OracleDatum fails (plutus_nft.ak:25)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 1 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-redeemer-unknown-constr",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "redeemer Constr 2 is not RMint or RBurn (plutus_nft.ak:13-16): the MintPolarity cast fails (plutus_nft.ak:19-20)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-rewarding-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the else(_) handler fails every purpose except minting (plutus_nft.ak:38-40)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 2 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]]))"
+  },
+  {
+   "name": "rej-spending-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "a spending ScriptInfo reaches else(_) { fail } (plutus_nft.ak:38-40)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #33333333333333333333333333333333333333333333333333333333], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0, Map [(B #, I 1)])], Constr 2 [Constr 0 [I 0, I 1000000, Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555], Constr 1 []]]], Constr 1 []]]], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #636f6c6c656374696f6e20283029, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-burn-one",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "success_burn (plutus_nft.ak:113-123): a single -1 own-policy entry; check_policy_only_burn(tx.mint, policy_id) holds (plutus_nft.ak:34)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "acc-burn-two-own-names",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "success_burn_with_other_minting (plutus_nft.ak:125-135): several negative own-policy entries are still a pure burn (plutus_nft.ak:34)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #, I -1), (B #61, I -3)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-burn-with-mint",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "fail_burn_with_mint (plutus_nft.ak:137-147): a positive own-policy entry under RBurn fails check_policy_only_burn (plutus_nft.ak:34)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-burn-with-mix",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "fail_burn_with_mix (plutus_nft.ak:149-159): a negative and a positive own-policy entry fail check_policy_only_burn (plutus_nft.ak:34)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #, I -1), (B #31, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #11111111111111111111111111111111111111111111111111111111]]))"
+  },
+  {
+   "name": "rej-burn-spending-purpose",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "RBurn under a spending ScriptInfo reaches else(_) { fail } (plutus_nft.ak:38-40)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [(B #11111111111111111111111111111111111111111111111111111111, Map [(B #, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))"
+  }
+ ]
+}

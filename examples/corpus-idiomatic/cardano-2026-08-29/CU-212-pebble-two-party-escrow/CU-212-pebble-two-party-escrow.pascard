@@ -1,19 +1,5 @@
 (** Pebble two-party escrow (HarmonicLabs/pebble examples/two-party-escrow)
-    under the locked PasCard surface, spending purpose. The source is a
-    parametric spending validator: params buyer, seller, price
-    (index.pebble:33-35) carried here as the typed script parameters they
-    are (PAS-26 `buyer, seller: PaymentKeyHash; price: Integer`, valued
-    per instance from the deployment sidecar r32-batteries/CU-212.params.json)
-    — the r27 "parameters relocate into the datum (PAS-21(3))" premise was
-    false and the datum relocation (which made source-shaped one-field
-    datums malformed) is retired. The datum is the one-state Escrow =
-    Constr 0 [deadline] (index.pebble:37-39), whose kept arms in source order are:
-    refund (constr 1, index.pebble:73-82: buyer signs, validity strictly
-    after the deadline) and settle (constr 2, :85-89: buyer and seller
-    sign). Dropped fail-closed: the accept arm (constr 0, :41-70 — no
-    exactly-one-input count, no inline-datum TxOutRef pin expressible).
-    The recover fallback (:95) is unreachable: the typed decode rejects
-    malformed datums (1 FC recover row).
+    over the compositional PasCard surface, spending purpose.
 
     unit-id: CU-212-pebble-two-party-escrow
     corpus-row: CC-0212
@@ -24,57 +10,287 @@
     license: Apache-2.0
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-24
-    lane: w2-cu-212-pascard
+    date: 2026-12-08
+    lane: w3d3-pascard
     reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Verdict battery pairs-4.json CU-212
-    agrees (pinned pluc, default and -O1).
-    lane l88 r27 (batch E5, RECORDED GAP, superseded r32): located
-    refusal, no artifact — honest guards AcceptSpendsExactlyOneInput and
-    AcceptPinsSellerPaymentToSpentRef plus the EndsBefore upper fence.
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
-    16) — buyer/seller/price ride typed script parameters and the datum
-    is the source-shaped one-field Escrow; refund + settle kept exact
-    (rows acc-refund-after-deadline, acc-refund-after-deadline-openub,
-    acc-settle-both, rej-refund-at-deadline, rej-refund-neginf,
-    rej-refund-datum-wrong-tag, rej-refund-seller-signed,
-    rej-settle-buyer-only, rej-settle-wrong-pair, rej-redeemer-constr3,
-    rej-mint-purpose-twin — all agreeing with the source); accept arm dropped
-    fail-closed (rows FAILCLOSED-accept-arm-dropped,
-    FAILCLOSED-recover-malformed-datum-constr0). Battery
-    r32-batteries/CU-212.json (13 rows); disclosed: accept arm dropped; Pebble
-    redeemer tag order assumed (header caveat).
-*)
+
+    Wave 3d-3 FAITHFUL claim (lane w3d3): the accept, refund, settle and
+    recover endpoints are all rendered exactly. The Wave 3d-2 form left
+    the recover fallback unrendered (three disclosed divergence rows);
+    the new surface (UnConstrTag / UnConstrFields on raw Data, Tx.DatumByHash
+    and the spent output's datum kind) closes it, and every row of
+    r37-batteries/CU-212.json matches the source verdict at default and
+    -O1 under the pinned pluc.
+
+    Parameters and wire shape. buyer, seller and price are contract
+    parameters (index.pebble:33-35), carried as typed script parameters
+    valued per instance from the deployment sidecar
+    r37-batteries/CU-212.params.json; nothing moves into the datum. The
+    datum is the one-state Escrow = Constr 0 [deadline] (index.pebble:37-39;
+    offchain/escrow.ts:10). The spend endpoints are numbered per state in
+    declaration order: accept = Constr 0, refund = Constr 1, settle =
+    Constr 2, and the bare fallback recover is Constr 0, reached only when
+    the datum does not parse as a state (offchain/escrow.ts:12-17).
+
+    accept (index.pebble:41-70, redeemer Constr 0): the seller signs
+    (:45); the RAW upper validity bound is Finite and at most the deadline
+    (:49-50; the closure flag is not consulted, an infinite upper bound
+    fails the destructure); the spent input is found by out-ref and exactly
+    one transaction input carries its payment credential (:54-56); the FIRST
+    output paying the seller's key credential (find, :61-63) exists, carries
+    at least `price` lovelace (:64) and an inline datum that decodes as a
+    TxOutRef equal to the spent out-ref in id and index (:66-69).
+
+    refund (:73-82, redeemer Constr 1): the buyer signs (:76) and the RAW
+    lower validity bound is Finite and strictly after the deadline (:80-81;
+    closure not consulted, an infinite lower bound fails). settle
+    (:85-89, redeemer Constr 2): buyer and seller both sign.
+
+    The recover fallback (index.pebble:92-95, redeemer Constr 0) is
+    rendered. The fallback fires
+    when the datum does not parse as a state (offchain/escrow.ts:16-17: a
+    present datum of another constructor or shape, or no datum at all,
+    "malformed or missing" in index.pebble:92-95) and its body is empty,
+    so the source accepts such a spend under the Constr 0 redeemer. The
+    artifact reads the datum the ledger hands the script: the spent output
+    (found by out-ref) carries an inline datum (UnConstrTag 2), a datum
+    hash resolved through Tx.DatumByHash (1) or no datum (0); a state is a
+    Constr 0 datum, checked leniently first (IsConstr, then UnConstrTag),
+    so a non-Constr datum, another constructor tag and an absent datum all
+    take the recover arm, which accepts under redeemer Constr 0 (rows
+    div-recover-datum-wrong-tag, div-recover-datum-tag-seven,
+    div-recover-missing-datum, acc-recover-datum-hash-wrong-tag,
+    acc-recover-datum-integer, acc-recover-datum-bytes,
+    acc-recover-datum-list, acc-recover-datum-map; the three div-* rows
+    keep their Wave 3d-2 names, their verdicts now agree). A state datum
+    delivered through a datum hash dispatches like an inline one (rows
+    acc-refund-state-datum-by-hash and
+    rej-refund-state-datum-by-hash-unsigned).
+
+    Corners out of battery (the Pebble compiler sources that define their
+    handling are not in the local original cache): a Constr 0 datum whose
+    deadline is not an integer, or that carries extra fields, is decoded
+    strictly here (rejects) where the source may recover; recover under a
+    redeemer other than Constr 0 rejects (the source has no other
+    fallback endpoint; only the endpoint-index rejection is exercised,
+    row rej-redeemer-endpoint-3, and no row pairs a non-state datum with
+    another redeemer); the spent output must be among the inputs (always
+    true on chain), and an unsupplied datum hash reads as no datum.
+
+    The off-chain client and the narrative (index.pebble:1-30,
+    offchain/*.ts) are not translated. *)
+
 program PebbleTwoPartyEscrow;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext; buyer: PaymentKeyHash; seller: PaymentKeyHash; price: Integer;
 
 type
-  Escrow = record
-    deadline: Integer;
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
   end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+  TTxIn = record [constr 0]
+    OutRef   : Data;
+    Resolved : Data;
+  end;
+  TOutRec = record [constr 0]
+    Address : Data;
+    Value   : Data;
+    Datum   : Data;
+    RefScr  : Data;
+  end;
+  TAddress = record [constr 0]
+    Payment : Data;
+    Stake   : Data;
+  end;
+  TOutRefRec = record [constr 0]
+    Id    : Bytes;
+    Index : Integer;
+  end;
+  TNone = record [constr 1]
+  end;
+
+{ The payment credential of the output a transaction input resolves to. }
+function PayCred(const In: Data): Data;
+begin
+  PayCred := (((In as TTxIn).Resolved as TOutRec).Address as TAddress).Payment
+end;
+
+{ Is a Data value a Constr? Its CBOR starts with a tag byte: Constr 0-6 as
+  d8 79..7f, Constr 7-127 as d9 05 xx, any other tag as d8 66 [n, fields];
+  no other Data value carries a tag of 24 or more (integers, byte strings,
+  lists and maps start with a major-type 0-5 byte, big integers with c2/c3),
+  so the first byte d8 or d9 decides. The surface has no Data-kind test, and
+  UnConstrTag would fail on a non-Constr datum. }
+function IsConstr(const V: Data): Boolean;
+var
+  S: Bytes;
+begin
+  S := Slice(0, 1, Serialise(V));
+  IsConstr := (S = Hex('d8')) or (S = Hex('d9'))
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: Escrow;
+  D: Data;
+  ResOut: Data;
+  HasD: Boolean;
+  IsState: Boolean;
+  In: Data;
+  OwnIn: Data;
+  OwnCount: Integer;
+  SameCreds: Integer;
+  Iv: TInterval;
+  Out: TTxOut;
+  Found: Integer;
+  PayLov: Integer;
+  PayHasDatum: Boolean;
+  PayTag: Data;
+  Ref: TOutRefRec;
+  Tag: TOutRefRec;
+  Deadline: Integer;
+  UpperOk: Boolean;
+  LowerOk: Boolean;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as Escrow;
-  case ctx.Redeemer of
-    constr 1:
-      require(SignedBy(ctx.TxInfo, buyer));
-      require(StartsAfter(ctx.TxInfo.Validity, D.deadline));
-      accept;
-    constr 2:
-      require(SignedBy(ctx.TxInfo, buyer));
-      require(SignedBy(ctx.TxInfo, seller));
-      accept;
+  { The datum the ledger hands the script is the spent output's: an inline
+    datum, or the witness-set datum its hash names (Tx.DatumByHash); a UTxO
+    without a datum (or with an unsupplied hash) has none. The spent output
+    is the input named by the ScriptInfo out-ref, always among the inputs
+    on chain. }
+  OwnCount := 0;
+  OwnIn := TNone();
+  ResOut := TNone();
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      OwnCount := OwnCount + 1;
+      OwnIn := In;
+      ResOut := (In as TTxIn).Resolved
+    end;
+  require(OwnCount = 1);
+  D := TNone();
+  HasD := false;
+  case UnConstrTag((ResOut as TOutRec).Datum) of
+    2:
+      begin
+        D := (ResOut as TTxOut).InlineDatum;
+        HasD := true
+      end;
+    1:
+      case ctx.TxInfo.DatumByHash((ResOut as TTxOut).DatumHash) of
+        Some(Supplied):
+          begin
+            D := Supplied;
+            HasD := true
+          end;
+        None: HasD := false
+      end
+  else
+    HasD := false
   end;
+  { The spend parses as a state only for a present datum that is a Constr 0
+    (Escrow = Constr 0 [deadline], offchain/escrow.ts:10); an absent datum, a
+    non-Constr datum and any other constructor tag are the recover cases. }
+  IsState := false;
+  if HasD then
+    if IsConstr(D) then
+      if UnConstrTag(D) = 0 then
+        IsState := true;
+  if not IsState then
+  begin
+    { recover (index.pebble:92-95): the bare fallback, redeemer Constr 0
+      (offchain/escrow.ts:16-17), empty body; any other redeemer constructor
+      matches no endpoint and rejects. }
+    case ctx.Redeemer of
+      constr 0: accept
+    end
+  end
+  else
+  case D of
+    constr 0 (State: Integer):
+      begin
+        Deadline := State;
+        case ctx.Redeemer of
+          { accept (index.pebble:41-70) }
+          constr 0:
+            begin
+              require(SignedBy(ctx.TxInfo, seller));
+              { Finite upper bound at most the deadline (:49-50). }
+              Iv := ctx.TxInfo.Validity as TInterval;
+              UpperOk := false;
+              case Iv.Hi.Ext of
+                NegInf: UpperOk := false;
+                PosInf: UpperOk := false;
+                Finite(N): UpperOk := N <= Deadline
+              end;
+              require(UpperOk);
+              { Exactly one input at the escrow's payment credential
+                (:54-56). }
+              SameCreds := 0;
+              for In in ctx.TxInfo.Inputs do
+                if PayCred(In) = PayCred(OwnIn) then
+                  SameCreds := SameCreds + 1;
+              require(SameCreds = 1);
+              { The first output paying the seller key (:61-63). }
+              Found := 0;
+              PayLov := 0;
+              PayHasDatum := false;
+              PayTag := TNone();
+              for Out in ctx.TxInfo.Outputs do
+                if Found = 0 then
+                  if Out.PaymentKey = SomeKey(seller) then
+                  begin
+                    Found := 1;
+                    PayLov := Out.Lovelace;
+                    PayHasDatum := Out.HasInlineDatum;
+                    if Out.HasInlineDatum then
+                      PayTag := Out.InlineDatum
+                  end;
+              require(Found = 1);
+              require(PayLov >= price);
+              { The payment is tagged with the spent out-ref (:66-69). }
+              require(PayHasDatum);
+              Tag := PayTag as TOutRefRec;
+              Ref := Spend.TxOutRef as TOutRefRec;
+              require(Tag.Id = Ref.Id);
+              require(Tag.Index = Ref.Index);
+              accept
+            end;
+          { refund (index.pebble:73-82) }
+          constr 1:
+            begin
+              require(SignedBy(ctx.TxInfo, buyer));
+              Iv := ctx.TxInfo.Validity as TInterval;
+              LowerOk := false;
+              case Iv.Lo.Ext of
+                NegInf: LowerOk := false;
+                PosInf: LowerOk := false;
+                Finite(N): LowerOk := N > Deadline
+              end;
+              require(LowerOk);
+              accept
+            end;
+          { settle (index.pebble:85-89) }
+          constr 2:
+            begin
+              require(SignedBy(ctx.TxInfo, buyer));
+              require(SignedBy(ctx.TxInfo, seller));
+              accept
+            end
+        end
+      end
+  end
 end.

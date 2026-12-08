@@ -1,0 +1,458 @@
+{
+ "unit": "CU-016-cardano-foundation-template-editable-nft",
+ "corpus_row": "CC-0016",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard",
+ "oracle": {
+  "repo": "cardano-foundation/cardano-templates",
+  "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
+  "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala",
+  "fetched_blob_sha256": "bb77f80678c69696152647b37d65a4412ee9271687587dc2b8759150346b2e59",
+  "note": "w3d2 FAITHFUL re-expression on the original wire shape: datum ReferenceNftDatum Constr 0 [tokenId, data, isSealed] (EditableNftValidator.scala:13-18), SpendRedeemer Spend/Burn = Constr 0/1 (:34-37), MintRedeemer Mint/Burn = Constr 0/1 (:29-32), seed TxOutRef delivered as the one Data script parameter in the --params sidecar (:59, instance 5e*32#0); verdicts come from the pinned EditableNftValidator.scala mint (:58-112) and spend (:118-173) legs, cross-checked by an independent Python transcription of that text (list.at(i) is an indexed access that fails out of range); SOURCE.md sha256 verified"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict on both endpoints (spend :118-173 and mint :58-112); see unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-016.json",
+ "reason": "Wave 3d-2 FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)",
+ "rows": [
+  {
+   "name": "acc-spend-unsealed-edit-content",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: user NFT at input 1 (:137-141), ref NFT returned to the script address at output 0 with inline datum (:143-152), unsealed so only tokenId must stay (:158-160); content edited",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "acc-spend-unsealed-seal-it",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: unsealed datum may flip isSealed to true; only tokenId is checked (:158-160)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "acc-spend-sealed-unchanged",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: sealed datum returned bit-identical (:155-157)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 1 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-spend-sealed-content-changed",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: sealed NFT is immutable, content differs (:157 SealedNftImmutable)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 1 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 1 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-spend-sealed-unseal",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: sealed datum returned unsealed (whole-datum equality, :157)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 1 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 1 []]]]]))"
+  },
+  {
+   "name": "rej-spend-tokenid-changed",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: unsealed edit changes tokenId (:160 TokenIdImmutable); the output holds the ref NFT of the original id",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667432, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "acc-spend-user-token-at-index-2",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the user NFT sits at input index 2 and the redeemer points there (:137)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4141414141414141414141414141414141414141414141414141414141414141, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 0)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 2, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-user-token-other-index",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the user NFT is at input 1 but the redeemer names index 0 (own input, no user token), :137-141",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-no-user-token",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: no input holds the user NFT (:139-141 MustPresentUserToken)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 0)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-user-token-qty-2",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the input holds two user NFTs, quantityOf === 1 fails (:139)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 2)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-user-token-foreign-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the user token is under a different policy (:139 uses the own script hash)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #21212121212121212121212121212121212121212121212121212121, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-user-token-other-tokenid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the held user NFT carries another tokenId (:132, :139)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667432, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-user-index-out-of-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: userNftInputIndex 9 is out of range, inputs.at fails (:137)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 9, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "acc-spend-ref-output-at-index-1",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: the continuing output is at index 1 behind a change output (:143)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 1], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-ref-output-other-index",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: redeemer names output 0 (a change output) while the ref NFT returns at output 1 (:143-148)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-ref-output-index-out-of-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: refNftOutputIndex 5 is out of range, outputs.at fails (:143)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 5], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-returned-to-other-address",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: ref NFT goes to a pubkey address (:144 correctAddress)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-returned-to-other-script",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: ref NFT goes to another script address (:144)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-returned-with-stake-credential",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: same payment credential but a staking part makes the full address differ (:144 address === scriptAddress)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 0 [Constr 0 [B #33333333333333333333333333333333333333333333333333333333]]], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-ref-nft-missing",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the continuing output holds no ref NFT (:145-146)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-ref-nft-qty-2",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the continuing output holds two ref NFTs, quantityOf === 1 (:146)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 2)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-continuation-datum-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the continuing output carries a datum hash (:150-152 ContinuationMustHaveInlineDatum)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-continuation-no-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the continuing output has no datum (:150-152)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-spend-without-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: ScriptInfo carries no datum, d.getOrFail(DatumRequired) (:125)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-spend-redeemer-unknown-tag",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: SpendRedeemer sum decode fails on constr tag 2 (derived FromData 'Invalid tag', :34-37)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #bb, Constr 0 []]], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "acc-burn-both-nfts",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: Burn redeemer with ref NFT -1 and user NFT -1 minted (:162-170)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I -1), (B #000de1406e667431, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 7], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-burn-ref-only",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: only the reference NFT is burned (:168-169 MustBurnUserNft)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 7], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-burn-user-only",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: only the user NFT is burned (:166-167 MustBurnRefNft)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 7], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-burn-qty-minus-2",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: ref NFT quantity -2 !== -1 (:166)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I -2), (B #000de1406e667431, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 7], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-burn-ref-minted",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: reference NFT minted (+1) instead of burned (:166)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 7], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "rej-burn-nothing-minted",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: no burn at all (:166)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], Constr 0 [Constr 0 [B #4040404040404040404040404040404040404040404040404040404040404040, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000de1406e667431, I 1)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [I 7], Constr 1 [Constr 0 [B #3030303030303030303030303030303030303030303030303030303030303030, I 0], Constr 0 [Constr 0 [B #6e667431, B #aa, Constr 0 []]]]]))"
+  },
+  {
+   "name": "acc-mint-pair",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: seed input at index 0 (:67), ref output at index 0 with inline datum at the script holding one ref NFT (:70-88), exactly one ref and one user NFT minted (:91-100)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "acc-mint-pair-indices-1",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: seed at input index 1 and ref output at index 1 (:67, :70)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4242424242424242424242424242424242424242424242424242424242424242, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 1], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "acc-mint-with-foreign-mint",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: another policy minted alongside does not matter, quantityOf is per policy/name (:91-100)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)]), (B #21212121212121212121212121212121212121212121212121212121, Map [(B #aa, I 5)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-seed-other-index",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the redeemer's seedIndex names an input that is not the seed (:67 MustSpendSeed)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], Constr 0 [Constr 0 [B #4242424242424242424242424242424242424242424242424242424242424242, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 1, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-seed-not-spent",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the seed UTxO is not among the inputs (:67)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #4242424242424242424242424242424242424242424242424242424242424242, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-seed-wrong-index",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: same tx id as the seed but output index 1 (outRef === seed, :67)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 1], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-seed-index-out-of-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: seedIndex 4 out of range, inputs.at fails (:67)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 4, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-ref-output-index-out-of-range",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: refNftOutIndex 3 out of range, outputs.at fails (:70)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 3], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-ref-output-datum-hash",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: reference NFT output has a datum hash (:73-75 ReferenceNftMustHaveInlineDatum)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 1 [B #0000000000000000000000000000000000000000000000000000000000000000], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-ref-output-no-datum",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: reference NFT output has no datum (:75)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 0 [], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-ref-output-at-pubkey",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: reference NFT output is at a pubkey address (:88 not a ScriptCredential)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-ref-output-other-script",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: reference NFT output is at another script (:81-82 hash === policyId)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #22222222222222222222222222222222222222222222222222222222], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-ref-output-lacks-ref-nft",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the reference output holds no ref NFT (:83-84)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-ref-output-two-ref-nfts",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: the reference output holds two ref NFTs (:84 === 1)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 2)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-ref-minted-twice",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: two reference NFTs minted (:91-94 MustMintOneRefNft)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 2), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-no-user-nft",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: no user NFT minted (:97-100 MustMintOneUserNft)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-user-nft-twice",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: two user NFTs minted (:98)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 2)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-names-from-other-tokenid",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: minted names carry tokenId nft2 while the datum says nft1 (:77-78, :92, :98)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667432, I 1), (B #000de1406e667432, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [I 0, I 0], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "acc-mint-burn-redeemer-burns",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: Burn redeemer, tokens only burned (:101-110 noPositiveMint)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I -1), (B #000de1406e667431, I -1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "acc-mint-burn-redeemer-no-mint",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: Burn redeemer with nothing minted under the policy (:109 Option.None => true)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-burn-redeemer-mints",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: Burn redeemer with a positive mint under the policy (:107-110 BurnMustNotMint)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-burn-redeemer-mixed",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: one token burned, one minted under the Burn redeemer (:108 forall <= 0)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I -1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "acc-mint-burn-redeemer-foreign-positive",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "accept: a positive mint under a FOREIGN policy is irrelevant to the Burn check (:107 looks up the own policy only)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I -1)]), (B #21212121212121212121212121212121212121212121212121212121, Map [(B #aa, I 4)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  },
+  {
+   "name": "rej-mint-redeemer-unknown-tag",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "reject: MintRedeemer sum decode fails on constr tag 2 (:29-32)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e, I 0], Constr 0 [Constr 0 [Constr 0 [B #07070707070707070707070707070707070707070707070707070707], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #20202020202020202020202020202020202020202020202020202020], Constr 1 []], Map [(B #, Map [(B #, I 2000000)]), (B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1)])], Constr 2 [Constr 0 [B #6e667431, B #aa, Constr 0 []]], Constr 1 []]], I 0, Map [(B #20202020202020202020202020202020202020202020202020202020, Map [(B #000643b06e667431, I 1), (B #000de1406e667431, I 1)])], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 0 [B #20202020202020202020202020202020202020202020202020202020]]))"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-016.params.json"
+}

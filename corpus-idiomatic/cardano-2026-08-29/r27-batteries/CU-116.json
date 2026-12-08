@@ -8,6 +8,7 @@
   "path": "onchain_token_verification/contracts/token_trust.py",
   "note": "ORACLE FETCH FAILED (upstream repo gone, 404 at pin and branches); derived from SOURCE.md + header quotes: spend revocation needs datum.signer signature (:21-23) plus per-output trusted-token loop (:28-48); README:49 signer-gate"
  },
+ "superseded_by": "r37-batteries/CU-116.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'TrustedTokensReturnToContractOrBurn'",
  "rows": [],

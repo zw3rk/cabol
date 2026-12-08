@@ -33,9 +33,10 @@
     prototype cannot apply the module's validator function as the
     script entry for THIS file (compiler.py:613-636 does not run on
     it). The FAITHFUL verdicts were notional, taken from the Python
-    semantics. This unit is PARTIAL with the disclosure "original
+    semantics. This unit was PARTIAL with the disclosure "original
     does not compile at the pinned commit; verdicts derived from its
-    source text". The strict-shape difference (Constr 0 [B ben, I 1]:
+    source text" (retired classification, superseded w3d2 — see the lane
+    note below). The strict-shape difference (Constr 0 [B ben, I 1]:
     notionally source-accept, artifact-reject) is disclosed in
     LIMITATIONS.md. The source has no validity-interval, value,
     output, or mint constraint; none is added. The source tree
@@ -44,6 +45,11 @@
     (review r31 N3); the r31 battery stays live with claim PARTIAL —
     its rows are unchanged and carry the source-text-derived
     original verdicts.
+    lane w3d2 (2026-12-08): FAITHFUL — expected verdicts are
+    review-derived on every lane with no executed on-chain original
+    (karda and cardalog FAITHFUL cells); battery
+    r37-batteries/CU-236.json value-proves 6/6 rows at default and -O1
+    (2 accepts, 4 rejects) with the pinned pluc.
 
     unit-id: CU-236-pyscc-prototype-example
     corpus-row: CC-0236

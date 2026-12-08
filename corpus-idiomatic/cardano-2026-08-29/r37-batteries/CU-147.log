@@ -1,54 +1,82 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-147.json
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-147.json
 unit: CU-147-plutus-apps-use-case-prism  corpus-row: CC-0147
-oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs", "fetched_blob_sha256": "56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523", "note": "w3a PARTIAL rewrite: UserCredential pieces (authority, credSym, credName) as typed script parameters; verdicts read from the pinned StateMachine.hs transition (SOURCE.md sha256 verified); the constraint semantics of mustMintValue/mustBeSignedBy are those of plutus-apps' constraint resolver (not in the pinned file), taken as exact valueOf equality and signatory membership"}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Prism/StateMachine.hs", "fetched_blob_sha256": "56a0a897726e37bab67686c628b63f75f7aafe683874c6c4ce87828b3c726523", "note": "Wave 3d-2 rewrite; verdicts derived from the pinned StateMachine.hs transition (:62-77) and the framework validator OnChain.hs:114-141 (thread token Nothing, ThreadToken.hs:99); the constraint checker (mustBeSignedBy, mustMintValue exact valueOf, mustPayToTheScriptWithInlineDatum) is plutus-apps ledger-constraints, not in the pinned cache, read as in the CU-146 cell; rows avoid shapes that depend on how surplus continuing value is compared"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: PlutusAppsUseCasePrism
 check exit=0
-  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-147-plutus-apps-use-case-prism/CU-147-plutus-apps-use-case-prism.pascard
 params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-147.params.json
-params sha256: c186059402ae590d28a3f0ce275657f63a8c166eb624b62601685a48a419886c
-params body: {"params": [{"data": "581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "Authority"}, {"data": "581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "name": "CredSym"}, {"data": "48637265646e616d65", "name": "CredName"}]}
+params sha256: 5b27b8fe1671a55121ef89d41a49cdaf7b2327395da74f131a6fc436479e821a
+params body: {"params": [{"data": "581c11111111111111111111111111111111111111111111111111111111", "name": "Holder"}, {"data": "581caaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "name": "Authority"}, {"data": "581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "name": "CredSym"}, {"data": "48637265646e616d65", "name": "CredName"}]}
 compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x59 (post-opt x3, pre-opt x56); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x282 (post-opt x23, pre-opt x259); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 21 substitutions
+  CPS optimizations: 114 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-revoke-signed-burn                     expect=accept default=accept o1=accept OK
-  why: source accepts: (Active, RevokeCredential) -> mustBeSignedBy authority <> mustMintValue (inv ucToken); the successor state Revoked is final, so no continuing output is required (StateMachine.hs:71-76,84-85)
+  why: (Active, RevokeCredential): authority signs (:73) and the credential token is burned -1 (:74); Revoked is final so no continuation is required (:75, OnChain.hs:129-131)
 row acc-revoke-signed-by-several               expect=accept default=accept o1=accept OK
-  why: source accepts: mustBeSignedBy authority only needs the authority among the signatories (StateMachine.hs:73)
+  why: mustBeSignedBy authority is membership among the signatories (:73); an extra signer is irrelevant
+row acc-revoke-unrelated-output                expect=accept default=accept o1=accept OK
+  why: Revoke has no continuation constraint; an unrelated output is irrelevant (:71-75, OnChain.hs:129-131)
 row rej-revoke-no-burn                         expect=reject default=reject o1=reject OK
-  why: source rejects: mustMintValue (inv ucToken) unmet, nothing is minted (StateMachine.hs:74)
+  why: mustMintValue (inv ucToken) unmet, nothing is minted (:74)
 row rej-revoke-burn-2                          expect=reject default=reject o1=reject OK
-  why: source rejects: the mint quantity -2 is not the required -1 of the inverted token (StateMachine.hs:74)
+  why: the minted quantity -2 is not the required -1 of the inverted token (:74)
 row rej-revoke-mint-plus-1                     expect=reject default=reject o1=reject OK
-  why: source rejects: minting +1 instead of burning (StateMachine.hs:74)
+  why: minting +1 instead of burning: valueOf = 1, not -1 (:74)
 row rej-revoke-wrong-token-name                expect=reject default=reject o1=reject OK
-  why: source rejects: burning another token name does not satisfy mustMintValue (inv ucToken) (StateMachine.hs:74)
+  why: burning another token name under the credential policy does not satisfy mustMintValue (inv ucToken) (:74)
 row rej-revoke-wrong-policy                    expect=reject default=reject o1=reject OK
-  why: source rejects: burning the token name under another policy does not satisfy mustMintValue (inv ucToken) (StateMachine.hs:74)
-row rej-revoke-wrong-signer                    expect=reject default=reject o1=reject OK
-  why: source rejects: the holder is not the credential authority, mustBeSignedBy (unCredentialAuthority ...) fails (StateMachine.hs:73)
+  why: burning the credential name under another policy does not satisfy mustMintValue (inv ucToken) (:74)
+row rej-revoke-holder-signs-only               expect=reject default=reject o1=reject OK
+  why: the holder is not the credential authority: mustBeSignedBy (unCredentialAuthority ...) fails (:73)
 row rej-revoke-unsigned                        expect=reject default=reject o1=reject OK
-  why: source rejects: no signature, mustBeSignedBy authority fails (StateMachine.hs:73)
+  why: no signature: mustBeSignedBy authority fails (:73)
 row rej-revoke-from-revoked                    expect=reject default=reject o1=reject OK
-  why: source rejects: the case over (state, input) has arms only for Active, a Revoked state yields Nothing (StateMachine.hs:65-77)
+  why: a Revoked state yields Nothing at (_, _) (:77): S6 (OnChain.hs:140)
+row acc-present-holder-signed-continued        expect=accept default=accept o1=accept OK
+  why: (Active, PresentCredential): holder signs (:68) and the state Active is kept (:69): an output at the machine address carries the spent value with the Active datum inline (OnChain.hs:137-139, S5)
+row acc-present-continued-ada-surplus          expect=accept default=accept o1=accept OK
+  why: the continuing output keeps the token and carries more lovelace than the spent value (S5 value half covered), checkScriptContext txc ptx (OnChain.hs:137-139)
+row acc-present-needs-no-authority             expect=accept default=accept o1=accept OK
+  why: Present checks only the holder signature (:66-69); the authority need not sign and nothing is minted
+row rej-present-unsigned                       expect=reject default=reject o1=reject OK
+  why: mustBeSignedBy ucAddress fails: no signature (:68)
+row rej-present-authority-signs-only           expect=reject default=reject o1=reject OK
+  why: the authority is not the holder: mustBeSignedBy ucAddress fails (:68)
+row rej-present-no-continuation                expect=reject default=reject o1=reject OK
+  why: state Active is kept, so mustPayToTheScriptWithInlineDatum Active is required (:69, OnChain.hs:132-139, S5); no output
+row rej-present-continuation-wrong-datum       expect=reject default=reject o1=reject OK
+  why: the continuing output carries the Revoked datum inline, not Active (:69, OnChain.hs:137)
+row rej-present-continuation-no-datum          expect=reject default=reject o1=reject OK
+  why: the continuing output carries no inline datum (OnChain.hs:137 requires the inline Active datum)
+row rej-present-continuation-datum-hash        expect=reject default=reject o1=reject OK
+  why: a datum hash is not an inline datum. The constraint is mustPayToTheScriptWithInlineDatum newData valueWithToken (OnChain.hs:137)
+row rej-present-token-drained                  expect=reject default=reject o1=reject OK
+  why: the continuing output keeps lovelace but drops the credential token: the spent value is not preserved (stateValue = currentValue, :69), valueWithToken is required (OnChain.hs:134-139)
+row rej-present-ada-short                      expect=reject default=reject o1=reject OK
+  why: the continuing output carries less lovelace than the spent value (:69), valueWithToken is required (OnChain.hs:134-139)
+row rej-present-continuation-other-address     expect=reject default=reject o1=reject OK
+  why: value and datum placed at a different script address are not a continuation of the machine (OnChain.hs:137)
+row rej-present-from-revoked                   expect=reject default=reject o1=reject OK
+  why: Revoked state: transition returns Nothing (:77), S6 (OnChain.hs:140)
 row rej-unknown-redeemer                       expect=reject default=reject o1=reject OK
-  why: source rejects: IDAction has two constructors (StateMachine.hs:42-46); constructor 2 does not decode
+  why: IDAction has two constructors (:42-46); tag 2 does not decode
+row rej-datum-not-idstate                      expect=reject default=reject o1=reject OK
+  why: datum I 3 is not IDState (:36-40, 118); the typed decode fails
 row rej-datum-absent                           expect=reject default=reject o1=reject OK
-  why: source rejects: the spent state is read from the datum (StateMachine.hs:64), an absent datum does not decode
+  why: the spent state is read from the datum (:64); an absent datum does not decode
 row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
-  why: source rejects: a spending validator only (StateMachine.hs:87-94); a minting-purpose context
-row FAILCLOSED-present-holder-signed-continued expect=reject default=reject o1=reject OK
-  why: source accepts: (Active, PresentCredential) -> mustBeSignedBy ucAddress, state Active kept with a continuing output (StateMachine.hs:66-69); the arm is not rendered and rejects
-rows_tested=14 accepts_matched=2 rejects_matched=11
+  why: a typed spending validator only (:87-94); a minting-purpose context carries no IDState datum
+rows_tested=28 accepts_matched=6 rejects_matched=22
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

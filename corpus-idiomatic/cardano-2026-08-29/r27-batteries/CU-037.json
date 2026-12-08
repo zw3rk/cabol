@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E011.*conflicting purpose casts",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open Update arm (accepts anchor-less owner-signed UPDATEs the source rejects); anchor/continuation/opt-in inexpressible; policy spans mint+spend so one file cannot host it; located dual-cast refusal, no artifact ships"
+ "reason": "fail-open Update arm (accepts anchor-less owner-signed UPDATEs the source rejects); anchor/continuation/opt-in inexpressible; policy spans mint+spend so one file cannot host it; located dual-cast refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-037.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

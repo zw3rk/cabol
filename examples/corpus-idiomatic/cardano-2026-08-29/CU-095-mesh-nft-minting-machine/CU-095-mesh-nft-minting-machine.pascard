@@ -8,117 +8,335 @@
    license: Apache-2.0
    purpose: minting
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-27
-   lane: w3-cu-0095-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
+   date: 2026-12-08
+   lane: w3d3-pascard
+   reviewer: queued
 
-   Mesh NFT minting machine (MeshJS plutus-nft, Aiken) under the locked
-   PasCard surface, minting purpose preserved from the source mint arm
-   (plutus_nft.ak:19); the source else(_) { fail } arm (plutus_nft.ak:38-40)
-   is the purpose pinning of this artifact (CU-019/CU-092 wording) - a
-   single-purpose program has no other-purpose analogue, and none is
-   invented. Shell 2 of style-guide PAS-17 (params before purpose, no era
-   clause; the FC04 minting clause order, the CU-052/CU-092 minting
-   case-dispatch arrangement).
+   Wave 3d-3 FAITHFUL re-expression (lane w3d3): the retired recorded-gap
+   refusal is replaced by the Mesh plutus_nft mint handler itself
+   (plutus_nft.ak:18-41), parameterised over CollectionName: Bytes and
+   OracleNft: PolicyId (plutus_nft.ak:18; deployment values bound from the
+   sidecar r37-batteries/CU-095.params.json). The redeemer MintPolarity is
+   RMint = Constr 0 | RBurn = Constr 1 (plutus_nft.ak:13-16).
 
-   Redeemer ABI: type MintPolarity = (RMint, RBurn) preserves the source
-   declaration order (plutus_nft.ak:13-16) - RMint binds Constr 0, RBurn
-   binds Constr 1 (PAS-18).
+   RMint (plutus_nft.ak:21-32):
+   - expect [auth_input] = inputs_with_policy(inputs, oracle_nft)
+     (plutus_nft.ak:23): exactly one input holds the oracle policy; an
+     input without it beside the oracle input is ignored (row
+     acc-oracle-input-among-others); no such input, no inputs, or two
+     (rows rej-no-oracle-input, rej-no-inputs, rej-two-oracle-inputs)
+     reject.
+   - expect InlineDatum(input_datum) = auth_input.output.datum
+     (plutus_nft.ak:24): a datum hash or no datum rejects (rows
+     rej-oracle-datum-hash, rej-oracle-no-datum).
+   - expect OracleDatum { count, .. }: OracleDatum = input_datum
+     (plutus_nft.ak:25): the datum is Constr 0 [count, lovelace_price,
+     fee_address] (type TOracleDatum); a non-integer count or another
+     constructor rejects (rows rej-oracle-count-not-integer,
+     rej-oracle-datum-wrong-constructor).
+   - asset_name = collection_name ++ " (" ++ convert_int_to_bytes(count)
+     ++ ")" (plutus_nft.ak:26-30) is built with Append and a decimal digit
+     chain (function DecimalBytes: the single byte N + 48 below ten,
+     otherwise a statically unrolled 29-step div/mod chain, no recursion;
+     rows acc-mint-count-0, acc-mint-count-9, acc-mint-count-7,
+     acc-mint-count-10, acc-mint-count-123456, acc-mint-count-19-digits).
+     A wrong, leading-zero or suffix-less name rejects (rows
+     rej-incorrect-name, rej-count-10-name-of-9, rej-leading-zero-name,
+     rej-name-without-count).
+   - only_minted_token(mint, policy_id, asset_name, 1) (plutus_nft.ak:31):
+     the whole flattened mint is exactly that one entry under the own
+     policy with quantity 1 (MintEntries = 1 and MintQty = 1); another
+     quantity, an extra own or foreign token, or the name under a foreign
+     policy rejects (rows rej-quantity-2, rej-quantity-neg1,
+     rej-extra-own-token, rej-mint-with-mix,
+     rej-mint-under-foreign-policy-only).
+   RBurn (plutus_nft.ak:34): check_policy_only_burn(tx.mint, policy_id)
+   holds when every own-policy mint entry is negative (rows acc-burn-one,
+   acc-burn-two-own-names); a positive own-policy entry rejects (rows
+   rej-burn-with-mint, rej-burn-with-mix). A redeemer that is neither
+   constructor rejects at the typed decode (row
+   rej-redeemer-unknown-constr). The else(_) { fail } handler
+   (plutus_nft.ak:38-40) is the MintingScript cast: a spending or
+   rewarding ScriptInfo rejects (rows rej-spending-purpose,
+   rej-rewarding-purpose, rej-burn-spending-purpose). The seven mocktail
+   test blocks (plutus_nft.ak:43-160) are off-chain scaffolding; their
+   cases are the rows named success_mint, fail_mint_with_incorrect_name,
+   fail_mint_with_mix, success_burn, success_burn_with_other_minting,
+   fail_burn_with_mint and fail_burn_with_mix in the battery.
 
-   Expressed subset - the RMint branch keeps the one expressible source
-   leg: only_minted_token(mint, policy_id, asset_name, 1)
-   (plutus_nft.ak:31) maps to Context.Tx.MintsExactlyOne(), the own-policy
-   singleton quantity-1 guard (the policy is taken from ScriptInfo, never
-   supplied; CU-201/CU-092 precedent for the source policy_id parameter).
+   Disclosed corners with no battery row. (1) The vodka helpers
+   (inputs_with_policy, only_minted_token, check_policy_only_burn,
+   convert_int_to_bytes) are outside the pinned bytes; the verdicts rest
+   on the source's own tests and the plain meaning of the helper names,
+   and the decimal rendering of counts above 0 is the vodka_converter
+   reading. Negative counts, a burn with an empty mint and a foreign
+   positive mint under RBurn depend on library details no row can derive
+   from the pinned text, so no row covers them. (2) lovelace_price and
+   fee_address are carried as Data and not validated, where the source's
+   type-annotated expect may validate the whole OracleDatum. (3) The
+   digit chain covers 29 digits; a count of 30 or more digits names a
+   token over the 32-byte ledger name bound that no mint can carry, so
+   rejecting it loses no ledger-valid transaction. The verdicts are
+   hand-derived from plutus_nft.ak and proven by r37-batteries/CU-095.json
+   (pinned pluc, default and -O1).
 
-   Recorded capability gaps (never silenced): the oracle gate
-   expect [auth_input] = inputs_with_policy(inputs, oracle_nft)
-   (plutus_nft.ak:23) has no input-value/policy-scan accessor - no pinned
-   output reference exists in the source to instantiate AuthoritySpent
-   with, and a fabricated literal is forbidden; the inline-datum leg
-   InlineDatum(input_datum) (plutus_nft.ak:24) and the oracle-datum leg
-   OracleDatum { count } (plutus_nft.ak:25) have no input-datum read or
-   minting-purpose datum channel; the asset-name derivation
-   collection_name ++ " (" ++ convert_int_to_bytes(count) ++ ")"
-   (plutus_nft.ak:26-30) has no byte concatenation or int-to-bytes form
-   (PAS-15(11)/(12) family), so the minted token's name identity is
-   unconstrained. Validator parameters collection_name: ByteArray and
-   oracle_nft: PolicyId take the CU-148 treatment - the parameter form
-   ships (declaration plus datum relocation carry parameters); the surface
-   declares no ByteArray/PolicyId field types and the minting-purpose
-   program reads no datum channel (PAS-21(3)) - so both are dropped with
-   no placeholder: unlike CU-092's utxo_ref, neither parameter feeds an
-   expressible guard here.
-
-   Both branches carry an unsatisfiable SignedBy(nobody) require and fail
-   closed (PAS-19(b); the CU-063 precedent). On RMint the expressed
-   MintsExactlyOne leg is kept, but the oracle gate (input, inline datum
-   and oracle datum legs above) is inexpressible: without it a bare or
-   singleton-guarded arm would accept non-oracle mints the source
-   rejects, so the arm is closed. On RBurn check_policy_only_burn
-   tx.mint policy_id (plutus_nft.ak:34); no positive quantity under
-   the own policy - and no negative-quantity or
-   Value-comparison form exists (PAS-15(12)); MintsExactlyOne would
-   twist, not translate, the branch (CU-092 wording) - a bare accept
-   would let a +1 own-policy mint pass on the RBurn redeemer, so the arm
-   is closed. nobody is the 56-zero instantiation placeholder const
-   (PAS-21(3)), not a source value. The only added legs are the
-   unsatisfiable nobody signatures that close the arms.
-
-   Net acceptance relation vs the source, on the artifact's redeemer ABI:
-   strictly stronger on both branches - on RMint every source-accepted tx
-   (a single quantity-1 named mint gated on the oracle input) is rejected
-   here for want of the oracle gate; on RBurn every source-accepted
-   own-policy-only burn is rejected here. Nothing the artifact accepts
-   does the source reject. The seven
-   mocktail test blocks (plutus_nft.ak:43-160) are off-chain
-   scaffolding, not on-chain policy; they are not translated.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-5.json agrees (pinned pluc, default and -O1).
-    r27 lane-88 C6 refusal: the corpus form is vacuous fail-closed
-    (SignedBy of the 56-zero key in both arms rejects every source-accepted
-    oracle-gated mint and policy-only burn; plutus_nft.ak success_mint /
-    success_burn / success_burn_with_other_minting tests) while the oracle
-    gate, inline-datum and count-derived-name legs are inexpressible, so the
-    unit refuses instead of shipping the vacuous case: both arms keep their
-    corpus legs byte-identical; RMint appends the honest gate
-    require(OracleGatedMint(ctx.TxInfo, ctx.Redeemer)) spelling the source's
-    oracle-input gate (:23-31) and RBurn appends
-    require(OnlyBurnUnderOwnPolicy(ctx.TxInfo)) spelling
-    check_policy_only_burn (:34); the redeemer stands in as a shape
-    placeholder and no key is fabricated (PAS-21(3)). `pascard parse` stays
-    exit 0; `pascard check` and `pascard compile` (default and -O1) refuse
-    with the located [PASC-EP-E008] unknown-predicate diagnostic (115:15)
-    and no artifact is written. Batteries: CU-095.prefail (fail-closed
-    proof) and CU-095 (refusal).
+   (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): the
+   oracle gate, inline datum and count-derived-name legs were inexpressible
+   and the unit refused with PASC-EP-E008 (OracleGatedMint); the retired
+   batteries CU-095.prefail and the old CU-095 refusal are history.
 *)
 program MeshNftMintingMachine;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; CollectionName: Bytes; OracleNft: PolicyId;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+type
+  TPolarity = (
+    RMint [constr 0],
+    RBurn [constr 1]
+  );
+
+  TOracleDatum = record [constr 0]
+    Count: Integer;
+    LovelacePrice: Data;
+    FeeAddress: Data;
+  end;
+
+  TMintEntry = record [constr 0]
+    Policy: Bytes;
+    Token: Bytes;
+    Quantity: Integer;
+  end;
+
+{ convert_int_to_bytes (vodka_converter): the decimal digits of the count.
+  Below ten the result is the single byte N + 48; from ten up the digits
+  are produced least-significant first by a statically unrolled chain of
+  29 steps (no recursion). A count of 30 or more digits would name a token
+  over the 32-byte ledger bound, so the chain ends by requiring X = 0. }
+function DecimalBytes(const N: Integer): Bytes;
+var
+  X: Integer;
+  D: Bytes;
+begin
+  X := N;
+  D := '';
+  if N < 10 then
+    DecimalBytes := Cons(N + 48, '')
+  else
+  begin
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    if X > 0 then
+    begin
+      D := Cons(X mod 10 + 48, D);
+      X := X div 10
+    end;
+    require(X = 0);
+    DecimalBytes := D
+  end
+end;
 
 var
-  Mint: PlutusV3.MintingScript;
+  Mnt: PlutusV3.MintingScript;
+  Action: TPolarity;
+  In: Data;
+  Auth: Data;
+  E: Entry;
+  M: Data;
+  Has: Boolean;
+  OracleInputs: Integer;
+  MintEntries: Integer;
+  Od: TOracleDatum;
+  Name: Bytes;
 
 begin
-  Mint :=
-    ctx.ScriptInfo as PlutusV3.MintingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(MintsExactlyOne(ctx.TxInfo));
-      require(SignedBy(ctx.TxInfo, nobody));
-      require(OracleGatedMint(ctx.TxInfo, ctx.Redeemer));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, nobody));
-      require(OnlyBurnUnderOwnPolicy(ctx.TxInfo));
-      accept;
-  end;
+  { else(_) fail (plutus_nft.ak:38-40): only the minting purpose. }
+  Mnt := ctx.ScriptInfo as PlutusV3.MintingScript;
+  Action := ctx.Redeemer as TPolarity;
+  Auth := ctx.Redeemer as Data;
+  case Action of
+    RMint:
+      begin
+        { expect [auth_input] = inputs_with_policy(inputs, oracle_nft)
+          (plutus_nft.ak:23): exactly one input holds the oracle policy. }
+        OracleInputs := 0;
+        for In in ctx.TxInfo.Inputs do
+        begin
+          Has := false;
+          for E in MapEntries(In.ValueData) do
+            if E.Key = OracleNft then Has := true;
+          if Has then
+          begin
+            OracleInputs := OracleInputs + 1;
+            Auth := In
+          end
+        end;
+        require(OracleInputs = 1);
+
+        { expect InlineDatum(input_datum) = auth_input.output.datum and
+          expect OracleDatum with count (plutus_nft.ak:24-25). }
+        require(InHasInlineDatum(Auth));
+        Od := InInlineDatum(Auth) as TOracleDatum;
+
+        { asset_name = collection_name ++ " (" ++ count ++ ")"
+          (plutus_nft.ak:26-30). }
+        Name := Append(Append(Append(CollectionName, ' ('),
+                                DecimalBytes(Od.Count)), ')');
+
+        { only_minted_token(mint, policy_id, asset_name, 1)
+          (plutus_nft.ak:31): the whole mint is that one entry. }
+        MintEntries := 0;
+        for M in ctx.TxInfo.Mint do MintEntries := MintEntries + 1;
+        require(MintEntries = 1);
+        require(MintQty(ctx.TxInfo, Mnt.Policy, Name) = 1);
+        accept
+      end;
+    RBurn:
+      begin
+        { check_policy_only_burn(tx.mint, policy_id) (plutus_nft.ak:34):
+          every own-policy mint entry is negative. }
+        for M in ctx.TxInfo.Mint do
+          if (M as TMintEntry).Policy = Mnt.Policy then
+            require((M as TMintEntry).Quantity < 0);
+        accept
+      end
+  end
 end.

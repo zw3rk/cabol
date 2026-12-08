@@ -1,65 +1,5 @@
-(** Family CU-154 vesting (plutus-apps use case, Vesting) under the locked
-    PasCard surface, route-register forms (params-before-purpose shell).
-    The source spending validator is
-    validate VestingParams{vestingTranche1, vestingTranche2, vestingOwner}
-    () () ctx = valueLockedBy txInfo (ownHash ctx) >= remainingFrom
-    vestingTranche1 txInfoValidRange + remainingFrom vestingTranche2
-    txInfoValidRange && txSignedBy txInfo (unPaymentPubKeyHash vestingOwner)
-    (datum and redeemer are both ()): it admits a spending tx iff the
-    owner's key signed AND the value locked by the script in the tx inputs
-    covers the not-yet-vested remainder, where a tranche is released once
-    the tx validity range starts at or after its date (remainingFrom =
-    amount minus availableFrom; availableFrom = full tranche amount when
-    Interval.from date contains the validity range, zero otherwise). The
-    signature leg renders as SignedBy(owner) with the source parameter
-    carried as a typed script parameter (PAS-26
-    `params ... owner: PaymentKeyHash`, valued per instance from the
-    deployment sidecar) — key selection stays at script configuration,
-    exactly like the source's mkTypedValidatorParam instantiation; no key
-    hash is invented and no key moves into the datum (lane l88 r31,
-    review r30 B1; the retired r27 form relocated the parameters into the
-    datum — superseded). The value-conservation
-    leg has no form on this surface — there is no value-locked-by-the-
-    script construct, and the needed Value operations, arithmetic, and
-    conditional branch are recorded capability gaps (PAS-15(5)(11)(12)) —
-    so the leg is rendered by a fail-closed time-gate approximation
-    (PAS-19(b)): the artifact requires the tx validity range to start at
-    or after BOTH tranche dates (StartsAtOrAfter on the two date
-    parameters; the inclusive boundary is
-    the PAS-16 opshin-contains reading of Interval.from d contains range
-    (Vesting.hs:109-116), the same mapping the cabol ("IS AT OR AFTER")
-    and karda (">=") siblings used, not the vodka valid_after strict
-    reading). The exact Value.geq arithmetic remains a recorded
-    capability gap (PAS-15(11)(12)): the net relation is strictly
-    stronger / fail-closed, not equivalent — the artifact accepts exactly
-    the owner-signed spends whose validity range starts at or after both
-    tranche dates (the fully-vested region, where the source's
-    remainingExpected is zero and the source also accepts owner-signed
-    txs) and rejects source-admissible pre-vest and between-date partial
-    withdrawals (pinned as r31 battery row reject-partial-value-covered:
-    a value-covered between-date spend the source accepts and this
-    artifact rejects). The two tranche dates are likewise typed script
-    parameters (`tranche1Date`, `tranche2Date: Integer` — the source
-    POSIXTimes as wire integers, no unit conversion). The two tranche
-    amounts stay instance configuration with no surface form: their only
-    source use was the dropped value math, so no stand-in is declared and
-    none is read. The source unit datum () is the empty record UnitDatum
-    (tag 0, exactly zero fields): the typed decode rejects every non-unit
-    datum. Decided strictness difference (review r31 B2(a)): the
-    source's plutus-tx () decoder checks only the constructor index
-    and ignores fields, so it ACCEPTS Constr 0 [I 1] where the
-    artifact rejects (battery row reject-malformed-datum-field). The unit
-    redeemer stays unconstrained (no case dispatch): any redeemer is
-    accepted here while the source's V2 () decoder rejects non-unit
-    redeemers — a disclosed difference (review r30 N3). The
-    helpers totalAmount, availableFrom, remainingFrom, availableAt are
-    pure functions with no declaration form on this surface, and the
-    off-chain contract (vest funds / retrieve funds endpoints, liveness
-    bookkeeping, InsufficientFundsError, tx building and submission) is
-    wallet/PAB host orchestration, not on-chain policy: none is
-    translated (no procedures-as-effects or I/O on this surface). The
-    source is a Plutus V2 typed validator; the artifact runs the V3
-    context (the read validity/signatory legs coincide).
+(** CU-154 plutus-apps use-case Vesting (spending purpose) over the
+    compositional PasCard surface.
 
     unit-id: CU-154-plutus-apps-use-case-vesting
     corpus-row: CC-0154
@@ -70,42 +10,238 @@
     license: Apache-2.0
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-22
-    lane: w1-cu-154-pascard
+    date: 2026-12-08
+    lane: w3d2-cu-154-pascard
     reviewer: queued
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-154-plutus-apps-use-case-vesting
-    (pinned pluc, default and -O1).
-    lane l88 r31 (2026-11-25): the relocated datum parameters are the
-    typed script parameters they are (PAS-26 dates + owner, review r30
-    B1); the source () datum is the empty UnitDatum record. r31 battery
-    r31-batteries/CU-154.json rebuilds every row in the original's wire
-    shape (pinned pluc, default and -O1).
-*)
+
+    Wave 3d-2 re-expression (lane w3d2): the whole of validate
+    (Vesting.hs:130-147) is rendered; the earlier fail-closed time-gate
+    approximation (both tranche dates, no value leg) is retired.
+
+    validate VestingParams{tranche1, tranche2, owner} () () ctx =
+      valueLockedBy txInfo (ownHash ctx) `geq` (remainingFrom tranche1
+      range + remainingFrom tranche2 range) && txSignedBy txInfo owner.
+
+    The VestingParams instance (Vesting.hs:84-97, 152-154) rides as typed
+    script parameters valued per instance from the deployment sidecar:
+    both tranche dates (POSIX times as wire integers), both tranche
+    amounts as full multi-asset Values (`map of Bytes to map of Bytes to
+    Integer`) and the owner key. Key and amounts stay at script
+    configuration exactly like the source's mkTypedValidatorParam
+    instantiation; nothing moves into the datum. The datum and redeemer
+    are both () (Vesting.hs:77-81), the empty UnitDatum record, decoded
+    strictly for both.
+
+    Interval reading. The validity range is read RAW (`Validity as
+    TInterval`) and the pinned V1/Interval.hs definitions
+    (IntersectMBO/plutus/c3077e3665ff, PlutusLedgerApi/V1) are evaluated on
+    it. availableFrom (Vesting.hs:109-116) releases a whole tranche iff
+    `Interval.from d` contains the range (Interval.hs:401-405): an empty
+    range is contained in everything, otherwise lowerBound d <= the
+    range's inclusive lower bound (a finite lower bound t passes iff
+    d <= t, an open one reads as t+1, -inf fails, +inf passes; the
+    unbounded-above upper bound always fits). isEmpty (Interval.hs:414-421)
+    compares the inclusive bounds (an open finite upper reads as t-1).
+    remainingFrom = amount - availableFrom is the whole tranche amount
+    when it is not released and zero otherwise (Vesting.hs:126-128).
+
+    Value leg (Vesting.hs:134-140). valueLockedBy sums the value of every
+    transaction OUTPUT at the own script credential (any staking part); the
+    script is the one named by the spent out-ref (ownHash). `geq` holds iff,
+    for every asset of the expected remainder, the locked amount covers the
+    sum of the unreleased tranche amounts of that asset: both tranche
+    amount maps are walked and each entry is checked against its own
+    quantity plus the other unreleased tranche's quantity of the same
+    asset (looked up by policy and token name).
+
+    Signature leg (Vesting.hs:145): the owner is among the signatories.
+
+    Disclosed corners (none instantiated in the battery). The source is a
+    V2 validator over a V2 ScriptContext; this artifact runs over V3 (own
+    script from the spent out-ref, which must name an input). The per-entry
+    Value check equals `geq` for ledger-valid shapes (non-negative amounts,
+    no duplicate keys inside one Value map). The family strictness ruling
+    on () decoding applies: the plutus-tx () reader checks only the
+    constructor index and ignores fields, where the strict UnitDatum cast
+    here also demands zero fields (a Constr 0 datum or redeemer carrying
+    fields fails that cast); the pinned plutus-tx source is not in the local
+    original cache, so no row asserts it. A non-spending purpose fails the
+    SpendingScript cast (the source validator is spending only). The off-chain contract (vest funds
+    / retrieve funds endpoints, liveness bookkeeping, tx building,
+    Vesting.hs:162-234) is wallet/PAB host orchestration, not on-chain
+    policy: none is translated. *)
+
 program PlutusAppsUseCaseVesting;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; tranche1Date: Integer; tranche2Date: Integer; owner: PaymentKeyHash;
+params ctx: PlutusV3.ScriptContext; tranche1Date: Integer; tranche1Amount: map of Bytes to map of Bytes to Integer; tranche2Date: Integer; tranche2Amount: map of Bytes to map of Bytes to Integer; owner: PaymentKeyHash;
 
 type
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+  TInner = map of Bytes to Integer;
+  TValue = map of Bytes to TInner;
+  TDataList = list of Data;
+  TNone = record [constr 1]
+  end;
   UnitDatum = record
   end;
 
+{ The N-th component of a map entry (pairs are Data lists of two). }
+function Nth(const L: Data; const N: Integer): Data;
 var
-  SpendScript: PlutusV3.SpendingScript;
+  X: Data;
+  Idx: Integer;
+  Got: Data;
+begin
+  Idx := 0;
+  Got := TNone();
+  for X in (L as TDataList) do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  Nth := Got
+end;
+
+{ The quantity of one asset in a Value (zero when absent). }
+function AmountOf(const V: TValue; const Cs: Bytes; const Tn: Bytes): Integer;
+var
+  Q: Integer;
+begin
+  Q := 0;
+  case Lookup(V, Cs) of
+    Some(Inner):
+      case Lookup(Inner, Tn) of
+        Some(N): Q := N;
+        None: Q := 0
+      end;
+    None: Q := 0
+  end;
+  AmountOf := Q
+end;
+
+{ valueLockedBy txInfo ownHash, projected on one asset: the sum over the
+  outputs at the own script credential (Vesting.hs:134). }
+function LockedOf(const Tx: TTxInfo; const Own: ScriptHash;
+                  const Cs: Bytes; const Tn: Bytes): Integer;
+var
+  Out: TTxOut;
+  Total: Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.ScriptHash = SomeScript(Own) then
+      Total := Total + AssetOf(Out.Value, Cs, Tn);
+  LockedOf := Total
+end;
+
+{ availableFrom releases the tranche: Interval.from Date `contains` Iv
+  (Vesting.hs:110-116; Interval.hs:401-414). }
+function Released(const Iv: TInterval; const Date: Integer): Boolean;
+var
+  LoV: Integer;
+  HiV: Integer;
+  Empty: Boolean;
+  Reach: Boolean;
+begin
+  LoV := 0;
+  HiV := 0;
+  Empty := false;
+  Reach := false;
+  case Iv.Lo.Ext of
+    NegInf:
+      begin
+        Empty := false;
+        Reach := false
+      end;
+    PosInf:
+      begin
+        Reach := true;
+        case Iv.Hi.Ext of
+          PosInf: Empty := false;
+          NegInf: Empty := true;
+          Finite(B): Empty := true
+        end
+      end;
+    Finite(A):
+      begin
+        if Iv.Lo.Closed then
+          LoV := A
+        else
+          LoV := A + 1;
+        Reach := Date <= LoV;
+        case Iv.Hi.Ext of
+          NegInf: Empty := true;
+          PosInf: Empty := false;
+          Finite(B):
+            begin
+              if Iv.Hi.Closed then
+                HiV := B
+              else
+                HiV := B - 1;
+              Empty := LoV > HiV
+            end
+        end
+      end
+  end;
+  Released := Empty or Reach
+end;
+
+var
+  Spend: PlutusV3.SpendingScript;
   D: UnitDatum;
+  Rdm: UnitDatum;
+  Iv: TInterval;
+  Own: ScriptHash;
+  U1: Integer;
+  U2: Integer;
+  E: Data;
+  F: Data;
 
 begin
-  SpendScript :=
+  Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-
   D :=
-    SpendScript.Datum as UnitDatum;
-
+    Spend.Datum as UnitDatum;
+  Rdm :=
+    ctx.Redeemer as UnitDatum;
+  Iv :=
+    ctx.TxInfo.Validity as TInterval;
+  Own :=
+    OwnScriptHash(ctx.TxInfo, Spend.TxOutRef);
+  { remainingFrom = whole amount while the tranche is not released. }
+  U1 := 0;
+  if not Released(Iv, tranche1Date) then
+    U1 := 1;
+  U2 := 0;
+  if not Released(Iv, tranche2Date) then
+    U2 := 1;
+  { remainingActual `geq` remainingExpected (Vesting.hs:140), per asset. }
+  for E in tranche1Amount do
+    for F in (Nth(E, 1) as TInner) do
+      require(LockedOf(ctx.TxInfo, Own, Nth(E, 0) as Bytes, Nth(F, 0) as Bytes)
+              >= U1 * (Nth(F, 1) as Integer)
+                 + U2 * AmountOf(tranche2Amount, Nth(E, 0) as Bytes,
+                                 Nth(F, 0) as Bytes));
+  for E in tranche2Amount do
+    for F in (Nth(E, 1) as TInner) do
+      require(LockedOf(ctx.TxInfo, Own, Nth(E, 0) as Bytes, Nth(F, 0) as Bytes)
+              >= U2 * (Nth(F, 1) as Integer)
+                 + U1 * AmountOf(tranche1Amount, Nth(E, 0) as Bytes,
+                                 Nth(F, 0) as Bytes));
+  { The owner signs (Vesting.hs:145). }
   require(SignedBy(ctx.TxInfo, owner));
-  require(StartsAtOrAfter(ctx.TxInfo.Validity, tranche1Date));
-  require(StartsAtOrAfter(ctx.TxInfo.Validity, tranche2Date));
   accept
 end.

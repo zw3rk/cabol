@@ -1,123 +1,227 @@
-(**
-   Pebble linear vesting (HarmonicLabs/pebble examples/linear-vesting) under
-   the locked PasCard surface, route-register forms, spending purpose. The
-   source is a Spending validator over state Vesting [beneficiary, start,
-   end, total, claimed] with a single claim(amount) redeemer: funds vest
-   continuously between start and end, the transaction validity LOWER bound
-   is the claim clock, and a partial claim must return the remainder to the
-   script with claimed advanced by exactly the amount taken. Mapping: the
-   required-signer assert becomes SignedBy(Datum.beneficiary); the Finite
-   destructure of tx.validityInterval.from.boundary (which rejects infinite
-   lower bounds) together with the source's own arithmetic consequence that
-   acceptance needs vested > 0, hence raw elapsed = n - start > 0 (amount >
-   0 and claimed >= 0), becomes the strict lower-bound guard
-   StartsAfter(Datum.start) - evaluating the checked bound rejects the
-   infinite and malformed lower bounds the source destructure rejects.
-   Pebble reads the RAW Finite bound n and ignores isInclusive (pinned
-   preludeTypesSrc.ts:221-232), while the surface views expose the EFFECTIVE
-   bound (open n -> n + 1 ms), so on open lower boundaries at exactly
-   n = start this guard accepts one tick where the raw-n source rejects: a
-   one-tick fail-open subclass, recorded. Everything else is
-   inexpressible and security-feeding (round 6: no subset of such a
-   leg is accepted, so the body fails closed — see below): the
-   claim(amount) redeemer payload has a PAS-33 IntField read but no
-   sanctioned predicate can state the amount > 0 assert (no > form,
-   only >=) or the cap amount <= vested - claimed (no = form, no -
-   arithmetic; value predicates cannot consume redeemer operands),
-   so the amount is unguarded; the schedule vested(t) = clamp(total
-   * (t - start) / (end - start), 0, total) and the cap need
-   arithmetic (none on this surface beyond PAS-34's * div mod); the
-   own-input lookup by spendingRef, its lovelace balance, the
-   payment-credential single-script-input double-satisfaction
-   guard, and the whole continuation branch (remaining > 0: one output back
-   to the script's own address carrying at least remaining, InlineDatum,
-   identical schedule with claimed + amount, no second such output) need
-   collection scans, Value access, if/then, output-datum reads, and
-   own-address references the surface does not have. ValuePaidToAtLeast was
-   deliberately not repurposed: the source continuation pays the script's
-   own address, not the beneficiary, so that form would swap the policy.
-   Because these dropped conjuncts feed security (amount, state
-   output) and well-formed attack values (a zero or over-cap claim)
-   are not malformed unread data, the decoding-strictness decision
-   does not cover them (r6 ruling). The body therefore fails closed
-   (PAS-19 rung b) with the PasCard fail-closed idiom: require
-   Context.Tx.SignedBy(nobody), where nobody is the all-zero 28-byte
-   key hash const — satisfying it needs a key whose blake2b-224 hash
-   is all zeros, which is computationally infeasible, so every spend
-   rejects, including source-valid claims (disclosed). The two
-   expressed guards stay as necessary conditions.
-   The datum record preserves the source Constr field positions; the end
-   field is renamed finish because end is a reserved word on this surface
-   (naming sugar only, wire positions unchanged). Net acceptance
-   relation: strictly stronger (fail-closed) — no real-key
-   transaction is accepted here, so nothing the artifact accepts
-   does the source reject, and every source-accepted claim
-   (including fully-valid ones under the drivers' deployment) is
-   rejected here. Claimed 0n (offchain/e2e.ts:58,
-   offchain/preprod.ts:50 claimed); review sets the posture
-   (PAS-19). The former
-   one-tick fail-open subclass and the degenerate claimed < 0 class
-   are subsumed: every spend now rejects.
+(** HarmonicLabs/pebble linear vesting (examples/linear-vesting/src/
+    index.pebble), re-expressed over the compositional PasCard surface
+    (Wave 3d-3) on the ORIGINAL wire shape. The state Vesting is the datum
+    Constr 0 [beneficiary, start, end, total, claimed]; beneficiary
+    (index.pebble:34-39). The one method claim(amount) is the redeemer
+    Constr 0 [amount]; claim (index.pebble:41-43).
 
-   unit-id: CU-211-pebble-linear-vesting
-   corpus-row: CC-0211
-   source-repo: HarmonicLabs/pebble
-   source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
-   source-path: examples/linear-vesting/src/index.pebble
-   source-sha256: 8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5
-   license: Apache-2.0
-   purpose: spending
-   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-22
-   lane: w1-cu-211-pascard
-   reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    DECIDED: the claim method runs these checks, in the source order.
+    - The beneficiary signs and the amount is positive (row
+      valid-extra-signers accepts, rows rej-beneficiary-not-signing and
+      rej-no-signatories reject; requiredSigners (index.pebble:45-46); rows
+      rej-amount-zero and rej-amount-negative reject; amount
+      (index.pebble:45-46)).
+    - The validity lower bound must be Finite and is read raw with the
+      closure ignored (row valid-open-lower-bound-reads-raw-value accepts;
+      Finite (index.pebble:52-53)); a -inf or +inf lower bound fails the
+      destructuring (rows rej-lower-bound-neginf and rej-lower-bound-posinf
+      reject).
+    - vested(t) is 0 when elapsed <= 0, the total when elapsed >= duration
+      and total * elapsed div duration in between, truncating (rows
+      valid-claim-partial-at-half, valid-claim-exactly-vested,
+      valid-claim-everything-after-end, valid-claim-total-exactly-at-end,
+      valid-one-before-end-floor, valid-one-after-start,
+      valid-division-truncates-down and valid-zero-duration-after-start
+      accept; vested (index.pebble:57-59)). The claim must fit in
+      vested - claimed (rows valid-second-claim-remaining-vested accepts,
+      rows rej-claim-one-over-vested, rej-second-claim-one-over,
+      rej-one-before-end-claim-total, rej-at-start-nothing-vested,
+      rej-before-start-nothing-vested, rej-one-after-start-over,
+      rej-division-one-over and rej-zero-duration-at-start reject; claimed
+      (index.pebble:61-62)).
+    - The spent input is the one named by the spent out-ref (row
+      rej-spent-reference-names-no-input rejects; ownInput
+      (index.pebble:64-66)), and exactly one input carries its payment
+      credential, the stake part ignored (rows
+      valid-second-input-at-other-script and
+      valid-second-input-at-key-address accept, rows rej-second-input-same-script-other-stake-part and
+      rej-second-input-same-script-address reject; ownPaymentCreds
+      (index.pebble:72-73)).
+    - When remaining = locked - amount is positive, exactly one output sits
+      at the whole own address (row
+      valid-second-output-other-stake-part-not-counted accepts; rows
+      rej-no-continuation-output, rej-continuation-only-other-stake-part and
+      rej-two-continuation-outputs reject; cont (index.pebble:82-83); filter
+      (index.pebble:100-101)), it holds at least the remaining lovelace
+      (row valid-continuation-above-remaining-with-token accepts, row
+      rej-continuation-one-short rejects) and its inline datum is the same
+      Vesting with claimed advanced by exactly the amount (rows
+      rej-continuation-beneficiary-changed, rej-continuation-start-changed,
+      rej-continuation-end-changed, rej-continuation-total-changed,
+      rej-continuation-claimed-one-short, rej-continuation-claimed-one-over,
+      rej-continuation-claimed-unchanged, rej-continuation-datum-hash and
+      rej-continuation-no-datum reject; c2 (index.pebble:97-98); InlineDatum
+      (index.pebble:85-86)). When remaining is not positive nothing more is
+      required, a source quirk kept (rows valid-remaining-zero-no-continuation
+      and valid-claim-above-locked-within-vested accept; remaining
+      (index.pebble:75-76)).
+    - A datum that is no Vesting state, a spend without a datum, a redeemer
+      that is no claim and a non-spending purpose reject (rows
+      rej-datum-is-an-integer, rej-spending-datum-absent,
+      rej-redeemer-is-an-integer and rej-minting-purpose).
 
-    RECORDED GAP (lane 88 r27 batch E4): as compiled it rejects every source-shaped input (fail-closed nobody key), and the amount/schedule/continuation legs are inexpressible; Value-proven by r27
-    battery CU-211.prefail (CLAIM-NOT-VERIFIED: 2
-    accept-of-reject at default and -O1). The guard cannot be restored
-    on the locked surface, so the unit refuses instead of shipping it:
-    the honest guard(s) below spell the source check, but the operand
-    is inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery
-    refs: r27 battery CU-211.prefail (gap proof vs the current
-    form, CLAIM-NOT-VERIFIED) and CU-211.json (refusal, rows [],
-    CLAIM-VERIFIED).
- *)
+    Claim: FAITHFUL on the 51-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-211.json, default
+    and -O1 under the pinned pluc): 17 accepts and 34 rejects, every row
+    matches the source verdict, zero disclosed differences. The retired
+    fail-closed body is gone. Also disclosed: (1) the artifact decodes the
+    datum, the redeemer and the continuing datum strictly (exact field
+    counts and tags), where the pinned source reads them positionally; no row
+    asserts the source's reading of wrong-arity or wrong-tag corners; (2)
+    the source comment says integer division truncates, as the Pascal div
+    does; no row has a negative total * elapsed product; (3) the Pebble
+    compiler's dispatch on redeemer constructor indices other than the one
+    method is not in the pinned file, so no row asserts it.
+
+    unit-id: CU-211-pebble-linear-vesting
+    corpus-row: CC-0211
+    source-repo: HarmonicLabs/pebble
+    source-commit: 9f1ee2edb7d8a9e12093146bf0757118ac957ae1
+    source-path: examples/linear-vesting/src/index.pebble
+    source-sha256: 8e1eee768bf3e6b310112175d29cb132aa22ec96dd376c0d776d40593e5cabf5
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-12-08
+    lane: w3d3-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
+*)
 program PebbleLinearVesting;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  VestingDatum = record
-    beneficiary: PaymentKeyHash;
-    start: Integer;
-    finish: Integer;
-    total: Integer;
-    claimed: Integer;
+  TVesting = record [constr 0]
+    Beneficiary : Bytes;
+    StartTime   : Integer;
+    EndTime     : Integer;
+    Total       : Integer;
+    Claimed     : Integer;
   end;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+  TClaim = record [constr 0]
+    Amount : Integer;
+  end;
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: VestingDatum;
+  Spend     : PlutusV3.SpendingScript;
+  D         : TVesting;
+  R         : TClaim;
+  Cont      : TVesting;
+  Iv        : TInterval;
+  In        : Data;
+  Out       : TTxOut;
+  OwnHash   : TScriptHash;
+  OwnFound  : Integer;
+  OwnAddr   : Data;
+  Locked    : Integer;
+  OwnInputs : Integer;
+  Earliest  : Integer;
+  Elapsed   : Integer;
+  Duration  : Integer;
+  Vested    : Integer;
+  Remaining : Integer;
+  ContN     : Integer;
+  ContOut   : Data;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as VestingDatum;
-  require(SignedBy(ctx.TxInfo, D.beneficiary));
-  require(StartsAfter(ctx.TxInfo.Validity, D.start));
-  require(ClaimAmountWithinVestedEntitlement(ctx.TxInfo));
-  accept;
+  { The state Vesting is the datum Constr 0 [beneficiary, start, end,
+    total, claimed] (index.pebble:34-39) and the one method claim(amount)
+    is the redeemer Constr 0 [amount] (index.pebble:42). }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D := Spend.Datum as TVesting;
+  R := ctx.Redeemer as TClaim;
+  Iv := ctx.TxInfo.Validity as TInterval;
+
+  { The beneficiary signs and the amount is positive (index.pebble:45-46). }
+  require(SignedBy(ctx.TxInfo, D.Beneficiary));
+  require(R.Amount > 0);
+
+  { The lower bound must be Finite, read raw with the closure ignored; a
+    -inf or +inf lower bound fails the destructuring (index.pebble:52). }
+  Earliest := 0;
+  case Iv.Lo.Ext of
+    Finite(X): Earliest := X;
+    NegInf: reject;
+    PosInf: reject
+  end;
+
+  { vested(t), clamped (index.pebble:55-59); the integer division
+    truncates (index.pebble:28-30), as the Pascal div does. }
+  Elapsed := Earliest - D.StartTime;
+  Duration := D.EndTime - D.StartTime;
+  Vested := 0;
+  if Elapsed <= 0 then
+    Vested := 0
+  else if Elapsed >= Duration then
+    Vested := D.Total
+  else
+    Vested := (D.Total * Elapsed) div Duration;
+  require(R.Amount <= Vested - D.Claimed);
+
+  { The spent input is the one named by the spent out-ref, its full
+    address and lovelace (index.pebble:64-66). }
+  OwnFound := 0;
+  Locked := 0;
+  OwnAddr := Spend.TxOutRef;
+  for In in ctx.TxInfo.Inputs do
+    if OwnFound = 0 then
+      if In.OutRef = Spend.TxOutRef then
+      begin
+        OwnFound := 1;
+        Locked := In.Output.Lovelace;
+        OwnAddr := In.Output.Address
+      end;
+  require(OwnFound = 1);
+
+  { Exactly one input at the own payment credential, the stake part
+    ignored (index.pebble:68-73). }
+  OwnHash := OwnScriptHash(ctx.TxInfo, Spend.TxOutRef);
+  OwnInputs := 0;
+  for In in ctx.TxInfo.Inputs do
+    if In.ScriptHash = SomeScript(OwnHash) then
+      OwnInputs := OwnInputs + 1;
+  require(OwnInputs = 1);
+
+  { A claim that leaves anything returns the rest to exactly one output at
+    the whole own address with the schedule intact and claimed advanced by
+    the amount (index.pebble:75-102). }
+  Remaining := Locked - R.Amount;
+  ContN := 0;
+  Cont := D;
+  ContOut := OwnAddr;
+  if Remaining > 0 then
+  begin
+    for Out in ctx.TxInfo.Outputs do
+      if Out.Address = OwnAddr then
+      begin
+        ContN := ContN + 1;
+        ContOut := Out
+      end;
+    require(ContN = 1);
+    require((ContOut as TTxOut).Lovelace >= Remaining);
+    require((ContOut as TTxOut).HasInlineDatum);
+    Cont := (ContOut as TTxOut).InlineDatum as TVesting;
+    require(Cont.Beneficiary = D.Beneficiary);
+    require(Cont.StartTime = D.StartTime);
+    require(Cont.EndTime = D.EndTime);
+    require(Cont.Total = D.Total);
+    require(Cont.Claimed = D.Claimed + R.Amount)
+  end;
+  accept
 end.

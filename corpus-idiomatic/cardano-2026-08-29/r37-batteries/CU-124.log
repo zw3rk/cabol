@@ -1,0 +1,107 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-124.json
+unit: CU-124-plinth-faucet-validator  corpus-row: CC-0124
+oracle: {"repo": "lley154/cardano-plinth-examples", "commit": "3ee4607dc51bd63524238d81b42c38cb1d513dbe", "path": "src/FaucetValidator.hs", "fetched_blob_sha256": "1155e33a23f6db43e51410519d626ea35e3160997aada1a40f744280d70eb229", "note": "w3d3 FAITHFUL re-expression on the original wire shape: FaucetParams{accessTokenSymbol, faucetTokenSymbol} Constr 0 as the single script parameter (FaucetValidator.hs:82-90, :178-180, :195-200), FaucetDatum{withdrawalAmount, faucetTokenName} Constr 0 (:92-103), FaucetRedeemer{senderPkh, accessTokenName} Constr 0 (:105-112), the five conjuncts of faucetTypedValidator :117-175 and the untyped wrapper :178-190; verdicts read from the pinned FaucetValidator.hs (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: /tmp/w3d3_verify/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlinthFaucetValidator
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-124-plinth-faucet-validator/CU-124-plinth-faucet-validator.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-124.params.json
+params sha256: 87faf9ab099fff399330df27f667ac95e0594533f95cf3279430f3a909de83e2
+params body: {
+ "params": [
+  {
+   "name": "faucetParams",
+   "data": "d8799f581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1581cf2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2ff"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x339 (post-opt x43, pre-opt x296); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 74 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-withdraw-honest                        expect=accept default=accept o1=accept OK
+  why: source accepts: the sender input carries the access token, the sender is paid the access token and 100 faucet tokens, the faucet keeps 900 at the same address with the same inline datum; traceIfFalse (FaucetValidator.hs:171-175) // artifact accepts: all five conjuncts hold: access policy in the inputs, access and faucet tokens back to the sender, one continuing output with 900 and the same datum
+row acc-withdraw-outputs-reordered             expect=accept default=accept o1=accept OK
+  why: source accepts: output order is irrelevant: valuePaidTo and getContinuingOutputs filter the output list; valuePaidTo senderPkh redeemer; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135); ownOutput getContinuingOutputs; ownOutput getContinuingOutputs (FaucetValidator.hs:143-146) // artifact accepts: the output folds are order independent
+row acc-withdraw-input-order-reordered         expect=accept default=accept o1=accept OK
+  why: source accepts: input order is irrelevant: findOwnInput selects by out-ref; ownInput findOwnInput (FaucetValidator.hs:137-140) // artifact accepts: the own input is found by out-ref
+row acc-withdraw-sender-paid-in-two-outputs    expect=accept default=accept o1=accept OK
+  why: source accepts: valuePaidTo mconcats every output at the sender PubKeyCredential: the access token in one output, the faucet tokens in another; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135) // artifact accepts: the sender folds sum AssetOf over both outputs at the sender key
+row acc-withdraw-sender-address-staked         expect=accept default=accept o1=accept OK
+  why: source accepts: pubKeyOutputsAt matches the PubKeyCredential only: a staked sender address still counts; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135) // artifact accepts: Out.PaymentKey ignores the stake part
+row acc-withdraw-extra-foreign-output          expect=accept default=accept o1=accept OK
+  why: source accepts: an unrelated output to another address is ignored; traceIfFalse (FaucetValidator.hs:171-175) // artifact accepts: foreign outputs are in no fold
+row acc-withdraw-sender-gets-more              expect=accept default=accept o1=accept OK
+  why: source accepts: the sender is paid 150 faucet tokens (it brought 50 in its own input): >= 100 holds and the faucet still keeps 900; outputHasFaucetToken valueOf withdrawalAmount; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135); faucetContractGetsRemainingTokens valueOf withdrawalAmount; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157) // artifact accepts: FaucetBack 150 >= 100; remaining 1000 - 100 = 900
+row acc-withdraw-access-token-in-faucet-input  expect=accept default=accept o1=accept OK
+  why: source accepts: inputHasAccessToken looks at the summed value of every input: the faucet input itself carries the access token; inputHasAccessToken symbols valueSpent (FaucetValidator.hs:122-126), and it is paid on to the sender // artifact accepts: the access policy is searched over all inputs, the faucet input included
+row acc-withdraw-everything                    expect=accept default=accept o1=accept OK
+  why: source accepts: withdrawal 1000 of 1000: the continuing output carries no faucet entry, valueOf is 0 = 1000 - 1000; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157) // artifact accepts: AssetOf of an absent token is 0
+row acc-withdraw-zero-amount                   expect=accept default=accept o1=accept OK
+  why: source accepts: withdrawal 0: the sender needs only the access token back, the faucet keeps 1000; outputHasFaucetToken valueOf withdrawalAmount; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135); faucetContractGetsRemainingTokens valueOf withdrawalAmount; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157) // artifact accepts: FaucetBack 0 >= 0; remaining 1000 - 0 = 1000
+row acc-withdraw-negative-amount               expect=accept default=accept o1=accept OK
+  why: source accepts: withdrawal -5: valueOf 0 >= -5 and 1000 - (-5) = 1005 equals the continuing 1005; outputHasFaucetToken valueOf withdrawalAmount; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135); faucetContractGetsRemainingTokens valueOf withdrawalAmount; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157) // artifact accepts: integer arithmetic on the signed amount
+row acc-withdraw-other-assets-ignored          expect=accept default=accept o1=accept OK
+  why: source accepts: unrelated tokens in the continuing output and the sender output do not matter: only the named assets are read; valuePaidTo senderPkh redeemer; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135); faucetContractGetsRemainingTokens valueOf withdrawalAmount; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157) // artifact accepts: AssetOf reads the named policy and name only
+row rej-no-access-token-in-inputs              expect=reject default=reject o1=reject OK
+  why: source rejects: no input carries the access policy (the sender output holds one, as if minted): inputHasAccessToken is False; inputHasAccessToken symbols valueSpent (FaucetValidator.hs:122-126) // artifact rejects: the input scan finds no access policy
+row rej-access-token-only-in-reference-input   expect=reject default=reject o1=reject OK
+  why: source rejects: valueSpent sums txInfoInputs only: a reference input does not count; inputHasAccessToken symbols valueSpent (FaucetValidator.hs:122-126) // artifact rejects: the input scan covers Tx.Inputs, not reference inputs
+row rej-access-token-not-returned              expect=reject default=reject o1=reject OK
+  why: source rejects: the sender output holds no access token: valueOf < 1; outputHasAccessToken valueOf accessTokenName (FaucetValidator.hs:131-132) // artifact rejects: AccessBack 0 < 1
+row rej-access-token-wrong-name                expect=reject default=reject o1=reject OK
+  why: source rejects: the sender gets an access-policy token named OTHER, the redeemer names PPBL2024; outputHasAccessToken valueOf accessTokenName (FaucetValidator.hs:131-132) // artifact rejects: AssetOf on the redeemer token name is 0
+row rej-access-token-to-other-address          expect=reject default=reject o1=reject OK
+  why: source rejects: the output with the access token and faucet tokens goes to a different key than the redeemer senderPkh; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135) // artifact rejects: no output at the sender key
+row rej-sender-as-script-credential-does-not-count expect=reject default=reject o1=reject OK
+  why: source rejects: pubKeyOutputsAt matches PubKeyCredential only: an output at a ScriptCredential with the sender hash is not paid to the sender; valuePaidTo senderPkh redeemer (FaucetValidator.hs:128-135) // artifact rejects: Out.PaymentKey is a key view, a script credential never matches
+row rej-faucet-tokens-short-by-one             expect=reject default=reject o1=reject OK
+  why: source rejects: the sender gets 99 < 100 faucet tokens; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135); the remaining check would pass for 900 // artifact rejects: FaucetBack 99 < 100
+row rej-faucet-tokens-wrong-policy             expect=reject default=reject o1=reject OK
+  why: source rejects: the sender gets 100 tokens named FAUCET under another policy; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135) // artifact rejects: AssetOf on the faucet policy is 0
+row rej-faucet-tokens-wrong-name               expect=reject default=reject o1=reject OK
+  why: source rejects: the sender gets 100 faucet-policy tokens under the name OTHER; outputHasFaucetToken valueOf withdrawalAmount (FaucetValidator.hs:134-135) // artifact rejects: AssetOf on the datum token name is 0
+row rej-remaining-short                        expect=reject default=reject o1=reject OK
+  why: source rejects: the faucet keeps 899, but 1000 - 100 = 900 must equal the continuing output; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157) // artifact rejects: the remaining equality fails
+row rej-remaining-excess                       expect=reject default=reject o1=reject OK
+  why: source rejects: the faucet keeps 901: the source demands equality, not a lower bound; faucetContractGetsRemainingTokens valueOf withdrawalAmount (FaucetValidator.hs:154-157) // artifact rejects: the remaining equality fails
+row rej-no-continuing-output                   expect=reject default=reject o1=reject OK
+  why: source rejects: no output at the faucet address: getContinuingOutputs is not [o], traceError; ownOutput getContinuingOutputs (FaucetValidator.hs:143-146) // artifact rejects: Continuing is 0
+row rej-two-continuing-outputs                 expect=reject default=reject o1=reject OK
+  why: source rejects: the remainder is split over two outputs at the faucet address: not exactly one; ownOutput getContinuingOutputs (FaucetValidator.hs:143-146) // artifact rejects: Continuing is 2
+row rej-continuing-different-stake-part        expect=reject default=reject o1=reject OK
+  why: source rejects: the output carries the same script hash but a stake credential: its whole address differs, so no continuing output exists; ownOutput getContinuingOutputs (FaucetValidator.hs:143-146) // artifact rejects: whole-address equality fails on the stake part
+row rej-datum-amount-changed                   expect=reject default=reject o1=reject OK
+  why: source rejects: the continuing datum has withdrawalAmount 101, not 100: d == datum is False; getDatum checkDatum (FaucetValidator.hs:159-169) // artifact rejects: OutInlineOk compares the amount
+row rej-datum-token-name-changed               expect=reject default=reject o1=reject OK
+  why: source rejects: the continuing datum names another faucet token: d == datum is False; getDatum checkDatum (FaucetValidator.hs:159-169) // artifact rejects: OutInlineOk compares the token name
+row rej-continuing-datum-missing               expect=reject default=reject o1=reject OK
+  why: source rejects: the continuing output has no datum: getDatum is Nothing and checkDatum is False; getDatum checkDatum (FaucetValidator.hs:159-169) // artifact rejects: no inline datum, OutInlineOk stays false
+row rej-continuing-datum-hash-only             expect=reject default=reject o1=reject OK
+  why: source rejects: the continuing output carries the same datum by hash, not inline: txOutDatum is not OutputDatum; getDatum fromBuiltinData (FaucetValidator.hs:159-164) // artifact rejects: HasInlineDatum is false
+row rej-continuing-datum-malformed             expect=reject default=reject o1=reject OK
+  why: source rejects: the inline datum is the integer 5: unsafeFromBuiltinData @FaucetDatum fails; getDatum fromBuiltinData (FaucetValidator.hs:159-164) // artifact rejects: the datum cast to the two-field record fails
+row rej-own-input-missing                      expect=reject default=reject o1=reject OK
+  why: source rejects: findOwnInput finds no input with the spent out-ref: traceError "faucet input missing"; ownInput findOwnInput (FaucetValidator.hs:137-140) // artifact rejects: no input matches Spend.TxOutRef
+row rej-no-spent-datum                         expect=reject default=reject o1=reject OK
+  why: source rejects: the script info carries no datum: getDatum traceError "No datum found"; getDatum traceError (FaucetValidator.hs:182-186) // artifact rejects: the spent datum cast fails
+row rej-spent-datum-malformed                  expect=reject default=reject o1=reject OK
+  why: source rejects: the spent datum is the integer 5: unsafeFromBuiltinData @FaucetDatum fails; getDatum traceError (FaucetValidator.hs:182-186) // artifact rejects: the datum cast fails
+row rej-redeemer-malformed                     expect=reject default=reject o1=reject OK
+  why: source rejects: the redeemer is the integer 0: unsafeFromBuiltinData @FaucetRedeemer fails; getRedeemer unsafeFromBuiltinData (FaucetValidator.hs:188-190) // artifact rejects: the redeemer cast fails
+row rej-purpose-minting                        expect=reject default=reject o1=reject OK
+  why: source rejects: a Minting script info reaches getDatum's wildcard: traceError "No datum found"; getDatum traceError (FaucetValidator.hs:182-186) // artifact rejects: the SpendingScript cast fails on a Minting script info
+row rej-purpose-rewarding                      expect=reject default=reject o1=reject OK
+  why: source rejects: a Rewarding script info reaches getDatum's wildcard: traceError "No datum found"; getDatum traceError (FaucetValidator.hs:182-186) // artifact rejects: the SpendingScript cast fails
+rows_tested=37 accepts_matched=12 rejects_matched=25
+
+RESULT: CLAIM-VERIFIED FAITHFUL

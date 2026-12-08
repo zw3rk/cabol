@@ -2,7 +2,7 @@
  "unit": "CU-040-cardano-foundation-template-vault-scalus",
  "corpus_row": "CC-040",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-040-cardano-foundation-template-vault-scalus/CU-040-cardano-foundation-template-vault-scalus.pascard",
- "artifact_sha256": "971e15792f4788c72e346f98f598fdeb462f39772c41f44931f7b2dd0322cc63",
+ "artifact_sha256": "0d0ff7a4b5220ef75e895d097f00151147a813c621a296a98d94fbf8136f04cd",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence fail-open/vacuity of the pre-conversion form"
+ "reason": "PROBE: expecting mismatch to evidence fail-open/vacuity of the pre-conversion form",
+ "superseded_by": "r37-batteries/CU-040.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

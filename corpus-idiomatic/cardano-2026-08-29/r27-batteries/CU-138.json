@@ -8,6 +8,7 @@
   "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs",
   "note": "Redeem deadline-after + meetsTarget (Escrow.hs:211-212); Refund (deadline-1)-before + txSignedBy (Escrow.hs:214-215); verified at pinned commit this session"
  },
+ "superseded_by": "r37-batteries/CU-138.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'RedeemMeetsAllTargetsBeforeDeadline'",
  "rows": [],

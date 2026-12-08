@@ -2,13 +2,14 @@
  "unit": "CU-105-opshin-example-marketplace",
  "corpus_row": "CC-0105",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-105-opshin-example-marketplace/CU-105-opshin-example-marketplace.pascard",
- "artifact_sha256": "7444d886a9159f34769d849ecdf1e936aab9be093b3f44ca61ffcd7afa76e349",
+ "artifact_sha256": "22fa39b185924b4f2d7d4ece34add6f049b045fb21b7aa7cb3b3e08181b09a1f",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
   "path": "examples/smart_contracts/marketplace.py",
   "note": "fetched at pinned commit 2026-11-24, sha256 match; check_single_utxo_spent :41-47, Buy :70-71, Unlist :72-73"
  },
+ "superseded_by": "r37-batteries/CU-105.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

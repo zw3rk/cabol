@@ -19,10 +19,11 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: CardanoFoundationTemplateConstantPro | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-010: BASE-vs-HEAD agree (pinned pluc, default and -O1, 13 contexts).
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-3.json CU-010: BASE-vs-HEAD agree (pinned pluc, default and -O1, 13 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-010.prefail value-proves the r22 fail-open (3 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (101:15), no artifact. R27 battery CU-010.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-010.prefail value-proves the r22 fail-open (3 accept-of-reject rows at default and -O1); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (101:15), no artifact. R27 battery CU-010.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1 (`--params corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-010.params.json`); value battery r37-batteries/CU-010.json CLAIM-VERIFIED FAITHFUL (53/53 rows: 13 accepts, 40 rejects, 0 disclosed differences; both endpoints, spend :87-208 and LP mint :65-86; pinned pluc, default and -O1 agree).
 
 ## adabasic
 

@@ -24,37 +24,39 @@ Lane uncertainties for the reviewer: Parse NOT run - the work order forbids runn
 
 ## pascard
 
-RECORDED GAP (lane 88 r26, review r23 B2): the unit ships no artifact. The
-source datum GameState is a three-constructor variant — Initialised mph
-tn s / Locked mph tn s / Finished (GameStateMachine.hs:156-165), i.e.
-Constr 0/1/2 triples whose payloads the transition legs consume
-(checkGuess, mustPayToAddress, mustMintCurrency, value continuation). The
-r22 rewrite flattened the state to a one-field record, which the locked
-tag/arity-strict cast rejects on every source-shaped datum — the real
-Locked Constr-1 triple, the real Initialised triple with MintToken, and
-every source-accepting Guess — while its MintToken arm was a bare
-fail-open accept on non-source shapes (review r23 B2, value-proven on
-source-shaped data at default and -O1). A constructor variant has no
-field spelling on this surface (record fields must hold values the legs
-can read), so the honest state-carrying declaration below refuses at
-check time (measured: `CU-142…pascard:44:1: error: [PASC-EP-E008] the
-datum record holds values the legs cannot read`; `pascard check`,
-`pascard compile` default and `-O1` all exit 1, no artifact). The r22
-reject-all-plus-fail-open is gone by refusal:
+- Lane w3d3 (FAITHFUL, 2026-12-09, Wave 3d-3): the r26 refusal form is retired and the unit ships an artifact on the original wire shape. GameState is declared as the three-constructor variant (Initialised mph tn hash = Constr 0, Locked mph tn hash = Constr 1, Finished = Constr 2, GameStateMachine.hs:156-165) and GameInput as MintToken = Constr 0 | Guess address clear hash value = Constr 1 (:180-184); both decode strictly. Rendered in full: (Initialised, MintToken) (mustMintCurrency mph tn 1, the S5 value half over the whole spent Value summed over the outputs at the spent input's whole address, and the S5 datum half: SOME output carries Locked mph tn s inline), (Locked, Guess) (sha2_256 preimage, the guess token paid to the recipient's whole address, Finished-vs-Locked on the Ada part of oldValue - taken, then S3 isZero of the whole new value or S5 coverage plus the Locked next-secret datum), the redeemer Value walked in full, the zero-mint constraint as mempty (no mint condition), and the forwarding minting policy (an input sits at the validator hash, a deployment parameter valued from r37-batteries/CU-142.params.json) through multi-purpose `case ctx.ScriptInfo of`. Every other (state, input) pair rejects (:219). Battery r37-batteries/CU-142.json: 67 rows (26 accepts, 41 rejects), CLAIM-VERIFIED FAITHFUL at default and -O1 under the pinned pluc.
+- Spending datum encoding (lane w3d3): the spent datum is the machine state GameState, not the GameParam record (:72-77), because the state machine's datum type is its state (GameStateMachine = SM.StateMachine GameState GameInput, :221; DatumType (StateMachine s i) = s, plutus-contract StateMachine/OnChain.hs:98-100). The rows therefore carry Constr 0 [mph, tn, hash] for Initialised and Constr 1 [mph, tn, hash] for Locked, the three-field wire shapes of the variant (:156-165), exactly as the artifact decodes them; Finished is Constr 2 []. GameParam is never on the spending datum.
+- Disclosed out-of-battery corners (lane w3d3): the state-machine framework validator (plutus-contract StateMachine/OnChain.hs:107-141) and the constraint checker (Ledger.Tx.Constraints.OnChain.V2) are plutus-apps library code outside the pinned blob and are read as their documented meaning (family oracle assumption of CU-146/CU-147); the policy-id and token-name fields are plain Bytes (the source newtypes carry no length bound); a redeemer Value with duplicate policy or token entries is summed per entry where a normalised Value cannot contain them; GameParam (:72-77) is not read on chain (:189-190); off-chain endpoints, schema, errors, GuessToken and covIdx (:145-146, :243-266) are wallet plumbing and are not rendered.
+- (retired form, superseded w3d3) RECORDED GAP (lane 88 r26, review r23 B2): the unit ships no artifact. The
+- (retired form, superseded w3d3) source datum GameState is a three-constructor variant — Initialised mph
+- (retired form, superseded w3d3) tn s / Locked mph tn s / Finished (GameStateMachine.hs:156-165), i.e.
+- (retired form, superseded w3d3) Constr 0/1/2 triples whose payloads the transition legs consume
+- (retired form, superseded w3d3) (checkGuess, mustPayToAddress, mustMintCurrency, value continuation). The
+- (retired form, superseded w3d3) r22 rewrite flattened the state to a one-field record, which the locked
+- (retired form, superseded w3d3) tag/arity-strict cast rejects on every source-shaped datum — the real
+- (retired form, superseded w3d3) Locked Constr-1 triple, the real Initialised triple with MintToken, and
+- (retired form, superseded w3d3) every source-accepting Guess — while its MintToken arm was a bare
+- (retired form, superseded w3d3) fail-open accept on non-source shapes (review r23 B2, value-proven on
+- (retired form, superseded w3d3) source-shaped data at default and -O1). A constructor variant has no
+- (retired form, superseded w3d3) field spelling on this surface (record fields must hold values the legs
+- (retired form, superseded w3d3) can read), so the honest state-carrying declaration below refuses at
+- (retired form, superseded w3d3) check time (measured: `CU-142…pascard:44:1: error: [PASC-EP-E008] the
+- (retired form, superseded w3d3) datum record holds values the legs cannot read`; `pascard check`,
+- (retired form, superseded w3d3) `pascard compile` default and `-O1` all exit 1, no artifact). The r22
+- (retired form, superseded w3d3) reject-all-plus-fail-open is gone by refusal:
+- (retired form, superseded w3d3) Datum wire shape: the GameState variant (discriminant plus mph/tn/secret payloads) lies outside the declarable record forms; the one-field flattening is removed, not kept as a coarsening.
+- (retired form, superseded w3d3) The expressed Guess-leg digest check (checkGuess, :176-177,207) is kept in the refusing source as the documented policy core: the current secret would live in the datum binding, the ClearString guess rides the redeemer, same hash family.
+- (retired form, superseded w3d3) MintToken leg unexpressible as a whole: mint-quantity guard (mustMintCurrency mph tn 1, :199; MintsExactlyOne needs a Minting cast unusable here, ADDENDUM 6(3)), Initialised-state gate (no variant datum or comparison, PAS-15(3)/(11)), Locked-continuation same-secret/same-value (:201-205, no continuing-output datum check). [CAP:MINT] [CAP:DATUM-NESTED] [CAP:OUTPUT-SCAN]
+- (retired form, superseded w3d3) Guess-leg payment mustPayToAddress recipient (token mph tn 1) (:208) inexpressible — redeemer-payload recipient (PAS-13) plus policy-symbol singleton with no Value/token form (PAS-15(12)); zero-mint (:209), value continuation and Ada.isZero relock (:210-217) inexpressible (PAS-15(11)/(12)); nextSecret payload has no channel [CAP:VALUE-SUM] [CAP:MINT].
+- (retired form, superseded w3d3) isFinal Finished (:225-227) and the Eq GameState instance (:167-172) untranslated (no terminal-state or state-equality form); thread-token/input-shape checks untranslated (no input accessor; CU-087/CU-088 precedent). [CAP:DATUM-NESTED] [CAP:INPUT-ENUM]
+- (retired form, superseded w3d3) Forwarding minting policy (:240-241) not rendered — one program per file (PAS-01), no independent policy content; dual purpose disclosed in header, never swapped. [CAP:MINT]
+- (retired form, superseded w3d3) Token name literal "guess" (:251) and policy-symbol identity have no surface form — dropped, nothing invented.
+- (retired form, superseded w3d3) GameParam payeePkh/startTime (:72-77) dropped — source documents it as script-address parameterization only (:189-190); no literal invented (CU-141 precedent).
+- (retired form, superseded w3d3) Off-chain lock/guess endpoints, SecretArgument/escape_sha2_256 handling, runInitialise/runStep, selectList loop (:145-146, :247-263), GuessToken wrapper, covIdx (:265-266) are wallet/PAB plumbing — untranslated (PAS-15(14), A7).
+- (retired form, superseded w3d3) Net relation against the source: no artifact ships, so no source-shaped input is accepted — the r22 defect pair (reject-all on ledger shapes, fail-open MintToken arm) is gone by refusal.
+- (retired form, superseded w3d3) `pascard parse` still exits 0 (`name: PlutusAppsUseCaseGameStateMachine`, `params: [ctx]`, `body: [case]`); the refusal is at check/compile time, located at the program.
+- (retired form, superseded w3d3) Lane uncertainties for the reviewer: the Guess leg's token-payment recipient is a redeemer payload; datum-relocating it would change the trust model (recipient pre-committed at lock time), so it stays a gap (PAS-13 bars payload binding; PAS-21(3) relocation targets validator parameters, not redeemer payloads). Route measured this session (parse/check/compile exits above).
 
-- Datum wire shape: the GameState variant (discriminant plus mph/tn/secret payloads) lies outside the declarable record forms; the one-field flattening is removed, not kept as a coarsening.
-- The expressed Guess-leg digest check (checkGuess, :176-177,207) is kept in the refusing source as the documented policy core: the current secret would live in the datum binding, the ClearString guess rides the redeemer, same hash family.
-- MintToken leg unexpressible as a whole: mint-quantity guard (mustMintCurrency mph tn 1, :199; MintsExactlyOne needs a Minting cast unusable here, ADDENDUM 6(3)), Initialised-state gate (no variant datum or comparison, PAS-15(3)/(11)), Locked-continuation same-secret/same-value (:201-205, no continuing-output datum check). [CAP:MINT] [CAP:DATUM-NESTED] [CAP:OUTPUT-SCAN]
-- Guess-leg payment mustPayToAddress recipient (token mph tn 1) (:208) inexpressible — redeemer-payload recipient (PAS-13) plus policy-symbol singleton with no Value/token form (PAS-15(12)); zero-mint (:209), value continuation and Ada.isZero relock (:210-217) inexpressible (PAS-15(11)/(12)); nextSecret payload has no channel [CAP:VALUE-SUM] [CAP:MINT].
-- isFinal Finished (:225-227) and the Eq GameState instance (:167-172) untranslated (no terminal-state or state-equality form); thread-token/input-shape checks untranslated (no input accessor; CU-087/CU-088 precedent). [CAP:DATUM-NESTED] [CAP:INPUT-ENUM]
-- Forwarding minting policy (:240-241) not rendered — one program per file (PAS-01), no independent policy content; dual purpose disclosed in header, never swapped. [CAP:MINT]
-- Token name literal "guess" (:251) and policy-symbol identity have no surface form — dropped, nothing invented.
-- GameParam payeePkh/startTime (:72-77) dropped — source documents it as script-address parameterization only (:189-190); no literal invented (CU-141 precedent).
-- Off-chain lock/guess endpoints, SecretArgument/escape_sha2_256 handling, runInitialise/runStep, selectList loop (:145-146, :247-263), GuessToken wrapper, covIdx (:265-266) are wallet/PAB plumbing — untranslated (PAS-15(14), A7).
-- Net relation against the source: no artifact ships, so no source-shaped input is accepted — the r22 defect pair (reject-all on ledger shapes, fail-open MintToken arm) is gone by refusal.
-- `pascard parse` still exits 0 (`name: PlutusAppsUseCaseGameStateMachine`, `params: [ctx]`, `body: [case]`); the refusal is at check/compile time, located at the program.
-
-Lane uncertainties for the reviewer: the Guess leg's token-payment recipient is a redeemer payload; datum-relocating it would change the trust model (recipient pre-committed at lock time), so it stays a gap (PAS-13 bars payload binding; PAS-21(3) relocation targets validator parameters, not redeemer payloads). Route measured this session (parse/check/compile exits above).
 ## adabasic
 
 - RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-142-plutus-apps-use-case-game-state-machine.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2103] at CU-142-plutus-apps-use-case-game-state-machine.abas:20:16 (expected end of line, found 'AS').

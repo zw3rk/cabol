@@ -1,0 +1,297 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-008.json
+unit: CU-008-cardano-foundation-template-bet-scalus  corpus-row: CC-0008
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "bet/fullstack/scalus/BettingValidator.scala", "fetched_blob_sha256": "1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322", "note": "w3d2 FAITHFUL re-expression of the whole BettingValidator (spend Join/AnnounceWinner/Timeout :71-242 and mint :261-305) on the original wire shape (Config :30-36, Action :40-56); verdicts read from the pinned BettingValidator.scala (SOURCE.md sha256 verified); isEntirelyBefore/isEntirelyAfter are Scalus library code (scalus ea3f939bdc3b v1 Contexts.scala) outside the pinned file; boundary rows cite the library semantics"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateBetScalus
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x920 (post-opt x104, pre-opt x816); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 251 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-join-valid                             expect=accept default=accept o1=accept OK
+  why: source accepts: the spent input is a script input with an inline Config (BettingValidator.scala:77-89), exactly one continuing script output with an inline Config (:97-108), player2 was empty (:109), the token is on both sides (:113-121), the address is unchanged (:123-126), player2 signs (:127-130), oracle and player1 and expiration unchanged (:131-138,151-154), joiner is neither player1 nor oracle (:139-146), lovelace doubles (:147-150), upper bound before the expiration (:155-158)
+row acc-join-spending-datum-ignored            expect=accept default=accept o1=accept OK
+  why: source accepts: the spending datum is unused (BettingValidator.scala:72); a garbage spending datum
+row acc-join-spending-datum-absent             expect=accept default=accept o1=accept OK
+  why: source accepts: datum: Option[Data] unused (BettingValidator.scala:72); absent
+row acc-join-input-first                       expect=accept default=accept o1=accept OK
+  why: source accepts: findOwnInputOrFail finds the input by out-ref wherever it sits (BettingValidator.scala:78)
+row acc-join-extra-outputs-ignored             expect=accept default=accept o1=accept OK
+  why: source accepts: only findOwnScriptOutputs(scriptHash) outputs are inspected (BettingValidator.scala:97-108)
+row acc-join-staked-address-preserved          expect=accept default=accept o1=accept OK
+  why: source accepts: outputAddress === address holds with the same staking credential (BettingValidator.scala:123-126); findOwnScriptOutputs matches by script credential
+row acc-join-continuing-extra-assets           expect=accept default=accept o1=accept OK
+  why: source accepts: the output keeps the bet policy via contains (BettingValidator.scala:118-121); outputValue.getLovelace doubles value.getLovelace (BettingValidator.scala:147-150); no other asset on the output is required
+row acc-join-other-script-input-ignored        expect=accept default=accept o1=accept OK
+  why: source accepts: only the spent input is read in Join (BettingValidator.scala:77-89)
+row rej-join-spent-input-missing               expect=reject default=reject o1=reject OK
+  why: source rejects: findOwnInputOrFail fails when the out-ref is not an input (BettingValidator.scala:78)
+row rej-join-input-no-datum                    expect=reject default=reject o1=reject OK
+  why: source rejects: 'Initial bet datum must be inline' (BettingValidator.scala:89)
+row rej-join-input-datum-hash                  expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not OutputDatum (BettingValidator.scala:84,89)
+row rej-join-input-key-credential              expect=reject default=reject o1=reject OK
+  why: source rejects: a key credential does not match ScriptCredential(scriptHash) (BettingValidator.scala:82); any other shape reaches fail (BettingValidator.scala:89)
+row rej-join-input-malformed-datum             expect=reject default=reject o1=reject OK
+  why: source rejects: the decode of currentDatum.to[Config] (BettingValidator.scala:77-88); the decode fails
+row rej-join-player2-already-joined            expect=reject default=reject o1=reject OK
+  why: source rejects: player2.hash.length === 0 fails (BettingValidator.scala:109-112)
+row rej-join-input-lacks-bet-token             expect=reject default=reject o1=reject OK
+  why: source rejects: value.policyIds.contains(scriptHash) fails (BettingValidator.scala:113-116)
+row rej-join-output-lacks-bet-token            expect=reject default=reject o1=reject OK
+  why: source rejects: outputValue.policyIds.contains(scriptHash) fails (BettingValidator.scala:118-121)
+row rej-join-output-bet-token-other-policy     expect=reject default=reject o1=reject OK
+  why: source rejects: the output holds another policy, not the bet policy (BettingValidator.scala:118-121)
+row rej-join-no-script-output                  expect=reject default=reject o1=reject OK
+  why: source rejects: findOwnScriptOutputs(scriptHash) finds no continuing output (BettingValidator.scala:97-108)
+row rej-join-two-script-outputs                expect=reject default=reject o1=reject OK
+  why: source rejects: List.Cons(_, List.Nil) needs exactly one script output (BettingValidator.scala:100-108)
+row rej-join-continuing-no-datum               expect=reject default=reject o1=reject OK
+  why: source rejects: no single continuing output reaches the fail branch (BettingValidator.scala:105-108); the continuing output needs an inline config
+row rej-join-continuing-datum-hash             expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not OutputDatum (BettingValidator.scala:101); the continuing output needs an inline config
+row rej-join-continuing-malformed-datum        expect=reject default=reject o1=reject OK
+  why: source rejects: the decode of newDatum.to[Config] (BettingValidator.scala:101-104); the decode fails
+row rej-join-continuing-other-stake            expect=reject default=reject o1=reject OK
+  why: source rejects: outputAddress === address compares the staking credential (BettingValidator.scala:123-126); input stake A, output stake B
+row rej-join-continuing-adds-stake             expect=reject default=reject o1=reject OK
+  why: source rejects: the output has a staking credential the input lacks (BettingValidator.scala:123-126)
+row rej-join-continuing-drops-stake            expect=reject default=reject o1=reject OK
+  why: source rejects: the input has a staking credential the output lacks (BettingValidator.scala:123-126)
+row rej-join-joiner-unsigned                   expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.isSignedBy(joiningPlayer) fails (BettingValidator.scala:127-130)
+row rej-join-other-key-signed                  expect=reject default=reject o1=reject OK
+  why: source rejects: another key signs, not the joining player2 (BettingValidator.scala:127-130)
+row rej-join-oracle-changed                    expect=reject default=reject o1=reject OK
+  why: source rejects: newOracle === oracle fails (BettingValidator.scala:131-134)
+row rej-join-player1-changed                   expect=reject default=reject o1=reject OK
+  why: source rejects: newPlayer1 === player1 fails (BettingValidator.scala:135-138)
+row rej-join-joiner-is-player1                 expect=reject default=reject o1=reject OK
+  why: source rejects: joiningPlayer !== player1 fails (BettingValidator.scala:139-142)
+row rej-join-joiner-is-oracle                  expect=reject default=reject o1=reject OK
+  why: source rejects: joiningPlayer !== oracle fails (BettingValidator.scala:143-146)
+row rej-join-pot-not-doubled-same              expect=reject default=reject o1=reject OK
+  why: source rejects: outputValue.getLovelace === 2 * value.getLovelace fails with an unchanged pot (BettingValidator.scala:147-150)
+row rej-join-pot-short-by-one                  expect=reject default=reject o1=reject OK
+  why: source rejects: lovelace 2L-1 is not exactly 2L (BettingValidator.scala:147-150)
+row rej-join-pot-over-by-one                   expect=reject default=reject o1=reject OK
+  why: source rejects: lovelace 2L+1 is not exactly 2L (BettingValidator.scala:147-150)
+row rej-join-expiration-changed                expect=reject default=reject o1=reject OK
+  why: source rejects: newExpiration === expiration fails (BettingValidator.scala:151-154)
+row rej-join-validity-after-expiration         expect=reject default=reject o1=reject OK
+  why: source rejects: isEntirelyBefore(newExpiration) fails with upper bound 1500 (BettingValidator.scala:155-158)
+row acc-join-upper-closed-just-before-expiration expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:155-158) accepts closed upper bound 999 < 1000
+row rej-join-upper-closed-at-expiration        expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:155-158) with closed upper bound 1000 needs toTime < time
+row acc-join-upper-open-at-expiration          expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:155-158) with open upper bound 1000 needs toTime <= time
+row rej-join-upper-open-past-expiration        expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:155-158) with open upper bound 1001
+row rej-join-upper-infinite                    expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:155-158) is false on a non-finite upper bound
+row acc-announce-winner-player1                expect=accept default=accept o1=accept OK
+  why: source accepts: payout index 0 >= 0, output at player1's key address with lovelace >= the bet, winner is player1, player2 exists, oracle signed, lower bound after the expiration, the bet token burned (BettingValidator.scala:160-199)
+row acc-announce-winner-player2                expect=accept default=accept o1=accept OK
+  why: source accepts: winner may be player2 (BettingValidator.scala:168-171)
+row acc-announce-payout-above-pot              expect=accept default=accept o1=accept OK
+  why: source accepts: payoutValue.getLovelace >= value.getLovelace is not exact (BettingValidator.scala:181-184)
+row acc-announce-payout-idx-one                expect=accept default=accept o1=accept OK
+  why: source accepts: txInfo.outputs.at(payoutOutputIdx) (BettingValidator.scala:166); the output at index 1 is the winner payout
+row acc-announce-payout-datum-and-assets-ignored expect=accept default=accept o1=accept OK
+  why: source accepts: the payout is TxOut(payoutAddress, payoutValue, _, _) (BettingValidator.scala:167), checked on address and lovelace at (BettingValidator.scala:176-184); datum and assets are ignored
+row acc-announce-extra-signers                 expect=accept default=accept o1=accept OK
+  why: source accepts: isSignedBy(oracle) only needs the oracle among signers (BettingValidator.scala:185-188)
+row acc-announce-burn-with-other-policy-mint   expect=accept default=accept o1=accept OK
+  why: source accepts: only quantityOf(scriptHash, token) is read (BettingValidator.scala:194-199)
+row acc-announce-spending-datum-ignored        expect=accept default=accept o1=accept OK
+  why: source accepts: the spending datum is unused (BettingValidator.scala:72)
+row rej-announce-idx-negative                  expect=reject default=reject o1=reject OK
+  why: source rejects: payoutOutputIdx >= 0 fails (BettingValidator.scala:162-165)
+row rej-announce-idx-out-of-range              expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.outputs.at(payoutOutputIdx) (BettingValidator.scala:166); index 5 is out of range and at fails
+row rej-announce-winner-not-a-player           expect=reject default=reject o1=reject OK
+  why: source rejects: winner === player1 || winner === player2 fails (BettingValidator.scala:168-171); payout pays the stranger
+row rej-announce-no-opponent                   expect=reject default=reject o1=reject OK
+  why: source rejects: player2.hash.length != 0 fails: player2 is empty (BettingValidator.scala:172-175)
+row rej-announce-winner-empty-bytes-no-opponent expect=reject default=reject o1=reject OK
+  why: source rejects: winner === player2 matches the empty player2 but length != 0 fails (BettingValidator.scala:169-175); payout to the empty key hash
+row rej-announce-payout-other-address          expect=reject default=reject o1=reject OK
+  why: source rejects: payoutAddress === Address.fromPubKeyHash(winner) fails (BettingValidator.scala:176-179)
+row rej-announce-payout-to-other-player        expect=reject default=reject o1=reject OK
+  why: source rejects: the payout goes to player2 while the winner is player1 (BettingValidator.scala:176-179)
+row rej-announce-payout-script-credential      expect=reject default=reject o1=reject OK
+  why: source rejects: fromPubKeyHash is a key credential (BettingValidator.scala:177)
+row rej-announce-payout-address-with-stake     expect=reject default=reject o1=reject OK
+  why: source rejects: Address === compares staking credentials; fromPubKeyHash has None (BettingValidator.scala:177)
+row rej-announce-payout-short-by-one           expect=reject default=reject o1=reject OK
+  why: source rejects: payoutValue.getLovelace >= value.getLovelace fails by one (BettingValidator.scala:181-184)
+row rej-announce-oracle-unsigned               expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.isSignedBy(oracle) fails (BettingValidator.scala:185-188)
+row rej-announce-winner-signs-not-oracle       expect=reject default=reject o1=reject OK
+  why: source rejects: the winner signing is not the oracle (BettingValidator.scala:185-188)
+row rej-announce-before-expiration             expect=reject default=reject o1=reject OK
+  why: source rejects: isEntirelyAfter(expiration) fails with lower bound 500 (BettingValidator.scala:189-192)
+row rej-announce-straddles-expiration          expect=reject default=reject o1=reject OK
+  why: source rejects: lower bound 800 < 1000 (BettingValidator.scala:189-192)
+row acc-announce-lower-closed-just-after-expiration expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:189-192,203-206) with closed lower bound 1001
+row rej-announce-lower-closed-at-expiration    expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:189-192,203-206) with closed lower bound 1000 needs time < fromTime
+row acc-announce-lower-open-at-expiration      expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:189-192,203-206) with open lower bound 1000 needs time <= fromTime
+row rej-announce-lower-open-before-expiration  expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:189-192,203-206) with open lower bound 999
+row rej-announce-lower-infinite                expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:189-192,203-206) is false on a non-finite lower bound
+row rej-announce-token-not-burned              expect=reject default=reject o1=reject OK
+  why: source rejects: quantityOf(scriptHash, tokenName) === -1 fails with nothing minted (BettingValidator.scala:194-199)
+row rej-announce-token-minted-plus-one         expect=reject default=reject o1=reject OK
+  why: source rejects: quantity +1 is not -1 (BettingValidator.scala:195-198)
+row rej-announce-token-burn-two                expect=reject default=reject o1=reject OK
+  why: source rejects: quantity -2 is not === -1 (BettingValidator.scala:195-198)
+row rej-announce-other-token-burned            expect=reject default=reject o1=reject OK
+  why: source rejects: the burned name differs from the bet token name, so quantityOf is 0 (BettingValidator.scala:195)
+row rej-announce-burn-under-other-policy       expect=reject default=reject o1=reject OK
+  why: source rejects: quantityOf(scriptHash, ...) ignores another policy's burn (BettingValidator.scala:195)
+row rej-announce-spent-value-two-bet-tokens    expect=reject default=reject o1=reject OK
+  why: source rejects: betTokenName needs exactly one asset under the policy, two names fail (BettingValidator.scala:245-248)
+row rej-announce-spent-value-no-bet-token      expect=reject default=reject o1=reject OK
+  why: source rejects: betTokenName fails (or cannot burn) when the spent value holds no bet token (BettingValidator.scala:245-248)
+row rej-announce-input-no-datum                expect=reject default=reject o1=reject OK
+  why: source rejects: 'Initial bet datum must be inline' (BettingValidator.scala:89)
+row rej-announce-input-malformed-datum         expect=reject default=reject o1=reject OK
+  why: source rejects: the decode of currentDatum.to[Config] (BettingValidator.scala:77-88); the decode fails
+row acc-timeout-joined-both-refunded           expect=accept default=accept o1=accept OK
+  why: source accepts: after the expiration, a player signed, exactly one bet input, the token burned, each player refunded half the doubled pot (BettingValidator.scala:201-242)
+row acc-timeout-signed-by-player2              expect=accept default=accept o1=accept OK
+  why: source accepts: isSignedBy(player1) || isSignedBy(player2) (BettingValidator.scala:208-211); player2 signs
+row acc-timeout-refund-above-half              expect=accept default=accept o1=accept OK
+  why: source accepts: totalPaidTo >= stake is not exact (BettingValidator.scala:235-241)
+row acc-timeout-refund-split-over-outputs      expect=accept default=accept o1=accept OK
+  why: source accepts: totalPaidTo sums every output at the key's stake-less address (BettingValidator.scala:250-255)
+row acc-timeout-odd-pot-floor-half             expect=accept default=accept o1=accept OK
+  why: source accepts: stake = value.getLovelace / 2 is integer division, 10000001/2 = 5000000 (BettingValidator.scala:234-241)
+row acc-timeout-no-opponent-full-refund        expect=accept default=accept o1=accept OK
+  why: source accepts: no player2: player1 is refunded the full pot (BettingValidator.scala:226-231)
+row acc-timeout-no-opponent-refund-above       expect=accept default=accept o1=accept OK
+  why: source accepts: totalPaidTo(player1) >= value.getLovelace (BettingValidator.scala:229)
+row acc-timeout-other-script-input-ignored     expect=accept default=accept o1=accept OK
+  why: source accepts: only inputs at the bet credential are counted (BettingValidator.scala:216)
+row acc-timeout-key-input-ignored              expect=accept default=accept o1=accept OK
+  why: source accepts: a key input is not at the bet credential (BettingValidator.scala:216)
+row rej-timeout-before-expiration              expect=reject default=reject o1=reject OK
+  why: source rejects: isEntirelyAfter(expiration) fails with lower bound 500 (BettingValidator.scala:203-206)
+row acc-timeout-lower-open-at-expiration       expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:189-192,203-206) with open lower bound 1000
+row rej-timeout-lower-closed-at-expiration     expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:189-192,203-206) with closed lower bound 1000
+row rej-timeout-lower-infinite                 expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:189-192,203-206) is false on a non-finite lower bound
+row rej-timeout-unsigned                       expect=reject default=reject o1=reject OK
+  why: source rejects: neither player signed (BettingValidator.scala:208-211)
+row rej-timeout-oracle-signs-only              expect=reject default=reject o1=reject OK
+  why: source rejects: the oracle is not a player (BettingValidator.scala:208-211)
+row rej-timeout-two-bet-inputs                 expect=reject default=reject o1=reject OK
+  why: source rejects: findOwnInputsByCredential(...).length === 1 fails with two bet inputs (BettingValidator.scala:215-218)
+row rej-timeout-token-not-burned               expect=reject default=reject o1=reject OK
+  why: source rejects: the bet token must be burned (BettingValidator.scala:220-225)
+row rej-timeout-token-minted                   expect=reject default=reject o1=reject OK
+  why: source rejects: quantity +1 is not -1 (BettingValidator.scala:221-224)
+row rej-timeout-spent-value-two-bet-tokens     expect=reject default=reject o1=reject OK
+  why: source rejects: betTokenName needs exactly one asset (BettingValidator.scala:245-248)
+row rej-timeout-player1-underpaid              expect=reject default=reject o1=reject OK
+  why: source rejects: totalPaidTo(player1) >= stake fails by one (BettingValidator.scala:235-238)
+row rej-timeout-player2-underpaid              expect=reject default=reject o1=reject OK
+  why: source rejects: totalPaidTo(player2) >= stake fails by one (BettingValidator.scala:239-242)
+row rej-timeout-player2-not-paid               expect=reject default=reject o1=reject OK
+  why: source rejects: player2 receives nothing (BettingValidator.scala:239-242)
+row rej-timeout-odd-pot-player-short           expect=reject default=reject o1=reject OK
+  why: source rejects: stake is 5000000, 4999999 is short (BettingValidator.scala:234-241)
+row rej-timeout-refund-at-stake-address-not-counted expect=reject default=reject o1=reject OK
+  why: source rejects: totalPaidTo counts only the stake-less key address (BettingValidator.scala:250-255); player1's refund sits at a staked address
+row rej-timeout-refund-to-script-credential-not-counted expect=reject default=reject o1=reject OK
+  why: source rejects: a script credential with player1's hash is not fromPubKeyHash (BettingValidator.scala:253)
+row rej-timeout-no-opponent-short              expect=reject default=reject o1=reject OK
+  why: source rejects: totalPaidTo(player1) >= value.getLovelace fails by one (BettingValidator.scala:228-231)
+row rej-timeout-no-opponent-unsigned           expect=reject default=reject o1=reject OK
+  why: source rejects: with player2 empty only player1 can sign; isSignedBy of the empty hash is false (BettingValidator.scala:208-211)
+row rej-timeout-input-no-datum                 expect=reject default=reject o1=reject OK
+  why: source rejects: 'Initial bet datum must be inline' (BettingValidator.scala:89)
+row rej-spend-unknown-redeemer-tag             expect=reject default=reject o1=reject OK
+  why: source rejects: the Action enum has constructors Join, AnnounceWinner and Timeout (BettingValidator.scala:40-56); redeemer.to[Action] fails on constructor 3 (BettingValidator.scala:91-92)
+row rej-spend-integer-redeemer                 expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer.to[Action] fails on an integer (BettingValidator.scala:91-92)
+row acc-mint-new-bet                           expect=accept default=accept o1=accept OK
+  why: source accepts: exactly one token name under the policy with quantity +1, exactly one output at the script address with an inline Config, player1 signed, player2 empty, oracle <> player1, expiration in the future (BettingValidator.scala:268-305)
+row acc-mint-redeemer-ignored                  expect=accept default=accept o1=accept OK
+  why: source accepts: the mint redeemer is unused (BettingValidator.scala:262); an integer redeemer
+row acc-mint-other-policy-minted-too           expect=accept default=accept o1=accept OK
+  why: source accepts: tokens(policyId) (BettingValidator.scala:268); only that policy's tokens are inspected, another policy's mint is ignored
+row acc-mint-extra-outputs-ignored             expect=accept default=accept o1=accept OK
+  why: source accepts: only outputs at the script address are filtered (BettingValidator.scala:281-285)
+row acc-mint-stakeful-script-output-ignored    expect=accept default=accept o1=accept OK
+  why: source accepts: the filter requires address === fromScriptHash(policyId), so an output with a staking credential is not counted (BettingValidator.scala:283)
+row acc-mint-script-output-without-token       expect=accept default=accept o1=accept OK
+  why: source accepts: the mint handler reads tx.outputs.filter and the datum (BettingValidator.scala:281-305); the output value is never checked, only the datum and signatures
+row acc-mint-burn                              expect=accept default=accept o1=accept OK
+  why: source accepts: quantity -1 is a burn and needs nothing else (BettingValidator.scala:272-278)
+row acc-mint-burn-ignores-outputs-and-signers  expect=accept default=accept o1=accept OK
+  why: source accepts: the burn branch is unconditional (BettingValidator.scala:272-278); outputs and signatures irrelevant
+row rej-mint-quantity-two                      expect=reject default=reject o1=reject OK
+  why: source rejects: require(quantity === 1) fails with 2 (BettingValidator.scala:280)
+row rej-mint-quantity-minus-two                expect=reject default=reject o1=reject OK
+  why: source rejects: -2 is not -1 and not 1 (BettingValidator.scala:272-280)
+row rej-mint-two-token-names                   expect=reject default=reject o1=reject OK
+  why: source rejects: tokens(policyId).toList must be a single entry (BettingValidator.scala:268-270)
+row rej-mint-two-token-names-burn              expect=reject default=reject o1=reject OK
+  why: source rejects: two burned names are not a single entry (BettingValidator.scala:268-270)
+row rej-mint-nothing-under-policy              expect=reject default=reject o1=reject OK
+  why: source rejects: no token under the policy fails the single-entry match (BettingValidator.scala:268-270)
+row rej-mint-no-script-output                  expect=reject default=reject o1=reject OK
+  why: source rejects: one output at the script address required (BettingValidator.scala:281-289)
+row rej-mint-two-script-outputs                expect=reject default=reject o1=reject OK
+  why: source rejects: List.Cons(_, List.Nil) fails with two script outputs (BettingValidator.scala:285-289)
+row rej-mint-script-output-other-script        expect=reject default=reject o1=reject OK
+  why: source rejects: the only output is at another script (BettingValidator.scala:283-289)
+row rej-mint-script-output-no-datum            expect=reject default=reject o1=reject OK
+  why: source rejects: the output needs an inline Config (BettingValidator.scala:285-289)
+row rej-mint-script-output-datum-hash          expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not inline (BettingValidator.scala:285-289)
+row rej-mint-script-output-malformed-datum     expect=reject default=reject o1=reject OK
+  why: source rejects: datum.to[Config] fails (BettingValidator.scala:285)
+row rej-mint-player1-unsigned                  expect=reject default=reject o1=reject OK
+  why: source rejects: tx.isSignedBy(player1) fails (BettingValidator.scala:290-293)
+row rej-mint-other-signer                      expect=reject default=reject o1=reject OK
+  why: source rejects: another key signs (BettingValidator.scala:290-293)
+row rej-mint-player2-set                       expect=reject default=reject o1=reject OK
+  why: source rejects: player2.hash.isEmpty fails (BettingValidator.scala:294-297)
+row rej-mint-oracle-is-player1                 expect=reject default=reject o1=reject OK
+  why: source rejects: oracle !== player1 fails (BettingValidator.scala:298-301)
+row rej-mint-expired-config                    expect=reject default=reject o1=reject OK
+  why: source rejects: isEntirelyBefore(expiration) fails with upper bound 1500 (BettingValidator.scala:302-305)
+row acc-mint-upper-closed-just-before-expiration expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:155-158) accepts closed upper bound 999
+row rej-mint-upper-closed-at-expiration        expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:155-158) with closed upper bound 1000
+row acc-mint-upper-open-at-expiration          expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:155-158) with open upper bound 1000
+row rej-mint-upper-infinite                    expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from BettingValidator.scala:155-158) is false on a non-finite upper bound
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: source rejects: the Validator trait default for withdrawals fails; BettingValidator overrides only spend and mint (BettingValidator.scala:65)
+row rej-certifying-purpose                     expect=reject default=reject o1=reject OK
+  why: source rejects: the Validator trait default for certifying fails (BettingValidator.scala:65)
+rows_tested=137 accepts_matched=40 rejects_matched=97
+
+RESULT: CLAIM-VERIFIED FAITHFUL

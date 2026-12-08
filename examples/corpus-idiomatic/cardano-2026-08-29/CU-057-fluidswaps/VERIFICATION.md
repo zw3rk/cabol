@@ -15,11 +15,12 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1 (with sidecar r37-batteries/CU-057.params.json); value battery r37-batteries/CU-057.json CLAIM-VERIFIED FAITHFUL (25/25 rows: 6 accepts, 19 rejects; pinned pluc, default and -O1 agree; r37-batteries/CU-057.log).
 - command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: Fluidswaps | uses: [PlutusV3]
-- lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-057.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-057.json: CLAIM-VERIFIED PARTIAL, 18 rows through the pinned pluc at both levels (4 accepts, e.g. row acc-claim-source-test-vector; 13 source-rejects rejected, e.g. row rej-claim-tampered-signature; row DIFF-LD-A3-cancel-open-lower-bound-at-deadline is the one disclosed ledger-unreachable LD-A3 difference, the source rejects and the artifact accepts).
+- diagnostic: name: Fluidswaps | uses: [PlutusV3] | types: 4 | statements: 3
+- (superseded w3d2) lane w3a (Wave 3A PARTIAL, 2026-12-07): its 18-row PARTIAL battery is replaced by the live battery above; the one difference it disclosed (an open lower bound exactly at the deadline) is closed by the raw lower-bound read, and row rej-cancel-open-lower-bound-at-deadline now rejects.
 - (retired form, superseded w3a) lane l88 r27/r31: the r27 form and the r31 PARTIAL form targeted the pre-Wave-2 surface; r27 battery CU-057.json is superseded.
 
 ## adabasic

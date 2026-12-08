@@ -1,0 +1,24 @@
+{
+ "params": [
+  {
+   "name": "AuctionSeller",
+   "data": "581c5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+  },
+  {
+   "name": "AuctionPolicy",
+   "data": "581c77777777777777777777777777777777777777777777777777777777"
+  },
+  {
+   "name": "AuctionToken",
+   "data": "4441554354"
+  },
+  {
+   "name": "AuctionMinBid",
+   "data": "1a001e8480"
+  },
+  {
+   "name": "AuctionEnd",
+   "data": "192710"
+  }
+ ]
+}

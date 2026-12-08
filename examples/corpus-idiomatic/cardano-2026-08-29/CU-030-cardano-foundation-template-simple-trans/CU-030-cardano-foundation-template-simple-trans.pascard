@@ -1,38 +1,49 @@
 (** Family CU-030 simple transfer: owner-deposit / recipient-withdraw escrow
     over the contract's own UTxO balance (Cardano Foundation Scalus template,
-    spending purpose). One artifact over the route-register PasCard surface
-    (FC05 body idiom, PAS-17 shell 2). Source datum Parties[Constr 0
-    [owner, recipient]] rides the implicit Spending Just-datum as fields
-    owner/recipient; the source itself requires a present, well-formed datum
-    (datum.getOrFail + .to[Parties]) and so does the Datum read. The source
-    redeemer Action = Deposit(amount: Value) | Withdraw(amount: Value) is
-    kept in source constructor order as the payload-less
-    TransferAction = (Deposit, Withdraw) — Constr 0 / Constr 1 tag order
-    preserved (PAS-18); payload fields bind for Bytes/Integer
-    (CU-022 precedent) but not for Value-typed fields — the located
-    [PASC-EP-E008] refuses `amount: Value` — and the route decodes bare
-    constructors at
-    exact arity 0, so source-shaped payload-bearing redeemers (Constr 0/1
-    with one Value field) are rejected at dispatch and never reach the
-    signer gates. Expressed policy: Deposit requires the owner signature,
-    Withdraw requires the recipient signature. Dropped as recorded
-    capability gaps (see lane limitations), never silenced: the redeemer
-    amount positivity checks; the common exactly-one-own-input /
-    at-most-one-own-output double-satisfaction guards; the Deposit
-    continuing-output value equality (balance + amount) and output-datum
-    preservation; the Withdraw balance three-way split (whole-balance
-    withdraw -> no own output; partial withdraw -> continuing output equals
-    balance - withdraw with datum preserved; otherwise fail "Withdraw
-    exceeds balance") — blocked by the numbered gaps (constructor payloads,
-    if/then/else, own-input/output access, arithmetic and Value operations,
-    reject statement). Net acceptance relation: neither weaker nor stronger
-    (PAS-19) — the acceptance sets are disjoint on the redeemer wire shape:
-    the retired form accepted payload-less Constr 0 [] / Constr 1 [] spends of an
-    output carrying a well-formed Parties datum, signed by owner/recipient
-    respectively, regardless of values, own-output counts, or datum
-    preservation (all rejected by the source, first at redeemer decode),
-    and rejects every payload-bearing redeemer the source accepts
-    (exact-arity dispatch).
+    SimpleTransferValidator.scala, spending purpose), re-expressed over the
+    compositional PasCard surface (Wave 3d-2) on the ORIGINAL wire shape.
+
+    DECIDED (SimpleTransferValidator.scala:42-99): the datum is the Parties
+    record Constr 0 [owner, recipient] (:12-16), required and decoded (:48-49);
+    the redeemer is the Action variant Deposit(amount: Value) = Constr 0
+    [Map] / Withdraw(amount: Value) = Constr 1 [Map] (:19-21), the amount
+    typed as the ledger Value (map of policy to map of token to quantity).
+    The own input is the input named by the spent out-ref (:50); its payment
+    credential names the contract (:51) and its value is the balance (:54).
+    Double satisfaction is closed as in the source: exactly one input and at
+    most one output at that credential (:52-61; outputs are found by payment
+    credential only, so a staking part is ignored). Deposit (:65-78): the
+    owner signs, the amount is positive, exactly one contract output holds
+    balance + amount with the spent datum inline. Withdraw (:80-98): the
+    recipient signs, the amount is positive; withdraw = balance leaves no
+    contract output; a strict part (balance - withdraw positive) leaves one
+    output holding balance - withdraw with the spent datum inline; anything
+    else rejects (Withdraw exceeds balance).
+
+    VALUE ALGEBRA: the surface has no Value operator, so the algebra is
+    stated per asset by acyclic routines over the typed map: Q reads one
+    (policy, name) quantity (absent = 0); AgreesOn / Balanced state
+    out = bal + s * amt over the union of the three values; ValuesEqual is
+    Value ===; Positive is Value.isPositive (a non-empty map whose every
+    quantity is above zero); Covers is (bal - amt).isPositive given
+    bal <> amt. A map entry reaches a routine as the pair [key, value] in
+    Data form (EntryKey / EntryVal). This is the value algebra of canonical
+    ledger values (sorted, no duplicate keys, no zero entries).
+
+    Claim: FAITHFUL on the 51-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-030.json, default
+    and -O1 under the pinned pluc). Disclosed: (1) the Scalus Value
+    operations (+, -, ===, isPositive) are read from the library, which is
+    not in the fetched file; the verdicts rest on canonical values and the
+    rows do not feed non-canonical maps except the zero-entry and negative
+    amounts that isPositive rejects. (2) Datum, redeemer, the spent output
+    and every output are decoded strictly (FAM-2: the Parties owner and
+    recipient are unconstrained Bytes, as the source's ByteString); the
+    source's derived decoders read lazily, and no row asserts that corner.
+    (3) Purposes other than spending reject; the source object implements
+    only `spend` (:42) and the Validator default for the other handlers is
+    not in the fetched file, so no row asserts it. (4) Error strings are not
+    carried (a failed `require` rejects without a message).
 
     unit-id: CU-030-cardano-foundation-template-simple-trans
     corpus-row: CC-0030
@@ -44,13 +55,8 @@
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
     date: 2026-09-22
-    lane: w1-cu-030-pascard
+    lane: w3d2-pascard
     reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
 *)
 program CardanoFoundationTemplateSimpleTransfer;
 uses PlutusV3;
@@ -58,26 +64,251 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  PartiesDatum = record
-    owner: PaymentKeyHash;
-    recipient: PaymentKeyHash;
+  TTokens = map of Bytes to Integer;
+  TValue = map of Bytes to map of Bytes to Integer;
+  TPair = list of Data;
+
+  TParties = record [constr 0]
+    Owner     : Bytes;
+    Recipient : Bytes;
   end;
+
+  TAction = (
+    Deposit  [constr 0] (DepositAmount : TValue),
+    Withdraw [constr 1] (WithdrawAmount : TValue)
+  );
+
+  TAddr = record [constr 0]
+    Cred  : Data;
+    Stake : Data;
+  end;
+
+  TOutRec = record [constr 0]
+    Address : TAddr;
+    Value   : TValue;
+    Datum   : Data;
+    RefScr  : Data;
+  end;
+
+  TNoStake = record [constr 1]
+  end;
+
+{ A map entry reaches a routine as the pair [key, value] in Data form. }
+function EntryKey(const E: Data): Bytes;
+var
+  X   : Data;
+  Idx : Integer;
+  R   : Bytes;
+begin
+  Idx := 0;
+  R := '';
+  for X in (E as TPair) do
+  begin
+    if Idx = 0 then
+      R := X as Bytes;
+    Idx := Idx + 1
+  end;
+  EntryKey := R
+end;
+
+function EntryVal(const E: Data): Data;
+var
+  X   : Data;
+  Idx : Integer;
+  R   : Data;
+begin
+  Idx := 0;
+  R := TNoStake();
+  for X in (E as TPair) do
+  begin
+    if Idx = 1 then
+      R := X;
+    Idx := Idx + 1
+  end;
+  EntryVal := R
+end;
+
+{ Quantity of one asset in a value; 0 when the policy or name is absent. }
+function Q(const V: TValue; const P: Bytes; const N: Bytes): Integer;
+var
+  R : Integer;
+begin
+  R := 0;
+  case Lookup(V, P) of
+    Some(Toks):
+      case Lookup(Toks, N) of
+        Some(Qty): R := Qty;
+        None: R := 0
+      end;
+    None: R := 0
+  end;
+  Q := R
+end;
+
+{ Every entry (policy, name) of X satisfies Out = Bal + S * Amt. }
+function AgreesOn(const X: TValue; const Out: TValue; const Bal: TValue;
+                  const Amt: TValue; const S: Integer): Boolean;
+var
+  P  : Data;
+  T  : Data;
+  PK : Bytes;
+  TN : Bytes;
+  Ok : Integer;
+begin
+  Ok := 1;
+  for P in X do
+  begin
+    PK := EntryKey(P);
+    for T in (EntryVal(P) as TTokens) do
+    begin
+      TN := EntryKey(T);
+      if Q(Out, PK, TN) <> Q(Bal, PK, TN) + S * Q(Amt, PK, TN) then
+        Ok := 0
+    end
+  end;
+  AgreesOn := Ok = 1
+end;
+
+{ Out = Bal + S * Amt over the union of the three values. }
+function Balanced(const Out: TValue; const Bal: TValue; const Amt: TValue;
+                  const S: Integer): Boolean;
+begin
+  Balanced := AgreesOn(Out, Out, Bal, Amt, S)
+          and AgreesOn(Bal, Out, Bal, Amt, S)
+          and AgreesOn(Amt, Out, Bal, Amt, S)
+end;
+
+{ A === B for canonical values. }
+function ValuesEqual(const A: TValue; const B: TValue): Boolean;
+begin
+  ValuesEqual := AgreesOn(A, A, B, A, 0) and AgreesOn(B, A, B, A, 0)
+end;
+
+{ Value.isPositive: a non-empty map whose every quantity is above zero. }
+function Positive(const V: TValue): Boolean;
+var
+  P   : Data;
+  T   : Data;
+  Cnt : Integer;
+  Ok  : Integer;
+begin
+  Cnt := 0;
+  Ok := 1;
+  for P in V do
+  begin
+    Cnt := Cnt + 1;
+    for T in (EntryVal(P) as TTokens) do
+      if (EntryVal(T) as Integer) <= 0 then
+        Ok := 0
+  end;
+  Positive := (Cnt > 0) and (Ok = 1)
+end;
+
+{ (Bal - Amt).isPositive given Bal <> Amt: Bal covers Amt in every asset. }
+function Covers(const Bal: TValue; const Amt: TValue): Boolean;
+var
+  P  : Data;
+  T  : Data;
+  Ok : Integer;
+begin
+  Ok := 1;
+  for P in Amt do
+    for T in (EntryVal(P) as TTokens) do
+      if Q(Bal, EntryKey(P), EntryKey(T)) < (EntryVal(T) as Integer) then
+        Ok := 0;
+  Covers := Ok = 1
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: PartiesDatum;
+  Spend    : PlutusV3.SpendingScript;
+  D        : TParties;
+  DRaw     : Data;
+  Action   : TAction;
+  In       : Data;
+  Out      : TTxOut;
+  OwnOut   : Data;
+  ContOut  : Data;
+  Cred     : Data;
+  Bal      : TValue;
+  OwnCount : Integer;
+  Ins      : Integer;
+  Outs     : Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as PartiesDatum;
-  case ctx.Redeemer of
-    constr 0 (amount: Value):
-      require(SignedBy(ctx.TxInfo, D.owner));
-      accept;
-    constr 1 (amount: Value):
-      require(SignedBy(ctx.TxInfo, D.recipient));
-      accept;
-  end;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  DRaw := Spend.Datum as Data;
+  D := Spend.Datum as TParties;
+  Action := ctx.Redeemer as TAction;
+
+  { findOwnInputOrFail: the input named by the spent out-ref
+    (SimpleTransferValidator.scala:50); its payment credential names the
+    contract (:51) and its value is the balance (:54). }
+  OwnCount := 0;
+  OwnOut := TNoStake();
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      OwnCount := OwnCount + 1;
+      OwnOut := In.Output
+    end;
+  require(OwnCount = 1);
+  Cred := (OwnOut as TOutRec).Address.Cred;
+  Bal := (OwnOut as TOutRec).Value;
+
+  { Double-satisfaction guards: exactly one input and at most one output
+    at the contract credential (:52-61). }
+  Ins := 0;
+  for In in ctx.TxInfo.Inputs do
+    if (In.Output.Address as TAddr).Cred = Cred then
+      Ins := Ins + 1;
+  require(Ins = 1);
+  Outs := 0;
+  ContOut := TNoStake();
+  for Out in ctx.TxInfo.Outputs do
+    if (Out.Address as TAddr).Cred = Cred then
+    begin
+      Outs := Outs + 1;
+      ContOut := Out
+    end;
+  require(Outs <= 1);
+
+  case Action of
+    Deposit(DepAmt):
+      begin
+        { The owner signs, the amount is positive, and the single contract
+          output holds balance + amount with the same inline datum
+          (:65-78). }
+        require(SignedBy(ctx.TxInfo, D.Owner));
+        require(Positive(DepAmt));
+        require(Outs = 1);
+        require(Balanced((ContOut as TOutRec).Value, Bal, DepAmt, 1));
+        require((ContOut as TTxOut).HasInlineDatum);
+        require((ContOut as TTxOut).InlineDatum = DRaw);
+        accept
+      end;
+    Withdraw(WdAmt):
+      begin
+        { The recipient signs and the amount is positive (:80-81). }
+        require(SignedBy(ctx.TxInfo, D.Recipient));
+        require(Positive(WdAmt));
+        if ValuesEqual(WdAmt, Bal) then
+        begin
+          { Withdrawing everything leaves no contract output (:82-84). }
+          require(Outs = 0);
+          accept
+        end
+        else if Covers(Bal, WdAmt) then
+        begin
+          { A strict part leaves one output holding balance - withdraw with
+            the same inline datum (:85-97). }
+          require(Outs = 1);
+          require(Balanced((ContOut as TOutRec).Value, Bal, WdAmt, -1));
+          require((ContOut as TTxOut).HasInlineDatum);
+          require((ContOut as TTxOut).InlineDatum = DRaw);
+          accept
+        end
+        else
+          reject
+      end
+  end
 end.

@@ -1,8 +1,8 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-017.json
 unit: CU-017-cardano-foundation-template-escrow-aiken  corpus-row: CC-0017
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/onchain/aiken/validators/escrow.ak", "fetched_blob_sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36", "note": "w3c narrowed-PARTIAL rewrite in the ORIGINAL wire shape: EscrowDatum Initiation constr 0 / ActiveEscrow constr 1 (escrow.ak:19-27), EscrowRedeemer RecipientDeposit/CancelTrade/CompleteTrade constr 0/1/2 (escrow.ak:29-33), CancelTrade over Initiation selected by ScriptInfo out-ref with full-address input/output isolation (escrow.ak:95-104, escrow.ak:96); verdicts read from the pinned escrow.ak (SOURCE.md sha256 verified)"}
-claim: PARTIAL
-cli: ./_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "escrow/onchain/aiken/validators/escrow.ak", "fetched_blob_sha256": "b18ccbecf0ab1c419b5cbfcf471159d7f2b831c0cfa183ceeb8b55632314de36", "note": "Wave 3d-3 (lane w3d3-B) FAITHFUL: all three redeemer arms rendered in the original wire shape (escrow.ak:19-33,35-169) and the strictly ascending asset-name order of from_asset_list (stdlib assets.ak lines 87-107, dict.ak check_ascending_pairs_with via less_than_bytearray) is enforced inside the asset-list folds with a ByteString lexicographic key; helper semantics read from the dependency sources fetched at the aiken.lock versions (sidan-lab/vodka 0.1.23 lib/cocktail vodka_value/vodka_address/vodka_extra_signatories/vodka_inputs/vodka_outputs; aiken-lang/stdlib v3.1.0 lib/cardano/assets.ak and lib/aiken/collection/dict.ak); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: CardanoFoundationTemplateEscrow
@@ -12,18 +12,128 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x4 (post-opt x2, pre-opt x2); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x3423 (post-opt x207, pre-opt x3216); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 51 substitutions
+  CPS optimizations: 1220 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-deposit-honest                         expect=accept default=accept o1=accept OK
+  why: source accepts: one input and one output at the own address (escrow.ak:51-52), inline Initiation then inline ActiveEscrow with the same initiator and initiator assets and the redeemer's recipient and recipient assets (escrow.ak:53-75), output value covers input value merged with the recipient bundle (escrow.ak:80-85); no signature is required (escrow.ak:46-49)
+row acc-deposit-extra-ada                      expect=accept default=accept o1=accept OK
+  why: source accepts: value_geq is >=, extra ada riding along is fine (escrow.ak:77-85)
+row acc-deposit-policy-order-swapped           expect=accept default=accept o1=accept OK
+  why: source accepts: from_asset_list builds a Dict that sorts the policies, so the same two-policy initiator bundle written in another policy order is equal (escrow.ak:67-70; stdlib assets.ak lines 87-107 insert_with, dict.ak ordered insert)
+row acc-deposit-empty-recipient-bundle         expect=accept default=accept o1=accept OK
+  why: source accepts: from_asset_list([]) is the zero value, merge leaves the input value and value_geq(output, input) holds (escrow.ak:72-85; stdlib assets.ak lines 87-107)
+row rej-deposit-recipient-assets-not-deposited expect=reject default=reject o1=reject OK
+  why: source rejects: the output value lacks the recipient bundle, value_geq(output.value, input.value merged with recipient_assets) fails (escrow.ak:80-85)
+row rej-deposit-initiator-token-withdrawn      expect=reject default=reject o1=reject OK
+  why: source rejects: the output carries the recipient bundle but drops the locked initiator token, so value_geq against input.value merged with the bundle fails (escrow.ak:80-85)
+row rej-deposit-initiator-changed              expect=reject default=reject o1=reject OK
+  why: source rejects: out_initiator != initiator (escrow.ak:64,86)
+row rej-deposit-recipient-differs-from-redeemer expect=reject default=reject o1=reject OK
+  why: source rejects: out_recipient != recipient (escrow.ak:65,86), the redeemer's recipient
+row rej-deposit-initiator-assets-changed       expect=reject default=reject o1=reject OK
+  why: source rejects: out_initiator_assets != initiator_assets (escrow.ak:67-70,86)
+row rej-deposit-recipient-assets-differ-from-redeemer expect=reject default=reject o1=reject OK
+  why: source rejects: out_recipient_assets != the redeemer's recipient_assets (escrow.ak:72-75,86)
+row rej-deposit-output-datum-hash              expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum(raw_output_datum) = output.datum fails for a datum hash (escrow.ak:54)
+row rej-deposit-output-no-datum                expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum fails for NoDatum (escrow.ak:54)
+row rej-deposit-output-initiation-datum        expect=reject default=reject o1=reject OK
+  why: source rejects: the output datum must be an ActiveEscrow, expect ActiveEscrow{..} fails for Initiation (escrow.ak:57-62)
+row rej-deposit-input-already-active           expect=reject default=reject o1=reject OK
+  why: source rejects: the input datum must be an Initiation, expect Initiation{..} fails for ActiveEscrow (escrow.ak:55-56)
+row rej-deposit-input-datum-hash               expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum(raw_input_datum) = input.output.datum fails for a datum hash (escrow.ak:53)
+row rej-deposit-no-continuing-output           expect=reject default=reject o1=reject OK
+  why: source rejects: expect ([input],[output]) needs exactly one output at the own address (escrow.ak:51-52)
+row rej-deposit-two-continuing-outputs         expect=reject default=reject o1=reject OK
+  why: source rejects: two outputs at the own address are not [output] (escrow.ak:51-52)
+row rej-deposit-two-own-inputs                 expect=reject default=reject o1=reject OK
+  why: source rejects: two inputs at the own address are not [input] (escrow.ak:51-52)
+row rej-deposit-zero-quantity-bundle           expect=reject default=reject o1=reject OK
+  why: source rejects: from_asset_list fails on a zero quantity, so the recipient bundle comparison cannot be computed (escrow.ak:72-75; stdlib assets.ak lines 77-107 dict.from_ascending_pairs_with predicate 0 != v)
+row rej-deposit-duplicate-asset-name           expect=reject default=reject o1=reject OK
+  why: source rejects: from_asset_list fails on a duplicate asset name, the names must be strictly ascending (escrow.ak:72-75; stdlib assets.ak lines 77-107, dict.ak check_ascending_pairs_with less_than_bytearray)
+row rej-deposit-empty-asset-list-policy        expect=reject default=reject o1=reject OK
+  why: source rejects: from_asset_list fails for a policy with an empty asset list (escrow.ak:72-75; stdlib assets.ak lines 93)
+row rej-deposit-duplicate-policy               expect=reject default=reject o1=reject OK
+  why: source rejects: from_asset_list fails for a duplicate policy, expect_no_duplicate (escrow.ak:72-75; stdlib assets.ak lines 97-102)
+row rej-deposit-redeemer-without-fields        expect=reject default=reject o1=reject OK
+  why: source rejects: RecipientDeposit needs its two fields (escrow.ak:29-31); redeemer EscrowRedeemer (escrow.ak:38), the typed parameter
+row div-deposit-unsorted-asset-names           expect=reject default=reject o1=reject OK
+  why: source rejects: recipient bundle (redeemer and output datum agree, escrow.ak:72-75, 84) lists the distinct asset names 53 then 52, out of ascending order: from_asset_list fails (stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict)); the artifact now orders names with NameLess and rejects too (row retained under its w3d2 name, its verdict divergence is closed)
+row acc-deposit-ascending-asset-names          expect=accept default=accept o1=accept OK
+  why: source accepts: recipient bundle (redeemer and output datum agree, escrow.ak:72-75, 84) lists names 52 then 53 in ascending order, so from_asset_list succeeds (stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict)) and the output value covers it
+row acc-deposit-names-descend-across-policies  expect=accept default=accept o1=accept OK
+  why: source accepts: asset-name order is only required WITHIN a policy: policy c2 holds name ff and the next policy c3 holds name 01, and from_asset_list inserts the policies with expect_no_duplicate and no order (stdlib assets.ak lines 87-107)
+row acc-deposit-two-policies-each-ascending    expect=accept default=accept o1=accept OK
+  why: source accepts: both policies list strictly ascending names (stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict))
+row rej-deposit-unsorted-in-first-policy       expect=reject default=reject o1=reject OK
+  why: source rejects: the first policy of the recipient bundle lists 60 then 52 (stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict))
+row rej-deposit-unsorted-in-second-policy      expect=reject default=reject o1=reject OK
+  why: source rejects: the second policy of the recipient bundle lists 60 then 5f while the first policy is fine (stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict))
+row acc-deposit-prefix-name-shorter-first      expect=accept default=accept o1=accept OK
+  why: source accepts: name aa is a proper prefix of aa00, so aa < aa00 (shorter prefix first, dict.ak line 109 less_than_bytearray)
+row rej-deposit-prefix-name-longer-first       expect=reject default=reject o1=reject OK
+  why: source rejects: name aa00 before its proper prefix aa is descending (dict.ak line 109 less_than_bytearray)
+row acc-deposit-zero-padded-prefix-ascending   expect=accept default=accept o1=accept OK
+  why: source accepts: names 00 and 0000 have the same integer value but 00 is the prefix of 0000, so 00 < 0000 (a zero-padded prefix orders shorter-first)
+row rej-deposit-zero-padded-prefix-descending  expect=reject default=reject o1=reject OK
+  why: source rejects: names 0000 then 00: 0000 > 00 lexicographically, descending (dict.ak line 109)
+row acc-deposit-empty-name-first               expect=accept default=accept o1=accept OK
+  why: source accepts: the empty name is smaller than every non-empty name (prefix of 00), so [empty, 00] is ascending
+row rej-deposit-empty-name-last                expect=reject default=reject o1=reject OK
+  why: source rejects: name 00 before the empty name is descending (the empty name is a prefix of every name)
+row acc-deposit-lexicographic-not-numeric      expect=accept default=accept o1=accept OK
+  why: source accepts: bytearray order is lexicographic, so 0100 < ff although its integer value is larger and it is longer
+row rej-deposit-lexicographic-not-by-length    expect=reject default=reject o1=reject OK
+  why: source rejects: ff > 0100 lexicographically (first byte ff > 01), so ff then 0100 is descending although ff is shorter
+row acc-deposit-high-byte-unsigned             expect=accept default=accept o1=accept OK
+  why: source accepts: bytes compare unsigned: 7f < 80
+row rej-deposit-high-byte-unsigned-descending  expect=reject default=reject o1=reject OK
+  why: source rejects: 80 then 7f is descending (bytes compare unsigned)
+row acc-deposit-long-names-ascending           expect=accept default=accept o1=accept OK
+  why: source accepts: two 40-byte names (datum bundles are plain Data, not bound by the 32-byte ledger limit) differing in the last byte, 01..01 < 01..02
+row rej-deposit-long-names-descending          expect=reject default=reject o1=reject OK
+  why: source rejects: the same two 40-byte names descending
+row acc-deposit-initiator-bundle-two-names-ascending expect=accept default=accept o1=accept OK
+  why: source accepts: the initiator bundle (input and output datum) lists 49 then 4a ascending (escrow.ak:67-70)
+row rej-deposit-initiator-bundle-unsorted-both-datums expect=reject default=reject o1=reject OK
+  why: source rejects: the initiator bundle lists 4a then 49 in both datums (escrow.ak:67-70; stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict))
+row rej-deposit-initiator-bundle-unsorted-input-datum-only expect=reject default=reject o1=reject OK
+  why: source rejects: input datum initiator_assets is unsorted (4a, 49) while the output datum bundle is sorted: from_asset_list(initiator_assets) fails (escrow.ak:67-70)
+row rej-deposit-initiator-bundle-unsorted-output-datum-only expect=reject default=reject o1=reject OK
+  why: source rejects: output datum out_initiator_assets is unsorted (4a, 49) while the input datum bundle is sorted: from_asset_list(out_initiator_assets) fails (escrow.ak:67-70)
+row rej-deposit-recipient-bundle-unsorted-redeemer-only expect=reject default=reject o1=reject OK
+  why: source rejects: the redeemer recipient_assets is unsorted (53, 52) while the output datum bundle is sorted: from_asset_list(recipient_assets) fails (escrow.ak:72-75, 84)
+row rej-deposit-recipient-bundle-unsorted-output-datum-only expect=reject default=reject o1=reject OK
+  why: source rejects: the output datum out_recipient_assets is unsorted (53, 52) while the redeemer bundle is sorted: from_asset_list(out_recipient_assets) fails (escrow.ak:72-75)
+row acc-cancel-active-two-name-bundles-ascending expect=accept default=accept o1=accept OK
+  why: source accepts: ActiveEscrow cancel, initiator signed, both bundles list two ascending names and each party is repaid its bundle (escrow.ak:106-131)
+row rej-cancel-active-initiator-bundle-unsorted expect=reject default=reject o1=reject OK
+  why: source rejects: ActiveEscrow cancel: from_asset_list(initiator_assets) fails on the unsorted names 4a, 49 (escrow.ak:115-118; stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict))
+row rej-cancel-active-recipient-bundle-unsorted expect=reject default=reject o1=reject OK
+  why: source rejects: ActiveEscrow cancel: from_asset_list(recipient_assets) fails on the unsorted names 53, 52 (escrow.ak:120-123; stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict))
+row acc-complete-two-name-bundles-ascending    expect=accept default=accept o1=accept OK
+  why: source accepts: CompleteTrade, both signed, both bundles list two ascending names, each party receives the other side (escrow.ak:148-153)
+row rej-complete-initiator-bundle-unsorted     expect=reject default=reject o1=reject OK
+  why: source rejects: CompleteTrade: from_asset_list(initiator_assets) fails on the unsorted names 4a, 49 (escrow.ak:152-153; stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict))
+row rej-complete-recipient-bundle-unsorted     expect=reject default=reject o1=reject OK
+  why: source rejects: CompleteTrade: from_asset_list(recipient_assets) fails on the unsorted names 53, 52 (escrow.ak:150-151; stdlib assets.ak lines 87-107 from_asset_list, dict.ak lines 96-118 check_ascending_pairs_with (less_than_bytearray, strict))
+row acc-cancel-initiation-unsorted-bundle-unchecked expect=accept default=accept o1=accept OK
+  why: source accepts: CancelTrade over Initiation only extracts the initiator address and checks its signature (escrow.ak:101-103); from_asset_list is never applied to the Initiation bundle, so unsorted names 4a, 49 do not matter
 row acc-cancel-initiation-signed               expect=accept default=accept o1=accept OK
-  why: source accepts: CancelTrade of an Initiation UTxO with one input and no output at the own address (escrow.ak:96), an inline EscrowDatum (escrow.ak:98-99) and the initiator key signature (escrow.ak:101-103)
+  why: source accepts: one input and no output at the own address (escrow.ak:96), inline Initiation datum (escrow.ak:98-99), the initiator key signed (escrow.ak:101-103)
 row acc-cancel-initiation-other-signers-too    expect=accept default=accept o1=accept OK
-  why: source accepts: key_signed only needs the initiator key among the signatories (escrow.ak:103)
+  why: source accepts: key_signed is membership, extra signers do not matter (escrow.ak:103; vodka_extra_signatories.ak key_signed)
 row acc-cancel-output-other-staking-part       expect=accept default=accept o1=accept OK
-  why: source accepts: outputs_at compares the full own address, so an output at the same script hash with a staking part is not at the own address (escrow.ak:96)
+  why: source accepts: outputs_at compares the whole own address, an output at the same script hash with a staking part is not at the own address (escrow.ak:96; vodka_outputs.ak o_at)
+row acc-cancel-second-script-input-other-staking expect=accept default=accept o1=accept OK
+  why: source accepts: inputs_at filters by the whole own address (escrow.ak:96; vodka_inputs.ak i_at), so a second UTxO of the same script at another staking part is not counted
 row rej-cancel-initiation-unsigned             expect=reject default=reject o1=reject OK
   why: source rejects: key_signed(extra_signatories, pub_key) fails (escrow.ak:103)
 row rej-cancel-initiation-wrong-signer         expect=reject default=reject o1=reject OK
@@ -33,17 +143,75 @@ row rej-cancel-continuing-output               expect=reject default=reject o1=r
 row rej-cancel-two-inputs-same-address         expect=reject default=reject o1=reject OK
   why: source rejects: expect ([input], []) fails with two inputs at the own address (escrow.ak:96)
 row rej-cancel-initiator-script-address        expect=reject default=reject o1=reject OK
-  why: source rejects: expect Some(pub_key) = address_pub_key(initiator) fails for a script-credential initiator (escrow.ak:102)
+  why: source rejects: expect Some(pub_key) = address_pub_key(initiator) fails for a script-credential initiator (escrow.ak:102; vodka_address.ak address_pub_key)
 row rej-cancel-datum-hash                      expect=reject default=reject o1=reject OK
   why: source rejects: expect InlineDatum(raw_input_datum) = input.output.datum fails for a datum-hash input (escrow.ak:98)
-row FAILCLOSED-cancel-active-unrendered        expect=reject default=reject o1=reject OK
-  why: source accepts: CancelTrade of an ActiveEscrow with empty asset bundles and one party signed (escrow.ak:106-131), assuming the vodka value_geq helper holds against an empty bundle; the ActiveEscrow arm is unrendered and rejects
-row FAILCLOSED-complete-trade-unrendered       expect=reject default=reject o1=reject OK
-  why: source accepts: CompleteTrade of an ActiveEscrow with empty asset bundles and both parties signed (escrow.ak:138-161), assuming the vodka value_geq helper holds against an empty bundle; the CompleteTrade arm is unrendered and rejects
-row FAILCLOSED-cancel-second-script-input      expect=accept default=accept o1=accept OK
-  why: source accepts: CancelTrade counts only the inputs at the full own address (escrow.ak:96), so a second UTxO of the same script at another staking address is irrelevant. Wave 3c: the artifact selects the spent input by In.OutRef = Spend.TxOutRef and accepts (historical row name retained for cite stability)
+row acc-cancel-active-initiator-signed         expect=accept default=accept o1=accept OK
+  why: source accepts: ActiveEscrow with both sides repaid (get_all_value_to >= each bundle, escrow.ak:112-123) and the initiator signed, one_of_keys_signed (escrow.ak:126-131)
+row acc-cancel-active-recipient-signed         expect=accept default=accept o1=accept OK
+  why: source accepts: either party may sign the unwind (escrow.ak:91-93,126-131; vodka_extra_signatories.ak one_of_keys_signed)
+row acc-cancel-active-both-signed              expect=accept default=accept o1=accept OK
+  why: source accepts: one_of_keys_signed holds when both sign (escrow.ak:126-131)
+row acc-cancel-active-repaid-across-two-outputs expect=accept default=accept o1=accept OK
+  why: source accepts: get_all_value_to(outputs, initiator) (escrow.ak:112), which merges every output at the initiator address so 3 + 2 >= 5; vodka_value.ak get_all_value_to
+row acc-cancel-active-overpaid                 expect=accept default=accept o1=accept OK
+  why: source accepts: value_geq is >= (escrow.ak:114-123; vodka_value.ak value_geq)
+row acc-cancel-active-empty-bundles            expect=accept default=accept o1=accept OK
+  why: source accepts: from_asset_list([]) is zero and value_geq against zero holds, one party signed (escrow.ak:112-131; vodka_value.ak value_geq over an empty flatten)
+row rej-cancel-active-unsigned                 expect=reject default=reject o1=reject OK
+  why: source rejects: neither party signed, one_of_keys_signed fails (escrow.ak:126-131)
+row rej-cancel-active-third-party-signed       expect=reject default=reject o1=reject OK
+  why: source rejects: a key that is neither the initiator nor the recipient (escrow.ak:126-131)
+row rej-cancel-active-initiator-not-repaid     expect=reject default=reject o1=reject OK
+  why: source rejects: the initiator receives nothing, value_geq(initiator_received, initiator_assets) fails (escrow.ak:112-118)
+row rej-cancel-active-recipient-not-repaid     expect=reject default=reject o1=reject OK
+  why: source rejects: the recipient receives nothing; get_all_value_to(outputs, recipient) (escrow.ak:113), then value_geq(recipient_received, recipient_assets) (escrow.ak:119-123), fails
+row rej-cancel-active-initiator-underpaid      expect=reject default=reject o1=reject OK
+  why: source rejects: 4 < 5 of the initiator token (escrow.ak:114-118)
+row rej-cancel-active-initiator-paid-other-staking-part expect=reject default=reject o1=reject OK
+  why: source rejects: a payment to the initiator payment key with a staking part is not at the initiator address; get_all_value_to(outputs, initiator) (escrow.ak:112), compares the whole address; vodka_value.ak get_all_value_to
+row rej-cancel-active-recipient-script-address expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(recipient_pub_key) = address_pub_key(recipient) fails for a script-credential recipient even when the initiator signed and both sides are repaid (escrow.ak:125)
+row rej-cancel-active-continuing-output        expect=reject default=reject o1=reject OK
+  why: source rejects: expect ([input], []) fails with an output at the own address (escrow.ak:96)
+row rej-cancel-active-zero-quantity-bundle     expect=reject default=reject o1=reject OK
+  why: source rejects: from_asset_list fails on the zero-quantity initiator bundle (escrow.ak:117; stdlib assets.ak lines 77-107)
+row acc-complete-honest                        expect=accept default=accept o1=accept OK
+  why: source accepts: ActiveEscrow input, the initiator receives the recipient bundle and the recipient the initiator bundle (escrow.ak:148-153), both parties signed, all_key_signed (escrow.ak:156-161)
+row acc-complete-overpaid                      expect=accept default=accept o1=accept OK
+  why: source accepts: value_geq is >= (escrow.ak:150-153)
+row acc-complete-received-across-two-outputs   expect=accept default=accept o1=accept OK
+  why: source accepts: get_all_value_to(outputs, initiator) and get_all_value_to(outputs, recipient) (escrow.ak:148-149), merge the outputs at each address; vodka_value.ak
+row acc-complete-empty-bundles                 expect=accept default=accept o1=accept OK
+  why: source accepts: zero bundles and value_geq against zero holds, both signed (escrow.ak:148-161)
+row rej-complete-initiator-unsigned            expect=reject default=reject o1=reject OK
+  why: source rejects: CompleteTrade requires both signatures (escrow.ak:135-136); all_key_signed needs both keys (escrow.ak:156-161)
+row rej-complete-recipient-unsigned            expect=reject default=reject o1=reject OK
+  why: source rejects: all_key_signed needs both keys (escrow.ak:156-161)
+row rej-complete-no-signers                    expect=reject default=reject o1=reject OK
+  why: source rejects: no signatures (escrow.ak:156-161)
+row rej-complete-uncrossed-payments            expect=reject default=reject o1=reject OK
+  why: source rejects: the initiator is repaid its own bundle instead of receiving the recipient bundle, value_geq(initiator_received, recipient_assets) fails (escrow.ak:150-153)
+row rej-complete-recipient-not-paid            expect=reject default=reject o1=reject OK
+  why: source rejects: the recipient receives nothing, value_geq(recipient_received, initiator_assets) fails (escrow.ak:152-153)
+row rej-complete-initiator-not-paid            expect=reject default=reject o1=reject OK
+  why: source rejects: the initiator receives nothing (escrow.ak:150-151)
+row rej-complete-initiation-datum              expect=reject default=reject o1=reject OK
+  why: source rejects: expect ActiveEscrow{..} fails for an Initiation input datum (escrow.ak:142-147)
+row rej-complete-continuing-output             expect=reject default=reject o1=reject OK
+  why: source rejects: expect ([input], []) fails with an output at the own address (escrow.ak:139-140)
+row rej-complete-two-own-inputs                expect=reject default=reject o1=reject OK
+  why: source rejects: two inputs at the own address are not [input] (escrow.ak:139-140)
+row rej-complete-recipient-script-address      expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(recipient_pub_key) = address_pub_key(recipient) fails for a script-credential recipient (escrow.ak:155)
+row rej-complete-datum-hash                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum fails for a datum-hash input (escrow.ak:141)
+row rej-redeemer-tag3                          expect=reject default=reject o1=reject OK
+  why: source rejects: EscrowRedeemer has the constructors RecipientDeposit, CancelTrade and CompleteTrade (escrow.ak:29-33); constructor 3 matches none
+row rej-own-input-missing                      expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(own_input) = find_input(inputs, input) fails when the spent out-ref is not an input (escrow.ak:43)
 row rej-non-spending-purpose                   expect=reject default=reject o1=reject OK
-  why: source rejects: a non-Spending purpose fails the validator closing arm; the artifact rejects at the SpendingScript cast
-rows_tested=13 accepts_matched=4 rejects_matched=7
+  why: source rejects: a non-spend purpose reaches the else handler, fail (escrow.ak:166-168)
+rows_tested=97 accepts_matched=31 rejects_matched=66
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

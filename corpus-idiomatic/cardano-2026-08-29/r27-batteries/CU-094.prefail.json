@@ -2,13 +2,14 @@
  "unit": "CU-094-mesh-marketplace",
  "corpus_row": "CC-0094",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-094-mesh-marketplace/CU-094-mesh-marketplace.pascard",
- "artifact_sha256": "5146b9a39345ae1df1721e1761f22e5ac516aa11bc2088b38df5e9985114955d",
+ "artifact_sha256": "95e78aff4185ebe91fdd191d65be5448990f31c3739d57182d95810c3f3ee7a9",
  "oracle": {
   "repo": "MeshJS/mesh",
   "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
   "path": "packages/mesh-contract/src/marketplace/aiken-workspace-v2/validators/marketplace.ak",
   "note": "fetched at pinned commit 2026-11-24, sha256 match; Buy :32-52, Close :53-56"
  },
+ "superseded_by": "r37-batteries/CU-094.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

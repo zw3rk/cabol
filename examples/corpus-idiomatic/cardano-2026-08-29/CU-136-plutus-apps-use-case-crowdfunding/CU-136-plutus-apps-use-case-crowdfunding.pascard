@@ -1,22 +1,5 @@
-(** plutus-apps use-case Crowdfunding (the fully parallel collection
-    version) under the locked PasCard surface, spending purpose. The
-    source spending validator is parameterized by the Campaign record
-    {campaignDeadline, campaignCollectionDeadline, campaignOwner} and
-    dispatches on the CampaignAction redeemer; the source constructor
-    order Collect=0 / Refund=1 is kept. PARTIAL: the Collect arm is exact
-    over the script parameters (PAS-26): the ValidityInterval window
-    from deadline to collectionDeadline contains the tx range
-    (Crowdfunding.hs:126-127, 155-160) and the owner signs (:160). The
-    upper fence is the literal EndsBefore(ctx.TxInfo, 2000) — EndsBefore
-    refuses an Integer param (the stored probe with the
-    campaignCollectionDeadline param call does not compile, same
-    instantiation route as the CU-021 const), so the collection deadline
-    is bound at instantiation to the sidecar's per-instance value (2000).
-    Refund (:147-152) takes the bare PaymentPubKeyHash datum, which
-    has no surface cast: dropped fail-closed (no case branch; battery
-    row FAILCLOSED-refund-contributor-after). The datum is unread on
-    Collect: a non-bytes datum the source's typed decode rejects is
-    accepted here (row DISCLOSED-collect-nonbytes-datum).
+(** plutus-apps use-case Crowdfunding, the fully parallel collection
+    version (Plutus/Contracts/Crowdfunding.hs).
 
     unit-id: CU-136-plutus-apps-use-case-crowdfunding
     corpus-row: CC-0136
@@ -27,46 +10,158 @@
     license: Apache-2.0
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-24
-    lane: w2-cu-136-pascard
+    date: 2026-12-08
+    lane: w3d3-pascard
     reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4, retired form): the body
-    was the locked spelling of the same checks (uses PlutusV3, params
-    ctx, checked as-casts, constr dispatch in source arm order). Verdict
-    battery pairs-3.json agreed (pinned pluc, default and -O1).
-    R27 E1 FIX (lane 88 r27 batch E1, retired form): the then-compiling
-    form was value-proven fail-open past the window's upper edge; the
-    EndsBefore upper fence closed it on the artifact's datum ABI.
-    Lane l88 r31 (2026-11-25, RECORDED GAP, superseded r32): the bare
-    contributor datum was claimed to have no surface spelling; honest
-    DatumIsBareKeyHash guard, located refusal, no artifact.
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM
-    16) — Collect exact with the campaign deadline/owner as script
-    params and the collection deadline as the per-instance literal 2000;
-    Refund dropped fail-closed (row FAILCLOSED-refund-contributor-after);
-    datum unread (probe/CU-136, 11 rows, the literal form verifies 11/11).
-    Battery r32-batteries/CU-136.json (rows acc-collect-in-window-owner,
-    acc-collect-inner-window, rej-collect-early-lower,
-    rej-collect-upper-past, rej-collect-no-upper, rej-collect-wrong-signer,
-    FAILCLOSED-refund-contributor-after, DISCLOSED-collect-nonbytes-datum);
-    disclosed: Refund dropped; datum unread.
-*)
+
+    Wave 3d-3 (lane w3d3): the redeemer is read the way the generated
+    CampaignAction decoder reads it, by constructor index only, on the
+    lenient Data surface (`Ctx.Redeemer as Data`, `UnConstrTag`). The
+    strict nullary-constructor Case and its two div-* payload rows are a
+    retired form; those rows now accept on both sides.
+
+    The layout (Crowdfunding.hs:83-101, :134-137, :170-175). The validator is
+    parameterised by the Campaign {campaignDeadline,
+    campaignCollectionDeadline, campaignOwner} (:83-91, applied into the
+    script, :165-170): the three values ride as script parameters
+    (sidecar). The datum type is DatumType Crowdfunding = PaymentPubKeyHash
+    (Crowdfunding.hs:136-137), the BARE contributor key hash; it
+    decodes strictly as Bytes on EVERY arm because the typed
+    validator decodes it before dispatching (:170), so a non-bytes or
+    Constr-wrapped datum rejects (rows rej-collect-datum-integer,
+    rej-collect-datum-constr-wrapped, rej-refund-datum-integer,
+    rej-refund-datum-constr-wrapped; acc-collect-datum-other-bytes
+    accepts). The redeemer is CampaignAction = Collect (Constr 0) |
+    Refund (Constr 1) (:99-101). The generated decoder (unstableMakeIsData,
+    :101) dispatches on the constructor index and the nullary
+    constructors ignore their argument list, so a Collect or Refund that
+    carries a payload accepts exactly when the payload-free form does
+    (rows acc-collect-redeemer-payload, acc-refund-redeemer-payload,
+    acc-collect-redeemer-two-payload, rej-collect-redeemer-payload-wrong-signer,
+    rej-refund-redeemer-payload-unsigned); any other constructor or a
+    non-constructor redeemer rejects (:171-175, rows rej-redeemer-constr2,
+    rej-redeemer-integer, rej-redeemer-list).
+
+    Collect (:154-160, :175): the transaction validity range lies in
+    collectionRange = [campaignDeadline, campaignCollectionDeadline)
+    (:124-127) and the campaign owner signed (:160). Interval.contains
+    needs the raw lower endpoint at or above the deadline (the closure of
+    the endpoint does not matter) and the upper endpoint strictly below
+    the collection deadline, or AT it when the transaction upper bound is
+    open; an unbounded upper bound rejects (rows acc-collect-in-window-owner,
+    acc-collect-lower-open-at-deadline, acc-collect-upper-open-at-collection,
+    rej-collect-upper-closed-at-collection, rej-collect-no-upper,
+    rej-collect-early-lower, rej-collect-wrong-signer). Read through
+    `Validity as TInterval` (Constr 0 [Bound, Bound]).
+
+    Refund (:146-152, :171-173): the validity range lies in refundRange =
+    [campaignCollectionDeadline, +inf) (:129-132): the raw lower endpoint
+    is at or above the collection deadline (any upper bound), and the
+    contributor named by the datum signed (:152; rows
+    acc-refund-after-collection, acc-refund-bounded-upper,
+    rej-refund-lower-before, rej-refund-owner-not-contributor).
+
+    Claim: FAITHFUL (all 38 rows of r37-batteries/CU-136.json agree with
+    the source verdict at default and -O1). Disclosed and not row-pinned
+    (LIMITATIONS.md):
+      - The interval semantics (ValidityInterval.interval/from,
+        toPlutusInterval and Interval.contains: half-open [from, to) with
+        an unbounded Refund upper bound) come from the plutus-apps /
+        plutus-ledger libraries, not the pinned file; they follow the
+        sibling cells of this unit. The verdicts for ledger-reachable
+        bounds are pinned by the battery; the library-dependent corners
+        that a ledger never produces (a +inf lower or a -inf upper bound,
+        which the artifact decides as Plutus's Interval order does) are
+        not battery-pinned.
+      - The V2 ScriptContext of the source is read as the V3 shape
+        (shared by every cell of this campaign).
+      - The source validator is purpose-agnostic untyped plumbing around
+        a datum-carrying spend; the artifact casts the spending purpose.
+      - The off-chain endpoints, emulator traces and wallet drivers are
+        not on-chain policy and are not rendered. *)
+
 program PlutusAppsUseCaseCrowdfunding;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext; campaignDeadline: Integer; campaignOwner: PaymentKeyHash;
+params ctx: PlutusV3.ScriptContext; campaignDeadline: Integer; campaignCollectionDeadline: Integer; campaignOwner: Bytes;
+
+type
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
 
 var
   Spend: PlutusV3.SpendingScript;
+  Contributor: Bytes;
+  Iv: TInterval;
+  LowerOk: Boolean;
+  UpperOk: Boolean;
+  Act: Data;
+  Tag: Integer;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-  case ctx.Redeemer of
-    constr 0:
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, campaignDeadline));
-      require(EndsBefore(ctx.TxInfo, 2000));
-      require(SignedBy(ctx.TxInfo, campaignOwner));
-      accept;
-  end;
+  { PaymentPubKeyHash datum: the bare key hash, decoded on every arm
+    (Crowdfunding.hs:137, :170). }
+  Contributor :=
+    Spend.Datum as Bytes;
+  require(Length(Contributor) >= 0);
+  Iv :=
+    ctx.TxInfo.Validity as TInterval;
+  { CampaignAction is read by constructor index only: it has the nullary
+    constructors Collect and Refund (unstableMakeIsData,
+    Crowdfunding.hs:99-101) and the generated decoder never reads their
+    argument list. }
+  Act := ctx.Redeemer as Data;
+  Tag := UnConstrTag(Act);
+  if Tag = 0 then
+      begin
+        { validCollection, Crowdfunding.hs:154-160: the tx range lies in
+          collectionRange = [campaignDeadline, campaignCollectionDeadline). }
+        LowerOk := false;
+        case Iv.Lo.Ext of
+          Finite(LoT): LowerOk := LoT >= campaignDeadline;
+          PosInf: LowerOk := true;
+          NegInf: LowerOk := false
+        end;
+        UpperOk := false;
+        case Iv.Hi.Ext of
+          Finite(HiT):
+            if HiT < campaignCollectionDeadline then UpperOk := true
+            else if HiT = campaignCollectionDeadline then UpperOk := not Iv.Hi.Closed;
+          PosInf: UpperOk := false;
+          NegInf: UpperOk := true
+        end;
+        require(LowerOk);
+        require(UpperOk);
+        require(SignedBy(ctx.TxInfo, campaignOwner));
+        accept
+      end
+  else
+    begin
+      require(Tag = 1);
+      { validRefund, Crowdfunding.hs:146-152: the tx range lies in
+        refundRange = [campaignCollectionDeadline, +inf), and the
+        contributor of the datum signed. }
+      LowerOk := false;
+      case Iv.Lo.Ext of
+        Finite(LoT): LowerOk := LoT >= campaignCollectionDeadline;
+        PosInf: LowerOk := true;
+        NegInf: LowerOk := false
+      end;
+      require(LowerOk);
+      require(SignedBy(ctx.TxInfo, Contributor));
+      accept
+    end
 end.

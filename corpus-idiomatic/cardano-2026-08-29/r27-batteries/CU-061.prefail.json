@@ -2,7 +2,7 @@
  "unit": "CU-061-aiken-upgradable-multisig",
  "corpus_row": "CC-0061",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-061-aiken-upgradable-multisig/CU-061-aiken-upgradable-multisig.pascard",
- "artifact_sha256": "4c98ecd3ba4ee8c389f069629dd10c3369e1b5df9e3e2eddd05b5841669d52c0",
+ "artifact_sha256": "bc252a2100f2d8a7c2649261959c756a660284affef77d165fa1e45005b24125",
  "oracle": {
   "repo": "Anastasia-Labs/aiken-upgradable-multisig",
   "commit": "7cfc472dd01116ad36526ba92ad5d40ff1474458",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (zero-key witness rejects source-accepted threshold signatures)"
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (zero-key witness rejects source-accepted threshold signatures)",
+ "superseded_by": "r37-batteries/CU-061.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

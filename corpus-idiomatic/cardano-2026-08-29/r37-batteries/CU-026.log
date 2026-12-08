@@ -1,0 +1,111 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-026.json
+unit: CU-026-cardano-foundation-template-payment-spli  corpus-row: CC-0026
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "payment-splitter/fullstack/scalus/PaymentSplitterValidator.scala", "fetched_blob_sha256": "78df1e82aebe708d62f5f7d629bf76c8576ee3d4debc34e94e5e99856b0bbe5f", "note": "w3d3 FAITHFUL re-expression on the original wire shape (datum Option[Data] and redeemer Data never read, ScriptInfo Spending with the own out-ref): every verdict hand-derived from the pinned NaivePaymentSplitterValidator.spend (:39-128); the Scalus original was not executed; three-payee instance"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplatePaymentSplitterScalus
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-026-cardano-foundation-template-payment-spli/CU-026-cardano-foundation-template-payment-spli.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-026.params.json
+params sha256: c7f0a62166f754d4cce77d98ad16fb8e93219cb6036af6c935130a2094fc73ea
+params body: {
+ "params": [
+  {
+   "name": "p1",
+   "data": "581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+  },
+  {
+   "name": "p2",
+   "data": "581cb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+  },
+  {
+   "name": "p3",
+   "data": "581cc3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x700 (post-opt x86, pre-opt x614); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 136 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-base-split-a-funds-10m-each            expect=accept default=accept o1=accept OK
+  why: source accepts: A funds 10M, the contract input holds 30M, A receives 10M plus 9.8M change, B and C 10M each: sumOutput 39800000 - payeeSumWithChange 19800000 + split 10000000 = 30000000, remainder 0; reminder >= BigInt(0) && reminder < nPayed (PaymentSplitterValidator.scala:116-119)
+row acc-remainder-2-below-payee-count          expect=accept default=accept o1=accept OK
+  why: source accepts: contract input 30000002 leaves remainder 2 below nPayed 3; reminder < nPayed (PaymentSplitterValidator.scala:117)
+row acc-payer-is-last-payee-c                  expect=accept default=accept o1=accept OK
+  why: source accepts: the fee payer is whichever payee funds, here C with outputs 10M+9.8M; payeeInputWithChange.address.credential === payee (PaymentSplitterValidator.scala:99-100)
+row acc-payer-is-middle-payee-b                expect=accept default=accept o1=accept OK
+  why: source accepts: the fee payer is B; payeeInputWithChange.address.credential === payee (PaymentSplitterValidator.scala:99-100)
+row acc-payer-output-unconstrained-50m         expect=accept default=accept o1=accept OK
+  why: source accepts: the fee payer's output sum is unconstrained apart from the remainder; payeeSumWithChange, eqSumValue (PaymentSplitterValidator.scala:113-115)
+row acc-b-paid-by-two-outputs                  expect=accept default=accept o1=accept OK
+  why: source accepts: per-payee sums add repeated outputs 5M+5M; sumsPerPayee.insert(payee, prevSum + value) (PaymentSplitterValidator.scala:90-91)
+row acc-two-contract-inputs-15m-15m            expect=accept default=accept o1=accept OK
+  why: source accepts: contract inputs are summed; sumContractInputs + input.resolved.value.getLovelace (PaymentSplitterValidator.scala:63-71)
+row acc-inputs-reordered-contract-first        expect=accept default=accept o1=accept OK
+  why: source accepts: input order is irrelevant; tx.inputs.foldLeft (PaymentSplitterValidator.scala:56-58)
+row acc-payee-reference-input-ignored          expect=accept default=accept o1=accept OK
+  why: source accepts: only tx.inputs are folded, a payee reference input is never read; tx.inputs.foldLeft (PaymentSplitterValidator.scala:56-58)
+row acc-payee-output-carries-token             expect=accept default=accept o1=accept OK
+  why: source accepts: outputs reconcile lovelace only; output.value.getLovelace (PaymentSplitterValidator.scala:84)
+row acc-outputs-in-order-c-b-a                 expect=accept default=accept o1=accept OK
+  why: source accepts: the per-payee fold is order-insensitive; sumsPerPayee.toList.foldLeft (PaymentSplitterValidator.scala:94-107)
+row acc-zero-split-remainder-2                 expect=accept default=accept o1=accept OK
+  why: source accepts: zero-lovelace outputs still pay B and C and the split is 0; remainder 2 < nPayed (PaymentSplitterValidator.scala:94-119)
+row acc-datum-and-redeemer-unread-data         expect=accept default=accept o1=accept OK
+  why: source accepts: datum Some(I 7) and redeemer Constr 0 []; datum: Option[Data], redeemer: Data (PaymentSplitterValidator.scala:41-42)
+row acc-datum-constr-redeemer-bytes            expect=accept default=accept o1=accept OK
+  why: source accepts: datum Constr 0 [B] and redeemer Constr 0 [B]; datum: Option[Data], redeemer: Data (PaymentSplitterValidator.scala:41-42)
+row acc-redeemer-empty-map                     expect=accept default=accept o1=accept OK
+  why: source accepts: redeemer Map []; redeemer: Data (PaymentSplitterValidator.scala:42)
+row rej-unequal-split-b-10-5m-c-9-5m           expect=reject default=reject o1=reject OK
+  why: source rejects: B and C are not paid one identical split; require(split === value (PaymentSplitterValidator.scala:105)
+row rej-remainder-3-equals-payee-count         expect=reject default=reject o1=reject OK
+  why: source rejects: remainder 3 is not below nPayed 3; reminder < nPayed (PaymentSplitterValidator.scala:117)
+row rej-shares-too-low-9-9m                    expect=reject default=reject o1=reject OK
+  why: source rejects: contract input 30M exceeds the 29.7M shares by 300000; reminder < nPayed (PaymentSplitterValidator.scala:116-119)
+row rej-shares-too-high-10-5m                  expect=reject default=reject o1=reject OK
+  why: source rejects: the shares exceed the contract input so the remainder is negative; reminder >= BigInt(0) (PaymentSplitterValidator.scala:117)
+row rej-second-payee-input                     expect=reject default=reject o1=reject OK
+  why: source rejects: A and B both fund; fail("Already found a fee payer") (PaymentSplitterValidator.scala:61-62)
+row rej-two-inputs-from-the-same-payee         expect=reject default=reject o1=reject OK
+  why: source rejects: two inputs of A are two fee payers; fail("Already found a fee payer") (PaymentSplitterValidator.scala:61-62)
+row rej-no-payee-input                         expect=reject default=reject o1=reject OK
+  why: source rejects: no payee funds the transaction; getOrFail("Fee payer not found in inputs") (PaymentSplitterValidator.scala:75-77)
+row rej-contract-input-carries-token           expect=reject default=reject o1=reject OK
+  why: source rejects: a contract input must hold only ADA; require(input.resolved.value.withoutLovelace.isZero (PaymentSplitterValidator.scala:67-70)
+row rej-input-at-foreign-script                expect=reject default=reject o1=reject OK
+  why: source rejects: an input at another script; fail("Input not from the contract or payer") (PaymentSplitterValidator.scala:72)
+row rej-input-from-non-payee-key               expect=reject default=reject o1=reject OK
+  why: source rejects: an input from a non-payee key; fail("Input not from the contract or payer") (PaymentSplitterValidator.scala:72)
+row rej-output-at-the-contract-script          expect=reject default=reject o1=reject OK
+  why: source rejects: an output to a script credential; fail("Output to script is not allowed") (PaymentSplitterValidator.scala:87)
+row rej-output-to-non-payee-key                expect=reject default=reject o1=reject OK
+  why: source rejects: an output to a non-payee key; require(payees.contains(payee), "Output must be to a payee") (PaymentSplitterValidator.scala:98)
+row rej-payee-c-unpaid                         expect=reject default=reject o1=reject OK
+  why: source rejects: payee C has no output; require(payees.length === nPayed, "Not all payees were paid") (PaymentSplitterValidator.scala:109)
+row rej-payer-a-unpaid                         expect=reject default=reject o1=reject OK
+  why: source rejects: the fee payer A has no output; require(payees.length === nPayed, "Not all payees were paid") (PaymentSplitterValidator.scala:109)
+row rej-own-input-missing-from-inputs          expect=reject default=reject o1=reject OK
+  why: source rejects: the spent reference is not among the inputs; findOwnInputOrFail(ownRef) (PaymentSplitterValidator.scala:51-52)
+row rej-base-split-under-minting-purpose       expect=reject default=reject o1=reject OK
+  why: source rejects: only spend is overridden, the Validator default rejects other purposes; inline override def spend (PaymentSplitterValidator.scala:39-45)
+row rej-base-split-under-rewarding-purpose     expect=reject default=reject o1=reject OK
+  why: source rejects: only spend is overridden, the Validator default rejects other purposes; inline override def spend (PaymentSplitterValidator.scala:39-45)
+row rej-base-split-under-certifying-purpose    expect=reject default=reject o1=reject OK
+  why: source rejects: only spend is overridden, the Validator default rejects other purposes; inline override def spend (PaymentSplitterValidator.scala:39-45)
+row rej-base-split-under-voting-purpose        expect=reject default=reject o1=reject OK
+  why: source rejects: only spend is overridden, the Validator default rejects other purposes; inline override def spend (PaymentSplitterValidator.scala:39-45)
+row rej-base-split-under-proposing-purpose     expect=reject default=reject o1=reject OK
+  why: source rejects: only spend is overridden, the Validator default rejects other purposes; inline override def spend (PaymentSplitterValidator.scala:39-45)
+rows_tested=35 accepts_matched=15 rejects_matched=20
+
+RESULT: CLAIM-VERIFIED FAITHFUL

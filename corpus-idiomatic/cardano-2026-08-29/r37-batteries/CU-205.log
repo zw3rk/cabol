@@ -1,0 +1,115 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-205.json
+unit: CU-205-donation  corpus-row: CC-0205
+oracle: {"repo": "lley154/helios-examples", "commit": "186166e1a8dff66b1ddc6a064bc28f322e57150d", "path": "donation/contracts/donation.hl", "fetched_blob_sha256": "51c0f129b3ac85cd089201c9c1cdf9fc4120fe890f0cdddb0be6dae92b4f5f0c", "note": "w3d3 FAITHFUL: verdicts hand-derived from donation.hl (Datum = Helios list [orderAmount, orderId, adaUsdPrce]; Redeemer Spend = Constr 0, Refund = Constr 1; donation = max(minAda, orderAmt*10/100), merchant = orderAmt - donation; Value == is quantity-wise with absent = 0, HeliosLang makeRawFuncs value__compare); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: Donation
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-205-donation/CU-205-donation.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x631 (post-opt x23, pre-opt x608); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 146 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-spend-10-ada-order                     expect=accept default=accept o1=accept OK
+  why: accept: order 10000000: donation 1000000 (10%, not below minAda), merchant 9000000; admin signed; both head outputs exactly their lovelace (DN1-DN3, donation.hl:63-65)
+row acc-spend-50-ada-order                     expect=accept default=accept o1=accept OK
+  why: accept: order 50000000: donation 5000000, merchant 45000000; getDonationAmt(orderAmt) (donation.hl:39-47); merchantAmt = orderAmt - donationAmt (donation.hl:57)
+row acc-spend-small-order-min-donation         expect=accept default=accept o1=accept OK
+  why: accept: order 5000000: 10% is 500000 < minAda so the donation is 1000000 and the merchant 4000000 (donation.hl:40-46)
+row acc-spend-order-exactly-at-min             expect=accept default=accept o1=accept OK
+  why: accept: order 9999999: 10% = 999999 (integer division) < minAda so donation 1000000, merchant 8999999 (donation.hl:40-46)
+row acc-spend-order-just-above-min             expect=accept default=accept o1=accept OK
+  why: accept: order 10000010: 10% = 1000001 >= minAda so donation 1000001, merchant 9000009 (donation.hl:40-46)
+row acc-spend-order-rounds-down                expect=accept default=accept o1=accept OK
+  why: accept: order 12345678: 10% = 1234567 (integer division), merchant 11111111; donationAmt = (orderAmt * (100 - SPLIT)) / 100 (donation.hl:40)
+row acc-spend-output-order-swapped             expect=accept default=accept o1=accept OK
+  why: accept: outputs_sent_to filters by key, not by output position; merchOutTxs = tx.outputs_sent_to(merchantPkh) (donation.hl:60); donorOutTxs = tx.outputs_sent_to(donorPkh) (donation.hl:61)
+row acc-spend-extra-change-output              expect=accept default=accept o1=accept OK
+  why: accept: other outputs are not inspected (donation.hl:60-65)
+row acc-spend-extra-signers                    expect=accept default=accept o1=accept OK
+  why: accept: is_signed_by only asks for the admin key among the signatories (donation.hl:63)
+row acc-spend-staking-parts-ignored            expect=accept default=accept o1=accept OK
+  why: accept: outputs_sent_to tests the pubkey credential only, a staking part is ignored; merchOutTxs = tx.outputs_sent_to(merchantPkh) (donation.hl:60); donorOutTxs = tx.outputs_sent_to(donorPkh) (donation.hl:61)
+row acc-spend-second-merchant-output-ignored   expect=accept default=accept o1=accept OK
+  why: accept: only the HEAD merchant output is compared, a later one may carry anything (donation.hl:64)
+row acc-spend-datum-unread-fields              expect=accept default=accept o1=accept OK
+  why: accept: orderId and adaUsdPrce are never read, only orderAmount; orderId: ByteArray, adaUsdPrce: ByteArray (donation.hl:5-6); orderAmt: Int = datum.orderAmount (donation.hl:55)
+row rej-spend-no-admin-signature               expect=reject default=reject o1=reject OK
+  why: reject: DN1 is_signed_by(adminPkh) fails with no signatories (donation.hl:63)
+row rej-spend-merchant-signs-not-admin         expect=reject default=reject o1=reject OK
+  why: reject: DN1 requires the admin key, the merchant's signature does not count (donation.hl:63)
+row rej-spend-merchant-short-by-one            expect=reject default=reject o1=reject OK
+  why: reject: DN2 head value 8999999 != 9000000 (donation.hl:64)
+row rej-spend-merchant-over-by-one             expect=reject default=reject o1=reject OK
+  why: reject: DN2 Value == is exact, 9000001 != 9000000 (donation.hl:64)
+row rej-spend-donor-short-by-one               expect=reject default=reject o1=reject OK
+  why: reject: DN3 head value 999999 != 1000000 (donation.hl:65)
+row rej-spend-donor-over-by-one                expect=reject default=reject o1=reject OK
+  why: reject: DN3 Value == is exact, 1000001 != 1000000 (donation.hl:65)
+row rej-spend-merchant-output-carries-token    expect=reject default=reject o1=reject OK
+  why: reject: DN2 equality with Value::lovelace(9000000) fails when the output also holds a token (donation.hl:64)
+row rej-spend-donor-output-carries-token       expect=reject default=reject o1=reject OK
+  why: reject: DN3 equality with Value::lovelace(1000000) fails with an extra token (donation.hl:65)
+row rej-spend-no-merchant-output               expect=reject default=reject o1=reject OK
+  why: reject: head of the empty merchant list fails (donation.hl:64)
+row rej-spend-no-donor-output                  expect=reject default=reject o1=reject OK
+  why: reject: head of the empty donor list fails (donation.hl:65)
+row rej-spend-no-outputs                       expect=reject default=reject o1=reject OK
+  why: reject: both heads are missing (donation.hl:64-65)
+row rej-spend-merchant-head-wrong-second-right expect=reject default=reject o1=reject OK
+  why: reject: head is the FIRST merchant output; a correct later one does not help (donation.hl:64)
+row rej-spend-donor-head-wrong-second-right    expect=reject default=reject o1=reject OK
+  why: reject: head is the FIRST donor output (donation.hl:65)
+row rej-spend-merchant-hash-at-script-credential expect=reject default=reject o1=reject OK
+  why: reject: an output whose SCRIPT credential has the merchant hash is not sent to the pubkey; merchOutTxs = tx.outputs_sent_to(merchantPkh) (donation.hl:60)
+row rej-spend-minimum-donation-not-applied     expect=reject default=reject o1=reject OK
+  why: reject: order 5000000 needs donation 1000000 (minAda floor), the raw 10% = 500000 is wrong for DN3 (donation.hl:40-46,65)
+row rej-spend-order-below-min-donation-merchant-negative expect=reject default=reject o1=reject OK
+  why: reject: order 500000: donation 1000000 > order, merchant -500000; no output equals a negative lovelace value; if (donationAmt < minAda) { minAda } (donation.hl:42-46); merchantAmtVal = Value::lovelace(merchantAmt) (donation.hl:59); merchOutTxs.head.value == merchantAmtVal (donation.hl:64)
+row rej-spend-merchant-gets-donation-split-inverted expect=reject default=reject o1=reject OK
+  why: reject: merchant 1000000 and donor 9000000 swaps the 90/10 split; merchantAmt = orderAmt - donationAmt (donation.hl:57); merchOutTxs.head.value == merchantAmtVal (donation.hl:64); donorOutTxs.head.value == donationAmtVal (donation.hl:65)
+row rej-spend-datum-amount-not-integer         expect=reject default=reject o1=reject OK
+  why: reject: orderAmount is read as an Int; orderAmt = datum.orderAmount (donation.hl:55)
+row rej-spend-datum-empty-list                 expect=reject default=reject o1=reject OK
+  why: reject: orderAmount is the head of the datum list and the list is empty; orderAmt = datum.orderAmount (donation.hl:55)
+row acc-refund-honest                          expect=accept default=accept o1=accept OK
+  why: accept: admin signed and the refund key's head output holds exactly lovelace(orderAmount) (DN4, DN5, donation.hl:68-73)
+row acc-refund-other-amount                    expect=accept default=accept o1=accept OK
+  why: accept: refund of a 3 ada order (donation.hl:68-73)
+row acc-refund-extra-outputs                   expect=accept default=accept o1=accept OK
+  why: accept: other outputs are not inspected (donation.hl:68-73)
+row acc-refund-no-merchant-or-donor            expect=accept default=accept o1=accept OK
+  why: accept: Refund does not touch merchant or donor (donation.hl:68-73)
+row acc-refund-staking-part-ignored            expect=accept default=accept o1=accept OK
+  why: accept: outputs_sent_to ignores the staking part; refundOutTxs = tx.outputs_sent_to(refundPkh) (donation.hl:70)
+row rej-refund-no-admin-signature              expect=reject default=reject o1=reject OK
+  why: reject: DN4 is_signed_by(adminPkh) fails (donation.hl:72)
+row rej-refund-refund-key-signs-not-admin      expect=reject default=reject o1=reject OK
+  why: reject: DN4 requires the admin key (donation.hl:72)
+row rej-refund-short-by-one                    expect=reject default=reject o1=reject OK
+  why: reject: DN5 9999999 != 10000000 (donation.hl:73)
+row rej-refund-over-by-one                     expect=reject default=reject o1=reject OK
+  why: reject: DN5 Value == is exact, 10000001 != 10000000 (donation.hl:73)
+row rej-refund-output-carries-token            expect=reject default=reject o1=reject OK
+  why: reject: DN5 equality with Value::lovelace fails with an extra token (donation.hl:73)
+row rej-refund-no-refund-output                expect=reject default=reject o1=reject OK
+  why: reject: head of the empty refund list fails; refundOutTxs = tx.outputs_sent_to(refundPkh) (donation.hl:70); refundOutTxs.head.value == returnAmtVal (donation.hl:73)
+row rej-refund-head-wrong-second-right         expect=reject default=reject o1=reject OK
+  why: reject: head is the FIRST refund output (donation.hl:73)
+row rej-refund-hash-at-script-credential       expect=reject default=reject o1=reject OK
+  why: reject: a script credential with the refund hash is not sent to the pubkey; refundOutTxs = tx.outputs_sent_to(refundPkh) (donation.hl:70)
+row rej-refund-pays-merchant-instead           expect=reject default=reject o1=reject OK
+  why: reject: the full order paid to the merchant satisfies neither DN5 nor sent_to(refundPkh); refundOutTxs = tx.outputs_sent_to(refundPkh) (donation.hl:70); refundOutTxs.head.value == returnAmtVal (donation.hl:73)
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: reject: a non-constr redeemer cannot be switched on; redeemer.switch (donation.hl:53)
+rows_tested=46 accepts_matched=17 rejects_matched=29
+
+RESULT: CLAIM-VERIFIED FAITHFUL

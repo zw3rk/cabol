@@ -28,13 +28,14 @@ Round-2 binaries, used for every command in the round-2 section:
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 1
-- mechanical state: parse-rejected-route-prelock
-- diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard:44:12: error: [PASC-P5-E010] expected a type name
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-125-hydra-on-chain-scripts: original never compiled (PASC-P5-E010 on BASE at 44:12, self-documented in the artifact header), so the verdict rule is vacuous; the rewrite is the first compiling version. HEAD artifact evaluates the documented accept-all-under-spending on all 9 contexts at default and -O1 (pinned pluc): spending rows accept, other purposes reject.
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-125.prefail value-proves the pre-r27 form fail-open (bare accept admits late/boundless/unclaimed deposits and multi-recoveries the source rejects); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (56:11), no artifact. R27 battery CU-125.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard parse`, `check` and `compile` (default and -O1) exit 0. Battery r37-batteries/CU-125.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 53 rows (19 accepts, 34 rejects, e.g. rows acc-claim-honest and acc-recover-commits-sorted-by-reference accept, rows rej-claim-after-deadline and rej-recover-outputs-in-datum-order reject), default and -O1 agree on every row. Log: r37-batteries/CU-125.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 1
+- (retired form, superseded w3d3) mechanical state: parse-rejected-route-prelock
+- (retired form, superseded w3d3) diagnostic: examples/corpus-idiomatic/cardano-2026-08-29/CU-125-hydra-on-chain-scripts/CU-125-hydra-on-chain-scripts.pascard:44:12: error: [PASC-P5-E010] expected a type name
+- (retired form, superseded w3d3) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-2.json CU-125-hydra-on-chain-scripts: original never compiled (PASC-P5-E010 on BASE at 44:12, self-documented in the artifact header), so the verdict rule is vacuous; the rewrite is the first compiling version. HEAD artifact evaluates the documented accept-all-under-spending on all 9 contexts at default and -O1 (pinned pluc): spending rows accept, other purposes reject.
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-125.prefail value-proves the pre-r27 form fail-open (bare accept admits late/boundless/unclaimed deposits and multi-recoveries the source rejects); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (56:11), no artifact. R27 battery CU-125.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

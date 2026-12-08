@@ -1,4 +1,159 @@
 (**
+   Cardano Foundation template: decentralized identity (SSI) validator
+   (Scalus full-stack DecentralizedIdentityValidator.scala), re-expressed
+   over the compositional PasCard surface (Wave 3d-3) on the ORIGINAL wire
+   shape. The source is one DataParameterizedValidator with a minting
+   endpoint (scala:84-253) and a spending endpoint (scala:257-346),
+   parameterized by the one-shot seed TxOutRef (scala:89); the artifact
+   states BOTH endpoints, selected by the ScriptInfo purpose, and the seed
+   rides as one Data script parameter (the params sidecar of the battery).
+   The datums are IdentityDatum = Constr 0 [ownerPkh], DelegationDatum =
+   Constr 0 [identityTokenName, delegatePkh, validFrom, validUntil,
+   delegateType] and AttributeDatum = Constr 0 [identityTokenName, key,
+   value] (scala:16-34); the redeemers are MintAction CreateIdentity /
+   AddDelegate / PublishAttribute / Burn = Constr 0..3 and SpendAction
+   TransferOwnership / RevokeDelegate / RevokeAttribute = Constr 0..2
+   (scala:38-49). Token names are "i" ++ uniqueId, "d" ++ blake2b_224(
+   identityTn ++ delegatePkh) and "a" ++ blake2b_224(identityTn ++ key)
+   (scala:68-80).
+
+   DECIDED IN FULL, SPENDING (scala:257-346): the own input is the input
+   named by the spent out-ref and its address credential is the policy id
+   (scala:264-268; row transfer-ownership-two-own-inputs accepts).
+   findTokenWithPrefix takes the FIRST token of the policy, in value
+   order, with a positive quantity and the arm's one-byte prefix
+   (scala:353-367): rows transfer-ownership-no-i-token,
+   revoke-delegate-input-lacks-delegation-token and
+   revoke-attribute-input-lacks-attribute-token reject; rows
+   transfer-ownership-input-two-tokens,
+   transfer-ownership-input-i-token-quantity-two and
+   transfer-ownership-first-i-token-returned accept; row
+   transfer-ownership-first-i-token-taken rejects.
+   - TransferOwnership (scala:271-307): the datum is required and decoded
+     (rows transfer-ownership-datumless, transfer-ownership-datum-bare-int
+     reject), both the owner and the new owner sign (rows
+     transfer-ownership-owner-unsigned, transfer-ownership-new-owner-unsigned
+     reject; row transfer-ownership-extra-signers accepts), and the output
+     AT POSITION identityOutIndex sits at the policy's script credential
+     (any stake part), holds exactly one identity token and carries an
+     inline IdentityDatum naming the new owner (rows
+     transfer-ownership-valid, transfer-ownership-output-index-second,
+     transfer-ownership-second-script-output,
+     transfer-ownership-output-extra-token and
+     transfer-ownership-output-at-staked-script-address accept; rows
+     transfer-ownership-token-not-returned,
+     transfer-ownership-datum-owner-mismatch,
+     transfer-ownership-output-quantity-two,
+     transfer-ownership-output-other-i-token,
+     transfer-ownership-output-at-key-address,
+     transfer-ownership-output-at-other-script,
+     transfer-ownership-output-datum-hash, transfer-ownership-output-no-datum,
+     transfer-ownership-output-index-out-of-range and
+     transfer-ownership-output-index-negative reject).
+   - RevokeDelegate (scala:309-326) and RevokeAttribute (scala:328-344): the
+     datum is required, the identity owner is read from the FIRST reference
+     input holding the identity token with quantity 1 and its inline
+     IdentityDatum (scala:370-384), the owner signed and the spent d-/a-
+     token is burned at -1. Rows revoke-delegate-valid,
+     revoke-delegate-owner-among-sigs, revoke-delegate-two-own-inputs,
+     revoke-delegate-other-d-token,
+     revoke-delegate-first-identity-ref-owner-signs and
+     revoke-attribute-valid accept; rows revoke-delegate-not-owner-signed,
+     revoke-delegate-delegate-signs-only, revoke-delegate-not-burned,
+     revoke-delegate-minted-not-burned, revoke-delegate-burn-quantity-two,
+     revoke-delegate-burn-other-token, revoke-delegate-no-identity-ref,
+     revoke-delegate-wrong-identity-ref,
+     revoke-delegate-identity-ref-quantity-two,
+     revoke-delegate-identity-ref-datum-hash,
+     revoke-delegate-first-identity-ref-wins, revoke-delegate-datumless,
+     revoke-attribute-not-owner-signed, revoke-attribute-not-burned,
+     revoke-attribute-burn-other-token, revoke-attribute-no-identity-ref,
+     revoke-attribute-datumless and revoke-attribute-datum-bare-int reject.
+
+   DECIDED IN FULL, MINTING (scala:84-253): CreateIdentity (scala:87-116)
+   spends the parameterized seed at input position seedIndex, takes the
+   output at identityOutIndex at the own script with an inline
+   IdentityDatum and an i-token, and mints exactly that one token once
+   (rows mint-create-identity-valid, mint-create-identity-seed-at-second-index,
+   mint-create-identity-output-second and
+   mint-create-identity-output-at-staked-script accept; rows
+   mint-create-identity-seed-not-spent,
+   mint-create-identity-seed-index-out-of-range,
+   mint-create-identity-output-index-out-of-range,
+   mint-create-identity-output-at-key-address,
+   mint-create-identity-output-at-other-script,
+   mint-create-identity-output-datum-hash,
+   mint-create-identity-output-no-datum,
+   mint-create-identity-output-datum-bare-int,
+   mint-create-identity-token-not-i-prefixed,
+   mint-create-identity-mint-quantity-two,
+   mint-create-identity-mint-extra-token and
+   mint-create-identity-not-minted reject). AddDelegate (scala:118-171)
+   reads the identity reference input at identityRefInputIndex (inline
+   datum, owner signed, i-token), the delegation output at the own script
+   with a DelegationDatum naming that identity, and mints the derived
+   d-token once on that output (rows mint-add-delegate-valid,
+   mint-add-delegate-self-delegation and mint-add-delegate-ref-second-index
+   accept; rows mint-add-delegate-owner-unsigned,
+   mint-add-delegate-wrong-identity-name,
+   mint-add-delegate-wrong-token-name, mint-add-delegate-output-without-token,
+   mint-add-delegate-mint-extra-token, mint-add-delegate-ref-index-out-of-range,
+   mint-add-delegate-ref-without-identity-token,
+   mint-add-delegate-ref-datum-hash, mint-add-delegate-output-at-key-address,
+   mint-add-delegate-output-datum-hash and
+   mint-add-delegate-output-datum-bare-int reject). PublishAttribute
+   (scala:173-244) reads the delegation reference input at the own script
+   (inline datum, holding its d-token), needs the delegate's signature, a
+   validity start at or after validFrom and a FINITE upper bound at or
+   before validUntil, and mints the derived a-token once on the attribute
+   output at the own script (rows mint-publish-attribute-valid,
+   mint-publish-attribute-start-eq-valid-from,
+   mint-publish-attribute-end-eq-valid-until and
+   mint-publish-attribute-ref-second-index accept; rows
+   mint-publish-attribute-delegate-unsigned,
+   mint-publish-attribute-start-before-valid-from,
+   mint-publish-attribute-end-after-valid-until,
+   mint-publish-attribute-unbounded-upper,
+   mint-publish-attribute-delegation-without-token,
+   mint-publish-attribute-delegation-token-of-other-delegate,
+   mint-publish-attribute-delegation-at-key-address,
+   mint-publish-attribute-delegation-at-other-script,
+   mint-publish-attribute-delegation-datum-hash,
+   mint-publish-attribute-wrong-attribute-token,
+   mint-publish-attribute-wrong-identity,
+   mint-publish-attribute-output-without-token,
+   mint-publish-attribute-mint-extra-token,
+   mint-publish-attribute-output-at-key-address,
+   mint-publish-attribute-output-datum-hash and
+   mint-publish-attribute-ref-index-out-of-range reject). Burn
+   (scala:246-251) needs every own-policy quantity negative (rows
+   mint-burn-valid, mint-burn-other-policy-ignored accept; row
+   mint-burn-positive-quantity rejects). Unknown redeemer tags and bare
+   integer redeemers reject (rows spend-redeemer-unknown-tag,
+   spend-redeemer-bare-int, mint-redeemer-unknown-tag,
+   mint-redeemer-bare-int). Positional access (inputs.at, outputs.at,
+   referenceInputs.at) is a bounded fold with an index counter: an index
+   out of range or negative finds nothing and rejects like the failing at.
+
+   Claim: FAITHFUL on the 109-row original-shaped battery
+   (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-014.json, 29
+   accepts, 80 rejects, default and -O1 under the pinned pluc): every row
+   matches the verdict derived by hand from the Scala source, with no
+   disclosed-difference row. Disclosed limits (no row asserts them): (1) the
+   Scalus derived FromData and the DataParameterizedValidator default for
+   the other purposes are not in the pinned file, so the datums and
+   redeemers are decoded strictly (a bare integer or an unknown tag
+   rejects), no row asserts extra-field or wrong-tag datum corners, and the
+   rewarding, certifying, voting and proposing purposes reject without a
+   row; (2) tx.getValidityStartTime is a Scalus library call, so the
+   artifact reads the raw finite lower bound value (closure ignored,
+   non-finite rejects) and no row sits on an unbounded or open lower bound;
+   (3) a fold over a map visits its entries last to first, so the
+   first-in-value-order token is the last qualifying assignment (the rows
+   named above pin it); (4) error strings are not carried (a failed require
+   rejects without a message); (5) the own input is the first input with
+   the spent out-ref (out-refs are unique on ledger-valid transactions).
+
    unit-id: CU-014-cardano-foundation-template-decentralize
    corpus-row: CC-0014
    source-repo: cardano-foundation/cardano-templates
@@ -6,84 +161,376 @@
    source-path: decentralized-identity/fullstack/DecentralizedIdentityValidator.scala
    source-sha256: 8f13588e07f114d82fcf13b90438d33da2510f2e51e988df6dbe550292d36e57
    license: MIT
-   purpose: spending
+   purpose: spending/minting
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-27
-   lane: w3-cu-0014-pascard
-   reviewer: queued
-
-   Decentralized identity (SSI) validator (Cardano Foundation template,
-   Scalus) under the locked PasCard surface, spending purpose, clauseless
-   route shell with case dispatch (CU-005/CU-006/CU-047 precedent). The
-   source is a dual-purpose DataParameterizedValidator (mint + spend,
-   parameterized by the one-shot seed TxOutRef) for an identity token
-   system: "i"-prefixed identity tokens carrying IdentityDatum(ownerPkh),
-   and non-transferable "d" delegation / "a" attribute tokens named by
-   blake2b_224 (source helper functions lines 68-80). This single-purpose
-   artifact keeps the spending redeemer ABI in source constructor order
-   TransferOwnership/RevokeDelegate/RevokeAttribute (Constr 0/1/2) and
-   expresses the one expressible leg: TransferOwnership requires the
-   current owner's signature (SignedBy(Datum.owner) for the source's
-   signatories.exists(_ === datum.ownerPkh), lines 280-283). Every other
-   condition of that leg - the new owner's countersignature (redeemer
-   payload newOwnerPkh, lines 285-289), the i-token carry on the spent
-   input (findTokenWithPrefix, lines 276-277), the return-to-script-
-   address output at redeemer index identityOutIndex holding the token
-   (lines 292-301), and the updated inline datum (lines 303-307) - and
-   both revoke legs (identity-owner signature located through reference
-   inputs via findIdentityOwner, and the exact -1 token burn, lines
-   309-344) are below the expressive subset; the two revoke branches
-   therefore accept bare, kept in source order for their wire positions
-   (PAS-18). The minting policy half (CreateIdentity seed one-shot,
-   AddDelegate, PublishAttribute, Burn, lines 84-253) is unmapped: a
-   reviewer could prefer the minting half as this row's subject
-   (disclosed alternative, PAS-20). The datum record types the
-   expressible IdentityDatum 1:1 (ownerPkh spelled owner; single field
-   at wire position 0, no ABI shift); the DelegationDatum (5 fields)
-   and AttributeDatum (3 fields) shapes are undeclarable - no
-   ByteString field type is evidenced (PAS-04/PAS-15(10)) - recorded
-   capability gaps, not silences. Net acceptance relation vs the
-   source: strictly weaker on every branch - each source-accepted
-   spend of an identity-shaped datum is accepted, and owner-signed
-   transfers lacking the countersignature/token/return checks and any
-   revoke spend are additionally accepted.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-
-    RECORDED GAP (lane 88 r27 batch B2): the RevokeDelegate and RevokeAttribute arms are guard-free and TransferOwnership checks only the owner signature, dropping the token-return, datum-update, burn, and second-signer checks; value-proven fail-open at default and -O1 (r27 battery CU-014.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-014.prefail (gap proof vs the current form, CLAIM-NOT-VERIFIED) and CU-014.json (refusal, CLAIM-VERIFIED).
+   date: 2026-12-08
+   lane: w3d3-pascard
+   reviewer: queued (a senior review is pending; you never self-accept)
 *)
 program CardanoFoundationTemplateDecentralize;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
 
 type
-  IdentityDatum = record
-    owner: PaymentKeyHash;
+  TIdentity = record [constr 0]
+    OwnerPkh : Bytes;
   end;
+
+  TDelegation = record [constr 0]
+    IdentityTn   : Bytes;
+    DelegatePkh  : Bytes;
+    ValidFrom    : Integer;
+    ValidUntil   : Integer;
+    DelegateType : Bytes;
+  end;
+
+  TAttribute = record [constr 0]
+    IdentityTn : Bytes;
+    Key        : Bytes;
+    Content    : Bytes;
+  end;
+
+  TSpendAction = (
+    TransferOwnership [constr 0] (NewOwnerPkh : Bytes; IdentityOutIx : Integer),
+    RevokeDelegate [constr 1],
+    RevokeAttribute [constr 2]
+  );
+
+  TMintAction = (
+    CreateIdentity [constr 0] (SeedIx : Integer; IdOutIx : Integer),
+    AddDelegate [constr 1] (IdRefIx : Integer; DelegationOutIx : Integer),
+    PublishAttribute [constr 2] (DelegationRefIx : Integer; AttributeOutIx : Integer),
+    Burn [constr 3]
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T : Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
+  TNoStake = record [constr 1]
+  end;
+
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  TMintEntry = record [constr 0]
+    Policy   : Bytes;
+    Token    : Bytes;
+    Quantity : Integer;
+  end;
+
+params ctx: PlutusV3.ScriptContext; Seed: Data;
+
+{ findTokenWithPrefix(value, policyId, prefix): the first token of the
+  policy, in value order, whose quantity is positive and whose name starts
+  with the one-byte prefix; none rejects (getOrFail). A fold over a map
+  visits its entries last to first, so the LAST assignment below is the
+  first qualifying token in value order (rows
+  transfer-ownership-first-i-token-taken and
+  transfer-ownership-first-i-token-returned pin this). }
+function FindPrefix(const V: TValue; const Pol: Bytes; const Pfx: Bytes): Bytes;
+var
+  E     : Entry;
+  F     : Entry;
+  Found : Integer;
+  Name  : Bytes;
+begin
+  Found := 0;
+  Name := '';
+  for E in MapEntries(V) do
+    if E.Key = Pol then
+      for F in MapEntries(E.Value) do
+        if F.Value > 0 then
+          if Slice(0, 1, F.Key) = Pfx then
+          begin
+            Found := 1;
+            Name := F.Key
+          end;
+  require(Found = 1);
+  FindPrefix := Name
+end;
+
+{ txInfo.inputs.at(idx): no input at idx rejects. }
+function InAt(const Tx: TTxInfo; const Idx: Integer): Data;
+var
+  In    : Data;
+  R     : Data;
+  I     : Integer;
+  Found : Integer;
+begin
+  I := 0;
+  Found := 0;
+  R := TNoStake();
+  for In in Tx.Inputs do
+  begin
+    if I = Idx then
+    begin
+      Found := 1;
+      R := In
+    end;
+    I := I + 1
+  end;
+  require(Found = 1);
+  InAt := R
+end;
+
+{ txInfo.referenceInputs.at(idx). }
+function RefAt(const Tx: TTxInfo; const Idx: Integer): Data;
+var
+  In    : Data;
+  R     : Data;
+  I     : Integer;
+  Found : Integer;
+begin
+  I := 0;
+  Found := 0;
+  R := TNoStake();
+  for In in Tx.ReferenceInputs do
+  begin
+    if I = Idx then
+    begin
+      Found := 1;
+      R := In
+    end;
+    I := I + 1
+  end;
+  require(Found = 1);
+  RefAt := R
+end;
+
+{ txInfo.outputs.at(idx). }
+function OutAt(const Tx: TTxInfo; const Idx: Integer): Data;
+var
+  O     : TTxOut;
+  R     : Data;
+  I     : Integer;
+  Found : Integer;
+begin
+  I := 0;
+  Found := 0;
+  R := TNoStake();
+  for O in Tx.Outputs do
+  begin
+    if I = Idx then
+    begin
+      Found := 1;
+      R := O
+    end;
+    I := I + 1
+  end;
+  require(Found = 1);
+  OutAt := R
+end;
+
+{ findIdentityOwner: the first reference input holding the identity token
+  with quantity 1; its inline IdentityDatum names the owner. }
+function IdentityOwner(const Tx: TTxInfo; const Pol: Bytes; const Tn: Bytes): Bytes;
+var
+  In    : Data;
+  R     : Data;
+  Found : Integer;
+  D     : TIdentity;
+begin
+  Found := 0;
+  R := TNoStake();
+  for In in Tx.ReferenceInputs do
+    if Found = 0 then
+      if InAsset(In, Pol, Tn) = 1 then
+      begin
+        Found := 1;
+        R := In
+      end;
+  require(Found = 1);
+  require(R.HasInlineDatum);
+  D := R.InlineDatum as TIdentity;
+  IdentityOwner := D.OwnerPkh
+end;
+
+{ The number of token entries minted under the policy (tx.mint.tokens(policy).size). }
+function MintCount(const Tx: TTxInfo; const Pol: Bytes): Integer;
+var
+  M : Data;
+  N : Integer;
+begin
+  N := 0;
+  for M in Tx.Mint do
+    if (M as TMintEntry).Policy = Pol then
+      N := N + 1;
+  MintCount := N
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: IdentityDatum;
+  Spend    : PlutusV3.SpendingScript;
+  Mnt      : PlutusV3.MintingScript;
+  SAct     : TSpendAction;
+  MAct     : TMintAction;
+  Iv       : TInterval;
+  Id       : TIdentity;
+  NewId    : TIdentity;
+  Dg       : TDelegation;
+  NewDg    : TDelegation;
+  At       : TAttribute;
+  In       : Data;
+  OwnIn    : Data;
+  RefIn    : Data;
+  Out      : Data;
+  M        : Data;
+  OwnCount : Integer;
+  Policy   : Bytes;
+  Tn       : Bytes;
+  Owner    : Bytes;
+  Pfx      : Bytes;
+  IdTn     : Bytes;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as IdentityDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.owner));
-      require(TransferReturnsTokenWithNewOwnerDatum(ctx.TxInfo, D.owner));
-      accept;
-    constr 1:
-      require(RevokeDelegateBurnsTokenByOwnerSig(ctx.TxInfo, D.owner));
-      accept;
-    constr 2:
-      require(RevokeAttributeBurnsTokenByOwnerSig(ctx.TxInfo, D.owner));
-      accept;
-  end;
+  OwnIn := TNoStake();
+  OwnCount := 0;
+  Policy := '';
+  IdTn := '';
+  Tn := '';
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        { tx.findOwnInputOrFail(ownRef): the input named by the spent
+          out-ref; its address credential is the policy id. }
+        for In in ctx.TxInfo.Inputs do
+          if OwnCount = 0 then
+            if In.OutRef = Spend.TxOutRef then
+            begin
+              OwnCount := 1;
+              OwnIn := In
+            end;
+        require(OwnCount = 1);
+        Policy := InScriptHash(OwnIn);
+        SAct := ctx.Redeemer as TSpendAction;
+        { The identity token is the first i-prefixed token of the own
+          policy on the spent input, the delegation and attribute tokens
+          the first d- / a-prefixed one (scala:276-277,311,330). }
+        Pfx := Hex('69');
+        case SAct of
+          TransferOwnership(NewOwner, OutIx): Pfx := Hex('69');
+          RevokeDelegate: Pfx := Hex('64');
+          RevokeAttribute: Pfx := Hex('61')
+        end;
+        Tn := FindPrefix(OwnIn.ValueData, Policy, Pfx);
+        case SAct of
+          TransferOwnership(NewOwner, OutIx):
+            begin
+              Id := Spend.Datum as TIdentity;
+              require(SignedBy(ctx.TxInfo, Id.OwnerPkh));
+              require(SignedBy(ctx.TxInfo, NewOwner));
+              Out := OutAt(ctx.TxInfo, OutIx);
+              require((Out as TTxOut).ScriptHash = SomeScript(Policy));
+              require(AssetOf((Out as TTxOut).Value, Policy, Tn) = 1);
+              require((Out as TTxOut).HasInlineDatum);
+              NewId := (Out as TTxOut).InlineDatum as TIdentity;
+              require(NewId.OwnerPkh = NewOwner);
+              accept
+            end;
+          RevokeDelegate:
+            begin
+              Dg := Spend.Datum as TDelegation;
+              IdTn := Dg.IdentityTn
+            end;
+          RevokeAttribute:
+            begin
+              At := Spend.Datum as TAttribute;
+              IdTn := At.IdentityTn
+            end
+        end;
+        { Both revocations: the identity owner (found through the reference
+          inputs) signed and the spent token is burned (scala:315-326,
+          333-344). }
+        Owner := IdentityOwner(ctx.TxInfo, Policy, IdTn);
+        require(SignedBy(ctx.TxInfo, Owner));
+        require(MintQty(ctx.TxInfo, Policy, Tn) = -1);
+        accept
+      end;
+    Minting:
+      begin
+        Mnt := ctx.ScriptInfo as PlutusV3.MintingScript;
+        MAct := ctx.Redeemer as TMintAction;
+        case MAct of
+          CreateIdentity(SeedIx, IdOutIx):
+            begin
+              In := InAt(ctx.TxInfo, SeedIx);
+              require(In.OutRef = Seed);
+              Out := OutAt(ctx.TxInfo, IdOutIx);
+              require((Out as TTxOut).HasInlineDatum);
+              Id := (Out as TTxOut).InlineDatum as TIdentity;
+              require((Out as TTxOut).ScriptHash = SomeScript(Mnt.Policy));
+              Tn := FindPrefix((Out as TTxOut).ValueData, Mnt.Policy, Hex('69'));
+              require(MintQty(ctx.TxInfo, Mnt.Policy, Tn) = 1);
+              require(MintCount(ctx.TxInfo, Mnt.Policy) = 1);
+              accept
+            end;
+          AddDelegate(IdRefIx, DelegationOutIx):
+            begin
+              RefIn := RefAt(ctx.TxInfo, IdRefIx);
+              require(RefIn.HasInlineDatum);
+              Id := RefIn.InlineDatum as TIdentity;
+              require(SignedBy(ctx.TxInfo, Id.OwnerPkh));
+              Tn := FindPrefix(RefIn.ValueData, Mnt.Policy, Hex('69'));
+              Out := OutAt(ctx.TxInfo, DelegationOutIx);
+              require((Out as TTxOut).ScriptHash = SomeScript(Mnt.Policy));
+              require((Out as TTxOut).HasInlineDatum);
+              Dg := (Out as TTxOut).InlineDatum as TDelegation;
+              require(Dg.IdentityTn = Tn);
+              Tn := Append(Hex('64'), Blake2b_224(Append(Tn, Dg.DelegatePkh)));
+              require(MintQty(ctx.TxInfo, Mnt.Policy, Tn) = 1);
+              require(AssetOf((Out as TTxOut).Value, Mnt.Policy, Tn) = 1);
+              require(MintCount(ctx.TxInfo, Mnt.Policy) = 1);
+              accept
+            end;
+          PublishAttribute(DelegationRefIx, AttributeOutIx):
+            begin
+              RefIn := RefAt(ctx.TxInfo, DelegationRefIx);
+              require(RefIn.HasInlineDatum);
+              Dg := RefIn.InlineDatum as TDelegation;
+              require(RefIn.ScriptHash = SomeScript(Mnt.Policy));
+              Tn := Append(Hex('64'), Blake2b_224(Append(Dg.IdentityTn, Dg.DelegatePkh)));
+              require(InAsset(RefIn, Mnt.Policy, Tn) = 1);
+              require(SignedBy(ctx.TxInfo, Dg.DelegatePkh));
+              Iv := ctx.TxInfo.Validity as TInterval;
+              case Iv.Lo.Ext of
+                Finite(Start): require(Start >= Dg.ValidFrom);
+                NegInf: reject;
+                PosInf: reject
+              end;
+              case Iv.Hi.Ext of
+                Finite(Stop): require(Stop <= Dg.ValidUntil);
+                NegInf: reject;
+                PosInf: reject
+              end;
+              Out := OutAt(ctx.TxInfo, AttributeOutIx);
+              require((Out as TTxOut).ScriptHash = SomeScript(Mnt.Policy));
+              require((Out as TTxOut).HasInlineDatum);
+              At := (Out as TTxOut).InlineDatum as TAttribute;
+              require(At.IdentityTn = Dg.IdentityTn);
+              Tn := Append(Hex('61'), Blake2b_224(Append(Dg.IdentityTn, At.Key)));
+              require(MintQty(ctx.TxInfo, Mnt.Policy, Tn) = 1);
+              require(AssetOf((Out as TTxOut).Value, Mnt.Policy, Tn) = 1);
+              require(MintCount(ctx.TxInfo, Mnt.Policy) = 1);
+              accept
+            end;
+          Burn:
+            begin
+              for M in ctx.TxInfo.Mint do
+                if (M as TMintEntry).Policy = Mnt.Policy then
+                  require((M as TMintEntry).Quantity < 0);
+              accept
+            end
+        end
+      end
+  end
 end.

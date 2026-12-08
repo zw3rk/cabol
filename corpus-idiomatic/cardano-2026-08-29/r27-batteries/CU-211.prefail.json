@@ -2,7 +2,7 @@
  "unit": "CU-211-pebble-linear-vesting",
  "corpus_row": "CC-0211",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-211-pebble-linear-vesting/CU-211-pebble-linear-vesting.pascard",
- "artifact_sha256": "0903c8e688608edc2a584b04030176ee7d80d1b11cfe9eb11dde16300e0efa18",
+ "artifact_sha256": "019f179363ca803c31a027932f367de6ba1d0261ee3fcdd9377ec5450b0e1826",
  "oracle": {
   "repo": "HarmonicLabs/pebble",
   "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",
@@ -37,5 +37,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)"
+ "reason": "PROBE: expecting mismatch to evidence fail-open (RECORDED-GAP conversion)",
+ "superseded_by": "r37-batteries/CU-211.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

@@ -8,6 +8,7 @@
   "path": "bet/fullstack/scalus/BettingValidator.scala",
   "note": "spend Join/AnnounceWinner/Timeout; payout routing, burn, refunds dropped (BettingValidator.scala:88-232)"
  },
+ "superseded_by": "r37-batteries/CU-008.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'JoinRebuildsContinuingDatumWithDoubledPot'",
  "rows": [],

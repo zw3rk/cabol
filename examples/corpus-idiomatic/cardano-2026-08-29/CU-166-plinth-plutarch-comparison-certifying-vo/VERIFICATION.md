@@ -19,7 +19,8 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PlinthPlutarchComparisonCertifyingVo | uses: [PlutusV3]
-- lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-166.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-166.json: CLAIM-VERIFIED PARTIAL, 22 rows through the pinned pluc at both levels (6 accepts matched, e.g. row acc-deleg-vote-abstain; 15 rejects matched, e.g. row rej-deleg-stake-only; row FAILCLOSED-unreg-lower-bound-posinf is the one disclosed fail-closed difference, the source accepts and the artifact rejects).
+- lane w3d2: `pascard check` exit 0; `pascard compile --params r37-batteries/CU-166.params.json` exit 0 at default and -O1; value battery r37-batteries/CU-166.json CLAIM-VERIFIED FAITHFUL (30/30 rows: 11 accepts, 19 rejects; raw lower-bound deregistration leg and ScriptInfo certificate read).
+- (superseded w3d2) lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile --params r37-batteries/CU-166.params.json` exit 0 at default and -O1. Live battery r37-batteries/CU-166.json: CLAIM-VERIFIED PARTIAL, 22 rows through the pinned pluc at both levels (6 accepts matched, e.g. row acc-deleg-vote-abstain; 15 rejects matched, e.g. row rej-deleg-stake-only; row FAILCLOSED-unreg-lower-bound-posinf is the one disclosed fail-closed difference, the source accepts and the artifact rejects).
 - (retired form, superseded w3a) lane l88 r27/r32: the r27 refusal and the r32 PARTIAL form targeted the pre-Wave-2 surface; r27 battery CU-166.prefail.json keeps the retired-form proof.
 
 ## adabasic

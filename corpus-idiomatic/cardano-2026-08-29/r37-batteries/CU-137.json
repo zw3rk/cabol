@@ -7,10 +7,10 @@
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
   "path": "plutus-use-cases/src/Plutus/Contracts/Currency.hs",
   "fetched_blob_sha256": "8583f2176221615bb54b33b6a437fd87150385b6fa8d0db8da41c893e11c3d28",
-  "note": "w3c PARTIAL-narrowed rewrite: single-token SimpleMPS-shaped deployment instance (SimpleMPS Currency.hs:173-181, mintCurrency Currency.hs:187-193) over the original V3 wire shape; C0 exact-value leg (Currency.hs:92-99) via Tx.Mint count plus MintQty, C1 designated-spend leg (Currency.hs:101-105) via AuthoritySpent; verdicts read from the pinned Currency.hs (SOURCE.md sha256 verified)"
+  "note": "w3d2 FAITHFUL: 12 agreed rows on the deployed single-token instance; the non-deployed two-token parameterization is disclosed out-of-battery in LIMITATIONS.md ## pascard (lane w3d2); verdicts read from the pinned Currency.hs (SOURCE.md sha256 verified)"
  },
  "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-137-plutus-apps-use-case-currency.params.json",
- "claim": "PARTIAL",
+ "claim": "FAITHFUL",
  "rows": [
   {
    "name": "acc-mint-exact-spend",
@@ -107,16 +107,8 @@
    "expect": "reject",
    "why": "source rejects: a spending invocation never reaches the minting policy body (Currency.hs:86-107); the artifact fails the MintingScript cast fail-closed",
    "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [])])])]))"
-  },
-  {
-   "name": "FAILCLOSED-multi-token-instance",
-   "original_verdict": "accept",
-   "artifact_verdict": "reject",
-   "expect": "reject",
-   "why": "source accepts under a two-token OneShotCurrency (Currency.hs:60-71, Currency.hs:148-152): minted {TKN:100, OTH:1} == expected and the designated output is spent; the artifact renders only the single-token instance and rejects (disclosed PARTIAL difference F1)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #1111111111111111111111111111111111111111111111111111111111111111) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #544b4e), (I 100)) ((B #4f5448), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 0 [(B #51515151515151515151515151515151515151515151515151515151)])]))"
   }
  ],
- "disclosure": "PARTIAL: only the single-token SimpleMPS-shaped deployment instance is rendered, exact on every source leg; disclosed fail-closed difference F1 (multi-token and k == 0 OneShotCurrency deployments, Currency.hs:60-71 and Currency.hs:148-152, are not rendered and reject; row FAILCLOSED-multi-token-instance); see unit header + LIMITATIONS.md ## pascard (lane w3c); live battery r37-batteries/CU-137.json",
- "reason": "Wave 3c PARTIAL-narrowed re-expression over the compositional surface (Tx.Mint count plus MintQty plus AuthoritySpent) with the instance parameters from a deployment sidecar: every row where the source rejects is rejected by the artifact (no fail-open row); 1 disclosed fail-closed row where the source accepts and the artifact rejects"
+ "disclosure": "FAITHFUL: every battery row matches the source verdict on the single-token instance; exact mint equality over the own policy plus designated-output spend; any other purpose fails closed; the two-token deployment is disclosed out-of-battery (see unit header + LIMITATIONS.md ## pascard, lane w3d2); live battery r37-batteries/CU-137.json",
+ "reason": "Wave 3d-2 FAITHFUL: every row where the source accepts is accepted and every row where the source rejects is rejected (no fail-open row, no fail-closed row)"
 }

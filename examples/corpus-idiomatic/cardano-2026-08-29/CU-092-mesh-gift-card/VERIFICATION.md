@@ -19,10 +19,11 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: MeshGiftCard | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-5.json CU-092: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-5.json CU-092: BASE-vs-HEAD agree (pinned pluc, default and -O1, 16 contexts).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-092.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted correct mints and burns; the token-name pin is inexpressible); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (136:15), no artifact. R27 battery CU-092.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-092.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted correct mints and burns; the token-name pin is inexpressible); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (136:15), no artifact. R27 battery CU-092.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1 (with the sidecar r37-batteries/CU-092.params.json); value battery r37-batteries/CU-092.json CLAIM-VERIFIED FAITHFUL (29/29 rows: 10 accepts, 19 rejects; rows acc-mint-honest, acc-burn-honest and acc-redeem-honest pin the three accepting arms, default and -O1 agree under the pinned pluc); the r27 refusal and prefail batteries are retired history.
 
 ## adabasic
 

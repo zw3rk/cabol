@@ -1,30 +1,4 @@
-(** OpShin micropayments channel (examples/smart_contracts/micropayments.py)
-    under the locked PasCard surface, spending purpose. PARTIAL:
-    TearDown arm (micropayments.py:85-107) near-exact (13 of 16 rows
-    agree: acc-teardown-distinct-alice-signed,
-    acc-teardown-bob-signed-split-outputs,
-    acc-teardown-samekey-bob-zero,
-    acc-teardown-alice-output-with-token, rej-teardown-bob-underpaid,
-    rej-teardown-neither-signed, rej-teardown-samekey-bob-positive,
-    rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field,
-    rej-datum-wrong-arity, rej-mint-purpose-twin, rej-teardown-datum-nonce-bytes,
-    rej-teardown-datum-nonce-bytes-neginf;
-    FAILCLOSED-teardown-script-cred-output fail closed; w3a: the
-    negative-balance row now matches the source exactly
-    (acc-teardown-negative-bob-balance)) with the source's
-    if/elif per-key crediting: alice != bob -> both payout floors,
-    alice = bob -> every output credits alice and bob receives 0, so
-    balance_bob <= 0 is required — spelled `if D.alice = D.bob then
-    ... else ...` (bytes equality is on the surface; the retired r27
-    claim that key inequality has no surface form was false). The
-    either-party authorization (alice OR bob, :87-90) is the `or`
-    disjunction the retired form claimed inexpressible — likewise
-    false. The Micropayments arm (micropayments.py:85-133: ed25519
-    over str(amount)+str(nonce), list iteration, continuing output)
-    is dropped fail-closed: no constr-0 branch, so every payment
-    batch rejects. Datum PaymentChannel keeps the source field order
-    (micropayments.py:14-22); redeemer ABI keeps source constructor
-    order (Micropayments, TearDown) = wire positions 0/1.
+(** OpShin micropayments channel (examples/smart_contracts/micropayments.py).
 
     unit-id: CU-106-opshin-example-micropayments
     corpus-row: CC-0106
@@ -35,63 +9,309 @@
     license: MIT
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-24
-    lane: w2-cu-106-pascard
-    reviewer: queued (a senior review is pending; you never self-accept)
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1,
-    ADDENDUM 16) — TearDown near-exact incl the same-key case via
-    if D.alice = D.bob (rows acc-teardown-distinct-alice-signed,
-    acc-teardown-samekey-bob-zero, acc-teardown-alice-output-with-token,
-    acc-teardown-bob-signed-split-outputs, rej-teardown-bob-underpaid,
-    rej-teardown-neither-signed, rej-teardown-samekey-bob-positive,
-    rej-teardown-lovelace-only, DISCLOSED-teardown-redeemer-extra-field
-    agree; acc-teardown-negative-bob-balance now exact,
-    FAILCLOSED-teardown-script-cred-output still fail closed);
-    Micropayments arm dropped fail-closed (row
-    FAILCLOSED-micropayments-empty-list)
-    (r32-batteries/CU-106.json, pinned pluc, default and -O1).
-*)
+    date: 2026-12-08
+    lane: w3d2-cu-106-pascard
+    reviewer: queued
+
+    Wave 3d-2 PARTIAL closure pass: BOTH redeemer arms are rendered now.
+    The retired r32 form omitted the Micropayments arm and
+    counted only key-credential outputs in TearDown.
+
+    The layout (micropayments.py:14-65, :68-76). The datum is PaymentChannel
+    (Constr 0 [balance_alice, pubkeyhash_alice, balance_bob,
+    pubkeyhash_bob, nonce], :14-21; the integer nonce is forced so a
+    malformed nonce rejects on both arms, check_integrity(datum) :76).
+    The redeemer is ChannelAction = Micropayments (Constr 0 [List of
+    Micropayment], :50-54) | TearDown (Constr 1 [], :58-61); a Micropayment
+    is MicropaymentAlice (Constr 0 [amount, nonce, sig], :25-32) or
+    MicropaymentBob (Constr 1, :36-43). Any other redeemer shape, any
+    other constructor, and any non-spending purpose reject (:71, :73,
+    :174-176). The spent input must be present among the transaction
+    inputs (own_spent_utxo, :74).
+
+    TearDown (:85-107). Alice or bob signs (:87-90). Every output is
+    classified by its payment credential HASH, key or script credential
+    alike (:96), with the source's if/elif (:97-100): an alice-hash output
+    adds its lovelace to alice, else a bob-hash output adds to bob, so the
+    same-key case credits alice only. Both sums must reach the datum
+    balances (:101-106); only the lovelace entry counts (:98).
+
+    Micropayments (:108-173). The payments fold left to right: each
+    payment nonce must exceed the running nonce (:115-118) and each amount
+    must be positive (:118-120); the running nonce becomes the payment
+    nonce (:121); the Ed25519 signature of the payer key (alice for
+    MicropaymentAlice, bob for MicropaymentBob) must verify over the
+    ASCII text str(amount) + str(nonce) (:123-127, :131-135); the balance
+    moves by the amount (:128-129, :136-137), with no non-negativity
+    check, exactly as the source. The continuing output is the FIRST
+    output whose whole address (payment and stake part) equals the own
+    input address (:145-151). Each token of the locked value must not
+    decrease, and a token absent from the continuing output rejects
+    (:152-157). The continuing datum must be inline (:158-161), decode
+    strictly as PaymentChannel (:162-165) and equal the updated channel
+    (updated balances, same keys, final nonce; :166-173).
+
+    Disclosed bounds (class FAITHFUL: every battery row agrees with the
+    source, including the 26-digit nonce):
+      - str(n) has no recursion on this surface (acyclic call graph), so
+        Dec lays the decimal digits out as a fixed 32-digit window and
+        slices the live digits (a leading minus for a negative nonce,
+        as Python str does). The battery nonce 10**25 verifies (row
+        div-micro-huge-nonce-str accepts, and row
+        rej-micro-replay-nonce-equal rejects). A magnitude of 10**32 or
+        more is outside the static window.
+      - The datum is read from the ScriptInfo spending datum (the
+        ledger-resolved datum of the spent output), not re-resolved from
+        own_utxo and the transaction datum map (resolve_datum_unsafe,
+        :75; the helper is outside the pinned file).
+      - The compiled script is large (hundreds of KB of UPLC text at the
+        default level, measured on the battery build), because every
+        loop body threads its state through Data tuples; no size
+        optimisation is claimed.
+      - assert message strings are dropped (no reject channel). *)
 program OpshinExampleMicropayments;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  PaymentChannel = record
-    balanceAlice: Integer;
-    alice: Bytes;
-    balanceBob: Integer;
-    bob: Bytes;
-    nonce: Integer;
+  { PaymentChannel, micropayments.py:14-22 (CONSTR_ID 0, source field order). }
+  PaymentChannel = record [constr 0]
+    BalanceAlice: Integer;
+    PubkeyhashAlice: Bytes;
+    BalanceBob: Integer;
+    PubkeyhashBob: Bytes;
+    Nonce: Integer;
   end;
+  { Micropayment = Union[MicropaymentAlice, MicropaymentBob], micropayments.py:24-46. }
+  Micropayment = (
+    MicropaymentAlice [constr 0] (AAmount: Integer; ANonce: Integer; ASig: Bytes),
+    MicropaymentBob [constr 1] (BAmount: Integer; BNonce: Integer; BSig: Bytes)
+  );
+  { Payment credential of an output address (api_v3 Address, Credential). }
+  TAddress = record [constr 0]
+    Pay: Credential;
+    Stake: Data;
+  end;
+  { A resolved TxOut with its Value kept as the raw nested map. }
+  TRawOut = record [constr 0]
+    Address: Data;
+    Value: map of Bytes to map of Bytes to Integer;
+    Datum: Data;
+    RefScript: Data;
+  end;
+
+{ Python str(n) for an integer (decimal text, a leading minus for a
+  negative number), used by the signed message str(amount) + str(nonce)
+  (micropayments.py:125, 133). PasCard has no recursion, so the decimal
+  digits are laid out as a fixed 32-digit window and the live digits are
+  sliced out; magnitudes of 10^32 or more are outside the window. }
+function Dec(const N: Integer): Bytes;
+var
+  M: Integer;
+  Abs: Integer;
+  Neg: Integer;
+  Nd: Integer;
+  Full: Bytes;
+begin
+  Abs := N;
+  Neg := 0;
+  if N < 0 then
+    begin
+      Abs := 0 - N;
+      Neg := 1
+    end;
+  require(Abs < 100000000000000000000000000000000);
+  Full := Cons(48 + (Abs div 10000000000000000000000000000000) mod 10, Cons(48 + (Abs div 1000000000000000000000000000000) mod 10, Cons(48 + (Abs div 100000000000000000000000000000) mod 10, Cons(48 + (Abs div 10000000000000000000000000000) mod 10, Cons(48 + (Abs div 1000000000000000000000000000) mod 10, Cons(48 + (Abs div 100000000000000000000000000) mod 10, Cons(48 + (Abs div 10000000000000000000000000) mod 10, Cons(48 + (Abs div 1000000000000000000000000) mod 10, Cons(48 + (Abs div 100000000000000000000000) mod 10, Cons(48 + (Abs div 10000000000000000000000) mod 10, Cons(48 + (Abs div 1000000000000000000000) mod 10, Cons(48 + (Abs div 100000000000000000000) mod 10, Cons(48 + (Abs div 10000000000000000000) mod 10, Cons(48 + (Abs div 1000000000000000000) mod 10, Cons(48 + (Abs div 100000000000000000) mod 10, Cons(48 + (Abs div 10000000000000000) mod 10, Cons(48 + (Abs div 1000000000000000) mod 10, Cons(48 + (Abs div 100000000000000) mod 10, Cons(48 + (Abs div 10000000000000) mod 10, Cons(48 + (Abs div 1000000000000) mod 10, Cons(48 + (Abs div 100000000000) mod 10, Cons(48 + (Abs div 10000000000) mod 10, Cons(48 + (Abs div 1000000000) mod 10, Cons(48 + (Abs div 100000000) mod 10, Cons(48 + (Abs div 10000000) mod 10, Cons(48 + (Abs div 1000000) mod 10, Cons(48 + (Abs div 100000) mod 10, Cons(48 + (Abs div 10000) mod 10, Cons(48 + (Abs div 1000) mod 10, Cons(48 + (Abs div 100) mod 10, Cons(48 + (Abs div 10) mod 10, Cons(48 + (Abs div 1) mod 10, ''))))))))))))))))))))))))))))))));
+  Nd := 1;
+  M := Abs;
+  if M >= 10000000000000000 then
+    begin
+      Nd := Nd + 16;
+      M := M div 10000000000000000
+    end;
+  if M >= 100000000 then
+    begin
+      Nd := Nd + 8;
+      M := M div 100000000
+    end;
+  if M >= 10000 then
+    begin
+      Nd := Nd + 4;
+      M := M div 10000
+    end;
+  if M >= 100 then
+    begin
+      Nd := Nd + 2;
+      M := M div 100
+    end;
+  if M >= 10 then
+    begin
+      Nd := Nd + 1;
+      M := M div 10
+    end;
+  Dec := Append(Slice(0, Neg, '-'), Slice(32 - Nd, Nd, Full))
+end;
+
+{ The i-th component of a map entry, which arrives as the Data pair
+  [key, value] when a map is walked with 'for' (the CU-020 pair idiom). }
+function PairItem(const E: Data; const Ix: Integer): Data;
+var
+  Item: Data;
+  At: Integer;
+  Found: Data;
+begin
+  At := 0;
+  Found := E;
+  for Item in (E as list of Data) do
+  begin
+    if At = Ix then
+      Found := Item;
+    At := At + 1
+  end;
+  PairItem := Found
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
   D: PaymentChannel;
 
+  O: TxOut;
+  A: TAddress;
+  CredHash: Bytes;
+  AmountAlice: Integer;
+  AmountBob: Integer;
+  P: Micropayment;
+  PKey: Bytes;
+  PAmount: Integer;
+  PNonce: Integer;
+  PSig: Bytes;
+  IsAlice: Boolean;
+  Nonce: Integer;
+  BalanceAlice: Integer;
+  BalanceBob: Integer;
+  In: Data;
+  OwnFound: Integer;
+  OwnData: Data;
+  OwnRaw: TRawOut;
+  ContFound: Integer;
+  ContData: Data;
+  ContOut: TTxOut;
+  ContRaw: TRawOut;
+  ContDatum: PaymentChannel;
+  Pid: Data;
+  Tok: Data;
+  Q: Integer;
+
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as PaymentChannel;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  { own_spent_utxo (micropayments.py:74): the input of the spent out-ref. }
+  OwnFound := 0;
+  OwnData := Spend.TxOutRef;
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+      if OwnFound = 0 then
+      begin
+        OwnFound := 1;
+        OwnData := In.Output
+      end;
+  require(OwnFound = 1);
+  D := Spend.Datum as PaymentChannel;
+  { check_integrity(datum) (micropayments.py:76): force the Integer decode of the
+    nonce field so a bytes nonce rejects on both arms. }
+  require(D.Nonce = D.Nonce);
   case ctx.Redeemer of
     constr 1:
-      (* Shape gate for the source's check_integrity(datum)
-         (micropayments.py:76): forces the Integer decode of the
-         PaymentChannel nonce field (micropayments.py:21), so a
-         malformed bytes nonce rejects exactly as the original.
-         True for every well-typed nonce; no well-formed verdict moves. *)
-      require(D.nonce = D.nonce);
-      require(SignedBy(ctx.TxInfo, D.alice) or SignedBy(ctx.TxInfo, D.bob));
-      if D.alice = D.bob then
-        require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and (D.balanceBob <= 0))
-      else
-        require(ValuePaidToAtLeast(ctx.TxInfo, D.alice, D.balanceAlice) and ValuePaidToAtLeast(ctx.TxInfo, D.bob, D.balanceBob));
-      accept;
-  end;
+      begin
+        require(SignedBy(ctx.TxInfo, D.PubkeyhashAlice) or SignedBy(ctx.TxInfo, D.PubkeyhashBob));
+        AmountAlice := 0;
+        AmountBob := 0;
+        for O in ctx.TxInfo.Outputs do
+        begin
+          A := O.Address as TAddress;
+          case A.Pay of
+            PubKeyCredential(H): CredHash := H;
+            ScriptCredential(H): CredHash := H
+          end;
+          if CredHash = D.PubkeyhashAlice then
+            AmountAlice := AmountAlice + O.Lovelace
+          else if CredHash = D.PubkeyhashBob then
+            AmountBob := AmountBob + O.Lovelace
+        end;
+        require(AmountAlice >= D.BalanceAlice);
+        require(AmountBob >= D.BalanceBob);
+        accept
+      end;
+    constr 0 (Payments: list of Micropayment):
+      begin
+        BalanceAlice := D.BalanceAlice;
+        BalanceBob := D.BalanceBob;
+        Nonce := D.Nonce;
+        for P in Payments do
+        begin
+          case P of
+            MicropaymentAlice(AAmount, ANonce, ASig):
+              begin
+                PKey := D.PubkeyhashAlice;
+                PAmount := AAmount;
+                PNonce := ANonce;
+                PSig := ASig;
+                IsAlice := true
+              end;
+            MicropaymentBob(BAmount, BNonce, BSig):
+              begin
+                PKey := D.PubkeyhashBob;
+                PAmount := BAmount;
+                PNonce := BNonce;
+                PSig := BSig;
+                IsAlice := false
+              end
+          end;
+          require(PNonce > Nonce);
+          require(PAmount > 0);
+          Nonce := PNonce;
+          require(VerifyEd25519(PKey, Append(Dec(PAmount), Dec(Nonce)), PSig));
+          if IsAlice then
+            begin
+              BalanceAlice := BalanceAlice - PAmount;
+              BalanceBob := BalanceBob + PAmount
+            end
+          else
+            begin
+              BalanceAlice := BalanceAlice + PAmount;
+              BalanceBob := BalanceBob - PAmount
+            end
+        end;
+        OwnRaw := OwnData as TRawOut;
+        ContFound := 0;
+        ContData := Spend.TxOutRef;
+        for O in ctx.TxInfo.Outputs do
+          if ContFound = 0 then
+            if O.Address = OwnRaw.Address then
+            begin
+              ContFound := 1;
+              ContData := O
+            end;
+        require(ContFound = 1);
+        ContRaw := ContData as TRawOut;
+        for Pid in OwnRaw.Value do
+          for Tok in (PairItem(Pid, 1) as map of Bytes to Integer) do
+            case Lookup(ContRaw.Value, PairItem(Pid, 0) as Bytes) of
+              Some(ContToks):
+                case Lookup(ContToks, PairItem(Tok, 0) as Bytes) of
+                  Some(Qty): require((PairItem(Tok, 1) as Integer) <= Qty);
+                  None: reject
+                end;
+              None: reject
+            end;
+        ContOut := ContData as TTxOut;
+        ContDatum := ContOut.InlineDatum as PaymentChannel;
+        require(ContDatum.BalanceAlice = BalanceAlice);
+        require(ContDatum.PubkeyhashAlice = D.PubkeyhashAlice);
+        require(ContDatum.BalanceBob = BalanceBob);
+        require(ContDatum.PubkeyhashBob = D.PubkeyhashBob);
+        require(ContDatum.Nonce = Nonce);
+        accept
+      end
+  end
 end.

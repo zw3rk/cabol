@@ -15,14 +15,16 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: Cip113ProgrammableTokensCore | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-052: BASE-vs-HEAD agree (pinned pluc, default and -O1, 13 contexts).
+- lane w3d3 (FAITHFUL, 2026-12-09): `pascard parse`, `check` and `compile` (default and -O1, with --params r37-batteries/CU-052.params.json) exit 0. Battery r37-batteries/CU-052.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 100 rows (24 accepts, 76 rejects, e.g. rows acc-o01-outputindex-node-0-plb-output-holds and acc-d01-delegate-withdraw-transfer-with-tokenexists-0 accept, rows rej-o02-outputindex-no-withdrawal-all and rej-d13-delegate-malformed-proof-constr-2-in reject), default and -O1 agree on every row. Log: r37-batteries/CU-052.log.
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-052.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted genuine and delegated issuances; the zero-key witness admits no signature); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (122:15), no artifact. R27 battery CU-052.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: Cip113ProgrammableTokensCore | params: [Context] | body: [case]
+- (retired form, superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-3.json CU-052: BASE-vs-HEAD agree (pinned pluc, default and -O1, 13 contexts).
+
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-052.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted genuine and delegated issuances; the zero-key witness admits no signature); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (122:15), no artifact. R27 battery CU-052.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

@@ -18,30 +18,32 @@ Lane uncertainties for the reviewer: Two LINKAGE compositions are authority-grou
 
 ## pascard
 
-RECORDED GAP (lane 88 r26, review r23 B2): the unit ships no artifact. The
-source datum HashedString is a newtype over BuiltinByteString
-(Alonzo.hs:82-83), i.e. a bare on-chain bytestring with no constructor
-tag. The r22 rewrite wrapped the digest as the one-field record GameDatum,
-but the locked cast is tag-strict, so the real bare-bytes datum was
-rejected — the rewrite rejected every source-shaped input, including the
-source-accepting correct-guess spend (review r23 B2, value-proven on
-source-shaped data at default and -O1). A bare-bytes datum has no binding
-form on this surface (the locked surface knows PaymentKeyHash and
-PosixTime besides records), so the honest cast below refuses at check
-time (measured: `CU-141…pascard:48:6: error: [PASC-EP-E005] unknown type
-'Bytes': the locked surface knows PaymentKeyHash and PosixTime`;
-`pascard check`, `pascard compile` default and `-O1` all exit 1, no
-artifact). The r22 reject-all is gone by refusal:
+- Lane w3d3 (FAITHFUL, 2026-12-08, Wave 3d-3): the r27 refusal form is retired and the unit ships the guessing game on the original wire shape. Datum encoding: the datum and the redeemer are bare bytes, no constructor tag; HashedString (Alonzo.hs:82-83) and ClearString (Alonzo.hs:87-88). The validator accepts exactly when the datum bytes equal the SHA-256 digest of the redeemer bytes (rows valid-good-guess, valid-empty-guess and valid-long-secret accept; rows rej-wrong-guess, rej-case-differs, rej-datum-holds-clear-text, rej-truncated-digest, rej-extended-digest, rej-redeemer-repeats-the-digest, rej-datum-is-sha3-digest and rej-datum-is-blake2b-digest reject); isGoodGuess (Alonzo.hs:124-125). The script context is not read (row valid-context-contents-ignored accepts); mkValidator (Alonzo.hs:120-121). A datum or redeemer that is no bytestring rejects (rows rej-datum-is-an-integer, rej-datum-is-a-constr, rej-redeemer-is-an-integer and rej-redeemer-is-a-constr), and so does a spend without a datum (row rej-spending-datum-absent). Battery r37-batteries/CU-141.json value-proves 17/17 rows at default and -O1 with the pinned pluc (4 accepts, 13 rejects, zero disclosed divergences).
+- Disclosed out-of-battery corners (lane w3d3): the source targets Plutus V2 script contexts and the artifact the V3 context, where the datum rides the Spending ScriptInfo; GameParam only parameterises the script address and is not carried; the off-chain endpoints, the datum-decode helpers and the contract loop are wallet and PAB host effects, not translated.
+(retired form, superseded w3d3) RECORDED GAP (lane 88 r26, review r23 B2): the unit ships no artifact. The
+(retired form, superseded w3d3) source datum HashedString is a newtype over BuiltinByteString
+(retired form, superseded w3d3) (Alonzo.hs:82-83), i.e. a bare on-chain bytestring with no constructor
+(retired form, superseded w3d3) tag. The r22 rewrite wrapped the digest as the one-field record GameDatum,
+(retired form, superseded w3d3) but the locked cast is tag-strict, so the real bare-bytes datum was
+(retired form, superseded w3d3) rejected — the rewrite rejected every source-shaped input, including the
+(retired form, superseded w3d3) source-accepting correct-guess spend (review r23 B2, value-proven on
+(retired form, superseded w3d3) source-shaped data at default and -O1). A bare-bytes datum has no binding
+(retired form, superseded w3d3) form on this surface (the locked surface knows PaymentKeyHash and
+(retired form, superseded w3d3) PosixTime besides records), so the honest cast below refuses at check
+(retired form, superseded w3d3) time (measured: `CU-141…pascard:48:6: error: [PASC-EP-E005] unknown type
+(retired form, superseded w3d3) 'Bytes': the locked surface knows PaymentKeyHash and PosixTime`;
+(retired form, superseded w3d3) `pascard check`, `pascard compile` default and `-O1` all exit 1, no
+(retired form, superseded w3d3) artifact). The r22 reject-all is gone by refusal:
 
-- Datum wire shape inexpressible: bare bytestring digest has no datum-binding spelling; the record wrap is removed, not kept as a coarsening [CAP:DATUM-BARE].
-- The single source leg (isGoodGuess actual == sha2_256 guess', Alonzo.hs:125) is kept in the refusing source as the documented policy core: the digest would live in the datum binding, the ClearString guess rides the redeemer, same hash family.
-- GameParam (payee_pkh, start_time) dropped, not relocated: source-documented as validation-unused, script-address parameterization only (Alonzo.hs:115-118); no key-hash or time literal invented.
-- Off-chain endpoints lock/guess, datum-decode helpers, the contract loop are wallet/PAB host effects — not translated (PAS-15(14), A7); covIdx is tooling plumbing.
-- Source targets Plutus V2 script contexts (ScriptContextV2, the 'Alonzo version'); the unit makes no era claim.
-- Net relation against the source: no artifact ships, so no source-shaped input is accepted — the r22 reject-all is gone by refusal.
-- `pascard parse` still exits 0 (`name: PlutusAppsUseCaseGame`, `params: [ctx]`); the refusal is at check/compile time, located at the var declaration.
+- (retired form, superseded w3d3) Datum wire shape inexpressible: bare bytestring digest has no datum-binding spelling; the record wrap is removed, not kept as a coarsening [CAP:DATUM-BARE].
+- (retired form, superseded w3d3) The single source leg (isGoodGuess actual == sha2_256 guess', Alonzo.hs:125) is kept in the refusing source as the documented policy core: the digest would live in the datum binding, the ClearString guess rides the redeemer, same hash family.
+- (retired form, superseded w3d3) GameParam (payee_pkh, start_time) dropped, not relocated: source-documented as validation-unused, script-address parameterization only (Alonzo.hs:115-118); no key-hash or time literal invented.
+- (retired form, superseded w3d3) Off-chain endpoints lock/guess, datum-decode helpers, the contract loop are wallet/PAB host effects — not translated (PAS-15(14), A7); covIdx is tooling plumbing.
+- (retired form, superseded w3d3) Source targets Plutus V2 script contexts (ScriptContextV2, the 'Alonzo version'); the unit makes no era claim.
+- (retired form, superseded w3d3) Net relation against the source: no artifact ships, so no source-shaped input is accepted — the r22 reject-all is gone by refusal.
+- (retired form, superseded w3d3) `pascard parse` still exits 0 (`name: PlutusAppsUseCaseGame`, `params: [ctx]`); the refusal is at check/compile time, located at the var declaration.
 
-Lane uncertainties for the reviewer: GameParam dropped rather than PAS-21(3) datum-relocated, because the source's own comment (Alonzo.hs:115-118) says it is not used in validation; CU-149's apAsset drop is the precedent. Route measured this session (parse/check/compile exits above). Flagged for the queued senior review.
+(retired form, superseded w3d3) Lane uncertainties for the reviewer: GameParam dropped rather than PAS-21(3) datum-relocated, because the source's own comment (Alonzo.hs:115-118) says it is not used in validation; CU-149's apAsset drop is the precedent. Route measured this session (parse/check/compile exits above). Flagged for the queued senior review.
 
 ## adabasic
 

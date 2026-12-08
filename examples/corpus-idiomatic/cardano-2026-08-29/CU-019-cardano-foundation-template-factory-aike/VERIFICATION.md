@@ -35,15 +35,16 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateFactory | params: [ctx] | body: [require-cardano; require-cardano; accept]
-- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 1
-- diagnostic: CU-019-cardano-foundation-template-factory-aike.pascard:64:41: error: [PASC-EP-E008] 'MintsAssetExactly' needs a PaymentKeyHash const or parameter (the redeemer reads as bytes here)
-- `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 64:41 diagnostic)
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-019.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
+- lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1 (with the Owner/MarkerPolicy sidecar r37-batteries/CU-019.params.json); value battery r37-batteries/CU-019.json CLAIM-VERIFIED FAITHFUL (42/42 rows: 11 accepts, 31 rejects; pinned pluc, default and -O1). Supersedes the r27 refusal battery CU-019.json (retired history).
+- (retired form, superseded w3d2) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d2) exit: 0
+- (retired form, superseded w3d2) mechanical state: parsed-clean
+- (retired form, superseded w3d2) diagnostic: name: CardanoFoundationTemplateFactory | params: [ctx] | body: [require-cardano; require-cardano; accept]
+- (retired form, superseded w3d2) command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d2) exit: 1
+- (retired form, superseded w3d2) diagnostic: CU-019-cardano-foundation-template-factory-aike.pascard:64:41: error: [PASC-EP-E008] 'MintsAssetExactly' needs a PaymentKeyHash const or parameter (the redeemer reads as bytes here)
+- (retired form, superseded w3d2) `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 64:41 diagnostic)
+- (retired form, superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-019.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
 
 ## R4-P2 R4P2A provenance
 

@@ -1,0 +1,93 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-111.json
+unit: CU-111-opshin-example-simple-script  corpus-row: CC-0111
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/simple_script.py", "fetched_blob_sha256": "768babf1f304bae2d19f177fa380131e49123cc6ec31a001966aa8240cb4658c", "note": "w3d2 PARTIAL: verdicts hand-derived from the pinned simple_script.py validate_script (:54-108) and validator (:113-116) for the Script tree in CU-111.params.json: RequireAllOf[RequireMOf(2,[Sig a,Sig b,Sig c]), RequireAnyOf[RequireAfter(1000), RequireAllOf[Sig d, RequireBefore(5000)]]] with a=11.., b=22.., c=33.., d=44.. (28 bytes each); the artifact was not run to derive them (SOURCE.md sha256 verified)"}
+claim: PARTIAL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleSimpleScript
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-111-opshin-example-simple-script/CU-111-opshin-example-simple-script.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-111.params.json
+params sha256: e89fb9ffeb5a1335d715aa938e018b1cdeec9a3fd1af755bb9fb76be7e3626d7
+params body: {
+ "params": [
+  {
+   "name": "Script",
+   "data": "d87a8182d87c820283d87981581c11111111111111111111111111111111111111111111111111111111d87981581c22222222222222222222222222222222222222222222222222222222d87981581c33333333333333333333333333333333333333333333333333333333d87b8182d87e811903e8d87a8182d87981581c44444444444444444444444444444444444444444444444444444444d87d81191388"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x642 (post-opt x86, pre-opt x556); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 297 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-ab-after-closed                        expect=accept default=accept o1=accept OK
+  why: MOf: a,b signed = 2 of 3 (:70-79); After(1000): lower 1000 closed finite, 1000>=1000 (:96-99); AnyOf true (:66-69); AllOf true (:62-65)
+row acc-bc-after-far                           expect=accept default=accept o1=accept OK
+  why: b,c signed = 2; lower 5000 closed >= 1000
+row acc-ac-after-bounded-range                 expect=accept default=accept o1=accept OK
+  why: a,c = 2; lower 2000 closed >= 1000; the upper bound is irrelevant to RequireAfter (:93-99)
+row acc-abc-all-signed                         expect=accept default=accept o1=accept OK
+  why: all three signed: 3 >= 2 (:70-79); After true
+row rej-a-only-after                           expect=reject default=reject o1=reject OK
+  why: only a signed: MOf count 1 < 2 (:70-79); AllOf fails (:62-65)
+row rej-no-signers                             expect=reject default=reject o1=reject OK
+  why: no signatories: MOf count 0 < 2
+row rej-foreign-signers                        expect=reject default=reject o1=reject OK
+  why: signers outside the tree count nowhere (:60-61): MOf 0
+row rej-a-twice-only                           expect=reject default=reject o1=reject OK
+  why: a listed twice is still one leaf: Sig a true, Sig b false, Sig c false = 1 < 2 (:60-61,:70-79)
+row rej-ab-lower-closed-999                    expect=reject default=reject o1=reject OK
+  why: MOf true; After(1000): lower 999 closed, 999>=1000 false (:99); AnyOf second branch needs d signed: false (:60-61) => AnyOf false (:66-69)
+row acc-ab-lower-closed-1000-exact             expect=accept default=accept o1=accept OK
+  why: After boundary: closed lower 1000 >= 1000 true (:99)
+row rej-ab-lower-open-1000                     expect=reject default=reject o1=reject OK
+  why: After(1000): lower 1000 OPEN is compared 1000 > 1000 false (:100-101); no d => AnyOf false
+row acc-ab-lower-open-1001                     expect=accept default=accept o1=accept OK
+  why: After(1000): lower 1001 open, 1001 > 1000 true (:100-101)
+row rej-ab-lower-neginf                        expect=reject default=reject o1=reject OK
+  why: After: NegInf lower is False (:104-105); no d => AnyOf false (:66-69)
+row acc-ab-lower-posinf                        expect=accept default=accept o1=accept OK
+  why: After: PosInf lower is True (:102-103); MOf true
+row acc-ab-d-before-closed-5000                expect=accept default=accept o1=accept OK
+  why: After false (NegInf lower, :104-105) but d signed and Before(5000): upper 5000 closed, 5000<=5000 true (:85-86) => AllOf true => AnyOf true
+row rej-ab-d-before-open-5000                  expect=reject default=reject o1=reject OK
+  why: Before(5000): upper 5000 OPEN, 5000 < 5000 false (:87-88); After false => AnyOf false
+row acc-ab-d-before-open-4999                  expect=accept default=accept o1=accept OK
+  why: Before(5000): upper 4999 open, 4999 < 5000 true (:87-88)
+row rej-ab-d-before-closed-5001                expect=reject default=reject o1=reject OK
+  why: Before(5000): upper 5001 closed, 5001 <= 5000 false (:86)
+row rej-ab-d-before-posinf                     expect=reject default=reject o1=reject OK
+  why: Before: PosInf upper is False (:89-90); After false (NegInf lower)
+row acc-ab-d-before-neginf                     expect=accept default=accept o1=accept OK
+  why: Before: NegInf upper is True (:91-92); d signed; After false (NegInf lower)
+row rej-ab-before-ok-but-d-unsigned            expect=reject default=reject o1=reject OK
+  why: Before true (upper 4000 closed) but d did not sign: AllOf false (:62-65); After false
+row rej-d-signed-only-mof-fails                expect=reject default=reject o1=reject OK
+  why: d signed and Before true make AnyOf true, but MOf count (only a) 1 < 2 fails AllOf (:62-65,:70-79)
+row rej-d-signed-no-abc                        expect=reject default=reject o1=reject OK
+  why: AnyOf true via d+Before, MOf count 0
+row acc-after-and-d-both                       expect=accept default=accept o1=accept OK
+  why: both AnyOf branches true; MOf true
+row acc-ac-d-lower-open-boundary               expect=accept default=accept o1=accept OK
+  why: After false (lower 1000 open, 1000>1000 false) but the d+Before branch is true (upper 3000 closed <= 5000)
+row acc-minting-purpose                        expect=accept default=accept o1=accept OK
+  why: validator(script, context) never reads the purpose (:113-116): the same tree verdict applies to a minting script
+row rej-minting-purpose-failing-tree           expect=reject default=reject o1=reject OK
+  why: the minting purpose applies the same failing verdict (only a signed, MOf 1 < 2)
+row acc-rewarding-purpose                      expect=accept default=accept o1=accept OK
+  why: validator(script, context) never reads the purpose (:113-116): the same verdict for a rewarding script
+row rej-rewarding-purpose-failing-tree         expect=reject default=reject o1=reject OK
+  why: the rewarding purpose applies the same failing verdict
+row acc-redeemer-ignored                       expect=accept default=accept o1=accept OK
+  why: the redeemer is not read by validator(script, context) (:113-116)
+rows_tested=30 accepts_matched=15 rejects_matched=15
+
+RESULT: CLAIM-VERIFIED PARTIAL

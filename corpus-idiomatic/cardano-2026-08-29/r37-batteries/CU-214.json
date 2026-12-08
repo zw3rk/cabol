@@ -1,0 +1,330 @@
+{
+ "unit": "CU-214-reward-governance-votes",
+ "corpus_row": "CC-0214",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-214-reward-governance-votes/CU-214-reward-governance-votes.pascard",
+ "oracle": {
+  "repo": "HarmonicLabs/reward-gov-votes",
+  "commit": "84b7c677d4c7e31f06b0f7010519b2c656addcb2",
+  "path": "src/index.pebble",
+  "fetched_blob_sha256": "6871382ba2efe679869e2f8d2c6036ecc1de502770898acf896ce45c3daa4a00",
+  "note": "Wave 3d-3 (lane w3d3) FAITHFUL re-expression on the original wire shape: rewardVote = Constr 0 [] and recoverExpired = Constr 1 [] (index.pebble:8-24), the spend datum is the expected Voter in ledger shape (index.pebble:11), the votes map is the V3 TxInfo map Voter -> (GovActionId -> Vote); the deployed parameters govActionId, expiry and ownerPkh (index.pebble:4-6) ride the sidecar r37-batteries/CU-214.params.json with the repo constants GOV_ACTION_ID, EXPIRATION_POSIX and OWNER_PKH pinned by the cardalog lane; verdicts are derived from the pinned spend methods; SOURCE.md sha256 verified"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; rewardVote (the datum-named voter has a ballot on the deployed action) and recoverExpired (finite raw lower bound after expiry, exactly one output paying ownerPkh) are exact on the battery; see unit header + LIMITATIONS.md ## pascard (lane w3d3); live battery r37-batteries/CU-214.json",
+ "reason": "Wave 3d-3 FAITHFUL re-expression: both spend endpoints over the compositional surface (Tx.VoteMap lookup, raw validity interval, output credential views) with the deployed parameters in the sidecar; every row matches the source verdict at default and -O1",
+ "rows": [
+  {
+   "name": "valid-reward-voter-voted",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the datum-named voter has a ballot on the deployed governance action. lookup (index.pebble:14-15); govActionId (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-reward-abstain-ballot",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the ballot value is not read, an Abstain counts as a vote. lookup (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 2 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-reward-other-voters-present",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: other voters in the votes map do not matter, the datum-named voter is looked up. lookup (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])]), (Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-reward-other-actions-voted-too",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the voter may have voted on further actions, the deployed one is looked up. govActionId (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 1], Constr 1 []), (Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 []), (Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-reward-committee-voter",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the voter is compared as whole data, a committee script voter in the datum matches the same entry. expectedVoter (index.pebble:11-12); lookup (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 [Constr 1 [B #55555555555555555555555555555555555555555555555555555555]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 0 [Constr 1 [B #55555555555555555555555555555555555555555555555555555555]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #55555555555555555555555555555555555555555555555555555555]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-reward-no-signature-no-outputs-needed",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: no signature, validity or output is read on the vote endpoint. rewardVote (index.pebble:8-9).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-reward-two-inputs",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the voter is the purpose datum, other inputs do not matter. expectedVoter (index.pebble:11-12).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]], Constr 0 [Constr 0 [B #adadadadadadadadadadadadadadadadadadadadadadadadadadadadadadadad, I 3], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-reward-datum-resolved-by-hash",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the optional datum of the spend is the voter, here resolved from the witness datums by the datum hash of the spent output. expectedVoter (index.pebble:11-12); lookup (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [(B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]])], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "rej-reward-datum-hash-unresolved",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the datum hash is not resolved by the witness datums, the optional datum is absent and the voter destructuring fails. expectedVoter (index.pebble:11-12).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 1 [B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-reward-no-votes",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the votes map is empty so the voter lookup yields nothing. lookup (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-reward-voter-voted-other-action-only",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the voter voted on another governance action only. govActionId (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 1], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-reward-govaction-txid-differs",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the voter voted on an action with another transaction id. govActionId (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-reward-other-voter-voted",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: only another voter voted on the deployed action. lookup (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-reward-voter-kind-differs",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: a committee voter with the same credential is another voter than the DRep named in the datum. expectedVoter (index.pebble:11-12); lookup (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-reward-credential-kind-differs",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: a script credential voter with the same hash is another voter than the key credential voter named in the datum. expectedVoter (index.pebble:11-12); lookup (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 1 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-reward-voter-has-empty-ballots",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the voter entry holds no ballot on the deployed action. govActionId (index.pebble:14-15).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-reward-datum-absent",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the expected voter is destructured from the optional datum, a spend without a datum fails. expectedVoter (index.pebble:11-12).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [(Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]], Map [(Constr 0 [B #b11527fbcdc9d41e8f497de64a029a18673a5eefc413718459046f0b7a1a6656, I 0], Constr 1 [])])], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "valid-recover-after-expiry",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the raw lower bound expiry + 1 is above expiry and one output pays the owner key hash. expiry (index.pebble:21-22); ownerPkh (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-recover-far-after-expiry",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: a lower bound far above expiry with one owner output. expiry (index.pebble:21-22); outputs (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1778507200000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-recover-open-lower-bound-reads-raw-value",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the raw lower bound value expiry + 1 is read, the closure flag is not. expiry (index.pebble:21-22); finite (index.pebble:21-22).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-recover-owner-at-script-credential",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the hash of the payment credential is compared, a script credential carrying the owner hash passes. ownerPkh (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-recover-datum-unread-no-datum",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the recovery endpoint reads no datum, a spend without one passes. recoverExpired (index.pebble:18-19).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 1 []]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-recover-datum-unread-junk-datum",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: the recovery endpoint reads no datum, any datum passes. recoverExpired (index.pebble:18-19).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [I 42], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [I 42]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-recover-owner-output-with-token",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: only the payment credential of the single output is read, its value is free. ownerPkh (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)]), (B #cccccccccccccccccccccccccccccccccccccccccccccccccccccccc, Map [(B #746f6b, I 7)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-recover-owner-stake-part-ignored",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: only the payment credential hash is compared, a stake part is free. ownerPkh (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 0 [Constr 0 [Constr 0 [B #44444444444444444444444444444444444444444444444444444444]]]], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "valid-recover-upper-bound-ignored",
+   "expect": "accept",
+   "why": "SOURCE ACCEPTS: only the lower bound is read, the upper bound may sit before expiry. finite (index.pebble:21-22).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 1 [I 1777507199000], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept"
+  },
+  {
+   "name": "rej-recover-lower-at-expiry",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the comparison is strictly greater, a lower bound equal to expiry fails. expiry (index.pebble:21-22).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200000], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-lower-one-before-expiry",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: a lower bound below expiry fails. expiry (index.pebble:21-22).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507199999], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-open-lower-at-expiry",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the raw value equals expiry whatever the closure. expiry (index.pebble:21-22); finite (index.pebble:21-22).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200000], Constr 0 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-lower-neginf",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: a -inf lower bound fails the finite read. finite (index.pebble:21-22).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-lower-posinf",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: a +inf lower bound fails the finite read. finite (index.pebble:21-22).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-two-owner-outputs",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: exactly one output is required, two byte-identical owner outputs are two. outputs (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-owner-plus-other-key-output",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: exactly one output is required, a second output to another key fails. outputs (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-owner-plus-script-output",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: exactly one output is required, a second output to a script fails. outputs (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-script-then-owner-output",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: exactly one output is required, a leading script output makes two. outputs (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 2000000)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 0 [B #7f0e0f6fb80bbfada6e78876ebdf151b87d93630fd844cebd4e641de], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-one-output-to-other-key",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the single output pays another key hash than ownerPkh. ownerPkh (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-one-output-to-other-script",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the single output pays a script hash other than ownerPkh. ownerPkh (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa], Constr 1 []], Map [(B #, Map [(B #, I 9000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-recover-no-outputs",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: zero outputs fail the length check. outputs (index.pebble:22-23).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #99999999999999999999999999999999999999999999999999999999], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1777507200001], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 1 [Constr 0 [Constr 0 [B #55555555555555555555555555555555555555555555555555555555]]]]]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  },
+  {
+   "name": "rej-minting-purpose",
+   "expect": "reject",
+   "why": "SOURCE REJECTS: the contract declares spend endpoints only, a mint has no handler. rewardVote (index.pebble:8-9).",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 1 []]], List [], Map [], Map [], B #7777777777777777777777777777777777777777777777777777777777777777, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #99999999999999999999999999999999999999999999999999999999]]))",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-214.params.json"
+}

@@ -11,6 +11,7 @@
   "repo": "Anastasia-Labs/payment-subscription",
   "sha256": "af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15"
  },
+ "superseded_by": "r37-batteries/CU-062.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
  "refusal_re": "KARD-E2905.*unknown function .PaymentExtendAdvancesSubscription.",
  "rows": [],

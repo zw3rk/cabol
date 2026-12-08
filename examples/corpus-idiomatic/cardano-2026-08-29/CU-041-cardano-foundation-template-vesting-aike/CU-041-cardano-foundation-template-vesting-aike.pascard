@@ -3,13 +3,9 @@
     route register (FC01-claim record/body shape, FC04 params/purpose
     order, FC06 strict StartsAfter). The source spend arm
     accepts key_signed(owner) OR (key_signed(beneficiary) AND
-    valid_after(lock_until)) with the redeemer ignored; this surface
-    has no disjunction or conditional branch that could keep both paths
-    in one unconstrained-redeemer artifact, so the expressible subset
-    translated here is the beneficiary claim path — SignedBy(beneficiary)
-    and a validity lower bound strictly after lockUntil — and the owner
-    clawback path is dropped fail-closed as a recorded capability gap
-    (battery row reject-owner-clawback-dropped), not a silence. Strictness follows the pinned dependency
+    valid_after(lock_until)) (vesting.ak:32-36); the redeemer is Data
+    (vesting.ak:25). The artifact renders both disjuncts in one require
+    (rows acc-owner-clawback, acc-beneficiary-claim). Strictness follows the pinned dependency
     sidan-lab/vodka 0.1.23 valid_after: with the inclusive lower bound
     that wallets emit, only a bound beyond lock_until passes (the
     template's own test unlocks at lock_until + 1 ms; "once lock_until
@@ -65,7 +61,8 @@ begin
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   D :=
     Spend.Datum as VestingDatum;
-  require(SignedBy(ctx.TxInfo, D.beneficiary));
-  require(StartsAfter(ctx.TxInfo.Validity, D.lockUntil));
+  require(SignedBy(ctx.TxInfo, D.owner)
+    or (SignedBy(ctx.TxInfo, D.beneficiary)
+      and StartsAfter(ctx.TxInfo.Validity, D.lockUntil)));
   accept;
 end.

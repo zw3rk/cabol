@@ -2,7 +2,7 @@
  "unit": "CU-063-zklogin-aiken",
  "corpus_row": "CC-0063",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-063-zklogin-aiken/CU-063-zklogin-aiken.pascard",
- "artifact_sha256": "61d738f930bd3256250641bc74ff5b60f0a1215c2bcc2490ea3675abaf23f449",
+ "artifact_sha256": "fb9f73ffc91315c28f88990819d32bf712a9cd06916bbdde915cfa2d4158178f",
  "oracle": {
   "repo": "eryxcoop/zklogin-aiken",
   "commit": "315893c64eb782634906992d47191489eb0f01c8",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch on the accept rows to evidence vacuous fail-closed (nobody key rejects source-accepted zkLogin spends)"
+ "reason": "PROBE: expecting mismatch on the accept rows to evidence vacuous fail-closed (nobody key rejects source-accepted zkLogin spends)",
+ "superseded_by": "r37-batteries/CU-063.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

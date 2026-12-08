@@ -1,0 +1,226 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-abc6fe50a484854ee/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-143.json
+unit: CU-143-plutus-apps-use-case-governance  corpus-row: CC-0143
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs", "fetched_blob_sha256": "82638baf1c9ee8df732e1194984577bb4091e48b8b0d57117c169caf53c5626b", "note": "Wave 3d-3 rows in the ORIGINAL wire shape: spent datum GovState = Constr 0 [Law = Constr 0 [bytes], mph bytes, Maybe Voting] with Voting = Constr 0 [Proposal = Constr 0 [Law, tokenName, deadline], Map TokenName Bool] (Governance.hs:73-102, unstableMakeIsData :247-253), redeemer GovInput MintTokens [TokenName] | ProposeChange Address Proposal | AddVote Address TokenName Bool | FinishVoting | Check (:104-111, :255), Params {initialHolders, requiredVotes} (:125-132) bound as deployment parameters: holders [pk a1.., pk-with-staking b2..], requiredVotes 2. Verdicts derived by reading the transition (:183-208) and the pinned state-machine validator StateMachine/OnChain.hs:101-140 (mkValidator: findOwnInput S0, transition, S5 checkScriptContext of the constraints plus mustPayToTheScriptWithInlineDatum newData stateValue), the constraint checker plutus-tx-constraints Ledger/Tx/Constraints/OnChain/V2.hs:43-125 (MustPayToAddress = vl `leq` valuePaidTo addr and some output with an inline datum equal to the new state; MustMintValue = valueOf mint == v; MustValidateInTimeRange = toPlutusInterval contains the range), ValidityInterval.hs:78-82,:104-105 and plutus-script-utils V2 Contexts valuePaidTo/outputsAt - not by running the artifact."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseGovernance
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-abc6fe50a484854ee/examples/corpus-idiomatic/cardano-2026-08-29/CU-143-plutus-apps-use-case-governance/CU-143-plutus-apps-use-case-governance.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-143.params.json
+params sha256: 2f51ddb7798722e99053e7a288043c268c64579c64503e3c983e0a4d6f3aa07b
+params body: {"params": [{"data": "82d87982d87981581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1d87a80d87982d87981581cb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2d87981d87981d87981581cdddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "name": "InitialHolders"}, {"data": "02", "name": "RequiredVotes"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1286 (post-opt x96, pre-opt x1190); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 374 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-mint-two-holders                       expect=accept default=accept o1=accept OK
+  why: MintTokens from Nothing: zip initialHolders [vote1, vote2] pays H1 vote1 and H2 vote2 (mustPayToAddress :189), mints (mph,vote1) 1 and (mph,vote2) 1 (mustMintValue :191), and re-locks the same state with the same value (:188) // vl `leq` valuePaidTo (V2.hs:123-124), Value.valueOf mint == v (V2.hs:105-107), mustPayToTheScriptWithInlineDatum newData valueWithToken (StateMachine/OnChain.hs:137-139)
+row acc-mint-from-voting-state                 expect=accept default=accept o1=accept OK
+  why: MintTokens matches GovState{mph} of ANY state (:187): the Just-voting state re-locked unchanged
+row acc-mint-fewer-names-than-holders          expect=accept default=accept o1=accept OK
+  why: zip truncates to one pair (:189): only H1 paid vote1 and (mph,vote1) minted once; H2 is unconstrained
+row acc-mint-more-names-than-holders           expect=accept default=accept o1=accept OK
+  why: zip truncates to two pairs: the third name vote3 is neither paid nor mint-constrained (:189-191); minting 5 of it is not examined
+row acc-mint-no-names                          expect=accept default=accept o1=accept OK
+  why: zip [] = []: total is empty, no pay and no mint constraint (:188-191); only the re-lock (:188) applies; an unrelated mint is not examined
+row acc-mint-duplicate-name-two-minted         expect=accept default=accept o1=accept OK
+  why: names [vote1, vote1]: both holders paid vote1 (:189) and the merged total is (mph,vote1) 2 (foldMap, :188-191), minted exactly 2
+row acc-mint-holder-overpaid                   expect=accept default=accept o1=accept OK
+  why: H1 paid 3 of vote1 (the mint of 1 is checked separately) // mustPayToAddress is vl `leq` valuePaidTo (V2.hs:123-124)
+row acc-mint-holder-paid-split-across-outputs  expect=accept default=accept o1=accept OK
+  why: valuePaidTo sums EVERY output at the whole address (outputsAt, mconcat, Contexts.hs): vote1 paid to H1 in an output alongside ada-only outputs at H1
+row acc-mint-value-grows                       expect=accept default=accept o1=accept OK
+  why: 6000000 lovelace + 2 POL2/st >= 5000000 + 2: the own value must be COVERED by the outputs at the script address // vl `leq` valuePaidTo (V2.hs:123-124)
+row acc-mint-continuation-value-split-datum-elsewhere expect=accept default=accept o1=accept OK
+  why: value at the script address in a datum-less output, the datum in an output at another address (the value half sums every output at the script address, the datum half needs SOME output with the inline datum anywhere, :72-74) // any (checkOutput dv) outs (V2.hs:119-125), vl `leq` valuePaidTo (V2.hs:123-124)
+row acc-mint-unrelated-garbage-inline-datums   expect=accept default=accept o1=accept OK
+  why: the new datum is only compared as Data, never decoded: other outputs may carry inline datums of any shape // checkOutput (TxOutDatumInline dv) compares dv == d (V2.hs:119-120)
+row acc-mint-ignores-signatures-and-time       expect=accept default=accept o1=accept OK
+  why: MintTokens has no signer or time constraint (:187-191): unsigned, unbounded validity
+row rej-mint-holder-unpaid                     expect=reject default=reject o1=reject OK
+  why: H2 gets nothing: mustPayToAddress (:189) fails // vl `leq` valuePaidTo (V2.hs:123-124)
+row rej-mint-holder-paid-wrong-token           expect=reject default=reject o1=reject OK
+  why: H2 is paid vote3 instead of vote2: (mph,vote2) paid to H2 is 0 < 1 // vl `leq` valuePaidTo (V2.hs:123-124)
+row rej-mint-holder-paid-to-address-without-staking-part expect=reject default=reject o1=reject OK
+  why: txOutAddress == addr compares the WHOLE Address (outputsAt, Contexts.hs): H2 key paid without its staking part is another address
+row rej-mint-holder-paid-wrong-policy          expect=reject default=reject o1=reject OK
+  why: H1 is paid a token of another policy: (mph,vote1) not paid // vl `leq` valuePaidTo (V2.hs:123-124)
+row rej-mint-nothing-minted                    expect=reject default=reject o1=reject OK
+  why: mustMintValue (mph,vote1) 1: valueOf mint = 0 /= 1 (V2.hs:105-107)
+row rej-mint-quantity-two-for-one-pair         expect=reject default=reject o1=reject OK
+  why: valueOf mint (mph,vote1) = 2 /= 1 (V2.hs:107 is equality)
+row rej-mint-duplicate-name-minted-once        expect=reject default=reject o1=reject OK
+  why: names [vote1, vote1]: merged total (mph,vote1) 2 but only 1 minted (:188-191, V2.hs:107)
+row rej-mint-wrong-name-minted                 expect=reject default=reject o1=reject OK
+  why: vote3 minted in place of vote2: valueOf mint (mph,vote2) = 0 /= 1
+row rej-mint-continuation-value-short-lovelace expect=reject default=reject o1=reject OK
+  why: the own value (5000000 lovelace) must be covered at the script address (S5): 4999999 paid // vl `leq` valuePaidTo (V2.hs:123-124)
+row rej-mint-continuation-value-short-token    expect=reject default=reject o1=reject OK
+  why: the held POL2/st token (2) must be re-locked (S5): 1 paid at the script address
+row rej-mint-continuation-at-other-script      expect=reject default=reject o1=reject OK
+  why: no output at the own address carries the value (valuePaidTo own address = 0) // vl `leq` valuePaidTo (V2.hs:123-124)
+row rej-mint-continuation-datum-changed        expect=reject default=reject o1=reject OK
+  why: MintTokens re-locks the SAME state (State s stateValue, :188): an output datum with the law changed is not equal // checkOutput (TxOutDatumInline dv) compares dv == d (V2.hs:119-120)
+row rej-mint-continuation-datum-hash-only      expect=reject default=reject o1=reject OK
+  why: checkOutput (TxOutDatumInline dv) needs OutputDatum d: an OutputDatumHash output does not carry it (V2.hs:119-121)
+row rej-mint-continuation-no-datum             expect=reject default=reject o1=reject OK
+  why: no output carries the new state as an inline datum // any (checkOutput dv) outs (V2.hs:119-125)
+row rej-mint-own-input-missing                 expect=reject default=reject o1=reject OK
+  why: findOwnInput finds no input of the spent reference: traceError S0 // findOwnInput ptx (StateMachine/OnChain.hs:117-118)
+row rej-mint-datum-absent                      expect=reject default=reject o1=reject OK
+  why: DatumType (StateMachine s i) = s (StateMachine/OnChain.hs:99-100) // the validator is applied to a datum: a spend without one has no state to decode
+row rej-mint-datum-malformed-vote-tag          expect=reject default=reject o1=reject OK
+  why: DatumType (StateMachine s i) = s (StateMachine/OnChain.hs:99-100) // the machine decodes the spent GovState strictly (Bool fromBuiltinData): a vote encoded Constr 2 [] fails, even in a state MintTokens ignores
+row rej-mint-datum-not-constr                  expect=reject default=reject o1=reject OK
+  why: DatumType (StateMachine s i) = s (StateMachine/OnChain.hs:99-100) // an integer datum is no GovState
+row rej-mint-datum-vote-key-not-bytes          expect=reject default=reject o1=reject OK
+  why: TokenName is a bytestring (:91 Map TokenName Bool): an integer key in the spent votes map fails the strict GovState decode // DatumType (StateMachine s i) = s (StateMachine/OnChain.hs:99-100)
+row rej-mint-datum-deadline-not-integer        expect=reject default=reject o1=reject OK
+  why: votingDeadline :: POSIXTime is an integer (:78-85): a bytestring deadline in the spent proposal fails the strict decode
+row rej-mint-datum-law-not-bytes               expect=reject default=reject o1=reject OK
+  why: Law wraps a bytestring (:73): an integer law fails the strict decode
+row rej-mint-names-not-bytes                   expect=reject default=reject o1=reject OK
+  why: MintTokens [TokenName]: a list element that is not a bytestring fails the redeemer decode (:104-111) // RedeemerType (StateMachine s i) = i (StateMachine/OnChain.hs:99-100)
+row rej-redeemer-unknown-constr-5              expect=reject default=reject o1=reject OK
+  why: GovInput has constructors 0-4 (:104-111, :255): Constr 5 [] does not decode
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: an integer is no GovInput (:255)
+row rej-minting-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: the machine is a spending validator: run as a minting purpose it validates nothing // mkValidator (StateMachine step isFinal check threadToken) currentState input ptx (StateMachine/OnChain.hs:116-117)
+row rej-check-in-nothing-state                 expect=reject default=reject o1=reject OK
+  why: Check has no arm in transition (:183-208), the catch-all `_ -> Nothing` (:208) hits S6: rejected in either state // Nothing -> trace S6 False (StateMachine/OnChain.hs:140)
+row rej-check-in-voting-state                  expect=reject default=reject o1=reject OK
+  why: Check has no arm in transition (:183-208), the catch-all `_ -> Nothing` (:208) hits S6: rejected in either state // Nothing -> trace S6 False (StateMachine/OnChain.hs:140)
+row acc-propose-from-nothing                   expect=accept default=accept o1=accept OK
+  why: ProposeChange from voting Nothing (:193): owner paid the voting token (mph, vote1) (ownsVotingToken :194, :180-181) and the state becomes GovState law mph (Just (Voting proposal AssocMap.empty)) (:195), carried by an inline-datum output at the machine value
+row acc-propose-owner-overpaid                 expect=accept default=accept o1=accept OK
+  why: owner paid 4 of the token // vl `leq` valuePaidTo (V2.hs:123-124)
+row acc-propose-owner-paid-across-outputs      expect=accept default=accept o1=accept OK
+  why: valuePaidTo sums every output at the owner address (Contexts valuePaidTo)
+row acc-propose-ignores-time-and-mint          expect=accept default=accept o1=accept OK
+  why: no time or mint constraint on ProposeChange (:193-195)
+row acc-propose-owner-staked-address           expect=accept default=accept o1=accept OK
+  why: the owner Address is compared whole: a staked owner address paid at that same staked address
+row rej-propose-owner-unpaid                   expect=reject default=reject o1=reject OK
+  why: ownsVotingToken: the owner is paid nothing (:194) // vl `leq` valuePaidTo (V2.hs:123-124)
+row rej-propose-paid-other-token               expect=reject default=reject o1=reject OK
+  why: paid (mph, vote2) but the proposal's tokenName is vote1 (:194)
+row rej-propose-paid-other-address             expect=reject default=reject o1=reject OK
+  why: the token is paid to another key than the owner (:194)
+row rej-propose-from-voting-state              expect=reject default=reject o1=reject OK
+  why: (GovState law mph (Just voting), ProposeChange) has no arm (:193 needs Nothing): catch-all :208, S6
+row rej-propose-new-state-law-changed          expect=reject default=reject o1=reject OK
+  why: the new state keeps law (:195): an output datum with law3 is not equal to GovState law1 mph (Just ...) // checkOutput (TxOutDatumInline dv) compares dv == d (V2.hs:119-120)
+row rej-propose-new-state-mph-changed          expect=reject default=reject o1=reject OK
+  why: the new state keeps mph (:195)
+row rej-propose-new-state-voting-not-opened    expect=reject default=reject o1=reject OK
+  why: the new state must be Just (Voting proposal empty) (:195): voting left Nothing
+row rej-propose-new-state-other-proposal       expect=reject default=reject o1=reject OK
+  why: the new voting carries the proposed Proposal (:193, :195): a different deadline is another datum
+row rej-propose-new-state-votes-not-empty      expect=reject default=reject o1=reject OK
+  why: AssocMap.empty (:195): a one-vote map is not equal to the empty map
+row rej-propose-continuation-value-short       expect=reject default=reject o1=reject OK
+  why: the own value must be re-locked (S5): 1 lovelace short
+row rej-propose-malformed-proposal             expect=reject default=reject o1=reject OK
+  why: Proposal decode (:78-85, :249): a deadline that is a bytestring fails the redeemer decode // RedeemerType (StateMachine s i) = i (StateMachine/OnChain.hs:99-100)
+row rej-propose-malformed-proposal-echoed      expect=reject default=reject o1=reject OK
+  why: Proposal decode (:78-85): the redeemer's deadline is a bytestring, so the redeemer fails to decode even though an output echoes the same malformed proposal in its datum (the new state is never decoded, so only the redeemer decode can reject)
+row rej-propose-law-not-bytes-echoed           expect=reject default=reject o1=reject OK
+  why: Law wraps a bytestring (:73): the redeemer's newLaw is an integer, an output echoing it does not make it decode
+row rej-propose-malformed-owner-address        expect=reject default=reject o1=reject OK
+  why: Address decode: an integer is no Address (:105)
+row acc-addvote-new-name-appended              expect=accept default=accept o1=accept OK
+  why: AddVote while voting (:197): owner paid the vote token, validity ends before deadline-1 = 4999 (:199-201), and AssocMap.insert appends the absent name at the end (:198, :202)
+row acc-addvote-existing-name-replaced-in-place expect=accept default=accept o1=accept OK
+  why: AssocMap.insert of an existing name replaces that entry in place (:198): vote1 True -> False, order kept
+row acc-addvote-replaces-middle-entry          expect=accept default=accept o1=accept OK
+  why: replacement in the middle of a three-entry map keeps the position (:198)
+row acc-addvote-into-empty-map                 expect=accept default=accept o1=accept OK
+  why: insert into AssocMap.empty gives a one-entry map (:198)
+row acc-addvote-same-vote-recast               expect=accept default=accept o1=accept OK
+  why: re-casting the identical vote re-inserts the same entry: the new state equals the old (:198)
+row acc-addvote-upper-closed-4998              expect=accept default=accept o1=accept OK
+  why: upper Finite 4998 closed: contained in [-inf, 4999) (V2.hs:84, ValidityInterval.hs:81-82, :104-105)
+row acc-addvote-upper-open-4999                expect=accept default=accept o1=accept OK
+  why: upper Finite 4999 open: [.., 4999) is contained in [-inf, 4999) (:199)
+row acc-addvote-upper-neginf                   expect=accept default=accept o1=accept OK
+  why: upper NegInf is below every finite upper bound: contained (V2.hs:84)
+row acc-addvote-lower-bound-unconstrained      expect=accept default=accept o1=accept OK
+  why: the constraint's lower bound is the closed NegInf: any range lower bound passes // toLowerBound _ = LowerBound NegInf True (ValidityInterval.hs:100-101)
+row acc-addvote-continuation-value-split       expect=accept default=accept o1=accept OK
+  why: value halves are summed over all script-address outputs // vl `leq` valuePaidTo (V2.hs:123-124)
+row rej-addvote-upper-closed-4999              expect=reject default=reject o1=reject OK
+  why: upper 4999 closed -> inclusive 4999, not <= 4998 = pred of the exclusive bound 4999: not contained (:199, V2.hs:84)
+row rej-addvote-upper-open-5000                expect=reject default=reject o1=reject OK
+  why: upper 5000 open -> inclusive 4999 > 4998: not contained
+row rej-addvote-upper-posinf                   expect=reject default=reject o1=reject OK
+  why: an unbounded range is not contained in [-inf, deadline-1) (V2.hs:84)
+row rej-addvote-upper-past-deadline            expect=reject default=reject o1=reject OK
+  why: upper 9000 is after the voting deadline (:199)
+row rej-addvote-owner-unpaid                   expect=reject default=reject o1=reject OK
+  why: ownsVotingToken (:200): the owner receives no vote token
+row rej-addvote-paid-other-token               expect=reject default=reject o1=reject OK
+  why: the owner is paid vote1 but votes with vote2 (:200)
+row rej-addvote-from-nothing-state             expect=reject default=reject o1=reject OK
+  why: (GovState law mph Nothing, AddVote) has no arm (:197 needs Just voting): S6
+row rej-addvote-new-entry-not-recorded         expect=reject default=reject o1=reject OK
+  why: the new state must carry the inserted vote (:198, :202): the old votes map kept
+row rej-addvote-vote-flipped                   expect=reject default=reject o1=reject OK
+  why: the recorded vote must be the cast one (True): the output records False
+row rej-addvote-new-entry-prepended            expect=reject default=reject o1=reject OK
+  why: AssocMap.insert appends an absent key LAST (:198): the entry placed first is another datum
+row rej-addvote-existing-entry-appended-not-replaced expect=reject default=reject o1=reject OK
+  why: an existing name is replaced in place, not removed and appended (:198): [vote3, vote1] differs from [vote1, vote3]
+row rej-addvote-existing-entry-duplicated      expect=reject default=reject o1=reject OK
+  why: replacing keeps ONE entry: a map with the old and the new vote1 is not the insert result
+row rej-addvote-other-entries-changed          expect=reject default=reject o1=reject OK
+  why: the other entries stay as they were (:198): vote3 False flipped to True in the output
+row rej-addvote-proposal-changed               expect=reject default=reject o1=reject OK
+  why: the proposal p is carried unchanged (:202): another deadline in the new state
+row rej-addvote-voting-closed                  expect=reject default=reject o1=reject OK
+  why: AddVote keeps the voting open (:202): an output with voting Nothing is not the new state
+row rej-addvote-continuation-value-short       expect=reject default=reject o1=reject OK
+  why: the own value must be re-locked (S5)
+row rej-addvote-vote-tag-malformed             expect=reject default=reject o1=reject OK
+  why: AddVote ... Bool: Constr 2 [] is no Bool (:108, derived from the Bool instance): the redeemer decode fails
+row rej-addvote-datum-vote-malformed           expect=reject default=reject o1=reject OK
+  why: the spent Voting map is decoded strictly (:91): a vote value of Constr 2 [] in the datum fails the decode even though AddVote only inserts
+row acc-finish-threshold-met-law-replaced      expect=accept default=accept o1=accept OK
+  why: FinishVoting from Just voting (:204): 2 ayes >= requiredVotes 2 (:205), the new state is GovState newLaw mph Nothing (:206); no tx constraint (mempty), any validity
+row acc-finish-threshold-exceeded              expect=accept default=accept o1=accept OK
+  why: 3 ayes >= 2: law replaced; nays are not counted
+row acc-finish-threshold-missed-law-kept       expect=accept default=accept o1=accept OK
+  why: 1 aye < 2: the old law is kept, voting closed (:206 else branch)
+row acc-finish-no-votes-law-kept               expect=accept default=accept o1=accept OK
+  why: empty votes: 0 ayes < 2, old law, voting closed
+row acc-finish-nays-only-law-kept              expect=accept default=accept o1=accept OK
+  why: three False votes: ayes = 0
+row acc-finish-ignores-signatures-and-deadline expect=accept default=accept o1=accept OK
+  why: no constraint at all (mempty, :206): an unsigned, unbounded, even pre-deadline range is accepted
+row rej-finish-threshold-met-law-kept          expect=reject default=reject o1=reject OK
+  why: 2 ayes meet requiredVotes: the new law must win (:206): the old law output is not equal
+row rej-finish-threshold-missed-law-replaced   expect=reject default=reject o1=reject OK
+  why: 1 aye misses requiredVotes 2: the old law must stay (:206): the new law output is not equal
+row rej-finish-voting-left-open                expect=reject default=reject o1=reject OK
+  why: the new state closes the voting (Nothing, :206): the unchanged Just state is not it
+row rej-finish-mph-changed                     expect=reject default=reject o1=reject OK
+  why: mph is carried (:206): another mph in the new state
+row rej-finish-from-nothing-state              expect=reject default=reject o1=reject OK
+  why: (GovState oldLaw mph Nothing, FinishVoting) has no arm (:204 needs Just voting): S6
+row rej-finish-continuation-value-short        expect=reject default=reject o1=reject OK
+  why: the own value must be re-locked (S5)
+row rej-finish-no-continuation-datum           expect=reject default=reject o1=reject OK
+  why: no output carries the new state inline // any (checkOutput dv) outs (V2.hs:119-125)
+row rej-finish-new-law-of-other-proposal       expect=reject default=reject o1=reject OK
+  why: newLaw p is the law of the datum's proposal (:206): law9 is not it
+rows_tested=100 accepts_matched=33 rejects_matched=67
+
+RESULT: CLAIM-VERIFIED FAITHFUL

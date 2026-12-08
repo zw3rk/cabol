@@ -2,13 +2,14 @@
  "unit": "CU-008-cardano-foundation-template-bet-scalus",
  "corpus_row": "CC-0008",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-008-cardano-foundation-template-bet-scalus/CU-008-cardano-foundation-template-bet-scalus.pascard",
- "artifact_sha256": "b982d4587ca7fab6cd09b8928a9b706567a2ef1b9b6b8603deeb060681f39a56",
+ "artifact_sha256": "6d7b4a6f7b65e570a0d601b04556c025df828d021b71a3f733b9c856358f78c8",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "bet/fullstack/scalus/BettingValidator.scala",
   "note": "spend Join/AnnounceWinner/Timeout (BettingValidator.scala:88-232); mint entry unmapped (disclosed)"
  },
+ "superseded_by": "r37-batteries/CU-008.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

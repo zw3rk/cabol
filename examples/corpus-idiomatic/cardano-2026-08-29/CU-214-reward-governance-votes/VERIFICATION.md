@@ -15,13 +15,14 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: RewardGovernanceVotes | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-214: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-214.prefail value-proves the pre-r27 form fail-open recoverExpired arm (no output-count or owner-output guards, one-tick fence class); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (139:15), no artifact. R27 battery CU-214.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard parse`, `check` and `compile --params r37-batteries/CU-214.params.json` (default and -O1) exit 0. Battery r37-batteries/CU-214.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 39 rows (17 accepts, 22 rejects, e.g. rows valid-reward-voter-voted and valid-recover-after-expiry and valid-recover-owner-at-script-credential accept, rows rej-reward-no-votes and rej-recover-lower-at-expiry and rej-recover-two-owner-outputs reject), default and -O1 agree on every row. Log: r37-batteries/CU-214.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: RewardGovernanceVotes | params: [Context] | body: [case]
+- (retired form, superseded w3d3) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-3.json CU-214: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-214.prefail value-proves the pre-r27 form fail-open recoverExpired arm (no output-count or owner-output guards, one-tick fence class); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (139:15), no artifact. R27 battery CU-214.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

@@ -9,6 +9,7 @@
   "path": "uada/onchain/uada.py",
   "note": "spend WithdrawUAdaStakingPosition(withdrawal invoked :155 + unique NFT in named input :159-162)/else assert False (:214-215); minting arm withdrawal-only (:138-145)"
  },
+ "superseded_by": "r37-batteries/CU-115.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

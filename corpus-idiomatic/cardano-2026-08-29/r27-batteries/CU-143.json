@@ -8,6 +8,7 @@
   "path": "plutus-use-cases/src/Plutus/Contracts/Governance.hs",
   "note": "transition arms MintTokens/ProposeChange/AddVote/FinishVoting/Check catch-all (Governance.hs:184-208); machine rejects unlisted inputs S6; verified at pinned commit this session"
  },
+ "superseded_by": "r37-batteries/CU-143.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'MintTokensMintVotingTokensToHolders'",
  "rows": [],

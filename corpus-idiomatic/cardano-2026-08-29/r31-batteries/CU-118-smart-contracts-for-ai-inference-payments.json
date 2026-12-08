@@ -12,5 +12,6 @@
  "rows": [],
  "claim": "RECORDED-GAP",
  "reason": "fail-open/incomplete path converted to a located refusal; no artifact ships at check/compile default/-O1",
- "refusal_re": "KARD-E2905.*unknown function .SubscriptionUnlockPaysMaturedInstallment."
+ "refusal_re": "KARD-E2905.*unknown function .SubscriptionUnlockPaysMaturedInstallment.",
+ "superseded_by": "r37-batteries/CU-118.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

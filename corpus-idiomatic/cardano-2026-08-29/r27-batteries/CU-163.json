@@ -8,6 +8,7 @@
   "path": "src/Crowdfund/Contracts/Crowdfund.hs",
   "note": "spend Donate/Withdraw/Reclaim (pcheckDonate :182-242, pcheckWithdraw :250-260, pcheckReclaim :266-331)"
  },
+ "superseded_by": "r37-batteries/CU-163.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'DonateRebuildsContinuingOutputWithGrownLedger'",
  "rows": [],

@@ -1,13 +1,13 @@
-battery: /Users/angerman/Projects/zw3rk/cabol/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-166.json
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-166.json
 unit: CU-166-plinth-plutarch-comparison-certifying-vo  corpus-row: CC-0166
-oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Certifying/Contracts/Certifying.hs", "fetched_blob_sha256": "c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026", "note": "w3a PARTIAL rewrite: expirationData as the typed script parameter Expiration (Certifying.hs:83-85); verdicts read from the pinned Certifying.hs (SOURCE.md sha256 verified); the Plinth twin CertifyingPlinth.hs agrees on every leg"}
-claim: PARTIAL
-cli: /Users/angerman/Projects/zw3rk/cabol/_build/default/src/pascard/pascard_main.exe
+oracle: {"repo": "seungheonoh/plinth-plutarch-comparison", "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f", "path": "src/Certifying/Contracts/Certifying.hs", "fetched_blob_sha256": "c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026", "note": "Wave 3d-2 rewrite; rows in the ledger wire shape (V3 ScriptInfo CertifyingScript = Constr 3 [index, TxCert]; TxCert 0 RegStaking, 1 UnRegStaking, 2 DelegStaking, 3 RegDeleg; Delegatee DelegStake 0, DelegVote 1, DelegStakeVote 2; DRep Cred 0, AlwaysAbstain 1, NoConfidence 2); Expiration instance 1000; every verdict derived by hand from mkCertifyingValidator (Certifying.hs:83-90), pcertifyingValidator (:59-77), pisEntirelyAfter (:30-40), pisDelegateToAbstain (:42-53), not from the artifact"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
 name: PlinthPlutarchComparisonCertifyingVo
 check exit=0
-  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.pascard
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-166-plinth-plutarch-comparison-certifying-vo/CU-166-plinth-plutarch-comparison-certifying-vo.pascard
 params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-166.params.json
 params sha256: 1b0cf5ac88c51a3e57ed85dad8906731c39e0ec2671fadb703aefcbc14baec9c
 params body: {"params": [{"data": "1903e8", "name": "Expiration"}]}
@@ -15,56 +15,72 @@ compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x127 (post-opt x39, pre-opt x88); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x72 (post-opt x39, pre-opt x33); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 83 substitutions
+  CPS optimizations: 71 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-row acc-reg-staking                            expect=accept default=accept o1=accept OK
-  why: source accepts: certificate index 0 passes outright, pconstant True (Certifying.hs:66)
-row acc-unreg-after-expiry                     expect=accept default=accept o1=accept OK
-  why: source accepts: certificate index 1 with a closed lower bound above the expiration, time > threshold (Certifying.hs:36-38,67)
-row rej-unreg-at-expiry                        expect=reject default=reject o1=reject OK
-  why: source rejects: a closed lower bound equal to the expiration is not above it, time > threshold fails (Certifying.hs:38)
-row rej-unreg-before-expiry                    expect=reject default=reject o1=reject OK
-  why: source rejects: the lower bound lies before the expiration (Certifying.hs:38)
-row rej-unreg-no-lower-bound                   expect=reject default=reject o1=reject OK
-  why: source rejects: an unbounded lower bound, PNegInf is False (Certifying.hs:36-40)
+row acc-registration                           expect=accept default=accept o1=accept OK
+  why: index 0 passes outright (Certifying.hs:66)
+row acc-registration-with-deposit              expect=accept default=accept o1=accept OK
+  why: index 0 ignores its fields (:66)
+row acc-registration-unbounded-validity        expect=accept default=accept o1=accept OK
+  why: registration needs no time check (:66)
+row acc-unreg-after-sunset-closed              expect=accept default=accept o1=accept OK
+  why: index 1: lower 1001 closed, 1001 > 1000 (:67,36-38)
+row rej-unreg-at-sunset-closed                 expect=reject default=reject o1=reject OK
+  why: index 1: lower 1000 closed, 1000 > 1000 false (:36-38)
+row acc-unreg-open-lower-at-sunset             expect=accept default=accept o1=accept OK
+  why: index 1: lower 1000 open, the closure flag is False so 1000 >= 1000 (:38)
+row rej-unreg-open-lower-below-sunset          expect=reject default=reject o1=reject OK
+  why: index 1: lower 999 open, 999 >= 1000 false (:38)
+row acc-unreg-posinf-lower                     expect=accept default=accept o1=accept OK
+  why: index 1: positive-infinite lower bound passes (PPosInf -> True, :40)
+row rej-unreg-neginf-lower                     expect=reject default=reject o1=reject OK
+  why: index 1: unbounded lower bound fails (PNegInf -> False, :39)
+row acc-unreg-bounded-upper                    expect=accept default=accept o1=accept OK
+  why: index 1 reads only the lower bound (:33-38): lower 2000 closed with an upper bound
+row rej-unreg-lower-before-sunset              expect=reject default=reject o1=reject OK
+  why: index 1: lower 0 closed, 0 > 1000 false (:36-38)
 row acc-deleg-vote-abstain                     expect=accept default=accept o1=accept OK
-  why: source accepts: certificate index 2 delegating the vote to the abstain DRep, pisDelegateToAbstain (Certifying.hs:42-53)
-row acc-regdeleg-vote-abstain                  expect=accept default=accept o1=accept OK
-  why: source accepts: certificate index 3 delegating the vote to the abstain DRep, pisDelegateToAbstain (Certifying.hs:42-53)
-row rej-deleg-vote-noconfidence                expect=reject default=reject o1=reject OK
-  why: source rejects: the DRep is not the abstain one, drepIdx == 1 fails (Certifying.hs:49-51)
+  why: index 2: DelegVote (index 1) with DRepAlwaysAbstain (index 1) (:69-71, 42-52)
+row rej-deleg-vote-no-confidence               expect=reject default=reject o1=reject OK
+  why: index 2: the DRep index is 2, not 1 (:50-51)
 row rej-deleg-vote-drep-credential             expect=reject default=reject o1=reject OK
-  why: source rejects: the DRep is a credential, drepIdx == 1 fails (Certifying.hs:49-51)
+  why: index 2: the DRep index is 0, not 1 (:50-51)
 row rej-deleg-stake-only                       expect=reject default=reject o1=reject OK
-  why: source rejects: a stake delegation, delegIdx == 1 fails (Certifying.hs:48)
-row rej-deleg-stake-and-vote-abstain           expect=reject default=reject o1=reject OK
-  why: source rejects: the combined stake and vote delegatee, delegIdx == 1 fails (Certifying.hs:48)
-row rej-regdeleg-vote-noconfidence             expect=reject default=reject o1=reject OK
-  why: source rejects: the DRep is not the abstain one, drepIdx == 1 fails (Certifying.hs:49-51)
+  why: index 2: DelegStake has delegatee index 0, not 1 (:46-47,53)
+row rej-deleg-stake-vote-abstain               expect=reject default=reject o1=reject OK
+  why: index 2: DelegStakeVote has delegatee index 2, not 1 (:46-47,53)
+row acc-regdeleg-vote-abstain                  expect=accept default=accept o1=accept OK
+  why: index 3: DelegVote with DRepAlwaysAbstain (:73-75, 42-52)
+row rej-regdeleg-vote-no-confidence            expect=reject default=reject o1=reject OK
+  why: index 3: the DRep index is 2 (:50-51)
+row rej-regdeleg-stake-vote-abstain            expect=reject default=reject o1=reject OK
+  why: index 3: delegatee index 2, not 1 (:46-47,53)
 row rej-regdeleg-stake-only                    expect=reject default=reject o1=reject OK
-  why: source rejects: a stake delegation, delegIdx == 1 fails (Certifying.hs:48)
-row rej-other-cert-reg-drep                    expect=reject default=reject o1=reject OK
-  why: source rejects: certificate index 4, pcond falls to the default after the certIdx arms (Certifying.hs:64-77)
-row rej-other-cert-pool-register               expect=reject default=reject o1=reject OK
-  why: source rejects: certificate index 7, pcond falls to the default after the certIdx arms (Certifying.hs:64-77)
-row acc-index-selects-second-cert              expect=accept default=accept o1=accept OK
-  why: source accepts: the ScriptInfo certificate is the registration at index 1 of the list (Certifying.hs:83-90); a deregistration before expiry sits at index 0
-row rej-index-selects-first-cert               expect=reject default=reject o1=reject OK
-  why: source rejects: the early deregistration at index 0, pisEntirelyAfter fails in pcond (Certifying.hs:64-77)
-row rej-spend-purpose-twin                     expect=reject default=reject o1=reject OK
-  why: source rejects: the perror arm (Certifying.hs:90), a spending-purpose context
-row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
-  why: source rejects: the perror arm (Certifying.hs:90), a minting-purpose context
-row acc-unreg-open-lower-bound-at-expiry       expect=accept default=accept o1=accept OK
-  why: source accepts: certificate index 1 with an open lower bound equal to the expiration, time >= threshold (Certifying.hs:38); the ledger builds only closed finite lower bounds, the row exercises the open-bound reading (LD-A3)
-row rej-unreg-open-lower-bound-below-expiry    expect=reject default=reject o1=reject OK
-  why: source rejects: certificate index 1 with an open lower bound below the expiration, time >= threshold fails (Certifying.hs:38)
-row FAILCLOSED-unreg-lower-bound-posinf        expect=reject default=reject o1=reject OK
-  why: source accepts: PPosInf is True (Certifying.hs:40); certificate index 1 with a positive-infinite lower bound, no ledger transaction carries it. The artifact rejects: StartsAfter does not hold for a positive-infinite lower bound (fail-closed, disclosed, ledger-unreachable)
-rows_tested=22 accepts_matched=6 rejects_matched=15
+  why: index 3: delegatee index 0, not 1 (:46-47,53)
+row rej-cert-unreg-deleg                       expect=reject default=reject o1=reject OK
+  why: index 4 is not 0-3: the fallthrough is False (:77)
+row rej-cert-reg-drep                          expect=reject default=reject o1=reject OK
+  why: index 5 is not 0-3 (:77)
+row rej-cert-auth-hot                          expect=reject default=reject o1=reject OK
+  why: index 9 is not 0-3 (:77)
+row acc-scriptinfo-cert-not-in-list            expect=accept default=accept o1=accept OK
+  why: the validator reads the certificate carried by the ScriptInfo (certData, :88-89), not the Tx list: a registration ScriptInfo certificate accepts although the list is empty
+row rej-scriptinfo-cert-differs-from-list      expect=reject default=reject o1=reject OK
+  why: the ScriptInfo certificate is a non-abstain delegation (:89,69-71) although the list entry is a registration; the source judges certData
+row acc-scriptinfo-index-ignored               expect=accept default=accept o1=accept OK
+  why: the ScriptInfo index (_idx, :88) is not read: an index outside the list still accepts a registration
+row rej-scriptinfo-cert-not-constr             expect=reject default=reject o1=reject OK
+  why: pasConstr on a non-constructor certificate fails (:61)
+row rej-spending-purpose-twin                  expect=reject default=reject o1=reject OK
+  why: any ScriptInfo other than PCertifyingScript perrors (:90)
+row rej-minting-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: any ScriptInfo other than PCertifyingScript perrors (:90)
+row rej-rewarding-purpose-twin                 expect=reject default=reject o1=reject OK
+  why: any ScriptInfo other than PCertifyingScript perrors (:90)
+rows_tested=30 accepts_matched=11 rejects_matched=19
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL

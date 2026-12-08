@@ -1,0 +1,314 @@
+{
+ "unit": "CU-154-plutus-apps-use-case-vesting",
+ "corpus_row": "CC-0154",
+ "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.pascard",
+ "oracle": {
+  "repo": "IntersectMBO/plutus-apps",
+  "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+  "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs",
+  "fetched_blob_sha256": "fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577",
+  "note": "Wave 3d-2 rewrite; rows in the ORIGINAL wire shape (datum () = Constr 0 [], redeemer () = Constr 0 []); instance: owner a1*28, tranche1 date 1000 amount 100000000 lovelace + 5 CUR/TOK, tranche2 date 2000 amount 100000000 lovelace + 7 CUR/TOK + 3 CUR2/TOK2; every verdict derived by hand from Vesting.hs:109-147 and the pinned V1/Interval.hs from/contains/isEmpty/inclusive*Bound definitions, not from the artifact"
+ },
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: whole validate rendered (owner signature plus valueLockedBy `geq` remainingFrom tranche1 + remainingFrom tranche2 over full multi-asset tranche Values and raw interval bounds); unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-154.json",
+ "reason": "Wave 3d-2 FAITHFUL re-expression: every row matches the source verdict at default and -O1",
+ "rows": [
+  {
+   "name": "acc-fully-vested-at-t2-boundary",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lo=2000 closed: Interval.from 2000 and from 1000 both contain the range (:110-116), remainingExpected is zero (:136-138); owner signs (:145); nothing re-locked",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-fully-vested-owner-among-others",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "txSignedBy is membership in the signatories (:145); both tranches released",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2500], Constr 1 []], Constr 0 [Constr 1 [I 3000], Constr 0 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2, B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-fully-vested-bounded-upper",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lo=2000, upper 3000 open: from 2000 contains [2000,2999] (:110-116)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 1 [I 3000], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-between-dates-at-t1-boundary-t2-relocked",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lo=1000: tranche 1 released, tranche 2 owed (:110-116,126-128): 100M ada + 7 CUR/TOK + 3 CUR2/TOK2 re-locked covers it (:140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-between-dates-one-before-t2",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lo=1999: tranche 2 still owed, covered by the re-locked share (:110-116,140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-between-dates-surplus-relocked",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "geq holds for more than expected (:140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000005)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 8)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 4)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-before-both-full-relock",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lo=500: nothing released, the whole total stays locked (:136-140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-before-both-relock-split-over-two-outputs",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "valueLockedBy sums every output at the script credential (:134)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 120000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 5)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 1)])], Constr 0 [], Constr 1 []], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 80000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-before-both-relock-extra-asset",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "geq ignores assets the expected remainder lacks (:140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)]), (B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [(B #01, I 9)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-before-both-relock-with-stake-part",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "valueLockedBy matches the script credential regardless of the staking part (:134)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 0 [Constr 0 [Constr 0 [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2]]]], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-unbounded-lower-full-relock",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower bound -inf releases nothing (:110-116): the full total stays locked (:136-140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-open-lower-1000-t1-released",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower 1000 open: inclusive 1001, from 1000 contains it, tranche 1 released (:110-116, Interval.hs:226-232)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-open-lower-999-t1-released",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower 999 open: inclusive 1000, 1000 <= 1000 so tranche 1 released (:110-116, Interval.hs:230-231)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-open-lower-998-t1-not-released",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lower 998 open: inclusive 999 < 1000, tranche 1 not released, only the tranche 2 share is re-locked (:136-140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 998], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-empty-range-nothing-relocked",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "range [500,400] is empty (Interval.hs:414-421): every interval contains it, both tranches released, remainingExpected zero (:110-116, Interval.hs:403-404)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 1 [I 400], Constr 1 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "acc-posinf-lower-nothing-relocked",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "lower +inf, upper +inf is not empty and Finite 2000 <= PosInf, so both tranches are released (:110-116; deriveOrd Extended, Interval.hs:243-244)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-before-both-nothing-relocked",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lo=500: the whole total is owed but no output is at the script (valueLockedBy is outputs only, :134-140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-before-both-one-lovelace-short",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "re-locked lovelace 199999999 < 200000000 (:140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 199999999)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-before-both-one-native-short",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "re-locked CUR/TOK 11 < 12 (:140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 11)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-before-both-second-asset-missing",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "CUR2/TOK2 owed from tranche 2 but not re-locked (:140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-before-both-lovelace-only-relocked",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the native assets are owed and not re-locked (:140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-between-dates-one-lovelace-short",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "tranche 2 lovelace owed 100000000, re-locked 99999999 (:126-128,140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 99999999)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-between-dates-native-short",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "tranche 2 CUR/TOK owed 7, re-locked 6 (:126-128,140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 6)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-between-dates-second-asset-short",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "tranche 2 CUR2/TOK2 owed 3, re-locked 2 (:126-128,140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 2)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-lo-t1-minus-1-only-t2-share",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lo=999 closed: tranche 1 not released yet (:110-116), only the tranche 2 share re-locked (:140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-unbounded-lower-nothing-relocked",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lower -inf releases nothing (:110-116); nothing re-locked (:140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-unbounded-lower-only-t2-share",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "lower -inf: the full total stays owed (:136-140)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 100000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 7)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-fully-vested-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "txSignedBy owner fails: no signatories (:145)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-fully-vested-other-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the owner did not sign (:145)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-before-both-full-relock-unsigned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the value leg alone does not suffice, the owner must sign (:140-145)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-before-both-value-at-other-script",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "valueLockedBy reads the own script credential only (:134)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 1 [B #6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-before-both-value-at-owner-key",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "an output at the owner's key address is not locked at the script (:134)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [Constr 0 [Constr 0 [Constr 0 [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 500], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-datum-tag1",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the datum () is Constr 0 [] (:80-81); Constr 1 [] does not decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 1 []]]]))"
+  },
+  {
+   "name": "rej-datum-absent",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the typed validator takes the () datum of the spent output (:80-81); a missing datum cannot decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-redeemer-tag1",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the redeemer () is Constr 0 [] (:80); Constr 1 [] does not decode",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-redeemer-int",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "the redeemer () is a constructor, not an integer (:80)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], I 7, Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 []]]]))"
+  },
+  {
+   "name": "rej-mint-purpose-twin",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "a typed spending validator only (:152-157): a minting-purpose context carries no () datum",
+   "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 200000000)]), (B #77777777777777777777777777777777777777777777777777777777, Map [(B #76657374, I 12)]), (B #99999999999999999999999999999999999999999999999999999999, Map [(B #746f6b32, I 3)])], Constr 0 [], Constr 1 []]]], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [], Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]]))"
+  }
+ ],
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-154.params.json"
+}

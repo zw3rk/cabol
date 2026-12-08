@@ -1,0 +1,101 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-107.json
+unit: CU-107-opshin-example-nft-marketplace-validator  corpus-row: CC-0107
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/nft_marketplace_validator.py", "fetched_blob_sha256": "fe7c23baefdea5f90a5f935f8f0c64d47d0ede1591c01f334d353fbab30d31e4", "note": "w3d3 FAITHFUL: verdicts hand-derived from nft_marketplace_validator.py (datum Tuple[Value, Address, PubKeyHash] on the wire as the bare three-item list [price, address, cancel_key]; redeemer a data Integer, Buy = 0, Cancel = 1; equals_data is Data equality); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleNftMarketplaceValidator
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-107-opshin-example-nft-marketplace-validator/CU-107-opshin-example-nft-marketplace-validator.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x83 (post-opt x13, pre-opt x70); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 45 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-buy-honest                             expect=accept default=accept o1=accept OK
+  why: accept: Buy (:41-42); one output at the datum address whose value is data-equal to the price and whose inline datum is data-equal to the spent out-ref (has_valid_payment, :19-25)
+row acc-buy-payment-among-other-outputs        expect=accept default=accept o1=accept OK
+  why: accept: the loop scans every output, a qualifying one anywhere returns True (:19-25)
+row acc-buy-first-candidate-lacks-link-second-has expect=accept default=accept o1=accept OK
+  why: accept: an output with the right address and value but no inline datum does not return; the loop continues to the qualifying one (:20-25)
+row acc-buy-first-candidate-wrong-link-second-ok expect=accept default=accept o1=accept OK
+  why: accept: an output linked to another out-ref does not return; the next qualifying output does (:20-25)
+row acc-buy-first-candidate-wrong-value-second-ok expect=accept default=accept o1=accept OK
+  why: accept: an output paying the wrong value is skipped, the next qualifies (:20)
+row acc-buy-token-price                        expect=accept default=accept o1=accept OK
+  why: accept: the price is a multi-asset Value; the output value must be data-equal to it (:20)
+row acc-buy-vendor-with-stake-part             expect=accept default=accept o1=accept OK
+  why: accept: the whole vendor Address, staking part included, is compared (:20)
+row acc-buy-script-vendor                      expect=accept default=accept o1=accept OK
+  why: accept: the vendor address may be a script address (:20)
+row acc-buy-no-signature-needed                expect=accept default=accept o1=accept OK
+  why: accept: Buy checks no signatory (:41-42)
+row acc-buy-cancel-key-signs-too               expect=accept default=accept o1=accept OK
+  why: accept: a signature by the cancel key does not affect Buy (:41-42)
+row rej-buy-no-outputs                         expect=reject default=reject o1=reject OK
+  why: reject: no output at all, has_valid_payment returns False (:26)
+row rej-buy-overpay                            expect=reject default=reject o1=reject OK
+  why: reject: equals_data(output.value, price) fails for 5000001 lovelace (:20)
+row rej-buy-underpay                           expect=reject default=reject o1=reject OK
+  why: reject: 4999999 lovelace differs from the price (:20)
+row rej-buy-extra-token                        expect=reject default=reject o1=reject OK
+  why: reject: the exact value comparison fails when the output holds an extra token (:20)
+row rej-buy-missing-token                      expect=reject default=reject o1=reject OK
+  why: reject: the price carries a token and the output pays only lovelace (:20)
+row rej-buy-wrong-vendor-key                   expect=reject default=reject o1=reject OK
+  why: reject: the output address is another key (:20)
+row rej-buy-vendor-stake-part-differs          expect=reject default=reject o1=reject OK
+  why: reject: whole-address equality, a staking part the datum does not name makes it differ (:20)
+row rej-buy-vendor-key-vs-script-same-hash     expect=reject default=reject o1=reject OK
+  why: reject: a script credential with the vendor hash is not the vendor's key address (:20)
+row rej-buy-no-datum-on-payment                expect=reject default=reject o1=reject OK
+  why: reject: the paying output has no datum, not SomeOutputDatum (:22)
+row rej-buy-datum-hash-on-payment              expect=reject default=reject o1=reject OK
+  why: reject: a datum-hash output is not SomeOutputDatum (:22)
+row rej-buy-datum-other-outref-index           expect=reject default=reject o1=reject OK
+  why: reject: the inline datum names index 1 of the same txid, not the spent out-ref (:22-24)
+row rej-buy-datum-other-outref-txid            expect=reject default=reject o1=reject OK
+  why: reject: the inline datum names another txid (:22-24)
+row rej-buy-datum-not-an-outref                expect=reject default=reject o1=reject OK
+  why: reject: an inline datum of another shape is not data-equal to the out-ref (:23-24)
+row rej-buy-price-split-over-two-outputs       expect=reject default=reject o1=reject OK
+  why: reject: payments are not summed; each output is compared whole (:19-20)
+row rej-buy-cancel-key-signs-but-no-payment    expect=reject default=reject o1=reject OK
+  why: reject: the cancel key's signature cannot stand in for the payment on the Buy branch (:41-42)
+row acc-cancel-signed                          expect=accept default=accept o1=accept OK
+  why: accept: Cancel (:43-45); the cancel key is among the signatories
+row acc-cancel-among-several-signers           expect=accept default=accept o1=accept OK
+  why: accept: any signatory list containing the cancel key (:44)
+row acc-cancel-needs-no-payment                expect=accept default=accept o1=accept OK
+  why: accept: Cancel reads no output (:43-45)
+row acc-cancel-with-payment-too                expect=accept default=accept o1=accept OK
+  why: accept: a payment present does not matter on Cancel (:43-45)
+row rej-cancel-unsigned                        expect=reject default=reject o1=reject OK
+  why: reject: no signatory, cancel_key in tx.signatories is False (:44-45)
+row rej-cancel-vendor-signs-not-cancel-key     expect=reject default=reject o1=reject OK
+  why: reject: the vendor's key is not the cancel key (:44-45)
+row rej-cancel-other-signer                    expect=reject default=reject o1=reject OK
+  why: reject: a stranger's signature (:44-45)
+row rej-redeemer-two                           expect=reject default=reject o1=reject OK
+  why: reject: neither Buy (0) nor Cancel (1), assert False 'Invalid redeemer' (:46-47)
+row rej-redeemer-negative                      expect=reject default=reject o1=reject OK
+  why: reject: -1 matches neither constant (:46-47)
+row rej-redeemer-constr-not-int                expect=reject default=reject o1=reject OK
+  why: reject: the redeemer is a data Integer; Constr 0 [] cannot be unIData'd (:38)
+row rej-redeemer-bytes                         expect=reject default=reject o1=reject OK
+  why: reject: a ByteString redeemer is not an Integer (:38)
+row rej-datum-two-items                        expect=reject default=reject o1=reject OK
+  why: reject: the three-item tuple unpack needs the cancel key (:39)
+row rej-datum-constr-not-list                  expect=reject default=reject o1=reject OK
+  why: reject: the Tuple datum is a list; a Constr cannot be unListData'd (:37)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: reject: purpose is not Spending, assert False 'Invalid purpose' (:32-35)
+rows_tested=39 accepts_matched=14 rejects_matched=25
+
+RESULT: CLAIM-VERIFIED FAITHFUL

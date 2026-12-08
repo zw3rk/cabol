@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'Reveal1PreimageMatchesCommitmentAndContinues'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "fail-open (sig-only arms accept hash-less/grinding/unrevealed/noburn settles); located refusal, no artifact ships"
+ "reason": "fail-open (sig-only arms accept hash-less/grinding/unrevealed/noburn settles); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-023.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

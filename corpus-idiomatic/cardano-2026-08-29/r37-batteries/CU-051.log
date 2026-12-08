@@ -1,0 +1,162 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-acc9bf1d200f3a43a/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-051.json
+unit: CU-051-encoins-core-aiken  corpus-row: CC-0051
+oracle: {"repo": "encryptedcoins/encoins-core-aiken", "commit": "76f05275cf4bf9aae78916ce74a4f9826acabe0a", "path": "validators/encoins.ak", "fetched_blob_sha256": "a342c040c6fe86a55ee0c8a48325233e420eb8a2bff7e4908868b88ac12e7feb", "note": "w3d3 FAITHFUL re-expression on the original wire shape: minting validator(par: EncoinsPolicyParams = (Value, ByteArray)) encoinsPolicyCheck(red: EncoinsRedeemerOnChain, context) (encoins.ak:21-22, 65-165) with the redeemer the Aiken 4-tuple (TxParams, EncoinsInputOnChain, ProofHash, ProofSignature) = Data List [List [ledgerAddr, changeAddr, fees], List [v, Map inputs], B proofHash, B sig] (encoins.ak:24-38; List<(ByteArray, Int)> is a Data Map, as the blueprint of the original records), and spending validator(encoinsSymb: EncoinsLedgerValidatorParams {policyId} = Constr 0 [policyId]) ledgerValidatorCheck(_datum: Void, _redeemer: Void, context) (encoins.ak:168-183); the library value_extra.ak (isNonnegativeValue = all flattened quantities >= 0) is not in the pinned source blob and was read at the same commit; the stdlib 1.x value algebra (merge, negate, add, flatten, tokens, policies, from_lovelace, abs) is read as per-key totals over ledger Values; the original is an Aiken script built against a V2 context, so every verdict is a source-derived oracle fed through V3 contexts (the V3 mint has no zero ADA entry); signatures are real ed25519 over sha2_256 of the Plutus CBOR of the redeemer triple; the 68 verdicts are the ones the sibling CardaLog and AdaBasic lanes read from encoins.ak line by line (both lanes hold the same rows); the artifact parameters (beacon Value, verifier key, ledger params) are bound from r37-batteries/CU-051.params.json"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: EncoinsCoreAiken
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-acc9bf1d200f3a43a/examples/corpus-idiomatic/cardano-2026-08-29/CU-051-encoins-core-aiken/CU-051-encoins-core-aiken.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-051.params.json
+params sha256: e10392fd1b0857248a041ad8287b7b66bb6264c982d93c2807e93f44ab06d7c8
+params body: {"params": [{"data": "a1581cdddddddddddddddddddddddddddddddddddddddddddddddddddddddda1444245414301", "name": "beacon"}, {"data": "5820ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c", "name": "verifier"}, {"data": "d87981581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "name": "ledgerParams"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x1755 (post-opt x276, pre-opt x1479); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 528 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-m01-ledger-mode-signed-2-deposits-balanced expect=accept default=accept o1=accept OK
+  why: source accepts: ledger mode: signed, 2 deposits, balanced, first 1014 ADA, second 4 ADA; encoins.ak:65-164 // artifact accepts the same shape
+row acc-m02-wallet-mode-signed-balanced-by-v   expect=accept default=accept o1=accept OK
+  why: source accepts: wallet mode: signed, balanced by v = 5 ADA, first output 1005 ADA; encoins.ak:127 // artifact accepts the same shape
+row rej-m03-ledger-mode-no-reference-input     expect=reject default=reject o1=reject OK
+  why: source rejects: ledger mode, no reference input; encoins.ak:91-100 // artifact rejects the same shape
+row rej-m04-ledger-mode-beacon-key-address     expect=reject default=reject o1=reject OK
+  why: source rejects: ledger mode, beacon at a key address; encoins.ak:96 // artifact rejects the same shape
+row rej-m05-ledger-mode-ledger-address-reference-input expect=reject default=reject o1=reject OK
+  why: source rejects: ledger mode, ledger-address reference input without the beacon; encoins.ak:96-97 // artifact rejects the same shape
+row rej-m06-ledger-mode-beacon-on-different-reference expect=reject default=reject o1=reject OK
+  why: source rejects: ledger mode, beacon on a different reference input; encoins.ak:92-100 // artifact rejects the same shape
+row acc-m07-ledger-mode-beacon-quantity-2-plus expect=accept default=accept o1=accept OK
+  why: source accepts: ledger mode, beacon quantity 2 plus a foreign token (>= beacon); encoins.ak:97-98 // artifact accepts the same shape
+row acc-m08-ledger-mode-first-reference-input-wrong expect=accept default=accept o1=accept OK
+  why: source accepts: ledger mode, first reference input wrong, second valid; encoins.ak:93-99 // artifact accepts the same shape
+row rej-m09-ledger-mode-reference-input-holds-beacon expect=reject default=reject o1=reject OK
+  why: source rejects: ledger mode, the reference input holds the beacon token name under another policy; encoins.ak:97-98 // artifact rejects the same shape
+row rej-m10-wallet-mode-redeemer-deposits-differ-quantity expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, redeemer deposits differ in quantity from the mint; encoins.ak:85 // artifact rejects the same shape
+row rej-m11-wallet-mode-redeemer-names-another-token expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, redeemer names another token; encoins.ak:85 // artifact rejects the same shape
+row rej-m12-two-units-minted-redeemer-deposit-list expect=reject default=reject o1=reject OK
+  why: source rejects: two units minted, redeemer deposit list in the reverse order; encoins.ak:85 // artifact rejects the same shape
+row acc-m13-two-units-minted-redeemer-deposit-list expect=accept default=accept o1=accept OK
+  why: source accepts: two units minted, redeemer deposit list in mint order (wallet mode); encoins.ak:85 // artifact accepts the same shape
+row rej-m14-wallet-mode-second-policy-also-mints expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, a second policy also mints; encoins.ak:85 // artifact rejects the same shape
+row rej-m15-wallet-mode-only-foreign-policy-mints expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, only a foreign policy mints; encoins.ak:84-85 // artifact rejects the same shape
+row rej-m16-wallet-mode-signature-by-another-key expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, signature by another key; encoins.ak:88 // artifact rejects the same shape
+row rej-m17-wallet-mode-signature-signed-over-another expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, signature signed over another proof hash; encoins.ak:42 // artifact rejects the same shape
+row rej-m18-wallet-mode-signature-signed-over-other expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, signature signed over other fees; encoins.ak:41-42 // artifact rejects the same shape
+row rej-m19-ledger-mode-produced-ada-short-by  expect=reject default=reject o1=reject OK
+  why: source rejects: ledger mode, produced ADA short by 1 lovelace; encoins.ak:130 // artifact rejects the same shape
+row rej-m20-ledger-mode-produced-ada-over-by   expect=reject default=reject o1=reject OK
+  why: source rejects: ledger mode, produced ADA over by 1 lovelace; encoins.ak:130 // artifact rejects the same shape
+row rej-m21-wallet-mode-produced-ada-short-by  expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, produced ADA short by 1 lovelace; encoins.ak:127 // artifact rejects the same shape
+row rej-m22-wallet-mode-produced-ada-over-by   expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, produced ADA over by 1 lovelace; encoins.ak:127 // artifact rejects the same shape
+row rej-m23-wallet-mode-ledger-output-with-another expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, ledger output with another inline datum is not produced; encoins.ak:120 // artifact rejects the same shape
+row rej-m24-wallet-mode-ledger-output-without-datum expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, ledger output without a datum is not produced; encoins.ak:120 // artifact rejects the same shape
+row rej-m25-wallet-mode-ledger-output-with-datum expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, ledger output with a datum hash is not produced; encoins.ak:120 // artifact rejects the same shape
+row acc-m26-wallet-mode-extra-hash-datum-ledger expect=accept default=accept o1=accept OK
+  why: source accepts: wallet mode, an extra hash-datum ledger output is ignored; encoins.ak:120 // artifact accepts the same shape
+row acc-m27-wallet-mode-extra-key-address-output expect=accept default=accept o1=accept OK
+  why: source accepts: wallet mode, an extra key-address output is ignored; encoins.ak:120 // artifact accepts the same shape
+row acc-m28-wallet-mode-ledger-input-with-3999999 expect=accept default=accept o1=accept OK
+  why: source accepts: wallet mode, a ledger input with 3999999 lovelace is not spent from the ledger; encoins.ak:108-109 // artifact accepts the same shape
+row acc-m29-wallet-mode-ledger-input-exactly-4000000 expect=accept default=accept o1=accept OK
+  why: source accepts: wallet mode, a ledger input of exactly 4000000 lovelace is spent from the ledger; encoins.ak:109 // artifact accepts the same shape
+row rej-m30-wallet-mode-balance-that-would-need expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, balance that would need the 3999999-lovelace input counted; encoins.ak:108-109 // artifact rejects the same shape
+row rej-m31-first-produced-output-15-ada-1000  expect=reject default=reject o1=reject OK
+  why: source rejects: first produced output of 15 ADA (< 1000 ADA); encoins.ak:49 // artifact rejects the same shape
+row acc-m32-first-produced-output-exactly-1000-ada expect=accept default=accept o1=accept OK
+  why: source accepts: first produced output of exactly 1000 ADA; encoins.ak:49 // artifact accepts the same shape
+row rej-m33-first-produced-output-999999999-lovelace expect=reject default=reject o1=reject OK
+  why: source rejects: first produced output of 999999999 lovelace; encoins.ak:49 // artifact rejects the same shape
+row rej-m34-first-produced-output-with-three-assets expect=reject default=reject o1=reject OK
+  why: source rejects: first produced output with three assets; encoins.ak:49 // artifact rejects the same shape
+row acc-m35-first-produced-output-with-two-assets expect=accept default=accept o1=accept OK
+  why: source accepts: first produced output with two assets; encoins.ak:49 // artifact accepts the same shape
+row acc-m36-second-produced-output-4-ada-plus  expect=accept default=accept o1=accept OK
+  why: source accepts: second produced output of 4 ADA plus one token; encoins.ak:59 // artifact accepts the same shape
+row rej-m37-second-produced-output-5-ada-plus  expect=reject default=reject o1=reject OK
+  why: source rejects: second produced output of 5 ADA plus one token; encoins.ak:59 // artifact rejects the same shape
+row rej-m38-second-produced-output-4-ada-only  expect=reject default=reject o1=reject OK
+  why: source rejects: second produced output of 4 ADA only; encoins.ak:59 // artifact rejects the same shape
+row rej-m39-second-produced-output-4-ada-plus  expect=reject default=reject o1=reject OK
+  why: source rejects: second produced output of 4 ADA plus two tokens; encoins.ak:59 // artifact rejects the same shape
+row rej-m40-small-produced-output-first-large-one expect=reject default=reject o1=reject OK
+  why: source rejects: small produced output first, large one second; encoins.ak:49 // artifact rejects the same shape
+row acc-m41-third-produced-output-4-ada-plus   expect=accept default=accept o1=accept OK
+  why: source accepts: third produced output of 4 ADA plus one token; encoins.ak:55-62 // artifact accepts the same shape
+row rej-m42-third-produced-output-5-ada-plus   expect=reject default=reject o1=reject OK
+  why: source rejects: third produced output of 5 ADA plus one token; encoins.ak:55-62 // artifact rejects the same shape
+row acc-m43-v-3-fees-2-change-output           expect=accept default=accept o1=accept OK
+  why: source accepts: v = -3, fees 2: change output of exactly 1 ADA covers the skim; encoins.ak:143-151 // artifact accepts the same shape
+row rej-m44-v-3-fees-2-change-output           expect=reject default=reject o1=reject OK
+  why: source rejects: v = -3, fees 2: change output of 999999 lovelace; encoins.ak:147-148 // artifact rejects the same shape
+row rej-m45-v-3-fees-2-no-change               expect=reject default=reject o1=reject OK
+  why: source rejects: v = -3, fees 2: no change output; encoins.ak:143-151 // artifact rejects the same shape
+row rej-m46-v-3-fees-2-1-ada                   expect=reject default=reject o1=reject OK
+  why: source rejects: v = -3, fees 2: the 1 ADA output goes to another address; encoins.ak:147 // artifact rejects the same shape
+row acc-m47-v-3-fees-2-abs-fees                expect=accept default=accept o1=accept OK
+  why: source accepts: v = -3, fees -2: abs(fees) makes the skim 1 ADA; encoins.ak:76 // artifact accepts the same shape
+row rej-m48-v-3-fees-2-change-output           expect=reject default=reject o1=reject OK
+  why: source rejects: v = -3, fees -2: change output of 999999 lovelace; encoins.ak:76 // artifact rejects the same shape
+row acc-m49-ledger-mode-v-100-deposits-cut     expect=accept default=accept o1=accept OK
+  why: source accepts: ledger mode v = -100: deposits cut the skim to 90 ADA, change of 90 ADA; encoins.ak:135-151 // artifact accepts the same shape
+row rej-m50-ledger-mode-v-100-change-89999999  expect=reject default=reject o1=reject OK
+  why: source rejects: ledger mode v = -100: change of 89999999 lovelace; encoins.ak:135-151 // artifact rejects the same shape
+row rej-m51-wallet-mode-v-100-with-2           expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode v = -100 with 2 deposits declared: change of 95 ADA; encoins.ak:135-142 // artifact rejects the same shape
+row acc-m52-wallet-mode-v-100-with-2           expect=accept default=accept o1=accept OK
+  why: source accepts: wallet mode v = -100 with 2 deposits declared: change of 98 ADA; encoins.ak:135-142 // artifact accepts the same shape
+row rej-m53-wallet-mode-mint-2-units-one       expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, mint of 2 units of one token; encoins.ak:159 // artifact rejects the same shape
+row acc-m54-ledger-mode-burn-one-unit-abs      expect=accept default=accept o1=accept OK
+  why: source accepts: ledger mode burn of one unit (abs 1); encoins.ak:159 // artifact accepts the same shape
+row rej-m55-ledger-mode-burn-two-units         expect=reject default=reject o1=reject OK
+  why: source rejects: ledger mode burn of two units; encoins.ak:159 // artifact rejects the same shape
+row acc-m56-wallet-mode-two-ledger-inputs-are  expect=accept default=accept o1=accept OK
+  why: source accepts: wallet mode, two ledger inputs are summed; encoins.ak:114-127 // artifact accepts the same shape
+row acc-m57-wallet-mode-two-identical-4-ada    expect=accept default=accept o1=accept OK
+  why: source accepts: wallet mode, two identical 4 ADA produced outputs both count; encoins.ak:117-124 // artifact accepts the same shape
+row rej-m58-wallet-mode-token-spent-ledger-input expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, a token of the spent ledger input is dropped from the produced output; encoins.ak:115-127 // artifact rejects the same shape
+row rej-m59-wallet-mode-token-appears-produced-output expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, a token appears in the produced output that was not spent; encoins.ak:124-127 // artifact rejects the same shape
+row rej-m60-wallet-mode-signature-63-bytes     expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, signature of 63 bytes; encoins.ak:88 // artifact rejects the same shape
+row rej-m61-wallet-mode-redeemer-integer-not-4 expect=reject default=reject o1=reject OK
+  why: source rejects: wallet mode, redeemer is an integer, not the 4-tuple; encoins.ak:37-75 // artifact rejects the same shape
+row acc-l01-ledger-spend-mint-policy-redeemer-present expect=accept default=accept o1=accept OK
+  why: source accepts: Ledger spend, Mint(policy) redeemer present; encoins.ak:180-182 // artifact accepts the same shape
+row rej-l02-ledger-spend-no-redeemers          expect=reject default=reject o1=reject OK
+  why: source rejects: Ledger spend, no redeemers; encoins.ak:182 // artifact rejects the same shape
+row rej-l03-ledger-spend-mint-other-policy-only expect=reject default=reject o1=reject OK
+  why: source rejects: Ledger spend, Mint(other policy) only; encoins.ak:181-182 // artifact rejects the same shape
+row rej-l04-ledger-spend-spending-redeemer-only expect=reject default=reject o1=reject OK
+  why: source rejects: Ledger spend, a Spending redeemer only; encoins.ak:182 // artifact rejects the same shape
+row acc-l05-ledger-spend-spending-redeemer-then-mint expect=accept default=accept o1=accept OK
+  why: source accepts: Ledger spend, Spending redeemer then Mint(policy); encoins.ak:182 // artifact accepts the same shape
+row acc-l06-ledger-spend-mint-policy-present-datum expect=accept default=accept o1=accept OK
+  why: source accepts: Ledger spend, Mint(policy) present, datum and redeemer are ignored (not Void); encoins.ak:174-175 // artifact accepts the same shape
+row acc-l07-ledger-spend-mint-policy-present-redeemer expect=accept default=accept o1=accept OK
+  why: source accepts: Ledger spend, Mint(policy) present, redeemer value is ignored; encoins.ak:182 // artifact accepts the same shape
+rows_tested=68 accepts_matched=24 rejects_matched=44
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -15,13 +15,14 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: MuesliswapOnChainTokenVerification | params: [Context] | body: [require; accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-116-muesliswap-on-chain-token-verification: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (12 contexts; verdict-2-20261113.txt).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-116.prefail value-proves the pre-r27 form vacuous (fail-closed nobody rejects every source-shaped input incl source-accepts); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (118:11), no artifact. R27 battery CU-116.json: CLAIM-VERIFIED RECORDED-GAP.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-116.json CLAIM-VERIFIED FAITHFUL (39/39 rows: 16 accepts e.g. acc-mint-token-to-own-address-signer-signs, acc-spend-continue-with-successor, acc-spend-hash-datum-successor; 23 rejects e.g. rej-mint-token-sent-elsewhere, rej-spend-datum-signer-absent, rej-rewarding-purpose; pinned pluc, default and -O1 agree; r37-batteries/CU-116.log).
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: MuesliswapOnChainTokenVerification | params: [Context] | body: [require; accept]
+- (retired form, superseded w3d3) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d3) verdict battery pairs-2.json CU-116-muesliswap-on-chain-token-verification: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (12 contexts; verdict-2-20261113.txt).
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-116.prefail value-proves the pre-r27 form vacuous (fail-closed nobody rejects every source-shaped input incl source-accepts); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (118:11), no artifact. R27 battery CU-116.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

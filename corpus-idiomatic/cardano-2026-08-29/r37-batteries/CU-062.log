@@ -1,0 +1,544 @@
+battery: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a395310a705cdbcf2/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-062.json
+unit: CU-062-payment-subscription  corpus-row: CC-0062
+oracle: {"repo": "Anastasia-Labs/payment-subscription", "commit": "b3bbba982d20610189c58cdddd39ef6e3554ee47", "path": "validators/payment-multi-validator.ak", "fetched_blob_sha256": "af07f756dcfe0f4ff3714eb3175421bcc70d40c27af49e71ad42dd031aacdd15", "note": "w3d3 FAITHFUL: verdicts derived from the pinned validators/payment-multi-validator.ak and the library modules it calls at the same commit (lib/payment-subscription/payment-multi-validator/validation.ak, utils.ak; common/types.ak, common/utils.ak), read line by line; the wire shapes (Plutus V3 ScriptContext rows) come from the CardaLog w3d3 battery of the same unit and every verdict was re-read against the Aiken text, not taken from any artifact. The CIP-68 prefix constants (common/cip68.ak: 000643b0 / 000de140, length 4) are not in the fetched cache; they are the CIP-68 standard values."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/pascard_main_5cad88a.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PaymentSubscription
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol/.claude/worktrees/agent-a395310a705cdbcf2/examples/corpus-idiomatic/cardano-2026-08-29/CU-062-payment-subscription/CU-062-payment-subscription.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-062.params.json
+params sha256: 690b7342a76561c1f2c817a95afdb2d7236b395da049afff3a8fb98dfb88cda8
+params body: {"params": [{"data": "581c71717171717171717171717171717171717171717171717171717171", "name": "ServicePolicyId"}, {"data": "581c72727272727272727272727272727272727272727272727272727272", "name": "AccountPolicyId"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x3094 (post-opt x231, pre-opt x2863); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 705 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row init-subscription-with-a-token-fee-and-three-installments expect=accept default=accept o1=accept OK
+  why: init subscription with a token fee and three installments: source accepts (payment-multi-validator/validation.ak:96-211; payment-multi-validator.ak:14-46)
+row init-subscription-with-an-ada-fee          expect=accept default=accept o1=accept OK
+  why: init subscription with an ada fee: source accepts (payment-multi-validator/validation.ak:96-211; payment-multi-validator.ak:14-46)
+row init-validity-upper-bound-closed-closure-unread expect=accept default=accept o1=accept OK
+  why: init validity upper bound closed, closure unread: source accepts (payment-multi-validator/validation.ak:24-27; payment-multi-validator/validation.ak:150)
+row init-start-after-the-validity-upper-bound  expect=accept default=accept o1=accept OK
+  why: init start after the validity upper bound: source accepts through start_correct (payment-multi-validator/utils.ak:17-19)
+row init-start-before-the-validity-upper-bound expect=reject default=reject o1=reject OK
+  why: init start before the validity upper bound: source rejects through start_correct (payment-multi-validator/utils.ak:17-19)
+row init-validity-upper-bound-infinite         expect=reject default=reject o1=reject OK
+  why: init validity upper bound infinite: source rejects (payment-multi-validator/validation.ak:24-27; payment-multi-validator/validation.ak:150)
+row init-subscription-length-differs-from-the-service-interval-product expect=reject default=reject o1=reject OK
+  why: init subscription length differs from the service interval product: source rejects (payment-multi-validator/utils.ak:18-19)
+row init-original-end-differs-from-the-end     expect=reject default=reject o1=reject OK
+  why: init original end differs from the end: source rejects through original_end_correct (payment-multi-validator/utils.ak:19-20)
+row init-middle-installment-amount-wrong       expect=reject default=reject o1=reject OK
+  why: init middle installment amount wrong: source rejects (payment-multi-validator/utils.ak:21-35)
+row init-middle-installment-time-wrong         expect=reject default=reject o1=reject OK
+  why: init middle installment time wrong: source rejects (payment-multi-validator/utils.ak:21-35)
+row init-last-installment-before-the-end       expect=reject default=reject o1=reject OK
+  why: init last installment before the end: source rejects (payment-multi-validator/utils.ak:21-35)
+row init-one-installment-missing               expect=reject default=reject o1=reject OK
+  why: init one installment missing: source rejects (payment-multi-validator/utils.ak:21-35)
+row init-one-installment-extra                 expect=reject default=reject o1=reject OK
+  why: init one installment extra: source rejects (payment-multi-validator/utils.ak:21-35)
+row init-no-installments                       expect=reject default=reject o1=reject OK
+  why: init no installments: source rejects (payment-multi-validator/utils.ak:21-35)
+row init-installments-out-of-order             expect=reject default=reject o1=reject OK
+  why: init installments out of order: source rejects (payment-multi-validator/utils.ak:21-35)
+row init-inactive-service                      expect=reject default=reject o1=reject OK
+  why: init inactive service: source rejects (payment-multi-validator/validation.ak:158-165; payment-multi-validator/validation.ak:203-210)
+row init-subscriber-input-holds-no-user-token  expect=reject default=reject o1=reject OK
+  why: init subscriber input holds no user token: source rejects (payment-multi-validator/validation.ak:130-139)
+row init-subscriber-holds-the-reference-prefixed-name expect=reject default=reject o1=reject OK
+  why: init subscriber holds the reference prefixed name: source rejects (payment-multi-validator/validation.ak:130-139)
+row init-subscriber-token-under-the-service-policy expect=reject default=reject o1=reject OK
+  why: init subscriber token under the service policy: source rejects (payment-multi-validator/validation.ak:134-139)
+row init-subscriber-holds-two-user-tokens      expect=reject default=reject o1=reject OK
+  why: init subscriber holds two user tokens: source rejects (payment-multi-validator/validation.ak:134-139)
+row init-service-token-absent                  expect=reject default=reject o1=reject OK
+  why: init service token absent: source rejects (payment-multi-validator/validation.ak:141-146)
+row init-service-token-under-the-account-policy expect=reject default=reject o1=reject OK
+  why: init service token under the account policy: source rejects (payment-multi-validator/validation.ak:141-146)
+row init-service-token-quantity-two            expect=reject default=reject o1=reject OK
+  why: init service token quantity two: source rejects (payment-multi-validator/validation.ak:141-146)
+row init-service-token-name-differs-from-the-datum expect=reject default=reject o1=reject OK
+  why: init service token name differs from the datum: source rejects (payment-multi-validator/validation.ak:141-146)
+row init-payment-output-at-a-key-address       expect=reject default=reject o1=reject OK
+  why: init payment output at a key address: source rejects (payment-multi-validator/validation.ak:148-149)
+row init-payment-output-at-another-script      expect=reject default=reject o1=reject OK
+  why: init payment output at another script: source rejects (payment-multi-validator/validation.ak:148-149)
+row init-payment-output-with-a-stake-credential expect=accept default=accept o1=accept OK
+  why: init payment output with a stake credential: source accepts (payment-multi-validator/validation.ak:148-149)
+row init-payment-output-with-a-datum-hash      expect=reject default=reject o1=reject OK
+  why: init payment output with a datum hash: source rejects (payment-multi-validator/validation.ak:112-117)
+row init-payment-output-without-a-datum        expect=reject default=reject o1=reject OK
+  why: init payment output without a datum: source rejects (payment-multi-validator/validation.ak:112-117)
+row init-payment-output-datum-is-penalty       expect=reject default=reject o1=reject OK
+  why: init payment output datum is Penalty: source rejects (payment-multi-validator/validation.ak:118)
+row init-payment-output-datum-is-an-integer    expect=reject default=reject o1=reject OK
+  why: init payment output datum is an integer: source rejects (payment-multi-validator/validation.ak:118)
+row init-output-value-with-a-foreign-policy    expect=reject default=reject o1=reject OK
+  why: init output value with a foreign policy: source rejects (payment-multi-validator/validation.ak:167-189)
+row init-token-fee-one-short                   expect=reject default=reject o1=reject OK
+  why: init token fee one short: source rejects (payment-multi-validator/validation.ak:173-176)
+row init-token-fee-one-over                    expect=reject default=reject o1=reject OK
+  why: init token fee one over: source rejects (payment-multi-validator/validation.ak:173-176)
+row init-ada-fee-one-lovelace-short            expect=reject default=reject o1=reject OK
+  why: init ada fee one lovelace short: source rejects (payment-multi-validator/validation.ak:173-176)
+row init-ada-fee-one-lovelace-over             expect=reject default=reject o1=reject OK
+  why: init ada fee one lovelace over: source rejects (payment-multi-validator/validation.ak:173-176)
+row init-output-lacks-the-payment-token        expect=reject default=reject o1=reject OK
+  why: init output lacks the payment token: source rejects (payment-multi-validator/validation.ak:177-179; payment-multi-validator/validation.ak:191-197)
+row init-output-holds-two-payment-tokens       expect=reject default=reject o1=reject OK
+  why: init output holds two payment tokens: source rejects (payment-multi-validator/validation.ak:177-179)
+row init-output-payment-token-under-another-name expect=reject default=reject o1=reject OK
+  why: init output payment token under another name: source rejects (payment-multi-validator/validation.ak:177-179)
+row init-fee-entry-holds-two-token-names       expect=reject default=reject o1=reject OK
+  why: init fee entry holds two token names: source rejects (payment-multi-validator/validation.ak:173-176)
+row init-ada-entry-carries-an-extra-token-name expect=accept default=accept o1=accept OK
+  why: init ada entry carries an extra token name: source accepts (payment-multi-validator/validation.ak:180-181)
+row init-output-value-without-an-ada-entry     expect=reject default=reject o1=reject OK
+  why: init output value without an ada entry: source rejects (payment-multi-validator/validation.ak:191-197)
+row init-mint-quantity-two                     expect=reject default=reject o1=reject OK
+  why: init mint quantity two: source rejects (payment-multi-validator/validation.ak:199-200)
+row init-mint-another-token-name               expect=reject default=reject o1=reject OK
+  why: init mint another token name: source rejects (payment-multi-validator/validation.ak:199-200)
+row init-two-token-names-minted-under-the-policy expect=reject default=reject o1=reject OK
+  why: init two token names minted under the policy: source rejects (payment-multi-validator/validation.ak:199)
+row init-nothing-minted                        expect=reject default=reject o1=reject OK
+  why: init nothing minted: source rejects (payment-multi-validator/validation.ak:199)
+row init-token-minted-under-a-foreign-policy-only expect=reject default=reject o1=reject OK
+  why: init token minted under a foreign policy only: source rejects (payment-multi-validator/validation.ak:199)
+row init-foreign-policy-minted-alongside       expect=accept default=accept o1=accept OK
+  why: init foreign policy minted alongside: source accepts (payment-multi-validator/validation.ak:199-200)
+row init-entries-at-index-one-behind-foreign-entries expect=accept default=accept o1=accept OK
+  why: init entries at index one behind foreign entries: source accepts (payment-multi-validator/validation.ak:109; payment-multi-validator/validation.ak:112-117; payment-multi-validator/validation.ak:120-127)
+row init-subscriber-index-points-at-a-foreign-input expect=reject default=reject o1=reject OK
+  why: init subscriber index points at a foreign input: source rejects (payment-multi-validator/validation.ak:109-110)
+row init-service-index-out-of-range            expect=reject default=reject o1=reject OK
+  why: init service index out of range: source rejects (payment-multi-validator/validation.ak:120-127)
+row init-service-index-negative                expect=reject default=reject o1=reject OK
+  why: init service index negative: source rejects (payment-multi-validator/validation.ak:120-127)
+row init-subscriber-index-out-of-range         expect=reject default=reject o1=reject OK
+  why: init subscriber index out of range: source rejects (payment-multi-validator/validation.ak:109)
+row init-payment-output-index-out-of-range     expect=reject default=reject o1=reject OK
+  why: init payment output index out of range: source rejects (payment-multi-validator/validation.ak:112-117)
+row init-service-datum-not-inline              expect=reject default=reject o1=reject OK
+  why: init service datum not inline: source rejects (payment-multi-validator/validation.ak:120-127)
+row init-service-datum-with-eight-fields       expect=reject default=reject o1=reject OK
+  why: init service datum with eight fields: source rejects (payment-multi-validator/validation.ak:128)
+row init-payment-datum-with-five-fields        expect=reject default=reject o1=reject OK
+  why: init payment datum with five fields: source rejects (payment-multi-validator/validation.ak:118)
+row init-payment-datum-installment-is-an-integer expect=reject default=reject o1=reject OK
+  why: init payment datum installment is an integer: source rejects (payment-multi-validator/utils.ak:21-35)
+row init-with-the-terminate-redeemer-and-a-positive-mint expect=reject default=reject o1=reject OK
+  why: init with the terminate redeemer and a positive mint: source rejects (payment-multi-validator/validation.ak:214-220; payment-multi-validator.ak:14-46)
+row init-with-an-integer-redeemer              expect=reject default=reject o1=reject OK
+  why: init with an integer redeemer: source rejects (payment-multi-validator.ak:14-46)
+row init-redeemer-with-two-fields              expect=reject default=reject o1=reject OK
+  why: init redeemer with two fields: source rejects (payment-multi-validator.ak:14-46)
+row init-redeemer-with-tag-two                 expect=reject default=reject o1=reject OK
+  why: init redeemer with tag two: source rejects (payment-multi-validator.ak:14-46)
+row init-in-a-rewarding-context                expect=reject default=reject o1=reject OK
+  why: init in a rewarding context: source rejects (payment-multi-validator.ak:146-148)
+row init-in-a-certifying-context               expect=reject default=reject o1=reject OK
+  why: init in a certifying context: source rejects (payment-multi-validator.ak:146-148)
+row init-subscriber-reference-name-shorter-than-the-prefix expect=accept default=accept o1=accept OK
+  why: init subscriber reference name shorter than the prefix: source accepts (payment-multi-validator/validation.ak:130-139; common/utils.ak:4-18)
+row init-one-interval-service                  expect=accept default=accept o1=accept OK
+  why: init one interval service: source accepts (payment-multi-validator/validation.ak:96-211; payment-multi-validator/utils.ak:17-35)
+row terminate-burns-one-payment-token          expect=accept default=accept o1=accept OK
+  why: terminate burns one payment token: source accepts (payment-multi-validator/validation.ak:214-220; payment-multi-validator.ak:14-46)
+row terminate-mints-one-payment-token          expect=reject default=reject o1=reject OK
+  why: terminate mints one payment token: source rejects (payment-multi-validator/validation.ak:218)
+row terminate-burns-two-payment-tokens         expect=reject default=reject o1=reject OK
+  why: terminate burns two payment tokens: source rejects (payment-multi-validator/validation.ak:218)
+row terminate-burns-another-token-name         expect=reject default=reject o1=reject OK
+  why: terminate burns another token name: source rejects through the own_policy mint read and the payment_tokenname check (payment-multi-validator/validation.ak:218-219)
+row terminate-burns-two-token-names            expect=reject default=reject o1=reject OK
+  why: terminate burns two token names: source rejects (payment-multi-validator/validation.ak:218)
+row terminate-nothing-minted                   expect=reject default=reject o1=reject OK
+  why: terminate nothing minted: source rejects (payment-multi-validator/validation.ak:218)
+row terminate-burn-under-a-foreign-policy-only expect=reject default=reject o1=reject OK
+  why: terminate burn under a foreign policy only: source rejects (payment-multi-validator/validation.ak:218)
+row terminate-foreign-mint-alongside-the-burn  expect=accept default=accept o1=accept OK
+  why: terminate foreign mint alongside the burn: source accepts through the own_policy mint read and the payment_tokenname check (payment-multi-validator/validation.ak:218-219)
+row terminate-with-an-integer-redeemer         expect=reject default=reject o1=reject OK
+  why: terminate with an integer redeemer: source rejects (payment-multi-validator.ak:14-46)
+row extend-by-two-intervals-with-a-token-fee   expect=accept default=accept o1=accept OK
+  why: extend by two intervals with a token fee: source accepts (payment-multi-validator/validation.ak:223-312; payment-multi-validator.ak:48-144)
+row extend-by-two-intervals-with-an-ada-fee    expect=accept default=accept o1=accept OK
+  why: extend by two intervals with an ada fee: source accepts (payment-multi-validator/validation.ak:223-312; payment-multi-validator.ak:48-144)
+row extend-paying-more-than-required           expect=accept default=accept o1=accept OK
+  why: extend paying more than required: source accepts (payment-multi-validator/utils.ak:76-77)
+row extend-output-with-a-stake-credential      expect=accept default=accept o1=accept OK
+  why: extend output with a stake credential: source accepts (payment-multi-validator/validation.ak:270-271)
+row extend-rewriting-the-old-installments-in-the-new-datum expect=accept default=accept o1=accept OK
+  why: extend rewriting the old installments in the new datum: source accepts (payment-multi-validator/utils.ak:66-74; payment-multi-validator/utils.ak:79-80)
+row extend-input-without-the-payment-token     expect=accept default=accept o1=accept OK
+  why: extend input without the payment token: source accepts (payment-multi-validator/validation.ak:237-241)
+row extend-by-one-interval                     expect=accept default=accept o1=accept OK
+  why: extend by one interval: source accepts (payment-multi-validator/utils.ak:64-65; payment-multi-validator/utils.ak:81-95)
+row extend-entries-at-index-one-behind-foreign-entries expect=accept default=accept o1=accept OK
+  why: extend entries at index one behind foreign entries: source accepts (payment-multi-validator/validation.ak:237-240; payment-multi-validator/validation.ak:245-252; payment-multi-validator/validation.ak:261-266)
+row extend-gain-one-short                      expect=reject default=reject o1=reject OK
+  why: extend gain one short: source rejects (payment-multi-validator/utils.ak:76-77)
+row extend-gain-zero                           expect=reject default=reject o1=reject OK
+  why: extend gain zero: source rejects (payment-multi-validator/utils.ak:51)
+row extend-value-decreases                     expect=reject default=reject o1=reject OK
+  why: extend value decreases: source rejects (payment-multi-validator/utils.ak:51)
+row extend-zero-intervals                      expect=reject default=reject o1=reject OK
+  why: extend zero intervals: source rejects (payment-multi-validator/utils.ak:51)
+row extend-negative-intervals                  expect=reject default=reject o1=reject OK
+  why: extend negative intervals: source rejects (payment-multi-validator/utils.ak:51)
+row extend-new-end-off-by-one                  expect=reject default=reject o1=reject OK
+  why: extend new end off by one: source rejects (payment-multi-validator/utils.ak:64-74)
+row extend-new-datum-start-changed             expect=reject default=reject o1=reject OK
+  why: extend new datum start changed: source rejects (payment-multi-validator/utils.ak:66-74)
+row extend-new-datum-original-end-changed      expect=reject default=reject o1=reject OK
+  why: extend new datum original end changed: source rejects (payment-multi-validator/utils.ak:66-74)
+row extend-new-datum-service-token-name-changed expect=reject default=reject o1=reject OK
+  why: extend new datum service token name changed: source rejects (payment-multi-validator/utils.ak:66-74)
+row extend-new-datum-subscriber-token-name-changed expect=reject default=reject o1=reject OK
+  why: extend new datum subscriber token name changed: source rejects (payment-multi-validator/utils.ak:66-74)
+row extend-new-installment-amount-wrong        expect=reject default=reject o1=reject OK
+  why: extend new installment amount wrong: source rejects (payment-multi-validator/utils.ak:81-95)
+row extend-new-installment-time-wrong          expect=reject default=reject o1=reject OK
+  why: extend new installment time wrong: source rejects (payment-multi-validator/utils.ak:81-95)
+row extend-one-new-installment-missing         expect=reject default=reject o1=reject OK
+  why: extend one new installment missing: source rejects (payment-multi-validator/utils.ak:79-95)
+row extend-one-new-installment-extra           expect=reject default=reject o1=reject OK
+  why: extend one new installment extra: source rejects (payment-multi-validator/utils.ak:79-95)
+row extend-new-list-shorter-than-the-old-list  expect=reject default=reject o1=reject OK
+  why: extend new list shorter than the old list: source rejects (payment-multi-validator/utils.ak:79-95)
+row extend-inactive-service                    expect=reject default=reject o1=reject OK
+  why: extend inactive service: source rejects (payment-multi-validator/validation.ak:273-278; payment-multi-validator/validation.ak:302-307)
+row extend-service-token-absent                expect=reject default=reject o1=reject OK
+  why: extend service token absent: source rejects (payment-multi-validator/validation.ak:253-258)
+row extend-service-token-for-another-name      expect=reject default=reject o1=reject OK
+  why: extend service token for another name: source rejects (payment-multi-validator/validation.ak:253-258)
+row extend-service-index-out-of-range          expect=reject default=reject o1=reject OK
+  why: extend service index out of range: source rejects (payment-multi-validator/validation.ak:245-252)
+row extend-input-index-points-at-a-foreign-input expect=reject default=reject o1=reject OK
+  why: extend input index points at a foreign input: source rejects (payment-multi-validator/validation.ak:237-241)
+row extend-payment-input-index-out-of-range    expect=reject default=reject o1=reject OK
+  why: extend payment input index out of range: source rejects (payment-multi-validator/validation.ak:237-240)
+row extend-output-index-out-of-range           expect=reject default=reject o1=reject OK
+  why: extend output index out of range: source rejects (payment-multi-validator/validation.ak:261-266)
+row extend-payment-input-at-a-key-address      expect=reject default=reject o1=reject OK
+  why: extend payment input at a key address: source rejects (payment-multi-validator/validation.ak:242-243)
+row extend-output-at-a-key-address             expect=reject default=reject o1=reject OK
+  why: extend output at a key address: source rejects (payment-multi-validator/validation.ak:270-271)
+row extend-output-at-another-script            expect=reject default=reject o1=reject OK
+  why: extend output at another script: source rejects (payment-multi-validator/validation.ak:270-271)
+row extend-output-with-a-datum-hash            expect=reject default=reject o1=reject OK
+  why: extend output with a datum hash: source rejects (payment-multi-validator/validation.ak:261-266)
+row extend-output-without-a-datum              expect=reject default=reject o1=reject OK
+  why: extend output without a datum: source rejects (payment-multi-validator/validation.ak:261-266)
+row extend-output-datum-is-penalty             expect=reject default=reject o1=reject OK
+  why: extend output datum is Penalty: source rejects (payment-multi-validator/validation.ak:267-268)
+row extend-output-datum-is-an-integer          expect=reject default=reject o1=reject OK
+  why: extend output datum is an integer: source rejects (payment-multi-validator/validation.ak:267-268)
+row extend-output-value-with-a-foreign-policy  expect=reject default=reject o1=reject OK
+  why: extend output value with a foreign policy: source rejects (payment-multi-validator/validation.ak:50-93; payment-multi-validator/validation.ak:280-286)
+row extend-output-fee-entry-holds-two-token-names expect=reject default=reject o1=reject OK
+  why: extend output fee entry holds two token names: source rejects (payment-multi-validator/validation.ak:62-65)
+row extend-output-lacks-the-payment-token      expect=reject default=reject o1=reject OK
+  why: extend output lacks the payment token: source rejects (payment-multi-validator/validation.ak:84-92)
+row extend-output-holds-two-payment-tokens     expect=reject default=reject o1=reject OK
+  why: extend output holds two payment tokens: source rejects (payment-multi-validator/validation.ak:66-72)
+row extend-ada-fee-gain-one-short              expect=reject default=reject o1=reject OK
+  why: extend ada fee gain one short: source rejects (payment-multi-validator/utils.ak:76-77)
+row extend-spent-datum-is-penalty              expect=reject default=reject o1=reject OK
+  why: extend spent datum is Penalty: source rejects through the Penalty(_) -> False arm (payment-multi-validator/validation.ak:309-310)
+row extend-spending-datum-absent               expect=reject default=reject o1=reject OK
+  why: extend spending datum absent: source rejects (payment-multi-validator.ak:54)
+row extend-spending-datum-is-an-integer        expect=reject default=reject o1=reject OK
+  why: extend spending datum is an integer: source rejects (payment-multi-validator.ak:48-144; payment-multi-validator.ak:54)
+row extend-with-a-mint-redeemer-shape          expect=reject default=reject o1=reject OK
+  why: extend with a mint redeemer shape: source rejects (payment-multi-validator.ak:48-144)
+row extend-with-an-unknown-redeemer-tag        expect=reject default=reject o1=reject OK
+  why: extend with an unknown redeemer tag: source rejects (payment-multi-validator.ak:48-144)
+row extend-redeemer-with-three-fields          expect=reject default=reject o1=reject OK
+  why: extend redeemer with three fields: source rejects (payment-multi-validator.ak:48-144)
+row extend-own-reference-names-another-input   expect=reject default=reject o1=reject OK
+  why: extend own reference names another input: source rejects through reference_correct (payment-multi-validator/validation.ak:237-241)
+row extend-in-a-rewarding-context              expect=reject default=reject o1=reject OK
+  why: extend in a rewarding context: source rejects (payment-multi-validator.ak:146-148)
+row extend-redeemer-in-a-minting-context       expect=reject default=reject o1=reject OK
+  why: extend redeemer in a minting context: source rejects (payment-multi-validator.ak:14-46)
+row merchant-withdraws-one-installment         expect=accept default=accept o1=accept OK
+  why: merchant withdraws one installment: source accepts (payment-multi-validator/validation.ak:315-480; payment-multi-validator.ak:48-144)
+row merchant-withdraws-two-installments        expect=accept default=accept o1=accept OK
+  why: merchant withdraws two installments: source accepts (payment-multi-validator/validation.ak:425-434)
+row merchant-withdraws-all-installments-keeping-some-value expect=accept default=accept o1=accept OK
+  why: merchant withdraws all installments keeping some value: source accepts (payment-multi-validator/validation.ak:415-423)
+row merchant-withdraw-count-above-the-list-length expect=accept default=accept o1=accept OK
+  why: merchant withdraw count above the installments list, list.drop(installments, installments_withdrawn) leaves an empty list: source accepts (payment-multi-validator/validation.ak:415-423; payment-multi-validator/validation.ak:425-434)
+row merchant-removes-less-value-than-allowed   expect=accept default=accept o1=accept OK
+  why: merchant removes less value than allowed: source accepts (payment-multi-validator/validation.ak:435-436)
+row merchant-output-value-increases            expect=accept default=accept o1=accept OK
+  why: merchant output value increases: source accepts (payment-multi-validator/validation.ak:435-436)
+row merchant-withdraws-with-an-ada-fee         expect=accept default=accept o1=accept OK
+  why: merchant withdraws with an ada fee: source accepts (payment-multi-validator/validation.ak:399-411)
+row merchant-entries-at-index-one-behind-foreign-entries expect=accept default=accept o1=accept OK
+  why: merchant entries at index one behind foreign entries: source accepts (payment-multi-validator/validation.ak:330-336; payment-multi-validator/validation.ak:344-351; payment-multi-validator/validation.ak:387-392)
+row merchant-output-with-a-stake-credential    expect=accept default=accept o1=accept OK
+  why: merchant output with a stake credential: source accepts (payment-multi-validator/validation.ak:396-397)
+row merchant-withdraws-zero-installments       expect=reject default=reject o1=reject OK
+  why: merchant withdraws zero installments: source rejects (payment-multi-validator/validation.ak:413)
+row merchant-withdraws-a-negative-count        expect=reject default=reject o1=reject OK
+  why: merchant withdraws a negative count: source rejects (payment-multi-validator/validation.ak:413)
+row merchant-installment-claimable-exactly-at-the-lower-bound expect=reject default=reject o1=reject OK
+  why: merchant installment claimable exactly at the lower bound: source rejects (payment-multi-validator/validation.ak:429-433)
+row merchant-second-installment-still-in-the-future expect=reject default=reject o1=reject OK
+  why: merchant second installment still in the future: source rejects (payment-multi-validator/validation.ak:425-434)
+row merchant-value-decrease-exceeds-the-withdrawn-amounts expect=reject default=reject o1=reject OK
+  why: merchant value decrease exceeds the withdrawn amounts: source rejects (payment-multi-validator/validation.ak:435-436)
+row merchant-new-datum-keeps-every-installment expect=reject default=reject o1=reject OK
+  why: merchant new datum keeps every installment: source rejects (payment-multi-validator/validation.ak:415-423)
+row merchant-new-datum-drops-too-many-installments expect=reject default=reject o1=reject OK
+  why: merchant new datum drops too many installments: source rejects (payment-multi-validator/validation.ak:415-423)
+row merchant-new-datum-drops-the-last-installment expect=reject default=reject o1=reject OK
+  why: merchant new datum drops the last installment: source rejects (payment-multi-validator/validation.ak:415-423)
+row merchant-new-datum-start-changed           expect=reject default=reject o1=reject OK
+  why: merchant new datum start changed: source rejects (payment-multi-validator/validation.ak:415-423)
+row merchant-new-datum-end-changed             expect=reject default=reject o1=reject OK
+  why: merchant new datum end changed: source rejects (payment-multi-validator/validation.ak:415-423)
+row merchant-new-datum-original-end-changed    expect=reject default=reject o1=reject OK
+  why: merchant new datum original end changed: source rejects (payment-multi-validator/validation.ak:415-423)
+row merchant-new-datum-service-token-name-changed expect=reject default=reject o1=reject OK
+  why: merchant new datum service token name changed: source rejects (payment-multi-validator/validation.ak:415-423)
+row merchant-new-datum-subscriber-token-name-changed expect=reject default=reject o1=reject OK
+  why: merchant new datum subscriber token name changed: source rejects (payment-multi-validator/validation.ak:415-423)
+row merchant-input-lacks-the-owner-token       expect=reject default=reject o1=reject OK
+  why: merchant input lacks the owner token: source rejects (payment-multi-validator/validation.ak:378-385)
+row merchant-owner-token-has-another-name      expect=reject default=reject o1=reject OK
+  why: merchant owner token has another name: source rejects (payment-multi-validator/validation.ak:378-385)
+row merchant-owner-token-under-the-account-policy expect=reject default=reject o1=reject OK
+  why: merchant owner token under the account policy: source rejects (payment-multi-validator/validation.ak:380-385)
+row merchant-holds-the-reference-prefixed-name expect=reject default=reject o1=reject OK
+  why: merchant holds the reference prefixed name: source rejects (payment-multi-validator/validation.ak:378-385)
+row merchant-owner-token-quantity-two          expect=reject default=reject o1=reject OK
+  why: merchant owner token quantity two: source rejects (payment-multi-validator/validation.ak:380-385)
+row merchant-payment-input-lacks-the-payment-token expect=reject default=reject o1=reject OK
+  why: merchant payment input lacks the payment token: source rejects (payment-multi-validator/validation.ak:341-342)
+row merchant-own-reference-names-another-input expect=reject default=reject o1=reject OK
+  why: merchant own reference names another input: source rejects through reference_correct (payment-multi-validator/validation.ak:333-337)
+row merchant-inactive-service                  expect=reject default=reject o1=reject OK
+  why: merchant inactive service: source rejects (payment-multi-validator/validation.ak:353-358; payment-multi-validator/validation.ak:438-448)
+row merchant-service-token-absent              expect=reject default=reject o1=reject OK
+  why: merchant service token absent: source rejects (payment-multi-validator/validation.ak:371-376)
+row merchant-payment-input-at-a-key-address    expect=reject default=reject o1=reject OK
+  why: merchant payment input at a key address: source rejects (payment-multi-validator/validation.ak:338-339)
+row merchant-output-at-another-script          expect=reject default=reject o1=reject OK
+  why: merchant output at another script: source rejects (payment-multi-validator/validation.ak:396-397)
+row merchant-output-at-a-key-address           expect=reject default=reject o1=reject OK
+  why: merchant output at a key address: source rejects (payment-multi-validator/validation.ak:396-397)
+row merchant-output-without-a-datum            expect=reject default=reject o1=reject OK
+  why: merchant output without a datum: source rejects (payment-multi-validator/validation.ak:387-392)
+row merchant-output-with-a-datum-hash          expect=reject default=reject o1=reject OK
+  why: merchant output with a datum hash: source rejects (payment-multi-validator/validation.ak:387-392)
+row merchant-output-datum-is-penalty           expect=reject default=reject o1=reject OK
+  why: merchant output datum is Penalty: source rejects (payment-multi-validator/validation.ak:393-394)
+row merchant-output-datum-is-an-integer        expect=reject default=reject o1=reject OK
+  why: merchant output datum is an integer: source rejects (payment-multi-validator/validation.ak:393-394)
+row merchant-output-value-with-a-foreign-policy expect=reject default=reject o1=reject OK
+  why: merchant output value with a foreign policy: source rejects (payment-multi-validator/validation.ak:405-411; payment-multi-validator/validation.ak:50-93)
+row merchant-output-lacks-the-payment-token    expect=reject default=reject o1=reject OK
+  why: merchant output lacks the payment token: source rejects (payment-multi-validator/validation.ak:405-411; payment-multi-validator/validation.ak:84-92)
+row merchant-validity-lower-bound-infinite     expect=reject default=reject o1=reject OK
+  why: merchant validity lower bound infinite: source rejects (payment-multi-validator/validation.ak:29-32; payment-multi-validator/validation.ak:424)
+row merchant-service-index-out-of-range        expect=reject default=reject o1=reject OK
+  why: merchant service index out of range: source rejects (payment-multi-validator/validation.ak:344-351)
+row merchant-index-out-of-range                expect=reject default=reject o1=reject OK
+  why: merchant index out of range: source rejects (payment-multi-validator/validation.ak:330-331)
+row merchant-index-negative                    expect=reject default=reject o1=reject OK
+  why: merchant index negative: source rejects (payment-multi-validator/validation.ak:330-331)
+row merchant-payment-index-out-of-range        expect=reject default=reject o1=reject OK
+  why: merchant payment index out of range: source rejects (payment-multi-validator/validation.ak:333-336)
+row merchant-output-index-out-of-range         expect=reject default=reject o1=reject OK
+  why: merchant output index out of range: source rejects (payment-multi-validator/validation.ak:387-392)
+row merchant-service-datum-not-inline          expect=reject default=reject o1=reject OK
+  why: merchant service datum not inline: source rejects (payment-multi-validator/validation.ak:344-351)
+row merchant-service-datum-with-seven-fields   expect=reject default=reject o1=reject OK
+  why: merchant service datum with seven fields: source rejects (payment-multi-validator/validation.ak:352)
+row merchant-spending-datum-absent             expect=reject default=reject o1=reject OK
+  why: merchant spending datum absent: source rejects (payment-multi-validator.ak:54)
+row merchant-redeemer-with-four-fields         expect=reject default=reject o1=reject OK
+  why: merchant redeemer with four fields: source rejects (payment-multi-validator.ak:48-144)
+row merchant-closes-a-penalty-with-the-payment-token-burnt expect=accept default=accept o1=accept OK
+  why: merchant closes a penalty with the payment token burnt: source accepts (payment-multi-validator/validation.ak:451-478; payment-multi-validator.ak:48-144)
+row merchant-penalty-close-without-a-burn      expect=reject default=reject o1=reject OK
+  why: merchant penalty close without a burn: source rejects (payment-multi-validator/validation.ak:467-468)
+row merchant-penalty-close-minting-a-payment-token expect=reject default=reject o1=reject OK
+  why: merchant penalty close minting a payment token: source rejects (payment-multi-validator/validation.ak:467-468)
+row merchant-penalty-close-burning-two-payment-tokens expect=reject default=reject o1=reject OK
+  why: merchant penalty close burning two payment tokens: source rejects (payment-multi-validator/validation.ak:467-468)
+row merchant-penalty-close-without-the-owner-token expect=reject default=reject o1=reject OK
+  why: merchant penalty close without the owner token: source rejects (payment-multi-validator/validation.ak:459-466)
+row merchant-penalty-close-with-an-inactive-service expect=reject default=reject o1=reject OK
+  why: merchant penalty close with an inactive service: source rejects (payment-multi-validator/validation.ak:470-477)
+row merchant-penalty-close-service-token-absent expect=reject default=reject o1=reject OK
+  why: merchant penalty close service token absent: source rejects (payment-multi-validator/validation.ak:453-458)
+row merchant-penalty-close-payment-input-lacks-the-token expect=reject default=reject o1=reject OK
+  why: merchant penalty close payment input lacks the token: source rejects (payment-multi-validator/validation.ak:341-342)
+row merchant-penalty-close-with-other-own-tokens-minted expect=accept default=accept o1=accept OK
+  why: merchant penalty close with other own tokens minted: source accepts (payment-multi-validator/validation.ak:467-468)
+row merchant-penalty-close-own-reference-names-another-input expect=reject default=reject o1=reject OK
+  why: merchant penalty close own reference names another input: source rejects through reference_correct (payment-multi-validator/validation.ak:333-337)
+row merchant-penalty-close-payment-input-at-a-key-address expect=reject default=reject o1=reject OK
+  why: merchant penalty close payment input at a key address: source rejects (payment-multi-validator/validation.ak:338-339)
+row unsubscribe-penalty-exit-before-the-original-end expect=accept default=accept o1=accept OK
+  why: unsubscribe penalty exit before the original end: source accepts (payment-multi-validator/validation.ak:483-604; payment-multi-validator.ak:48-144)
+row unsubscribe-penalty-above-the-fee          expect=accept default=accept o1=accept OK
+  why: unsubscribe penalty above the fee: source accepts (payment-multi-validator/validation.ak:585-590)
+row unsubscribe-ada-penalty                    expect=accept default=accept o1=accept OK
+  why: unsubscribe ada penalty: source accepts (payment-multi-validator/validation.ak:585-590)
+row unsubscribe-zero-penalty-fee-with-the-asset-absent expect=accept default=accept o1=accept OK
+  why: unsubscribe zero penalty fee with the asset absent: source accepts (payment-multi-validator/validation.ak:585-590)
+row unsubscribe-penalty-output-with-a-stake-credential expect=accept default=accept o1=accept OK
+  why: unsubscribe penalty output with a stake credential: source accepts (payment-multi-validator/validation.ak:578-579)
+row unsubscribe-penalty-output-with-extra-assets expect=accept default=accept o1=accept OK
+  why: unsubscribe penalty output with extra assets: source accepts (payment-multi-validator/validation.ak:585-590)
+row unsubscribe-entries-at-index-one-behind-foreign-entries expect=accept default=accept o1=accept OK
+  why: unsubscribe entries at index one behind foreign entries: source accepts (payment-multi-validator/validation.ak:507-510; payment-multi-validator/validation.ak:516-519; payment-multi-validator/validation.ak:527-534; payment-multi-validator/validation.ak:569-574)
+row unsubscribe-free-exit-at-the-original-end  expect=accept default=accept o1=accept OK
+  why: unsubscribe free exit at the original end: source accepts (payment-multi-validator/validation.ak:552-553; payment-multi-validator/validation.ak:555-567)
+row unsubscribe-free-exit-after-the-original-end expect=accept default=accept o1=accept OK
+  why: unsubscribe free exit after the original end: source accepts (payment-multi-validator/validation.ak:552-553)
+row unsubscribe-free-exit-with-an-inactive-service expect=accept default=accept o1=accept OK
+  why: unsubscribe free exit with an inactive service: source accepts (payment-multi-validator/validation.ak:555)
+row unsubscribe-free-exit-without-a-burn       expect=reject default=reject o1=reject OK
+  why: unsubscribe free exit without a burn: source rejects (payment-multi-validator/validation.ak:556-559)
+row unsubscribe-free-exit-burning-another-name expect=reject default=reject o1=reject OK
+  why: unsubscribe free exit burning another name: source rejects (payment-multi-validator/validation.ak:556-559)
+row unsubscribe-free-exit-burning-two-payment-tokens expect=reject default=reject o1=reject OK
+  why: unsubscribe free exit burning two payment tokens: source rejects (payment-multi-validator/validation.ak:556-559)
+row unsubscribe-free-exit-with-another-own-token-minted expect=reject default=reject o1=reject OK
+  why: unsubscribe free exit with another own token minted: source rejects (payment-multi-validator/validation.ak:556-559)
+row unsubscribe-free-exit-minting-a-payment-token expect=reject default=reject o1=reject OK
+  why: unsubscribe free exit minting a payment token: source rejects (payment-multi-validator/validation.ak:556-559)
+row unsubscribe-free-exit-with-a-foreign-policy-alongside expect=accept default=accept o1=accept OK
+  why: unsubscribe free exit with a foreign policy alongside: source accepts (payment-multi-validator/validation.ak:556-559)
+row unsubscribe-one-tick-before-the-original-end-without-a-penalty expect=reject default=reject o1=reject OK
+  why: unsubscribe one tick before the original end without a penalty: source rejects (payment-multi-validator/validation.ak:552-553; payment-multi-validator/validation.ak:569-574)
+row unsubscribe-penalty-one-short              expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty one short: source rejects (payment-multi-validator/validation.ak:585-590)
+row unsubscribe-penalty-asset-absent           expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty asset absent: source rejects (payment-multi-validator/validation.ak:585-590)
+row unsubscribe-penalty-datum-is-payment-shaped expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty datum is Payment shaped: source rejects (payment-multi-validator/validation.ak:575-576)
+row unsubscribe-penalty-datum-names-swapped    expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty datum names swapped: source rejects (payment-multi-validator/validation.ak:580-584)
+row unsubscribe-penalty-datum-service-name-wrong expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty datum service name wrong: source rejects (payment-multi-validator/validation.ak:580-584)
+row unsubscribe-penalty-datum-subscriber-name-wrong expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty datum subscriber name wrong: source rejects (payment-multi-validator/validation.ak:580-584)
+row unsubscribe-penalty-output-at-a-key-address expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty output at a key address: source rejects (payment-multi-validator/validation.ak:578-579)
+row unsubscribe-penalty-output-at-another-script expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty output at another script: source rejects (payment-multi-validator/validation.ak:578-579)
+row unsubscribe-penalty-output-without-a-datum expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty output without a datum: source rejects (payment-multi-validator/validation.ak:569-574)
+row unsubscribe-penalty-output-with-a-datum-hash expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty output with a datum hash: source rejects (payment-multi-validator/validation.ak:569-574)
+row unsubscribe-penalty-datum-is-an-integer    expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty datum is an integer: source rejects (payment-multi-validator/validation.ak:575-576)
+row unsubscribe-penalty-index-out-of-range     expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty index out of range: source rejects (payment-multi-validator/validation.ak:569-574)
+row unsubscribe-penalty-index-negative         expect=reject default=reject o1=reject OK
+  why: unsubscribe penalty index negative: source rejects (payment-multi-validator/validation.ak:569-574)
+row unsubscribe-subscriber-input-lacks-the-user-token expect=reject default=reject o1=reject OK
+  why: unsubscribe subscriber input lacks the user token: source rejects (payment-multi-validator/validation.ak:511-514)
+row unsubscribe-subscriber-token-under-the-service-policy expect=reject default=reject o1=reject OK
+  why: unsubscribe subscriber token under the service policy: source rejects (payment-multi-validator/validation.ak:513-514)
+row unsubscribe-subscriber-holds-the-reference-prefixed-name expect=reject default=reject o1=reject OK
+  why: unsubscribe subscriber holds the reference prefixed name: source rejects (payment-multi-validator/validation.ak:511-514)
+row unsubscribe-payment-input-lacks-the-payment-token expect=reject default=reject o1=reject OK
+  why: unsubscribe payment input lacks the payment token: source rejects (payment-multi-validator/validation.ak:524-525)
+row unsubscribe-own-reference-names-another-input expect=reject default=reject o1=reject OK
+  why: unsubscribe own reference names another input: source rejects through reference_correct (payment-multi-validator/validation.ak:516-520)
+row unsubscribe-service-token-absent           expect=reject default=reject o1=reject OK
+  why: unsubscribe service token absent: source rejects (payment-multi-validator/validation.ak:535-540)
+row unsubscribe-service-index-out-of-range     expect=reject default=reject o1=reject OK
+  why: unsubscribe service index out of range: source rejects (payment-multi-validator/validation.ak:527-534)
+row unsubscribe-subscriber-index-out-of-range  expect=reject default=reject o1=reject OK
+  why: unsubscribe subscriber index out of range: source rejects (payment-multi-validator/validation.ak:507-510)
+row unsubscribe-payment-index-out-of-range     expect=reject default=reject o1=reject OK
+  why: unsubscribe payment index out of range: source rejects (payment-multi-validator/validation.ak:516-519)
+row unsubscribe-payment-input-at-a-key-address expect=reject default=reject o1=reject OK
+  why: unsubscribe payment input at a key address: source rejects (payment-multi-validator/validation.ak:521-522)
+row unsubscribe-spent-datum-is-penalty         expect=reject default=reject o1=reject OK
+  why: unsubscribe spent datum is Penalty: source rejects through the Penalty(_) -> False arm (payment-multi-validator/validation.ak:601-602)
+row unsubscribe-validity-lower-bound-infinite  expect=reject default=reject o1=reject OK
+  why: unsubscribe validity lower bound infinite: source rejects (payment-multi-validator/validation.ak:29-32; payment-multi-validator/validation.ak:551)
+row unsubscribe-redeemer-with-three-fields     expect=reject default=reject o1=reject OK
+  why: unsubscribe redeemer with three fields: source rejects (payment-multi-validator.ak:48-144)
+row unsubscribe-service-datum-with-eight-fields expect=reject default=reject o1=reject OK
+  why: unsubscribe service datum with eight fields: source rejects (payment-multi-validator/validation.ak:541)
+row unsubscribe-spending-datum-absent          expect=reject default=reject o1=reject OK
+  why: unsubscribe spending datum absent: source rejects (payment-multi-validator.ak:54)
+row subscriber-withdraw-with-a-payment-datum   expect=accept default=accept o1=accept OK
+  why: subscriber withdraw with a Payment datum: source accepts (payment-multi-validator/validation.ak:607-686; payment-multi-validator.ak:48-144)
+row subscriber-withdraw-with-a-penalty-datum   expect=accept default=accept o1=accept OK
+  why: subscriber withdraw with a Penalty datum: source accepts (payment-multi-validator/validation.ak:619-638; payment-multi-validator.ak:48-144)
+row subscriber-withdraw-with-other-own-tokens-minted expect=accept default=accept o1=accept OK
+  why: subscriber withdraw with other own tokens minted: source accepts (payment-multi-validator/validation.ak:675-676)
+row subscriber-withdraw-entries-at-index-one-behind-foreign-entries expect=accept default=accept o1=accept OK
+  why: subscriber withdraw entries at index one behind foreign entries: source accepts (payment-multi-validator/validation.ak:640-641; payment-multi-validator/validation.ak:647-650; payment-multi-validator/validation.ak:658-665)
+row subscriber-withdraw-with-an-ada-fee-service expect=accept default=accept o1=accept OK
+  why: subscriber withdraw with an ada fee service: source accepts (payment-multi-validator/validation.ak:607-686)
+row subscriber-withdraw-with-an-active-service expect=reject default=reject o1=reject OK
+  why: subscriber withdraw with an active service: source rejects (payment-multi-validator/validation.ak:672-673)
+row subscriber-withdraw-without-a-burn         expect=reject default=reject o1=reject OK
+  why: subscriber withdraw without a burn: source rejects (payment-multi-validator/validation.ak:675-676)
+row subscriber-withdraw-minting-a-payment-token expect=reject default=reject o1=reject OK
+  why: subscriber withdraw minting a payment token: source rejects (payment-multi-validator/validation.ak:675-676)
+row subscriber-withdraw-burning-two-payment-tokens expect=reject default=reject o1=reject OK
+  why: subscriber withdraw burning two payment tokens: source rejects (payment-multi-validator/validation.ak:675-676)
+row subscriber-withdraw-subscriber-input-lacks-the-user-token expect=reject default=reject o1=reject OK
+  why: subscriber withdraw subscriber input lacks the user token: source rejects (payment-multi-validator/validation.ak:642-645)
+row subscriber-withdraw-subscriber-token-under-the-service-policy expect=reject default=reject o1=reject OK
+  why: subscriber withdraw subscriber token under the service policy: source rejects (payment-multi-validator/validation.ak:644-645)
+row subscriber-withdraw-payment-input-lacks-the-payment-token expect=reject default=reject o1=reject OK
+  why: subscriber withdraw payment input lacks the payment token: source rejects (payment-multi-validator/validation.ak:655-656)
+row subscriber-withdraw-own-reference-names-another-input expect=reject default=reject o1=reject OK
+  why: subscriber withdraw own reference names another input: source rejects through reference_correct (payment-multi-validator/validation.ak:647-651)
+row subscriber-withdraw-service-token-absent   expect=reject default=reject o1=reject OK
+  why: subscriber withdraw service token absent: source rejects (payment-multi-validator/validation.ak:666-671)
+row subscriber-withdraw-service-token-for-another-name expect=reject default=reject o1=reject OK
+  why: subscriber withdraw service token for another name: source rejects (payment-multi-validator/validation.ak:666-671)
+row subscriber-withdraw-payment-input-at-a-key-address expect=reject default=reject o1=reject OK
+  why: subscriber withdraw payment input at a key address: source rejects (payment-multi-validator/validation.ak:652-653)
+row subscriber-withdraw-service-index-out-of-range expect=reject default=reject o1=reject OK
+  why: subscriber withdraw service index out of range: source rejects (payment-multi-validator/validation.ak:658-665)
+row subscriber-withdraw-subscriber-index-out-of-range expect=reject default=reject o1=reject OK
+  why: subscriber withdraw subscriber index out of range: source rejects (payment-multi-validator/validation.ak:640-641)
+row subscriber-withdraw-payment-index-out-of-range expect=reject default=reject o1=reject OK
+  why: subscriber withdraw payment index out of range: source rejects (payment-multi-validator/validation.ak:647-650)
+row subscriber-withdraw-service-datum-not-inline expect=reject default=reject o1=reject OK
+  why: subscriber withdraw service datum not inline: source rejects (payment-multi-validator/validation.ak:658-665)
+row subscriber-withdraw-service-datum-with-eight-fields expect=reject default=reject o1=reject OK
+  why: subscriber withdraw service datum with eight fields: source rejects (payment-multi-validator/validation.ak:672)
+row subscriber-withdraw-spending-datum-absent  expect=reject default=reject o1=reject OK
+  why: subscriber withdraw spending datum absent: source rejects (payment-multi-validator.ak:54)
+row subscriber-withdraw-penalty-datum-naming-another-subscriber expect=reject default=reject o1=reject OK
+  why: subscriber withdraw Penalty datum naming another subscriber: source rejects (payment-multi-validator/validation.ak:630-645)
+row spend-redeemer-in-a-voting-context         expect=reject default=reject o1=reject OK
+  why: spend redeemer in a voting context: source rejects (payment-multi-validator.ak:146-148)
+row spend-redeemer-in-a-proposing-context      expect=reject default=reject o1=reject OK
+  why: spend redeemer in a proposing context: source rejects (payment-multi-validator.ak:146-148)
+row spend-redeemer-in-a-certifying-context     expect=reject default=reject o1=reject OK
+  why: spend redeemer in a certifying context: source rejects (payment-multi-validator.ak:146-148)
+row terminate-redeemer-in-a-spending-context   expect=reject default=reject o1=reject OK
+  why: terminate redeemer in a spending context: source rejects (payment-multi-validator.ak:48-144)
+rows_tested=259 accepts_matched=47 rejects_matched=212
+
+RESULT: CLAIM-VERIFIED FAITHFUL

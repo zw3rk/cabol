@@ -35,14 +35,15 @@
 
 ## pascard
 
+- lane w3d3: `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-089.json CLAIM-VERIFIED FAITHFUL (40/40 rows: 21 accepts, 19 rejects, 0 DIFFs; rows acc-always and rej-redeemer-integer): the full normalize_time_range classifier (all arms, resolve_lower/resolve_upper, lower>=upper InvalidRange) observed through the redeemer-claim harness.
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: ValidityRangeHandling | params: [ctx] | body: [accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- lane l88 r27 (PARTIAL, total-module exception, ADDENDUM 13(3)): r27 battery CU-089.json on the pinned original (validity-range-normalization.ak — a total classifier defining no rejection): 5/5 shape rows accept at default and -O1 (ClosedRange/FromNegInf/ToPosInf/Always/InvalidRange-as-value), preserving the source's totality; no reject rows can exist. Differences disclosed in the header + LIMITATIONS.md (unit where the source returns values; malformed-context rejection is out-of-domain strictness). R27 CLAIM-VERIFIED PARTIAL.
-- lane l88 r31 (PARTIAL, ADDENDUM 16, review r30 B3a): audit confirms the 5 battery rows are original-shaped (source ValidityRange encoding); no rebuild. Real-claim fix: the artifact is a purpose-pinned accept-all SPENDING validator (accepts every spending tx regardless of range — fail-open vs InvalidRange consumers — and rejects every non-spending purpose via the cast); the retired "aborts for none / neither stronger nor weaker" wording was false. See unit header + LIMITATIONS.md pascard section (lane l88 r31). (battery rows accept-closed-range, accept-from-neg-inf, accept-to-pos-inf, accept-always, accept-invalid-range-value — all accept, agreeing with the source).
-- verdict battery pairs-2.json CU-089-validity-range-handling: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
+- (retired form, superseded w3d2) diagnostic: name: ValidityRangeHandling | params: [ctx] | body: [accept]
+- (retired form, superseded w3d2) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d2) lane l88 r27 (PARTIAL, total-module exception, ADDENDUM 13(3)): r27 battery CU-089.json on the pinned original (validity-range-normalization.ak — a total classifier defining no rejection): 5/5 shape rows accept at default and -O1 (ClosedRange/FromNegInf/ToPosInf/Always/InvalidRange-as-value), preserving the source's totality; no reject rows can exist. Differences disclosed in the header + LIMITATIONS.md (unit where the source returns values; malformed-context rejection is out-of-domain strictness). R27 CLAIM-VERIFIED PARTIAL.
+- (retired form, superseded w3d2) lane l88 r31 (PARTIAL, ADDENDUM 16, review r30 B3a): audit confirms the 5 battery rows are original-shaped (source ValidityRange encoding); no rebuild. Real-claim fix: the artifact is a purpose-pinned accept-all SPENDING validator (accepts every spending tx regardless of range — fail-open vs InvalidRange consumers — and rejects every non-spending purpose via the cast); the retired "aborts for none / neither stronger nor weaker" wording was false. See unit header + LIMITATIONS.md pascard section (lane l88 r31). (battery rows accept-closed-range, accept-from-neg-inf, accept-to-pos-inf, accept-always, accept-invalid-range-value — all accept, agreeing with the source).
+- (retired form, superseded w3d2) verdict battery pairs-2.json CU-089-validity-range-handling: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (9 contexts; verdict-2-20261113.txt).
 
 ## R1 K1 provenance
 

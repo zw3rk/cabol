@@ -1,0 +1,40 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-148.json
+unit: CU-148-plutus-apps-use-case-pubkey  corpus-row: CC-0148
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/PubKey.hs", "note": "w3d2 FAITHFUL: unit datum plus strict unit redeemer; the plutus-tx index-only datum quirk and the V2/V3 mint twin are disclosed out-of-battery in LIMITATIONS.md ## pascard (lane w3d2); verdicts read from the pinned PubKey.hs (SOURCE.md sha256 verified)", "fetched_blob_sha256": "c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCasePubKey
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-148-plutus-apps-use-case-pubkey/CU-148-plutus-apps-use-case-pubkey.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-148.params.json
+params sha256: 74a7d5d49066ae98d87e4c8fda23f9e659f18c173e863aea390aff0ef5488267
+params body: {"params": [{"name": "owner", "data": "581c11111111111111111111111111111111111111111111111111111111"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x18 (post-opt x5, pre-opt x13); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 14 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-owner-signed                        expect=accept default=accept o1=accept OK
+  why: source accepts: instance owner signed (PubKey.hs:38-39 txSignedBy); artifact accepts
+row accept-owner-among-others                  expect=accept default=accept o1=accept OK
+  why: source accepts: owner among signatories (PubKey.hs:38-39); artifact accepts
+row rej-nonunit-redeemer-int                   expect=reject default=reject o1=reject OK
+  why: source rejects: non-unit redeemer fails the V2 () decode (PubKey.hs:44-45); artifact rejects: the strict UnitRedeemer as-cast fails
+row rej-nonunit-redeemer-constr1               expect=reject default=reject o1=reject OK
+  why: source rejects: Constr 1 [] fails the () decode (PubKey.hs:44-45); artifact rejects: the strict UnitRedeemer as-cast fails
+row reject-unsigned                            expect=reject default=reject o1=reject OK
+  why: source rejects: no owner signature (PubKey.hs:38-39); artifact rejects
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source rejects: signer is not the instance owner; artifact rejects
+row reject-malformed-datum-tag1                expect=reject default=reject o1=reject OK
+  why: source rejects: UTxO datum Constr 1 [] fails the () decode (DatumType PubKeyContract, PubKey.hs:44-45); artifact rejects (UnitDatum tag-0 arity-0)
+rows_tested=7 accepts_matched=2 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED FAITHFUL

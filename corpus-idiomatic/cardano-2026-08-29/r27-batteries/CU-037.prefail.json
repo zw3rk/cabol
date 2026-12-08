@@ -2,7 +2,7 @@
  "unit": "CU-037-cardano-foundation-template-upgradable-p",
  "corpus_row": "CC-0037",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-037-cardano-foundation-template-upgradable-p/CU-037-cardano-foundation-template-upgradable-p.pascard",
- "artifact_sha256": "34c18ec964744d3fed8536d0a8d12e78a145328f0d2d8e6d5c4c76bcd025840d",
+ "artifact_sha256": "c66b65fe6d97fc6c2329db80fd5e3509208c72c2d7bca1a2c832acfaf9522ce9",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
@@ -25,5 +25,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch on the anchor-less row to evidence fail-open"
+ "reason": "PROBE: expecting mismatch on the anchor-less row to evidence fail-open",
+ "superseded_by": "r37-batteries/CU-037.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

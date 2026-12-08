@@ -24,10 +24,7 @@
   leading (** ... *) comment (PAS-02 leading-block law); the 12-key block was moved to the file top in
   canonical order and the comment terminator relocated to the prose end — comment-position edit only,
   values verified against units.jsonl (coverage controller_fix).
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-3.json CU-127: BASE-vs-HEAD agree (pinned pluc, default and -O1, 14 contexts).
-- lane l88 r27 (PARTIAL, ADDENDUM 13(3)): r27 battery CU-127.json verifies 7/7 rows at default and -O1 (2 accepts + 5 rejects). Disclosure: PARTIAL subset: CancelOrder arm + dispatch only; FullMatch arm fail-closed (no matches accepted); datum ABI narrowed to the consumed creator field (buy currency/token/amount dropped); see unit header + LIMITATIONS.md pascard section. SUPERSEDED by the r31 conversion below (the flat ABI rejected every source-shaped datum).
-- lane l88 r31 (RECORDED GAP, ADDENDUM 16, review r30 B1): no artifact ships — the nested source datum (OrderDatum = Constr 0 [Order]) has no surface read form; the honest DatumHasNestedOrder guard trips the located [PASC-EP-E008] refusal (parse exit 0, check/compile exit 1 at default and -O1, no artifact). r31 refusal battery r31-batteries/CU-127.json verifies the refusal. See unit header + LIMITATIONS.md pascard section (lane l88 r31).
+- lane w3d3: `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-127.json CLAIM-VERIFIED FAITHFUL (68/68 rows: 24 accepts, 44 rejects, 0 disclosed; pinned pluc, default and -O1; source-derived oracle over the Plutus V1 original, not executed on this wire). The shipped artifact renders CancelOrder and the full FullMatch (leg 1, leg 2 and twoParties) on the original nested wire shape, for example acc-cancel-creator-signs, acc-match-canonical-pair and rej-match-three-own-script-inputs.
 
 ## adabasic
 

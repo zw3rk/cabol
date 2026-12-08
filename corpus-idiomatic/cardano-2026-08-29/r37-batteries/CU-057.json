@@ -7,42 +7,99 @@
   "commit": "cf50edf86ffce037a2337ea834bc7d11a7079b56",
   "path": "validators/swap.ak",
   "fetched_blob_sha256": "3cb668dd57883bc25e18d34813eaf66beb68388b281878b0e359f351dd3c6f02",
-  "note": "w3a PARTIAL rewrite: hashed_password, owner, deadline and external_user_chain_pubkey as typed script parameters (swap.ak:12-18); the accepting Claim row replays the source's own test vector (swap.ak:103-129); verdicts read from the pinned swap.ak (SOURCE.md sha256 verified)"
+  "note": "w3d2 FAITHFUL: verdicts read from swap.ak (spend handler :19-50, validate_swap_expired :57-63, framings :65-97, verifier :99-101; magic_btc/magic_eth from lib/constants.ak at the pinned commit); battery key pair and password are generated for the sidecar, the framing code is cross-checked against the source test vector (swap.ak:103-129); SOURCE.md sha256 verified"
  },
- "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-057.params.json",
- "claim": "PARTIAL",
+ "claim": "FAITHFUL",
+ "disclosure": "FAITHFUL: every battery row matches the source verdict: Claim needs the password preimage and a secp256k1 signature under either the Bitcoin or the Ethereum framing, Cancel needs a raw finite lower bound above the deadline and the owner signature; see unit header + LIMITATIONS.md ## pascard (lane w3d2); live battery r37-batteries/CU-057.json",
+ "reason": "Wave 3d-2 FAITHFUL closure of the Wave 3A PARTIAL form: the Ethereum-framed alternative is rendered and the Cancel bound reads the raw lower bound, so every row matches the source verdict",
  "rows": [
   {
-   "name": "acc-claim-source-test-vector",
+   "name": "acc-claim-btc-framed",
    "original_verdict": "accept",
    "artifact_verdict": "accept",
    "expect": "accept",
-   "why": "source accepts: sha2_256(preimage) == hashed_password and the signature verifies over the Bitcoin-framed hash, the source's own test validation() (swap.ak:103-129); Claim needs no validity range and no signature of the transaction",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #f290c3e41dc18886238c87e84b0e0aa6785c7d79d41b636a38cb2d480635565a0fb8b609e613d1c12fda4c0634ad6a90ec432dfb647fa1b6813f969eb2e2d4c4)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "why": "source accepts: sha2_256(preimage) == hashed_password (swap.ak:29) and the signature verifies over the Bitcoin-framed hash #18 ++ magic_btc ++ length byte ++ preimage, double sha2_256 (swap.ak:65-81,99-101,30-35)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #d35ef63b971eed2454123ace97dc45cf023604fba7d6cb76e8ba54906352d11a30d98cef66b7d98fc45337cb4adba7d37293b0411fe49399568331d008e5a2f7], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-claim-eth-framed",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the first or-alternative fails (Bitcoin hash, swap.ak:31-35) but the signature verifies over the Ethereum-framed hash #19 ++ magic_eth ++ ascii-decimal length ++ preimage, keccak_256 (swap.ak:83-97,36-40)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #2eaecde08fb8ef3f582342bc8148fedafbb409f57cf1f96efd081c9faa96b99d7b37533b8e5637a31da3dbd75632911bee7da8c4e5d8cb0d14f7abf1645c51f6], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "acc-claim-datum-present",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the datum is never read; _datum: Option<Data> (swap.ak:20)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #d35ef63b971eed2454123ace97dc45cf023604fba7d6cb76e8ba54906352d11a30d98cef66b7d98fc45337cb4adba7d37293b0411fe49399568331d008e5a2f7], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 0 [I 5]]]))"
   },
   {
    "name": "rej-claim-wrong-preimage",
    "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source rejects: sha2_256(preimage) differs from hashed_password (swap.ak:29)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #3132333435363738) (B #f290c3e41dc18886238c87e84b0e0aa6785c7d79d41b636a38cb2d480635565a0fb8b609e613d1c12fda4c0634ad6a90ec432dfb647fa1b6813f969eb2e2d4c4)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "why": "source rejects: sha2_256(preimage) differs from hashed_password even with a valid signature over that preimage's Bitcoin framing (swap.ak:29)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726554, B #3697ade330c323153d0655f11b30be18c61d49e68f7753f46c71b1cb77ef838e3b45cb43eabbc6e58be2f40bf051e7b0089bafc3276fa078f82680cc05c30aa0], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
-   "name": "rej-claim-tampered-signature",
+   "name": "rej-claim-tampered-btc-signature",
    "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source rejects: the signature verifies under neither framing, expect or fails (swap.ak:30-41)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #f290c3e41dc18886238c86e84b0e0aa6785c7d79d41b636a38cb2d480635565a0fb8b609e613d1c12fda4c0634ad6a90ec432dfb647fa1b6813f969eb2e2d4c4)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "why": "source rejects: the flipped signature verifies under neither framing, expect or fails (swap.ak:30-41)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #d35ef63b971eed2454123ace97dc45cf023604fba7d6cb76e8ba54906352d11a30d98cef66b7d98fc45337cb4adba7d37293b0411fe49399568331d008e5a2f6], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
-   "name": "rej-claim-signature-by-other-key",
+   "name": "rej-claim-tampered-eth-signature",
    "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source rejects: a valid signature over the framed preimage hash by a key other than external_user_chain_pubkey (swap.ak:30-41)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #889a9208f2cd5784d077e44162e032be86948f4c301638d4f2ffbf59f6f7a48d6f22a8ff9c6a226d0e913257c2994c45056878e4834568c11f2f0561b17c6499)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "why": "source rejects: the flipped Ethereum signature verifies under neither framing (swap.ak:30-41)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #2eaecde08fb8ef3f582342bc8148fedafbb409f57cf1f96efd081c9faa96b99d7b37533b8e5637a31da3dbd75632911bee7da8c4e5d8cb0d14f7abf1645c51f7], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-claim-btc-signature-by-other-key",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a valid Bitcoin-framed signature by a key other than external_user_chain_pubkey (swap.ak:31-35,99-101)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #0b876b0bc775e1e0e15271ac19195ad4769987373f36b3f492bf9e4699ccc16315a98b07674e0884c243d6b70a3ea6d648f5d0a81f25b9f3f8377f640b1dc583], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-claim-eth-signature-by-other-key",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a valid Ethereum-framed signature by a key other than external_user_chain_pubkey (swap.ak:36-40,99-101)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #1b4f71b5c9429e433598dd0622284c2b79e70612e46c068b02c9551ce9f0f6b31f539d1426a4d878de37766e82968d71ed895dd2710c4b933aefb57d22f2ad7f], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-claim-unframed-signature",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: a signature over the bare double sha2_256 of the preimage matches neither framing (swap.ak:65-97)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #b438cc53c76fe0d0a332adfcd3d670803d4c7be5a7d2a9849059c4e367ec2ef6605dd01c2466343337c3be7cd820398d8f9c4fb2fa376be54c93270a07fa441b], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-claim-btc-single-sha",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the Bitcoin framing is sha2_256 applied twice (swap.ak:80); a signature over the single hash matches neither framing",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #ef03b709f65cff41e1c6978fd62285da338d81a1cf8a4c8ed3b2ac1de30fa34e644ed0a2fefdaad2004a7aa003e6ed48fd968152f994d3bb9479bb1f36a0f725], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-claim-eth-with-sha256",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the Ethereum framing hashes with keccak_256 (swap.ak:96); a signature over the sha2_256 of the Ethereum-framed bytes matches neither framing",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #a67cf1b636564ab3afa73e9f7687470edbc1469438fc947d19ad53854af9b6f54009819e694317a6a2f6d59ed747ba89127a1a11dde532e54817130cd5889021], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-claim-short-signature",
@@ -50,7 +107,7 @@
    "artifact_verdict": "reject",
    "expect": "reject",
    "why": "source rejects: a 63-byte signature is not a valid signature, the verifier fails (swap.ak:99-101)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #f290c3e41dc18886238c87e84b0e0aa6785c7d79d41b636a38cb2d480635565a0fb8b609e613d1c12fda4c0634ad6a90ec432dfb647fa1b6813f969eb2e2d4)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #d35ef63b971eed2454123ace97dc45cf023604fba7d6cb76e8ba54906352d11a30d98cef66b7d98fc45337cb4adba7d37293b0411fe49399568331d008e5a2], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-claim-empty-signature",
@@ -58,15 +115,15 @@
    "artifact_verdict": "reject",
    "expect": "reject",
    "why": "source rejects: an empty signature is not a valid signature, the verifier fails (swap.ak:99-101)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 2 []) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 [(B #313233343536373839) (B #)]) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "acc-cancel-after-deadline-signed",
    "original_verdict": "accept",
    "artifact_verdict": "accept",
    "expect": "accept",
-   "why": "source accepts: the closed lower bound lies after the deadline, begin > deadline (swap.ak:60), and the owner is among the signatories (swap.ak:47)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "why": "source accepts: the closed lower bound 1001 is Finite(begin) with begin > deadline 1000 (swap.ak:59-60) and the owner is among the signatories (swap.ak:47)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "acc-cancel-owner-among-signers",
@@ -74,31 +131,39 @@
    "artifact_verdict": "accept",
    "expect": "accept",
    "why": "source accepts: list.has finds the owner among several signatories (swap.ak:47)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3) (B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #99999999999999999999999999999999999999999999999999999999, B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "acc-cancel-open-lower-bound-above-deadline",
    "original_verdict": "accept",
    "artifact_verdict": "accept",
    "expect": "accept",
-   "why": "source accepts: the open lower bound 1001 is above the deadline, begin > deadline (swap.ak:60); the ledger builds only closed lower bounds (LD-A3)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 0 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "why": "source accepts: the open lower bound 1001 is above the deadline; the source tests the raw bound begin > deadline and never reads the closure (swap.ak:60)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-cancel-at-deadline",
    "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source rejects: a lower bound equal to the deadline is not after it, begin > deadline fails (swap.ak:60)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "why": "source rejects: a closed lower bound equal to the deadline is not after it, begin > deadline fails (swap.ak:60)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
+  },
+  {
+   "name": "rej-cancel-open-lower-bound-at-deadline",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the open lower bound 1000 equals the deadline; the raw bound is tested, begin > deadline fails (swap.ak:60)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1000], Constr 0 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-cancel-before-deadline",
    "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source rejects: the lower bound lies before the deadline, begin > deadline fails (swap.ak:60)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 500)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "why": "source rejects: the lower bound 999 lies before the deadline, begin > deadline fails (swap.ak:60)",
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 999], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-cancel-no-lower-bound",
@@ -106,7 +171,7 @@
    "artifact_verdict": "reject",
    "expect": "reject",
    "why": "source rejects: an unbounded lower bound is not Finite, the default arm is False (swap.ak:59-62)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 0 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-cancel-posinf-lower-bound",
@@ -114,7 +179,7 @@
    "artifact_verdict": "reject",
    "expect": "reject",
    "why": "source rejects: a positive-infinite lower bound is not Finite, the default arm is False (swap.ak:59-62)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 2 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 2 [], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-cancel-unsigned",
@@ -122,7 +187,7 @@
    "artifact_verdict": "reject",
    "expect": "reject",
    "why": "source rejects: the owner is not among the signatories, list.has fails (swap.ak:47)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-cancel-wrong-signer",
@@ -130,7 +195,7 @@
    "artifact_verdict": "reject",
    "expect": "reject",
    "why": "source rejects: a signature by a key other than owner_ada_pubkey_hash, list.has fails (swap.ak:47)",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #99999999999999999999999999999999999999999999999999999999], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-unknown-redeemer-constructor",
@@ -138,7 +203,7 @@
    "artifact_verdict": "reject",
    "expect": "reject",
    "why": "source rejects: SwapRedeemer has the two constructors Claim and Cancel (swap.ak:25-49); constructor 2 matches neither",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 2 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 1001], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #50505050505050505050505050505050505050505050505050505050], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 2 [], Constr 1 [Constr 0 [B #5454545454545454545454545454545454545454545454545454545454545454, I 0], Constr 1 []]]))"
   },
   {
    "name": "rej-mint-purpose-twin",
@@ -146,17 +211,8 @@
    "artifact_verdict": "reject",
    "expect": "reject",
    "why": "source rejects: the else handler is fail for every other purpose (swap.ak:52-54), a minting-purpose context",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1001)]) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 0 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)])]))"
-  },
-  {
-   "name": "DIFF-LD-A3-cancel-open-lower-bound-at-deadline",
-   "original_verdict": "reject",
-   "artifact_verdict": "accept",
-   "expect": "accept",
-   "why": "source rejects: the open lower bound 1000 equals the deadline, the raw bound is tested, begin > deadline fails (swap.ak:60); the ledger builds only closed lower bounds (LD-A3), the artifact reads the open bound as 1001 and accepts",
-   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 5000000))]))]) (Constr 2 [(I 7)]) (Constr 1 [])])])]) (List []) (List [(Constr 0 [(Constr 0 [(Constr 0 [(B #99999999999999999999999999999999999999999999999999999999)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])]) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 1 [(I 1000)]) (Constr 0 [])]) (Constr 0 [(Constr 1 [(I 1100)]) (Constr 1 [])])]) (List [(B #50505050505050505050505050505050505050505050505050505050)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 1 [(Constr 0 [(B #5454545454545454545454545454545454545454545454545454545454545454) (I 0)]) (Constr 1 [])])]))"
+   "arg": "(con data (Constr 0 [Constr 0 [List [], List [], List [], I 0, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 0], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [], Map [], Map [], B #0000000000000000000000000000000000000000000000000000000000000000, Map [], List [], Constr 1 [], Constr 1 []], Constr 0 [B #666c7569642d736563726574, B #d35ef63b971eed2454123ace97dc45cf023604fba7d6cb76e8ba54906352d11a30d98cef66b7d98fc45337cb4adba7d37293b0411fe49399568331d008e5a2f7], Constr 0 [B #54545454545454545454545454545454545454545454545454545454]]))"
   }
  ],
- "disclosure": "PARTIAL: the Claim leg (password preimage plus the Bitcoin-framed signature) and the Cancel leg (deadline plus owner signature) are rendered; disclosed differences F1 (the Ethereum-framed signature alternative of the source's or is not rendered and rejects, its magic string is in the unpinned lib/constants.ak, no battery row) and F2 (ledger-unreachable LD-A3: an open finite lower bound exactly at the deadline is rejected by the source and accepted here, row DIFF-LD-A3-cancel-open-lower-bound-at-deadline); see unit header + LIMITATIONS.md ## pascard (lane w3a); live battery r37-batteries/CU-057.json",
- "reason": "Wave 3A re-expression over the compositional surface (sha256, byte framing, secp256k1 verifier): every row where the source rejects is rejected by the artifact except the one ledger-unreachable LD-A3 open-lower-bound row; the Ethereum-framed Claim alternative is fail-closed and unproven by a row"
+ "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-057.params.json"
 }

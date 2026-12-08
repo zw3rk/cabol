@@ -8,6 +8,7 @@
   "path": "examples/smart_contracts/nft_marketplace_validator.py",
   "note": "fetched at pinned commit 2026-11-24, sha256 match; has_valid_payment :14-26, Buy :41-42, Cancel :43-45"
  },
+ "superseded_by": "r37-batteries/CU-107.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'BuyPaymentExactAndLinked'",
  "rows": [],

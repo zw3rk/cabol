@@ -34,6 +34,7 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard parse` exit 0 (`name: CardanoFoundationTemplateSimpleWalletMultisig`); `pascard check` exit 0; `pascard compile` default and `pascard compile -O 1` exit 0 with artifacts with `--params r37-batteries/CU-032.params.json` (required + three owners). Value battery r37-batteries/CU-032.json on original-shaped ScriptContext data (pinned pluc, default and -O1 agree): 10/10 rows match (5 accepts: rows acc-two-enrolled-sign, acc-three-enrolled-sign, acc-datum-present, acc-owners-two-three-sign, acc-owners-one-three-sign; 5 rejects: rows rej-one-enrolled-signs, rej-nobody-signs, rej-non-owner-signs, rej-owner-plus-non-owner, rej-minting-purpose-twin). RESULT: CLAIM-VERIFIED FAITHFUL (r37-batteries/CU-032.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean

@@ -1,0 +1,117 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-136.json
+unit: CU-136-plutus-apps-use-case-crowdfunding  corpus-row: CC-0136
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Crowdfunding.hs", "fetched_blob_sha256": "1854906d9c1e4fcf56db7381d0f03e6b7eadde998ee3e9dfe475d525092f2e45", "note": "w3d3 FAITHFUL: verdicts hand-derived from the pinned Crowdfunding.hs (validRefund :146-152, validCollection :154-160, mkValidator :170-175, ranges :124-132, datum type :137) for the sidecar Campaign {deadline 1000, collection deadline 2000, owner 11..}; the interval library semantics (ValidityInterval.interval/from as half-open [from,to) and Interval.contains order) are library facts outside the pinned file; the artifact now reads the redeemer by constructor index only (UnConstrTag, arguments unread), so the two former payload div- rows are accept/accept; the artifact was not run to derive the verdicts (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseCrowdfunding
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-136-plutus-apps-use-case-crowdfunding/CU-136-plutus-apps-use-case-crowdfunding.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-136.params.json
+params sha256: fdc97da0e34071464171fcb856f60ffb9fb2beb1036d959ba5fe859987373054
+params body: {
+ "params": [
+  {
+   "name": "campaignDeadline",
+   "data": "1903e8"
+  },
+  {
+   "name": "campaignCollectionDeadline",
+   "data": "1907d0"
+  },
+  {
+   "name": "campaignOwner",
+   "data": "581c11111111111111111111111111111111111111111111111111111111"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x58 (post-opt x6, pre-opt x52); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 46 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-collect-in-window-owner                expect=accept default=accept o1=accept OK
+  why: validCollection: tx range [1000,1999] inside collectionRange [1000,2000) (:126-127,:158) and the owner signed (:160)
+row acc-collect-inner-window                   expect=accept default=accept o1=accept OK
+  why: tx range [1200,1800] inside [1000,2000) (:158)
+row acc-collect-lower-open-at-deadline         expect=accept default=accept o1=accept OK
+  why: lower endpoint 1000 OPEN at the deadline: Interval.contains lower order accepts an equal endpoint of either closure (:158)
+row acc-collect-upper-open-at-collection       expect=accept default=accept o1=accept OK
+  why: upper endpoint 2000 OPEN at the collection deadline: the range excludes 2000, so it lies in [1000,2000) (:127,:158)
+row rej-collect-upper-closed-at-collection     expect=reject default=reject o1=reject OK
+  why: upper endpoint 2000 CLOSED includes the collection deadline, outside [1000,2000) (:127,:158)
+row rej-collect-upper-past                     expect=reject default=reject o1=reject OK
+  why: upper endpoint 2001 beyond the collection deadline (:158)
+row rej-collect-early-lower                    expect=reject default=reject o1=reject OK
+  why: lower endpoint 999 before the deadline 1000 (:158)
+row rej-collect-lower-open-early               expect=reject default=reject o1=reject OK
+  why: lower endpoint 999 open is still before 1000 (:158)
+row rej-collect-no-upper                       expect=reject default=reject o1=reject OK
+  why: unbounded upper bound is not inside [1000,2000) (:158)
+row rej-collect-no-lower                       expect=reject default=reject o1=reject OK
+  why: unbounded (NegInf) lower bound starts before the deadline (:158)
+row rej-collect-always-range                   expect=reject default=reject o1=reject OK
+  why: an unbounded range is not inside the collection window (:158)
+row rej-collect-wrong-signer                   expect=reject default=reject o1=reject OK
+  why: the contributor signed, not the campaign owner (:160)
+row rej-collect-no-signers                     expect=reject default=reject o1=reject OK
+  why: no signatories (:160)
+row acc-collect-both-signed                    expect=accept default=accept o1=accept OK
+  why: owner among the signers (:160)
+row acc-collect-datum-other-bytes              expect=accept default=accept o1=accept OK
+  why: the datum is only decoded as PaymentPubKeyHash bytes on Collect (:137,:170): any byte string decodes
+row rej-collect-datum-integer                  expect=reject default=reject o1=reject OK
+  why: the typed validator decodes the datum before dispatching (:170): an integer is not a PaymentPubKeyHash
+row rej-collect-datum-constr-wrapped           expect=reject default=reject o1=reject OK
+  why: PaymentPubKeyHash (de)serialises as the bare bytes (:137): a Constr-wrapped datum fails the decode
+row acc-refund-after-collection                expect=accept default=accept o1=accept OK
+  why: validRefund: tx range from 2000 inside refundRange [2000,+inf) (:131-132,:150) and the datum contributor signed (:152)
+row acc-refund-lower-open-at-collection        expect=accept default=accept o1=accept OK
+  why: lower endpoint 2000 OPEN: equal endpoint of either closure passes the lower order (:150)
+row acc-refund-later                           expect=accept default=accept o1=accept OK
+  why: lower endpoint 3000 >= 2000 (:150)
+row acc-refund-bounded-upper                   expect=accept default=accept o1=accept OK
+  why: refundRange is unbounded above, so a bounded tx range from 2500 is inside (:132,:150)
+row rej-refund-lower-before                    expect=reject default=reject o1=reject OK
+  why: lower endpoint 1999 before the collection deadline (:150)
+row rej-refund-lower-open-before               expect=reject default=reject o1=reject OK
+  why: lower endpoint 1999 open is still before 2000 (:150)
+row rej-refund-no-lower                        expect=reject default=reject o1=reject OK
+  why: unbounded (NegInf) lower bound is before the collection deadline (:150)
+row rej-refund-owner-not-contributor           expect=reject default=reject o1=reject OK
+  why: the campaign owner signed but the datum names another contributor (:152)
+row rej-refund-unsigned                        expect=reject default=reject o1=reject OK
+  why: no signatories (:152)
+row rej-refund-stranger-signs                  expect=reject default=reject o1=reject OK
+  why: a stranger signed (:152)
+row acc-refund-owner-is-contributor            expect=accept default=accept o1=accept OK
+  why: datum contributor equals the owner key and signs (:152)
+row rej-refund-datum-integer                   expect=reject default=reject o1=reject OK
+  why: datum decoded before dispatch (:170): an integer rejects on Refund too
+row rej-refund-datum-constr-wrapped            expect=reject default=reject o1=reject OK
+  why: a Constr-wrapped datum fails the PaymentPubKeyHash decode (:137)
+row rej-redeemer-constr2                       expect=reject default=reject o1=reject OK
+  why: CampaignAction has Collect(0) and Refund(1) only (:99-101,:171-175)
+row rej-redeemer-integer                       expect=reject default=reject o1=reject OK
+  why: an integer is not a CampaignAction (:99-101)
+row acc-collect-redeemer-payload               expect=accept default=accept o1=accept OK
+  why: source accepts: the unstableMakeIsData decoder of CampaignAction dispatches on the constructor index (:101,:171-175) so Constr 0 [B] reads as Collect and the nullary constructor ignores its arguments; owner signed in the window; artifact reads only the redeemer tag
+row acc-refund-redeemer-payload                expect=accept default=accept o1=accept OK
+  why: source accepts: Constr 1 [B] reads as Refund by constructor index, the argument list of the nullary constructor is unread (:101,:171-173); contributor signed after the collection deadline; artifact reads only the redeemer tag
+row acc-collect-redeemer-two-payload           expect=accept default=accept o1=accept OK
+  why: source accepts: Collect is nullary, any argument list is unread by the constructor-index dispatch (:101,:171-175); owner signed in the window as in acc-collect-in-window-owner
+row rej-collect-redeemer-payload-wrong-signer  expect=reject default=reject o1=reject OK
+  why: source rejects: a payload on Collect does not change validCollection, the contributor signed and not the campaign owner (:160)
+row rej-refund-redeemer-payload-unsigned       expect=reject default=reject o1=reject OK
+  why: source rejects: a payload on Refund does not change validRefund, no signatory (:152)
+row rej-redeemer-list                          expect=reject default=reject o1=reject OK
+  why: source rejects: a List is not a CampaignAction (:99-101)
+rows_tested=38 accepts_matched=14 rejects_matched=24
+
+RESULT: CLAIM-VERIFIED FAITHFUL

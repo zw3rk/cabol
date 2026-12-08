@@ -8,74 +8,84 @@
    license: Apache-2.0
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-097-pascard
+   date: 2026-12-08
+   lane: w3d3-pascard
    reviewer: queued
 
-   MeshJS mesh swap validator (Aiken spend validator, workspace v2) under
-   the locked PasCard surface, spending purpose, clauseless route shell
-   with case dispatch (CU-005/CU-094 precedent). Source policy: redeemer
-   Cancel/Swap over datum SwapDatum [initiator: Address, to_provide:
-   MValue, to_receive: MValue]; Swap demands exactly one transaction
-   input at the script's own address (swap.ak:41-46, the
-   double-satisfaction guard), that the value consumed from the script's
-   inputs covers datum.to_provide (swap.ak:51-53), and that the
-   transaction outputs pay the initiator at least datum.to_receive
-   (swap.ak:48-50); Cancel requires the initiator's signature via
-   address_pub_key + key_signed (swap.ak:56-59). The Aiken
-   else(_) { fail } arm is the purpose pinning of this artifact.
+   MeshJS mesh swap validator (Aiken spend validator, workspace v2),
+   FAITHFUL on the original wire shape (Wave 3d-3, lane w3d3): the r27
+   refusal form is retired. The datum is SwapDatum Constr 0 [initiator:
+   Address, to_provide: MValue, to_receive: MValue] with MValue =
+   Pairs<PolicyId, Pairs<AssetName, Int>>, a Data map of maps
+   (swap.ak:17-22), and the redeemer Cancel / Swap is constr 0 / 1
+   (swap.ak:24-27). The validator has no parameters.
 
-   Expressible subset: the Cancel leg is faithful —
-   SignedBy(Datum.initiator) for the source's
-   key_signed(extra_signatories, address_pub_key(initiator)); the source
-   expect Some(pub_key) means only payment-pubkey initiator addresses can
-   cancel, which the PaymentKeyHash field spelling makes structural.
-   Swap keeps its constructor and wire position and carries the
-   strongest expressible leg, ValuePaidToAtLeast(Datum.initiator,
-   Datum.to_receive) for the source's
-   get_all_value_to(tx.outputs, initiator) >= from_asset_list(to_receive).
+   Swap (swap.ak:38-55) is expressed in full. The spent input is the
+   first input carrying the spent out-ref (find_input, swap.ak:39-40; row
+   rej-swap-own-input-missing). Exactly one input sits at the own whole
+   address (inputs_at is [_], swap.ak:41-46; rows acc-swap-foreign-inputs-ignored
+   accept and rej-swap-double-script-input rejects). The outputs at the
+   initiator's whole Address hold at least every asset of to_receive,
+   summed over outputs (swap.ak:48-50; rows acc-swap-exact,
+   acc-swap-overpay, acc-swap-paid-in-two-outputs accept; rows
+   rej-swap-unpaid, rej-swap-short-ada-by-one, rej-swap-short-token-by-one,
+   rej-swap-token-missing, rej-swap-paid-to-stranger reject), and the
+   single own-address input holds at least every asset of to_provide
+   (swap.ak:51-53; rows acc-swap-own-input-richer-than-provide accept;
+   rows rej-swap-provide-ada-short-by-one, rej-swap-provide-token-short,
+   rej-swap-provide-token-absent reject). Addresses compare whole, stake
+   part included (rows acc-swap-staked-initiator-whole-address accept,
+   rej-swap-initiator-stake-mismatch reject).
 
-   Recorded capability gaps, not silences: the exactly-one-script-input
-   condition needs input enumeration and counting; the token-unlocked
-   condition needs the consumed script inputs' values (find_input plus
-   get_all_value_from, an own-input value lookup in the FindOutput
-   family); and the multi-asset MValue shape of to_receive and to_provide
-   needs list/pair/Value operations — no such forms on this surface, so
-   both fields are spelled as the surface's Integer (lovelace-only) and
-   the Swap proceeds floor checks the Lovelace component only.
-   to_provide is carried in the datum but unconsumed here — its only
-   source use is the inexpressible token-unlocked leg. initiator is an
-   Address in the source, spelled as the surface's PaymentKeyHash.
+   Both datum values pass through the stdlib from_asset_list
+   (stdlib cardano/assets.ak from_asset_list), so the artifact reproduces its failure
+   modes: a policy listed twice, a policy with an empty asset list,
+   asset names not strictly ascending bytewise, and a zero quantity all
+   fail (rows rej-swap-receive-duplicate-policy,
+   rej-swap-receive-empty-asset-list, rej-swap-receive-names-descending,
+   rej-swap-receive-names-prefix-descending,
+   rej-swap-receive-names-zero-extension-descending,
+   rej-swap-receive-duplicate-name, rej-swap-receive-zero-quantity,
+   rej-swap-provide-names-descending, rej-swap-provide-duplicate-policy,
+   rej-swap-provide-zero-quantity reject), while an arbitrary policy
+   order, empty values, prefix and empty asset names are fine (rows
+   acc-swap-policy-order-free, acc-swap-empty-values,
+   acc-swap-names-prefix-ascending, acc-swap-names-zero-extension-ascending,
+   acc-swap-empty-name-first accept). The bytewise name order is the
+   artifact function OrderKey (a zero-padded big-endian integer scaled
+   by 64 plus the length), exact for asset names of at most 32 bytes,
+   which the ledger enforces. A script-credential initiator is tolerated
+   on Swap exactly as in the source (row acc-swap-script-initiator-tolerated);
+   a signature is irrelevant on Swap (row rej-swap-signed-but-unpaid). A
+   missing or non-record datum rejects (rows rej-swap-no-datum,
+   rej-swap-datum-not-constr).
 
-   Net acceptance relation: Cancel matches the source leg exactly on
-   expressible datums; Swap is strictly WEAKER than the source — its
-   proceeds floor is Datum.to_receive read as a Lovelace minimum where
-   the source demands full multi-asset coverage, and it drops the
-   one-script-input and token-unlocked conditions. A missing datum
-   still rejects at the binding (the source's expect Some(datum)
-   likewise rejects). The source has no validity-interval constraint
-   and none is added. Redeemer ABI preserved in source constructor
-   order (Cancel = Constr 0, Swap = Constr 1). The Aiken mocktail/vodka
-   test blocks (swap.ak:68-184) are off-surface (no host-language code).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
-    r27 lane-88 C6 refusal: the corpus Swap arm is fail-open (lovelace-only
-    proceeds floor for a multi-asset to_receive, drops the
-    one-script-input and token-unlocked conditions, swap.ak:41-54; a
-    token-unpaid double-satisfaction Swap the source rejects is accepted,
-    value-proven by r27 battery CU-097.prefail), so the unit refuses instead
-    of shipping the weakened Swap: the arm keeps its corpus
-    ValuePaidToAtLeast floor and appends the honest gate
-    require(SwapInputsLockedAndSingle(ctx.TxInfo, D.to_provide,
-    D.to_receive)) spelling the source's single-input plus token-unlocked
-    check. The faithful Cancel arm is untouched. `pascard parse` stays exit
-    0; `pascard check` and `pascard compile` (default and -O1) refuse with
-    the located [PASC-EP-E008] unknown-predicate diagnostic (107:15) and no
-    artifact is written. Batteries: CU-097.prefail (fail-open proof) and
-    CU-097 (refusal).
+   Cancel (swap.ak:56-59) requires the initiator's payment pubkey
+   (address_pub_key, vodka_address) among the signatories (rows
+   acc-cancel-initiator-signed, acc-cancel-among-signers-staked accept;
+   rej-cancel-unsigned, rej-cancel-signed-by-stranger,
+   rej-cancel-payment-without-signature, rej-cancel-no-datum reject). A
+   script-credential initiator cannot cancel (row
+   rej-cancel-script-initiator). The source else(_) { fail } arm
+   (swap.ak:63-65) is the SpendingScript cast: Minting, Rewarding and
+   Voting purposes reject (rows rej-purpose-minting, rej-purpose-rewarding,
+   rej-purpose-voting).
+
+   Disclosed out-of-battery corners: the vodka helpers are not part of
+   the pinned source blob; their semantics were read from sidan-lab/vodka
+   main (the aiken.toml pin 0.1.0-beta is not a tag), and from_asset_list
+   and dict.from_ascending_pairs_with from aiken-lang/stdlib tag v2. The
+   datum fields to_provide and to_receive stay opaque Data on the Cancel
+   arm and are decoded as maps of maps only on Swap, mirroring the
+   source's per-use field access; an unknown redeemer tag is outside the
+   battery; a duplicated own out-ref (ledger-unreachable) takes the first
+   match like find_input; asset names longer than 32 bytes are
+   ledger-unreachable and outside OrderKey.
+
+   (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): the
+   Swap arm kept a bare seller floor and appended an unknown predicate;
+   the unit refused with the located [PASC-EP-E008] diagnostic and
+   shipped no artifact.
 *)
 program MeshSwap;
 uses PlutusV3;
@@ -83,28 +93,163 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  SwapDatum = record
-    initiator: PaymentKeyHash;
-    to_provide: Integer;
-    to_receive: Integer;
+  TCred = (
+    PubKeyCred [constr 0] (H: Bytes),
+    ScriptCred [constr 1] (H: Bytes)
+  );
+  TStake = (
+    StakingHash [constr 0] (C: TCred),
+    StakingPtr [constr 1] (A: Integer; B: Integer; N: Integer)
+  );
+  TAddress = record [constr 0]
+    Payment: TCred;
+    Staking: option of TStake;
   end;
+  TInner = map of Bytes to Integer;
+  TValue = map of Bytes to TInner;
+  TSwapDatum = record [constr 0]
+    Initiator: Data;
+    ToProvide: Data;
+    ToReceive: Data;
+  end;
+  TAction = (
+    Cancel [constr 0],
+    Swap [constr 1]
+  );
+
+{ Lexicographic order key of an asset name (at most 32 bytes on the
+  ledger): the name zero-padded to 32 bytes read big-endian, scaled by 64,
+  plus the name length. Two names compare as bytes compare lexicographically
+  exactly when their keys compare as integers (the length breaks the tie of
+  a name against its own zero-extension). }
+function OrderKey(const B: Bytes): Integer;
+begin
+  OrderKey :=
+    ByteStringToInteger(true,
+      Slice(0, 32, Append(B, Hex('0000000000000000000000000000000000000000000000000000000000000000'))))
+    * 64 + Length(B)
+end;
+
+{ Violations of stdlib from_asset_list (stdlib cardano/assets.ak from_asset_list) on a datum
+  value: a policy listed twice, a policy with no assets, asset names not
+  strictly ascending (dict.from_ascending_pairs_with), a zero quantity. }
+function Violations(const V: TValue): Integer;
+var
+  E: Entry;
+  F: Entry;
+  G: Entry;
+  Bad: Integer;
+  Dups: Integer;
+  Names: Integer;
+  PrevK: Integer;
+  K: Integer;
+begin
+  Bad := 0;
+  for E in V do
+    begin
+      Dups := 0;
+      for F in V do
+        if F.Key = E.Key then Dups := Dups + 1;
+      if Dups <> 1 then Bad := Bad + 1;
+      Names := 0;
+      PrevK := 0;
+      for G in E.Value do
+        begin
+          K := OrderKey(G.Key);
+          if Names > 0 then
+            if K <= PrevK then Bad := Bad + 1;
+          if G.Value = 0 then Bad := Bad + 1;
+          PrevK := K;
+          Names := Names + 1
+        end;
+      if Names = 0 then Bad := Bad + 1
+    end;
+  Violations := Bad
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: SwapDatum;
+  D: TSwapDatum;
+  Action: TAction;
+  Recv: TValue;
+  Prov: TValue;
+  InitAddr: TAddress;
+  In: Data;
+  OwnIn: Data;
+  Out: TTxOut;
+  E: Entry;
+  G: Entry;
+  Found: Integer;
+  SameAddr: Integer;
+  Got: Integer;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   D :=
-    Spend.Datum as SwapDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.initiator));
-      accept;
-    constr 1:
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.initiator, D.to_receive));
-      require(SwapInputsLockedAndSingle(ctx.TxInfo, D.to_provide, D.to_receive));
-      accept;
-  end;
+    Spend.Datum as TSwapDatum;
+  Action :=
+    ctx.Redeemer as TAction;
+  case Action of
+    Swap:
+      begin
+        { expect Some(own_input) = find_input(tx.inputs, input)
+          (swap.ak:39): the first input with the spent out-ref. }
+        Found := 0;
+        for In in ctx.TxInfo.Inputs do
+          if (Found = 0) and (In.OutRef = Spend.TxOutRef) then
+          begin
+            Found := 1;
+            OwnIn := In
+          end;
+        require(Found = 1);
+        { is_only_one_input_from_script (swap.ak:41-46): inputs_at is
+          exactly one input at the own whole address. }
+        SameAddr := 0;
+        for In in ctx.TxInfo.Inputs do
+          if In.Output.Address = OwnIn.Output.Address then
+            SameAddr := SameAddr + 1;
+        require(SameAddr = 1);
+        Recv := D.ToReceive as TValue;
+        Prov := D.ToProvide as TValue;
+        { from_asset_list (stdlib cardano/assets.ak from_asset_list) on both
+          datum values. }
+        require(Violations(Recv) = 0);
+        require(Violations(Prov) = 0);
+        { is_proceed_paid (swap.ak:48-50): every asset of to_receive is
+          held, summed over the outputs at the initiator's whole
+          address (get_all_value_to + value_geq). }
+        for E in Recv do
+          for G in E.Value do
+            begin
+              Got := 0;
+              for Out in ctx.TxInfo.Outputs do
+                if Out.Address = D.Initiator then
+                  Got := Got + AssetOf(Out.Value, E.Key, G.Key);
+              require(Got >= G.Value)
+            end;
+        { is_token_unlocked (swap.ak:51-53): every asset of to_provide
+          is held by the single own-address input
+          (get_all_value_from + value_geq). }
+        for E in Prov do
+          for G in E.Value do
+            require(AssetOf(OwnIn.Output.Value, E.Key, G.Key) >= G.Value);
+        accept
+      end;
+    Cancel:
+      begin
+        { expect Some(pub_key) = address_pub_key(datum.initiator);
+          key_signed(tx.extra_signatories, pub_key) (swap.ak:57-58). }
+        InitAddr := D.Initiator as TAddress;
+        case InitAddr.Payment of
+          PubKeyCred(K):
+            begin
+              require(SignedBy(ctx.TxInfo, K));
+              accept
+            end;
+          ScriptCred(S):
+            reject
+        end
+      end
+  end
 end.

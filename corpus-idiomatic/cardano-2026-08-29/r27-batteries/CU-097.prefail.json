@@ -2,13 +2,14 @@
  "unit": "CU-097-mesh-swap",
  "corpus_row": "CC-0097",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.pascard",
- "artifact_sha256": "d993e444211d40b825eec3a6839d1ca5eb61a1e2811c3c66ee97f0b8e637896b",
+ "artifact_sha256": "03e6c4f6391c76491aa6b5d1d830ec7318e1712a53e67fb958a131af2e10caa3",
  "oracle": {
   "repo": "MeshJS/mesh",
   "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc",
   "path": "packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak",
   "note": "fetched at pinned commit 2026-11-24, sha256 match; Swap :38-55, Cancel :56-59, tests :120-184"
  },
+ "superseded_by": "r37-batteries/CU-097.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

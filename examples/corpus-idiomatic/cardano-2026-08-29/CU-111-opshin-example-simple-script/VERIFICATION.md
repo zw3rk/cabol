@@ -34,15 +34,16 @@
 
 ## pascard
 
+- lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1 (with --params r37-batteries/CU-111.params.json); value battery r37-batteries/CU-111.json CLAIM-VERIFIED PARTIAL (30/30 rows: 15 accepts, 15 rejects): the generic Script-tree interpreter (static depth 3), RequireAfter/RequireBefore on raw bounds, every purpose.
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: OpshinExampleSimpleScript | params: [Context] | body: [require; accept]
-- lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-2.json CU-111-opshin-example-simple-script: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
+- (retired form, superseded w3d2) diagnostic: name: OpshinExampleSimpleScript | params: [Context] | body: [require; accept]
+- (retired form, superseded w3d2) lane l88 port (2026-11-13): `pascard check` exit 0 on the rewritten artifact.
+- (retired form, superseded w3d2) verdict battery pairs-2.json CU-111-opshin-example-simple-script: BASE-vs-HEAD VERDICTS-AGREE at default and -O1 with the pinned pluc (11 contexts; verdict-2-20261113.txt).
 
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-111.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted real-key and post-time instantiations; script-parameter type inexpressible); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E005] (80:45), no artifact. R27 battery CU-111.json: CLAIM-VERIFIED RECORDED-GAP.
-- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): the static tree instance over `PaymentKeyHash`/`Integer` leaf parameters compiles; `pascard parse` and `pascard check` exit 0 (params [ctx, a, b, c, d, t]). R32 battery r32-batteries/CU-111.json verifies 9 tree-shaped rows (acc-ab-after-t, acc-bc-signed-d-lower-500, bc-signed-d-neginf-lower, acc-ac-after-bounded accept; rej-ab-before-t, rej-ab-neginf, rej-only-a-after, rej-d-only, rej-foreign reject — original and artifact agree) plus 1 FAIL-CLOSED row (FAILCLOSED-mint-purpose: source accepts at minting purpose, artifact rejects via the SpendingScript cast; the NegInf-lower AnyOf row bc-signed-d-neginf-lower accepts at HEAD in agreement with the source) at default and -O1 with the pinned pluc. The r27 vacuous-instance and refusal history stay recorded above (superseded).
+- (retired form, superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-111.prefail value-proves the r22 form is vacuous at default and -O1 (rejects the source-accepted real-key and post-time instantiations; script-parameter type inexpressible); the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E005] (80:45), no artifact. R27 battery CU-111.json: CLAIM-VERIFIED RECORDED-GAP.
+- (retired form, superseded w3d2) lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): the static tree instance over `PaymentKeyHash`/`Integer` leaf parameters compiles; `pascard parse` and `pascard check` exit 0 (params [ctx, a, b, c, d, t]). R32 battery r32-batteries/CU-111.json verifies 9 tree-shaped rows (acc-ab-after-t, acc-bc-signed-d-lower-500, bc-signed-d-neginf-lower, acc-ac-after-bounded accept; rej-ab-before-t, rej-ab-neginf, rej-only-a-after, rej-d-only, rej-foreign reject — original and artifact agree) plus 1 FAIL-CLOSED row (FAILCLOSED-mint-purpose: source accepts at minting purpose, artifact rejects via the SpendingScript cast; the NegInf-lower AnyOf row bc-signed-d-neginf-lower accepts at HEAD in agreement with the source) at default and -O1 with the pinned pluc. The r27 vacuous-instance and refusal history stay recorded above (superseded).
 
 ## R4-P2 CU-111-opshin-example-simple-script provenance (lane R4P2L, 2026-10-13)
 

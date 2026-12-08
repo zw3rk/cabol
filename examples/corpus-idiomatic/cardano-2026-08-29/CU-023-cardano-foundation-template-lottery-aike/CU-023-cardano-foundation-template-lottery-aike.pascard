@@ -1,95 +1,325 @@
-(**
-   unit-id: CU-023-cardano-foundation-template-lottery-aike
-   corpus-row: CC-0023
-   source-repo: cardano-foundation/cardano-templates
-   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
-   source-path: lottery/onchain/aiken/validators/lottery.ak
-   source-sha256: 06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a
-   license: MIT
-   purpose: spending
-   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-023-pascard
-   reviewer: queued
+(** Commit-reveal two-player lottery (Cardano Foundation Aiken template,
+    lottery.ak:42-150, spending purpose) re-expressed over the compositional
+    PasCard surface on the ORIGINAL wire shape (Wave 3d-3 pass 2).
 
-   Commit-reveal two-player lottery (Cardano Foundation template, Aiken)
-   under the locked PasCard surface, spending purpose. Source lifecycle
-   Reveal1 -> Reveal2 -> Settle with Timeout1/Timeout2 escape hatches and
-   winner = (n1+n2) mod 2. (Retired form — the paragraphs below describe
-   the retired fail-open artifact in the past tense; the unit ships no
-   artifact — RECORDED GAP refusal below.)
-   Reveal1/Reveal2 kept only the player signature: the blake2b_256 commit
-   preimage checks had no counterpart (the sole evidenced redeemer hash
-   predicate on this surface is Sha256), nor did the empty-bytes reveal
-   sentinels, so those two branches accepted strictly more than the source
-   (recorded fail-open). Timeout1 kept the fence strictly after end_reveal
-   (source vodka valid_after, strict per the pinned helper mapping) plus
-   the player2 signature. Timeout2 kept player1's signature with the same
-   fence collapsed from end_reveal+delta (the +delta arithmetic is
-   inexpressible), which dropped the source's grace window: the retired
-   artifact accepted player1-signed Timeout2 claims inside
-   (end_reveal, end_reveal+delta] that the source rejects, fail-open on
-   the fence dimension.
-   Settle required BOTH players' signatures because the parity winner
-   could not be computed and disjunction is inexpressible, a fail-closed
-   tightening of the source's winner-only signature. The no-continuing
-   output state checks and the LOTTERY_TOKEN burn checks are recorded
-   capability gaps on every leg. The datum record typed the four
-   expressible source datum fields (source positions 0,1,6,7); the
-   ByteArray fields commit1/commit2/n1/n2 have no type on this surface.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
+    unit-id: CU-023-cardano-foundation-template-lottery-aike
+    corpus-row: CC-0023
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: lottery/onchain/aiken/validators/lottery.ak
+    source-sha256: 06d9d366c89441dde18dd5e5773b904853b7d339bb3b25d1a9dbb62b8454720a
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-12-09
+    lane: w3d3-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
 
-    RECORDED GAP (lane 88 r27 batch B2; wording lane 88 r31, review r30 B3c): the retired form accepted on signatures and the expiry fence alone on every arm, dropping the blake2b commitment checks, reveal ordering and sentinels, pot routing, continuing-state, consumed-UTxO, and lottery-token-burn checks; value-proven fail-open at default and -O1 (r27 battery CU-023.prefail). The guard cannot be restored on the locked surface, so the unit refuses instead of shipping it: the honest guard below spells the source check, but the operand is inexpressible on the locked surface, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-023.prefail (gap proof vs the retired form, CLAIM-NOT-VERIFIED) and CU-023.json (refusal, CLAIM-VERIFIED).
+    Shape. The validator lottery(policy_id, _game_index) bakes its two
+    values into the script (lottery.ak:42-54): LotteryPolicy and GameIndex
+    are typed script parameters carried in the --params sidecar, and
+    GameIndex is unread, as in the source. The datum LotteryDatum is
+    Constr 0 [player1, player2, commit1, commit2, n1, n2, end_reveal,
+    delta] (lottery.ak:18-32) and the redeemer is Reveal1 / Reveal2 /
+    Timeout1 / Timeout2 / Settle = Constr 0..4 (lottery.ak:34-40).
+
+    Own input. The source ignores the ScriptInfo datum (_datum_opt,
+    lottery.ak:44-54) and re-reads its state from its own input: the input
+    named by the spent out-ref that carries the lottery policy in its
+    value, with an inline datum that decodes as LotteryDatum
+    (lottery.ak:52-65). The artifact does exactly that, so a spend whose
+    ScriptInfo carries no datum or a stray datum still accepts (rows
+    datumless-scriptinfo, scriptinfo-datum-ignored), a second UTxO at the
+    same script is ignored (row two-script-inputs), and an own input
+    without the policy token, with a datum hash, or with a wrong-tag or
+    short datum rejects (rows own-input-without-policy-token,
+    own-input-hash-datum, datum-wrong-tag, datum-fewer-fields). A
+    non-spending purpose rejects (row minting-purpose; else(_) fail,
+    lottery.ak:147-149), and a redeemer outside the five arms rejects
+    (row redeemer-tag-5).
+
+    Legs. script_utxo_consumed (lottery.ak:71-76) counts outputs at the
+    own input's FULL address, payment and stake part: Reveal1 and Reveal2
+    need at least one such output (rows reveal1-accept,
+    reveal1-accept-two-continuations, reveal1-reject-state-consumed,
+    reveal1-reject-continuation-other-stake, reveal2-accept,
+    reveal2-reject-state-consumed). Reveal1 needs player1's signature,
+    n1 empty, a non-empty preimage hashing to commit1 (rows
+    reveal1-reject-wrong-signer, reveal1-reject-no-signer,
+    reveal1-reject-bad-preimage, reveal1-reject-empty-preimage,
+    reveal1-reject-already-revealed); Reveal2 needs player2's signature,
+    n1 set (anti-grinding order), n2 empty and a preimage hashing to
+    commit2 (rows reveal2-reject-before-player1,
+    reveal2-reject-wrong-signer, reveal2-reject-bad-preimage,
+    reveal2-reject-already-revealed) (lottery.ak:81-92). Timeout1 needs
+    n1 empty, a validity lower bound strictly after end_reveal, player2's
+    signature, no output at the own address and a mint that is exactly
+    one LOTTERY_TOKEN of the policy at quantity -1 (rows timeout1-accept,
+    timeout1-reject-at-deadline, timeout1-reject-before-deadline,
+    timeout1-reject-unbounded-lower, timeout1-reject-player1-signs,
+    timeout1-reject-already-revealed, timeout1-reject-state-continues,
+    timeout1-reject-no-burn, timeout1-reject-burn-two,
+    timeout1-reject-mint-instead, timeout1-reject-burn-plus-extra-asset,
+    timeout1-reject-burn-wrong-name, timeout1-reject-burn-other-policy)
+    (lottery.ak:96-105). Timeout2 needs n1 set, n2 empty, a lower bound
+    strictly after end_reveal + delta (the grace window), player1's
+    signature, the consumed state and the same burn (rows timeout2-accept,
+    timeout2-reject-at-grace-end, timeout2-reject-inside-grace,
+    timeout2-reject-player2-revealed,
+    timeout2-reject-player1-never-revealed, timeout2-reject-player2-signs,
+    timeout2-reject-no-burn) (lottery.ak:110-119). Settle needs both
+    numerals revealed and parsable (rows settle-reject-n1-unrevealed,
+    settle-reject-n2-unrevealed), computes the winner as player1 when
+    (v1 + v2) mod 2 = 1 and player2 otherwise, and needs that winner's
+    signature, the consumed state and the burn (rows
+    settle-odd-sum-player1-wins, settle-odd-sum-player2-signs-rejects,
+    settle-even-sum-player2-wins, settle-even-sum-player1-signs-rejects,
+    settle-reject-no-burn, settle-reject-state-continues)
+    (lottery.ak:124-143).
+
+    int.from_utf8 (lottery.ak:127-128). A numeral is an optionally
+    '-'-signed run of ASCII digits; anything else is None and the expect
+    fails. The artifact checks every byte at once with byte-parallel
+    bit operations (XOR with 0x30, high nibble zero, no byte at 10..15),
+    so the numeral length has no bound short of the 8192-byte width limit
+    of IntegerToByteString, and the winner only needs the parity of the
+    last digit. Rows settle-multi-digit-numerals, settle-all-ten-digits,
+    settle-nine-digit-numeral, settle-forty-digit-numeral and
+    settle-hundred-digit-numeral-odd accept; rows
+    settle-hundred-digit-numeral-even, settle-reject-non-numeral,
+    settle-reject-decimal-point, settle-reject-colon-after-digit,
+    settle-reject-slash-after-digit, settle-reject-space-in-numeral,
+    settle-reject-letter-in-numeral, settle-reject-high-bit-byte and
+    settle-reject-late-nondigit-in-long-numeral reject.
+
+    Claim: FAITHFUL on the 66-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-023.json,
+    default and -O1 under the pinned pluc): every row matches the source
+    verdict. Disclosed out-of-battery corners: (1) the vodka helpers
+    (key_signed, valid_after, only_minted_token, inputs_with_policy) and
+    aiken int.from_utf8 are not vendored in the pinned file; valid_after
+    is read STRICT (sidan-lab/vodka 0.1.23 as pinned family-wide),
+    only_minted_token as "the whole mint is that one entry" and
+    inputs_with_policy as "the value carries the policy"; (2) signed
+    numerals, leading zeros and the empty-bytes numeral of int.from_utf8
+    have no row (the helper is not vendored): the artifact reads a
+    leading '-' followed by digits and leading zeros as numerals and
+    rejects the empty numeral (an empty n1 or n2 rejects in the source
+    either way, since both_revealed is false); (3) the datum and
+    redeemer decode strictly (tag and arity exact), and rows probe only
+    the short and wrong-tag datum; (4) a numeral longer than 8192 bytes
+    exceeds the IntegerToByteString width and rejects.
 *)
 program CardanoFoundationTemplateLottery;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; LotteryPolicy: PolicyId; GameIndex: Integer;
 
 type
-  LotteryDatum = record
-    player1: PaymentKeyHash;
-    player2: PaymentKeyHash;
-    end_reveal: Integer;
-    delta: Integer;
+  { lottery.ak:18-32 LotteryDatum, the inline datum of the own input. }
+  TLotteryDatum = record [constr 0]
+    Player1   : Bytes;
+    Player2   : Bytes;
+    Commit1   : Bytes;
+    Commit2   : Bytes;
+    N1        : Bytes;
+    N2        : Bytes;
+    EndReveal : Integer;
+    Delta     : Integer;
   end;
+
+  TNone = record [constr 0]
+  end;
+
+  TMintRec = record [constr 0]
+    Policy : Bytes;
+    Token  : Bytes;
+    Qty    : Integer;
+  end;
+
+  { lottery.ak:34-40 LotteryRedeemer. }
+  TAction = (
+    Reveal1  [constr 0] (R: Bytes),
+    Reveal2  [constr 1] (R: Bytes),
+    Timeout1 [constr 2],
+    Timeout2 [constr 3],
+    Settle   [constr 4]
+  );
+
+{ inputs_with_policy(inputs, policy_id) (lottery.ak:53): the input's value
+  carries the policy. }
+function HoldsPolicy(const I: Data; const Pol: Bytes): Boolean;
+var
+  Hit : Integer;
+begin
+  Hit := 0;
+  case Lookup(InValueData(I), Pol) of
+    Some(T): Hit := 1;
+    None: Hit := 0
+  end;
+  HoldsPolicy := Hit = 1
+end;
+
+{ True iff every byte of T is an ASCII decimal digit (0x30..0x39); T is
+  not empty. Byte-parallel over the whole string, so there is no length
+  bound below the 8192-byte width limit of IntegerToByteString: the
+  string is XOR-ed with 0x30 in every byte (a digit becomes 0..9), the
+  high nibble of every byte must then be zero, and no byte may carry
+  bit 3 together with bit 2 or bit 1 (10..15). }
+function AllDigits(const T: Bytes): Boolean;
+var
+  N     : Integer;
+  Zeros : Bytes;
+  Ones  : Integer;
+  V     : Bytes;
+  Hi    : Bytes;
+  E1    : Bytes;
+  E2    : Bytes;
+  M08   : Bytes;
+begin
+  N := Length(T);
+  Zeros := IntegerToByteString(true, N, 0);
+  { Ones is 0x0101..01, N bytes: (256^N - 1) div 255. }
+  Ones := (ByteStringToInteger(true, Cons(1, Zeros)) - 1) div 255;
+  V := BitXor(T, IntegerToByteString(true, N, 48 * Ones));
+  Hi := BitAnd(V, IntegerToByteString(true, N, 240 * Ones));
+  M08 := IntegerToByteString(true, N, 8 * Ones);
+  E1 := BitAnd(BitAnd(V, ShiftBytes(V, 1)), M08);
+  E2 := BitAnd(BitAnd(V, ShiftBytes(V, 2)), M08);
+  AllDigits := (Hi = Zeros) and (E1 = Zeros) and (E2 = Zeros)
+end;
+
+{ int.from_utf8(S) followed by `% 2` (lottery.ak:127-135): S must be an
+  optionally '-' signed ASCII decimal numeral, otherwise from_utf8 is None
+  and the `expect Some` fails. The parity of the number is the parity of
+  its last digit (an ASCII digit has the parity of its value). }
+function DecimalParity(const S: Bytes): Integer;
+var
+  N : Integer;
+begin
+  N := Length(S);
+  require(N > 0);
+  if ByteAt(S, 0) = 45 then
+  begin
+    require(N > 1);
+    require(AllDigits(Slice(1, N - 1, S)))
+  end
+  else
+    require(AllDigits(S));
+  DecimalParity := ByteAt(S, N - 1) mod 2
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: LotteryDatum;
+  Spend    : PlutusV3.SpendingScript;
+  Action   : TAction;
+  In       : Data;
+  Out      : TTxOut;
+  M        : Data;
+  OwnCount : Integer;
+  OwnAddr  : Data;
+  OwnDatum : Data;
+  D        : TLotteryDatum;
+  AtOwn    : Integer;
+  Seen     : Integer;
+  Hits     : Integer;
+  Winner   : Bytes;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as LotteryDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(SignedBy(ctx.TxInfo, D.player1));
-      require(Reveal1PreimageMatchesCommitmentAndContinues(ctx.TxInfo, D.player1));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.player2));
-      require(Reveal2PreimageMatchesCommitmentAndContinues(ctx.TxInfo, D.player2));
-      accept;
-    constr 2:
-      require(StartsAfter(ctx.TxInfo.Validity, D.end_reveal));
-      require(SignedBy(ctx.TxInfo, D.player2));
-      require(Timeout1ConsumesAndBurnsLotteryToken(ctx.TxInfo, D.player2));
-      accept;
-    constr 3:
-      require(StartsAfter(ctx.TxInfo.Validity, D.end_reveal));
-      require(SignedBy(ctx.TxInfo, D.player1));
-      require(Timeout2ConsumesAndBurnsLotteryToken(ctx.TxInfo, D.player1));
-      accept;
-    constr 4:
-      require(SignedBy(ctx.TxInfo, D.player1));
-      require(SignedBy(ctx.TxInfo, D.player2));
-      require(SettleParityWinnerConsumesAndBurns(ctx.TxInfo, D.player1));
-      accept;
+  { A non-spending purpose fails the cast: the validator's else(_) fail
+    (lottery.ak:147-149). The ScriptInfo datum is never read
+    (_datum_opt, lottery.ak:44-54). }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Action := ctx.Redeemer as TAction;
+
+  { expect Some(own_input) = inputs_with_policy(inputs, policy_id)
+    |> find_input(oref); expect InlineDatum(datum) = own_input.output.datum
+    (lottery.ak:52-54). }
+  OwnCount := 0;
+  OwnAddr := TNone();
+  OwnDatum := TNone();
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+      if HoldsPolicy(In, LotteryPolicy) then
+      begin
+        OwnCount := OwnCount + 1;
+        OwnAddr := In.Output.Address;
+        OwnDatum := In.Output.InlineDatum
+      end;
+  require(OwnCount = 1);
+  D := OwnDatum as TLotteryDatum;
+
+  { script_utxo_consumed (lottery.ak:71-76): no output at the own input's
+    full address. }
+  AtOwn := 0;
+  for Out in ctx.TxInfo.Outputs do
+    if Out.Address = OwnAddr then
+      AtOwn := AtOwn + 1;
+
+  { only_minted_token(tx.mint, policy_id, "LOTTERY_TOKEN", -1): the whole
+    mint is that one entry. }
+  Seen := 0;
+  Hits := 0;
+  for M in ctx.TxInfo.Mint do
+  begin
+    Seen := Seen + 1;
+    if (M as TMintRec).Policy = LotteryPolicy then
+      if (M as TMintRec).Token = Hex('4c4f54544552595f544f4b454e') then
+        if (M as TMintRec).Qty = -1 then
+          Hits := Hits + 1
   end;
+
+  case Action of
+    Reveal1(R):
+      begin
+        require(SignedBy(ctx.TxInfo, D.Player1));
+        require(Length(D.N1) = 0);
+        require(Length(R) > 0);
+        require(Blake2b_256(R) = D.Commit1);
+        require(AtOwn > 0);
+        accept
+      end;
+    Reveal2(R):
+      begin
+        require(SignedBy(ctx.TxInfo, D.Player2));
+        require(Length(D.N1) > 0);
+        require(Length(D.N2) = 0);
+        require(Length(R) > 0);
+        require(Blake2b_256(R) = D.Commit2);
+        require(AtOwn > 0);
+        accept
+      end;
+    Timeout1:
+      begin
+        require(Length(D.N1) = 0);
+        require(StartsAfter(ctx.TxInfo.Validity, D.EndReveal));
+        require(SignedBy(ctx.TxInfo, D.Player2));
+        require(AtOwn = 0);
+        require((Seen = 1) and (Hits = 1));
+        accept
+      end;
+    Timeout2:
+      begin
+        require(Length(D.N1) > 0);
+        require(Length(D.N2) = 0);
+        require(StartsAfter(ctx.TxInfo.Validity, D.EndReveal + D.Delta));
+        require(SignedBy(ctx.TxInfo, D.Player1));
+        require(AtOwn = 0);
+        require((Seen = 1) and (Hits = 1));
+        accept
+      end;
+    Settle:
+      begin
+        { both_revealed, then the two numerals (lottery.ak:125-128). }
+        require(Length(D.N1) > 0);
+        require(Length(D.N2) > 0);
+        if (DecimalParity(D.N1) + DecimalParity(D.N2)) mod 2 = 1 then
+          Winner := D.Player1
+        else
+          Winner := D.Player2;
+        require(SignedBy(ctx.TxInfo, Winner));
+        require(AtOwn = 0);
+        require((Seen = 1) and (Hits = 1));
+        accept
+      end
+  end
 end.

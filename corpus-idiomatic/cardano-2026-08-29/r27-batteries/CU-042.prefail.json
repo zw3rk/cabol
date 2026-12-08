@@ -2,7 +2,7 @@
  "unit": "CU-042-cardano-foundation-template-vesting-scal",
  "corpus_row": "CC-0042",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-042-cardano-foundation-template-vesting-scal/CU-042-cardano-foundation-template-vesting-scal.pascard",
- "artifact_sha256": "0e86c6cc974c9b49f24a1b1f89595767b421e4b2ab8937d805ef84a9428fc556",
+ "artifact_sha256": "736f2d43e36236981cff44dcc9b4ff32c3b7304f3863d8e4acfbd52d73b4561f",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (nobody key rejects source-accepted releases)"
+ "reason": "PROBE: expecting mismatch to evidence vacuous fail-closed (nobody key rejects source-accepted releases)",
+ "superseded_by": "r37-batteries/CU-042.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

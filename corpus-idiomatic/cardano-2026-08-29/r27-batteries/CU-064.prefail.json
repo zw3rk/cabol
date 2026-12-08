@@ -2,7 +2,7 @@
  "unit": "CU-064-cardano-ambassador-tool-validators",
  "corpus_row": "CC-0064",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-064-cardano-ambassador-tool-validators/CU-064-cardano-ambassador-tool-validators.pascard",
- "artifact_sha256": "83841f881ad5bb59358db7e2b9c37e64b8bd8652aff0e38c79b8b1bcaca12215",
+ "artifact_sha256": "885a8b4a3a8890a14660793852d4226199e1374b50b9cf40c3a383ed46f06600",
  "oracle": {
   "repo": "cardano-foundation/cardano-ambassador-tool",
   "commit": "77297436704b93ba53887a0284203a4b264e64ad",
@@ -31,5 +31,6 @@
   }
  ],
  "claim": "FAITHFUL",
- "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept)"
+ "reason": "PROBE: expecting mismatch on the reject rows to evidence fail-open (bare accept)",
+ "superseded_by": "r37-batteries/CU-064.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

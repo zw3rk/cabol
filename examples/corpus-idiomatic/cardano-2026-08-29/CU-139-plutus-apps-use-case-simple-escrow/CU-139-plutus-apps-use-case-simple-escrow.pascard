@@ -1,20 +1,5 @@
 (** CU-139 plutus-apps use-case SimpleEscrow (currency-exchange escrow,
-    spending purpose) PARTIAL rewrite. The Refund arm (SimpleEscrow.hs:119-123
-    123). Kept exact — the payee signs and (deadline - 1) is before the
-    validity range, i.e. the range lower bound sits at or after the
-    deadline — over the EscrowParams datum at its wire width
-    [payee, paying, expecting, deadline] (SimpleEscrow.hs:48-58,
-    unstableMakeIsData field order kept). The paying and expecting fields
-    (Value maps on the wire) are unread and carry scalar placeholder types
-    that are never decoded. The Redeem arm (SimpleEscrow.hs:112-118: the
-    valuePaidTo payee `geq` the multi-asset expecting Value) is dropped
-    fail-closed (no case branch): no full multi-asset Value comparison
-    ships on this surface. The source Action order Redeem=0/Refund=1 is
-    preserved (SimpleEscrow.hs:67-68), so Refund stays Constr 1; the final
-    source catch-all over other constructors is the case exhaustiveness. A
-    non-spending purpose fails the SpendingScript cast. The off-chain
-    endpoints lock/redeem/refund (SimpleEscrow.hs:130-182) are wallet/PAB
-    host effects, not on-chain policy: none is translated.
+    spending purpose) over the compositional PasCard surface.
 
     unit-id: CU-139-plutus-apps-use-case-simple-escrow
     corpus-row: CC-0139
@@ -25,52 +10,194 @@
     license: Apache-2.0
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-24
-    lane: w2-cu-139-pascard
+    date: 2026-12-08
+    lane: w3d2-cu-139-pascard
     reviewer: queued
-    lane l88 r27 (RECORDED GAP, superseded r32): the pre-r27 form was
-    value-proven fail-open (a late redeem accepted on payment alone); the
-    unit refused with the located unknown-predicate diagnostic and shipped
-    no artifact.
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
-    — the Refund arm is exact (SignedBy(payee) with StartsAtOrAfter the
-    deadline; rows acc-refund-at-deadline, acc-refund-after-deadline-bounded,
-    rej-refund-one-tick-early, rej-refund-no-lower, rej-refund-wrong-signer,
-    rej-redeem-unpaid, rej-redeemer-constr2, rej-mint-purpose-twin agree
-    with the source); the Redeem arm is dropped fail-closed (row
-    FAILCLOSED-redeem-paid-before-deadline: source accepts, artifact rejects;
-    DISCLOSED-refund-malformed-unread-paying documents the unread-Value accept-more).
-    Battery r32-batteries/CU-139.json (pinned pluc, default and -O1). Disclosure:
-    Redeem dropped; the unread Value fields accept malformed data
-    (DISCLOSED-DIFF: a non-Value paying/expecting shape the typed V2
-    decode rejects still binds here).
-*)
+
+    Wave 3d-2 re-expression (lane w3d2): both arms of validate
+    (SimpleEscrow.hs:109-126) are rendered; the r32 PARTIAL form that
+    dropped the Redeem arm is retired.
+
+    Datum and redeemer. The datum is EscrowParams (SimpleEscrow.hs:48-58,
+    unstableMakeIsData field order): Constr 0 [payee, paying, expecting,
+    deadline]. The payee rides as plain Bytes (PubKeyHash is not
+    length-checked at the source); paying and expecting are full
+    multi-asset Values typed `map of Bytes to map of Bytes to Integer`,
+    so the whole datum decodes through the typed Datum cast, the way
+    wrap = mkUntypedValidator decodes it (SimpleEscrow.hs:105-106). The redeemer
+    keeps the source Action order Redeem = Constr 0, Refund = Constr 1
+    (SimpleEscrow.hs:67-68); any other tag fails the strict TAction cast.
+    A non-spending purpose fails the SpendingScript cast.
+
+    Interval reading. The validity range is read RAW through
+    `Validity as TInterval` (Constr 0 [LowerBound, UpperBound], each
+    Constr 0 [Extended, Closure], Extended = NegInf 0 | Finite 1 [t] |
+    PosInf 2), and the plutus Interval helpers are evaluated on those
+    bounds exactly as the pinned definitions read them:
+    inclusiveUpperBound (plutus-ledger-api V1/Interval.hs:174-180),
+    inclusiveLowerBound (V1/Interval.hs:226-232), and before and after
+    (V1/Interval.hs:421-431).
+
+    Redeem arm (SimpleEscrow.hs:112-118). notLapsed =
+    `deadline `after` range` = upperBound deadline > range upper bound:
+    a NegInf upper bound passes, a PosInf upper bound fails, a closed
+    Finite bound t passes iff deadline > t, an open Finite bound t
+    passes iff deadline > t - 1 (inclusiveUpperBound takes pred of an
+    open finite bound). paid = valuePaidTo txInfo payee `geq` expecting:
+    for every (policy, token, qty) entry of the expecting Value, the sum
+    of that asset over the transaction outputs paid to the payee's
+    PubKeyCredential (any staking part, PlutusLedgerApi V1/Contexts.hs
+    pubKeyOutputsAt) is at least qty (the Value `geq` partial order, the
+    empty policy and name being lovelace). Both legs must hold.
+
+    Refund arm (SimpleEscrow.hs:119-126). The payee signs, and
+    `(deadline - 1) `before` range` = lowerBound (deadline - 1) < range
+    lower bound: NegInf fails, PosInf passes, a closed Finite bound t
+    passes iff t >= deadline, an open Finite bound t passes iff
+    t >= deadline - 1 (inclusiveLowerBound takes succ of an open finite
+    bound). The commented-out source conjunct at line 125 is dead text.
+
+    The off-chain endpoints lock/redeem/refund (SimpleEscrow.hs:130-182)
+    are wallet/PAB host effects, not on-chain policy: none is translated.
+
+    Disclosed corners (none instantiated in the battery). The source
+    wrapper is the V2 untyped validator over a V2 ScriptContext; this
+    artifact runs over the V3 ScriptContext, so the datum comes from the
+    spent output (a missing datum rejects, as the V2 typed decode of an
+    absent datum cannot succeed). The Value leg checks every expecting
+    entry independently, which equals the source `geq` for the
+    ledger-valid shapes (non-negative output quantities, no duplicate
+    keys inside one Value map). Malformed unread Value shapes inside the
+    datum are rejected here by the typed cast; the pinned plutus-tx
+    FromData source for AssocMap/Value is not in the local original cache,
+    so no battery row asserts that corner. *)
+
 program PlutusAppsUseCaseSimpleEscrow;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  EscrowParams = record
-    payee: PaymentKeyHash;
-    paying: Integer;
-    expecting: Integer;
-    deadline: Integer;
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
   end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+  TInner = map of Bytes to Integer;
+  TValue = map of Bytes to TInner;
+  TDataList = list of Data;
+  TNone = record [constr 1]
+  end;
+  EscrowParams = record [constr 0]
+    Payee: Bytes;
+    Paying: TValue;
+    Expecting: TValue;
+    Deadline: Integer;
+  end;
+  Action = (
+    Redeem [constr 0],
+    Refund [constr 1]
+  );
+
+{ The N-th component of a map entry (pairs are Data lists of two). }
+function Nth(const L: Data; const N: Integer): Data;
+var
+  X: Data;
+  Idx: Integer;
+  Got: Data;
+begin
+  Idx := 0;
+  Got := TNone();
+  for X in (L as TDataList) do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  Nth := Got
+end;
+
+{ valuePaidTo txInfo payee, projected on one asset
+  (pubKeyOutputsAt: outputs at the payee PubKeyCredential). }
+function PaidAsset(const Tx: TTxInfo; const Payee: Bytes;
+                   const Cs: Bytes; const Tn: Bytes): Integer;
+var
+  Out: TTxOut;
+  Total: Integer;
+begin
+  Total := 0;
+  for Out in Tx.Outputs do
+    if Out.PaymentKey = SomeKey(Payee) then
+      Total := Total + AssetOf(Out.Value, Cs, Tn);
+  PaidAsset := Total
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
   D: EscrowParams;
+  Iv: TInterval;
+  Act: Action;
+  E: Data;
+  F: Data;
+  NotLapsed: Boolean;
+  Lapsed: Boolean;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   D :=
     Spend.Datum as EscrowParams;
-  case ctx.Redeemer of
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.payee));
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
-      accept;
+  Iv :=
+    ctx.TxInfo.Validity as TInterval;
+  Act :=
+    ctx.Redeemer as Action;
+  case Act of
+    Redeem:
+      begin
+        { notLapsed = deadline `after` range (SimpleEscrow.hs:114). }
+        NotLapsed := false;
+        case Iv.Hi.Ext of
+          NegInf: NotLapsed := true;
+          PosInf: NotLapsed := false;
+          Finite(T):
+            if Iv.Hi.Closed then
+              NotLapsed := D.Deadline > T
+            else
+              NotLapsed := D.Deadline > T - 1
+        end;
+        require(NotLapsed);
+        { paid = valuePaidTo payee `geq` expecting (SimpleEscrow.hs:116). }
+        for E in D.Expecting do
+          for F in (Nth(E, 1) as TInner) do
+            require(PaidAsset(ctx.TxInfo, D.Payee,
+                              Nth(E, 0) as Bytes, Nth(F, 0) as Bytes)
+                    >= (Nth(F, 1) as Integer));
+        accept
+      end;
+    Refund:
+      begin
+        { signed = txInfo `txSignedBy` payee (SimpleEscrow.hs:121). }
+        require(SignedBy(ctx.TxInfo, D.Payee));
+        { lapsed = (deadline - 1) `before` range (SimpleEscrow.hs:123). }
+        Lapsed := false;
+        case Iv.Lo.Ext of
+          NegInf: Lapsed := false;
+          PosInf: Lapsed := true;
+          Finite(T):
+            if Iv.Lo.Closed then
+              Lapsed := T >= D.Deadline
+            else
+              Lapsed := T >= D.Deadline - 1
+        end;
+        require(Lapsed);
+        accept
+      end
   end;
 end.

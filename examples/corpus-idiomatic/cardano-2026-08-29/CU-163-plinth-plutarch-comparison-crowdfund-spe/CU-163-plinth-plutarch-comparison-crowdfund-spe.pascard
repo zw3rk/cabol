@@ -1,4 +1,7 @@
-(**
+(** Plinth-Plutarch comparison Crowdfund validator (seungheonoh/plinth-plutarch-
+    comparison, src/Crowdfund/Contracts/Crowdfund.hs), re-expressed over the
+    compositional PasCard surface (Wave 3d-3) on the ORIGINAL wire shape.
+
     unit-id: CU-163-plinth-plutarch-comparison-crowdfund-spe
     corpus-row: CC-0163
     source-repo: seungheonoh/plinth-plutarch-comparison
@@ -8,115 +11,86 @@
     license: BSD-3-Clause
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-30
-    lane: w7-cu-0163-pascard
+    date: 2026-12-09
+    lane: w3d3-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
 
-Family CU-163 Crowdfund: the seungheonoh/plinth-plutarch-comparison
-    Crowdfund spending validator (src/Crowdfund/Contracts/Crowdfund.hs, the
-    Plutarch half of the Plinth-Plutarch comparison) under the locked PasCard
-    surface, spending purpose, shell 2 of style-guide PAS-17 (params before
-    purpose, no era clause; the same-subject CU-011 crowdfund shape: datum
-    record + action enum + case dispatch).
+    ABI. mkCrowdfundValidator (:361-372) is spending-only; a datum-less spend
+    or any other purpose is perror. The datum is CrowdfundDatum Constr 0
+    [recipient, goal, deadline, wallets] with wallets a Map PubKeyHash Integer,
+    and the redeemer is Donate(amount, donor) Constr 0 | Withdraw Constr 1 |
+    Reclaim Constr 2 (the sibling types file CrowdfundState.hs, cited
+    for ABI facts only). The wallets field is a per-donor ledger,
+    decoded as a map and walked with MapEntries folds; its keys are read only
+    where the source reads them (Donate, Reclaim), never in Withdraw.
 
-    Subject: the file's single export mkCrowdfundValidator (:361-372), a
-    spending validator whose ScriptInfo must be PSpendingScript — its
-    PDNothing -> perror (:371) makes datum-less spends fail, a leg this
-    surface carries structurally: the implicit datum binding rejects a
-    missing or malformed datum at the binding (the CU-112 reading). Datum
-    PCrowdfundDatum and redeemer PCrowdfundRedeemer live in the sibling
-    types file src/Crowdfund/Types/CrowdfundState.hs, cited for ABI facts
-    only (off the pinned path and hash, the CU-161 same-repo precedent):
-    datum field order recipient/goal/deadline/wallets (:91-96; lifted twin
-    :29-34) and redeemer Donate(amount, donor)=0 / Withdraw=1 / Reclaim=2
-    pinned by explicit makeIsDataIndexed (:50-55), so the artifact enum
-    keeps the source constructor order and wire positions (PAS-18).
+    Common gate (:322-340). The own input is the first input spending the
+    ScriptInfo out-ref (pfindOwnInput :37-52); its full address is the
+    contract address. The ledger sum of the wallet values (psumWallets
+    :137-144, duplicates included) must equal the lovelace of every input at
+    that address (:97-106, :332, :336-339). pgetLovelace (:83-95) is
+    positional: the first quantity of the first policy entry, 0 when absent;
+    FirstAda reads exactly that. Outputs at the address are counted over the
+    full Address, so an output with a staking part is not a contract output
+    (:69-81).
 
-    Datum ABI: the record keeps the three expressible fields in source
-    order — recipient: PaymentKeyHash, goal and deadline: Integer (the
-    source POSIX-time deadline stays an Integer field by the stale
-    convention, no unit conversion; the retired wording denied a
-    PosixTime type (retired form, superseded r32); PosixTime is in the
-    locked vocabulary). The per-donor ledger field wallets
-    (Map PubKeyHash Integer) has no surface type (no map/list-of-pairs
-    field types, PAS-15(9); evidenced field types are PaymentKeyHash and
-    Integer only, PAS-04) and drops with the legs that read it. goal is
-    declared in source order to preserve the datum shape but is unread —
-    its only use, the contractAmount >= goal gate (:259-260), needs the
-    ledger sum as its left operand and no map-sum or lovelace accessor
-    exists (PAS-15(11)/(12); the CU-041 unread-owner precedent).
+    Validity (:118-124). pmustStartBeforeTimeout holds iff the lower bound is
+    Finite t with t < deadline, on the raw t (closure ignored); NegInf and
+    PosInf give False. Donate requires it; Withdraw and Reclaim require its
+    negation, so an unbounded lower bound passes them. The raw interval is
+    decoded with Validity as TInterval (Bound = Constr 0 [Extended, Closure]).
 
-    Expressed subset. Withdraw (:248-260): the recipient signature and the
-    deadline fence — SignedBy(Datum.recipient) and
-    StartsAtOrAfter(Datum.deadline). Reclaim (:266-316): the same deadline
-    fence. The fence is pnot(pmustStartBeforeTimeout validRange deadline)
-    (:257-258, :285-286) where mustStartBeforeTimeout (:118-124) holds iff
-    the validity lower bound is finite and t < deadline — strictly BEFORE —
-    so its negation is the inclusive t >= deadline and spells
-    StartsAtOrAfter (PAS-16: the source helper composition decides; the
-    same-subject CU-011 Aiken template spelled StartsAfter because its
-    vodka valid_after is strict — different helper, different fence). Two
-    corners recorded: a non-finite validity lower bound makes
-    mustStartBeforeTimeout False and the source PASSES Withdraw/Reclaim,
-    while this surface's StartsAtOrAfter rejects non-finite lower bounds —
-    on that corner the artifact is stricter than the source. Open
-    validity lower bound: the source helper reads the raw Finite limit t
-    via PFinite against deadline, closure-blind (Crowdfund.hs:118-124),
-    so Withdraw/Reclaim accept iff
-    t >= deadline; this surface's StartsAtOrAfter uses the effective
-    endpoint (open t → t+1, kernel interval semantics), so at an open
-    lower bound with limit exactly deadline-1 the retired form accepted where
-    the source rejects — fail-open by one tick on the open-bound class
-    (the CU-112 pascard corner). Exact for closed finite lower bounds.
+    Donate (:182-242): exactly one contract output (:194) carrying an inline
+    CrowdfundDatum (:170-176) that keeps recipient, goal and deadline; its
+    lovelace is pot + amount (:230-233); the donor signs (:126-135); and the
+    wallets differ from the input wallets only in the donor's entries
+    (:214-216): pfilterOutKey removes EVERY donor entry and keeps order, so
+    SameKept compares the kept entries as an order-sensitive list (equal
+    counts, equal entry at each rank). The donor's first output entry must
+    exist and equal amount when the donor was absent, else previous + amount,
+    with plookup reading the first match (:217-223).
+    Withdraw (:248-260): the recipient signs, the lower bound is not strictly
+    before the deadline, and pot >= goal.
+    Reclaim (:266-316): the FIRST signatory (phead :281) needs a wallets entry
+    (plookup, first match, withdrawAmount); the lower bound is not strictly
+    before the deadline; with more than one wallet entry exactly one contract
+    output carries an inline datum keeping recipient, goal and deadline, with
+    lovelace = contract-input lovelace - withdrawAmount and wallets equal to
+    the input wallets minus every signer entry (:304-313); otherwise there is
+    no contract output (:316).
 
-    Dropped as capability gaps. Donate (:182-242): every leg is below the
-    surface — the exactly-one-contract-output and continuing-output scan
-    (pgetOutputsByAddress :69-81; no output scans, PAS-12/PAS-15(8)); the
-    continuing output's datum equality (recipient/goal/deadline preserved,
-    :234-239, via pgetOutputDatum :170-176); walletsUnchanged and
-    donorAmountCorrect (:214-223 — filterOutKey/plookup map legs with
-    Option, PAS-15(8)/(9)/(11)); the strict-before validity fence
-    (:224-226 — this surface spells no before-direction lower-bound
-    comparison, PAS-10); the donor signature (:227-229 — donor is a
-    redeemer payload and constructor payload binding has no form,
-    PAS-13/PAS-15(3)); and the ADA conservation leg (:230-233 — no Value
-    operations). Donate is therefore a documented fail-open bare accept
-    (PAS-19(c); the CU-005 Bid / CU-011 Donate posture). Reclaim's
-    signer-must-be-a-donor gate (:281-283, PNothing -> False) is
-    fail-closed in the source and drops (fail-open past the fence), and
-    its two arms (:288-316 — one output carrying the
-    filterOutKey-updated ledger and outADA == inADA - withdrawAmount, or
-    zero outputs) are inexpressible whole. The validator preamble's
-    integrity check ledger-sum == ADA-in-contract-inputs (:335-339) and
-    its own-input/address resolution (:37-52) have no surface form; the
-    purpose spending clause is this surface's structural own-spend binding
-    (the CU-112/CU-114 reading). The punsafeCoerce datum/redeemer plumbing
-    (:368-369) is boundary plumbing, not policy.
+    MapEntries note. The MapEntries / map-for walk visits the pair list from
+    the last entry to the first (cardano_ir_lower.ml lower_map_entries, "same
+    reverse order"). "First entry" reads (plookup, pgetLovelace) therefore let
+    the last visited match overwrite, and rank comparisons (SameKept) do not
+    depend on the walk direction because both maps are walked the same way.
 
-    Net acceptance relation against the source: strictly weaker (fail-open
-    on its own datum ABI). Any Donate-labeled spend is accepted where the
-    source demands the eight legs above; Withdraw keeps two of its three
-    legs; Reclaim keeps only the deadline fence and loses the
-    donor-membership gate, so past the fence any Reclaim-labeled spend
-    passes. The guards that remain are fail-closed: a spend missing the
-    recipient signature (Withdraw) or starting before the deadline on a
-    closed lower bound (Withdraw/Reclaim) aborts. The comparison-harness
-    and off-chain plumbing around the pinned file are host-side effects,
-    not on-chain policy — not translated (A7).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-        RECORDED GAP (lane 88 r27 batch E3): value-proven fail-open on the Donate arm (bare accept) and weakened Withdraw/Reclaim arms at default and -O1. The guard cannot be
-    restored on the locked surface (no output/datum scans (gaps 6/8/12), no map-sum or membership reads (PAS-15(11)/(12))), so the unit refuses instead
-    of shipping it: the honest guards below spell the source check
-    (Donate continuing-output ledger rebuild, Crowdfund.hs:182-242; Withdraw goal leg, :259-260; Reclaim donor gate, :281-283), but the operands are inexpressible on the locked
-    surface, so `pascard check` and `pascard compile` (default and -O1)
-    refuse with the located unknown-predicate diagnostic and no artifact is
-    written. Battery refs: r27 battery CU-163.prefail (gap proof vs the
-    current form, CLAIM-NOT-VERIFIED) and CU-163.json (refusal,
-    CLAIM-VERIFIED).
+    Decoding. The datum must be Constr 0 with exactly four fields and the
+    redeemer a known constructor with its exact arity (strict decode; the
+    source reads positionally and would ignore surplus trailing fields, a
+    shape no battery row feeds: fail-closed strengthening, disclosed, not
+    row-tested). recipient and goal stay raw Data (compared as Data in Donate
+    and Reclaim, decoded where Withdraw reads them); the deadline is an
+    Integer because the source forces pfromData deadline as a call argument
+    on every path that reaches the fence. Unread wallet keys (Withdraw) and
+    non-donor output values (compared as Data) are not decoded.
+
+    Claim: FAITHFUL on the 108-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-163.json, default
+    and -O1 under the pinned pluc; 37 accepts and 71 rejects, every row
+    matches the source verdict, zero disclosed differences). Each guard leg
+    is flipped alone (rows rej-donate-recipient-changed, rej-donate-ada-short,
+    rej-donate-non-donor-swap, rej-donate-donor-unsigned,
+    rej-withdraw-pot-below-goal, rej-reclaim-signer-not-donor and
+    rej-reclaim-signer-entry-stays reject; their accepting twins
+    acc-donate-new-donor, acc-withdraw-at-deadline and acc-reclaim-first-donor
+    accept). Boundary rows cover the lower bound at the deadline, the open
+    lower bound at deadline-1 (raw t, closure ignored), a non-finite lower
+    bound, duplicate wallet keys, positional lovelace and the staked address.
+    The retired v0.1.0 form (Donate bare accept, Withdraw and Reclaim
+    weakened) is superseded by this rendering.
+    Disclosed, not row-tested: surplus trailing fields in the datum or
+    redeemer, and error strings (a failed require rejects without a message).
 *)
 program PlinthPlutarchComparisonCrowdfund;
 uses PlutusV3;
@@ -124,32 +98,305 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  CrowdfundDatum = record
-    recipient: PaymentKeyHash;
-    goal: Integer;
-    deadline: Integer;
+  TValue = map of Bytes to map of Bytes to Integer;
+  TWallets = map of Data to Data;
+
+  { CrowdfundDatum = Constr 0 [recipient, goal, deadline, wallets]
+    (sibling CrowdfundState.hs). recipient and goal stay raw Data: Donate and
+    Reclaim only compare them with the continuing datum (:234-239,
+    :306-311) and Withdraw decodes them where it reads them (:254-260). The
+    deadline is an Integer: every rule passes pfromData deadline as a call
+    argument (:224-226, :251-258, :277-286), forced before the body runs. }
+  TCrowdfund = record [constr 0]
+    Recipient: Data;
+    Goal: Data;
+    Deadline: Integer;
+    Wallets: TWallets;
   end;
+
+  { Donate(amount, donor)=0 / Withdraw=1 / Reclaim=2 (sibling CrowdfundState.hs). }
+  TAction = (
+    Donate [constr 0] (Amount: Integer; Donor: Bytes),
+    Withdraw [constr 1],
+    Reclaim [constr 2]
+  );
+
+  TTxIn = record [constr 0]
+    OutRef: Data;
+    Resolved: Data;
+  end;
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+{ pgetLovelace (Crowdfund.hs:83-95): the first quantity of the first policy
+  entry of the value, 0 when absent. MapEntries walks the pair list from the
+  last entry to the first, so the entry visited LAST is the source's first:
+  each outer entry restarts R and the final R is the first policy's first
+  token quantity (0 for an empty token map or an empty value). }
+function FirstAda(const V: TValue): Integer;
+var
+  E: Entry;
+  F: Entry;
+  R: Integer;
+begin
+  R := 0;
+  for E in MapEntries(V) do
+  begin
+    R := 0;
+    for F in MapEntries(E.Value) do
+      R := F.Value
+  end;
+  FirstAda := R
+end;
+
+{ pmustStartBeforeTimeout (Crowdfund.hs:118-124): the validity lower bound is
+  Finite t with t < deadline, on the raw t (closure ignored); any other
+  lower bound is False. }
+function StartsBefore(const Iv: TInterval; const Dl: Integer): Boolean;
+var
+  R: Integer;
+begin
+  R := 0;
+  case Iv.Lo.Ext of
+    Finite(X):
+      if X < Dl then
+        R := 1;
+    NegInf: R := 0;
+    PosInf: R := 0
+  end;
+  StartsBefore := R = 1
+end;
+
+{ pdata (pfilterOutKey Donor A) == pdata (pfilterOutKey Donor B)
+  (Crowdfund.hs:149-168, 214-216; with FilterB = 0 the right side is B whole,
+  as in the Reclaim equality :312-313): the kept entries have equal counts and
+  the kept entry of A at each rank equals the entry of B at that rank. }
+function SameKept(const A: TWallets; const B: TWallets; const Donor: Bytes;
+                  const FilterB: Integer): Boolean;
+var
+  EA: Entry;
+  EB: Entry;
+  Ra: Integer;
+  Rb: Integer;
+  Nb: Integer;
+  Hit: Integer;
+  Bad: Integer;
+  Keep: Integer;
+begin
+  Ra := 0;
+  Bad := 0;
+  for EA in MapEntries(A) do
+    if not (UnBData(EA.Key) = Donor) then
+    begin
+      Rb := 0;
+      Hit := 0;
+      for EB in MapEntries(B) do
+      begin
+        Keep := 1;
+        if FilterB = 1 then
+          if UnBData(EB.Key) = Donor then
+            Keep := 0;
+        if Keep = 1 then
+        begin
+          if Rb = Ra then
+            if (EB.Key = EA.Key) and (EB.Value = EA.Value) then
+              Hit := Hit + 1;
+          Rb := Rb + 1
+        end
+      end;
+      if Hit <> 1 then
+        Bad := 1;
+      Ra := Ra + 1
+    end;
+  Nb := 0;
+  for EB in MapEntries(B) do
+  begin
+    Keep := 1;
+    if FilterB = 1 then
+      if UnBData(EB.Key) = Donor then
+        Keep := 0;
+    Nb := Nb + Keep
+  end;
+  SameKept := (Bad = 0) and (Ra = Nb)
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: CrowdfundDatum;
+  D: TCrowdfund;
+  Act: TAction;
+  Iv: TInterval;
+  In: Data;
+  Out: TTxOut;
+  E: Entry;
+  X: Bytes;
+  Addr: Data;
+  OwnCount: Integer;
+  Pot: Integer;
+  InAda: Integer;
+  OutCount: Integer;
+  ContData: Data;
+  ContTx: TTxOut;
+  OD: TCrowdfund;
+  OwnOut: Data;
+  OFound: Integer;
+  OVal: Integer;
+  IFound: Integer;
+  IVal: Integer;
+  Size: Integer;
+  SigCount: Integer;
+  Signer: Bytes;
+  Withdrawn: Integer;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as CrowdfundDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(DonateRebuildsContinuingOutputWithGrownLedger(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(WithdrawAmountMeetsGoalFromLedgerSums(ctx.TxInfo, D.goal));
-      require(SignedBy(ctx.TxInfo, D.recipient));
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
-      accept;
-    constr 2:
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
-      accept;
-  end;
+  { mkCrowdfundValidator (Crowdfund.hs:361-372): spending only; a datum-less
+    spend or any other purpose is perror. }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D := Spend.Datum as TCrowdfund;
+  Act := ctx.Redeemer as TAction;
+  Iv := ctx.TxInfo.Validity as TInterval;
+  OD := D;
+
+  { pfindOwnInput (:37-52): the first input spending the out-ref; its address
+    is the contract address. }
+  OwnCount := 0;
+  Addr := IData(0);
+  OwnOut := IData(0);
+  for In in ctx.TxInfo.Inputs do
+    if OwnCount = 0 then
+      if In.OutRef = Spend.TxOutRef then
+      begin
+        OwnCount := 1;
+        Addr := In.Output.Address;
+        OwnOut := (In as TTxIn).Resolved
+      end;
+  require(OwnCount = 1);
+  ContTx := OwnOut as TTxOut;
+
+  { Integrity gate (:334-339): the ledger sum psumWallets equals the lovelace
+    of the contract inputs. }
+  Pot := 0;
+  for E in MapEntries(D.Wallets) do
+    Pot := Pot + (E.Value as Integer);
+  InAda := 0;
+  for In in ctx.TxInfo.Inputs do
+    if In.Output.Address = Addr then
+      InAda := InAda + FirstAda(In.ValueData);
+  require(Pot = InAda);
+
+  { The contract outputs (:69-81): outputs at the contract address. }
+  OutCount := 0;
+  ContData := IData(0);
+  for Out in ctx.TxInfo.Outputs do
+    if Out.Address = Addr then
+    begin
+      OutCount := OutCount + 1;
+      if OutCount = 1 then
+        ContData := Out as Data
+    end;
+
+  case Act of
+    Donate(Amount, Donor):
+      begin
+        { pcheckDonate (:182-242). }
+        require(StartsBefore(Iv, D.Deadline));
+        require(SignedBy(ctx.TxInfo, Donor));
+        require(OutCount = 1);
+        ContTx := ContData as TTxOut;
+        require(ContTx.HasInlineDatum);
+        OD := ContTx.InlineDatum as TCrowdfund;
+        require(FirstAda(ContTx.ValueData) = Pot + Amount);
+        require(OD.Recipient = D.Recipient);
+        require(OD.Goal = D.Goal);
+        require(OD.Deadline = D.Deadline);
+        require(SameKept(D.Wallets, OD.Wallets, Donor, 1));
+        { donorAmountCorrect (:217-223): plookup takes the FIRST matching
+          entry; MapEntries visits last-to-first, so the last match visited
+          overwrites and the source's first match survives. }
+        OFound := 0;
+        OVal := 0;
+        for E in MapEntries(OD.Wallets) do
+          if UnBData(E.Key) = Donor then
+          begin
+            OFound := 1;
+            OVal := E.Value as Integer
+          end;
+        require(OFound = 1);
+        IFound := 0;
+        IVal := 0;
+        for E in MapEntries(D.Wallets) do
+          if UnBData(E.Key) = Donor then
+          begin
+            IFound := 1;
+            IVal := E.Value as Integer
+          end;
+        if IFound = 0 then
+          require(OVal = Amount)
+        else
+          require(OVal = IVal + Amount);
+        accept
+      end;
+    Withdraw:
+      begin
+        { pcheckWithdraw (:248-260). }
+        require(SignedBy(ctx.TxInfo, D.Recipient as Bytes));
+        require(not StartsBefore(Iv, D.Deadline));
+        require(Pot >= (D.Goal as Integer));
+        accept
+      end;
+    Reclaim:
+      begin
+        { pcheckReclaim (:266-316): the first signatory is the reclaimer; its
+          wallet is the first matching entry (the last visited, as above). }
+        SigCount := 0;
+        Signer := '';
+        for X in ctx.TxInfo.Signatories do
+        begin
+          if SigCount = 0 then
+            Signer := X;
+          SigCount := SigCount + 1
+        end;
+        require(SigCount > 0);
+        IFound := 0;
+        Withdrawn := 0;
+        Size := 0;
+        for E in MapEntries(D.Wallets) do
+        begin
+          Size := Size + 1;
+          if UnBData(E.Key) = Signer then
+          begin
+            IFound := 1;
+            Withdrawn := E.Value as Integer
+          end
+        end;
+        require(IFound = 1);
+        require(not StartsBefore(Iv, D.Deadline));
+        if Size > 1 then
+        begin
+          require(OutCount = 1);
+          ContTx := ContData as TTxOut;
+          require(ContTx.HasInlineDatum);
+          OD := ContTx.InlineDatum as TCrowdfund;
+          require(FirstAda(ContTx.ValueData) = InAda - Withdrawn);
+          require(OD.Recipient = D.Recipient);
+          require(OD.Goal = D.Goal);
+          require(OD.Deadline = D.Deadline);
+          require(SameKept(D.Wallets, OD.Wallets, Signer, 0))
+        end
+        else
+          require(OutCount = 0);
+        accept
+      end
+  end
 end.

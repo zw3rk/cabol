@@ -1,32 +1,4 @@
-(** Guessing-game state machine (plutus-apps use case, GameStateMachine)
-   under the locked PasCard surface, shell 1 of style-guide PAS-17.
-   RECORDED GAP — the unit refuses at check time with a located
-   diagnostic and ships no artifact.
-
-   The source pairs a spending state-machine validator with a forwarding
-   minting policy; the transition function (GameStateMachine.hs:192-219)
-   carries the entire policy. The source datum GameState is a
-   three-constructor variant — Initialised mph tn s / Locked mph tn s /
-   Finished (GameStateMachine.hs:156-165) — i.e. Constr 0/1/2 triples
-   whose payloads the legs consume (checkGuess, mustPayToAddress,
-   mustMintCurrency, value continuation). This surface binds spent datums
-   only as records of leg-readable fields (PaymentKeyHash/Bytes/Integer/
-   subrange); a constructor variant has no field spelling, so the honest
-   state-carrying declaration below refuses at check time (the variant/
-   Data field holds values the legs cannot read, PASC-EP-E008, or the
-   typename is unknown, PASC-EP-E005). The r22 one-field-record flattening
-   compiled but rejected every source-shaped datum at the tag/arity gate
-   — the real Locked Constr 1 triple, the real Initialised triple with
-   MintToken, and every source-accepting Guess — while its MintToken arm
-   was a bare fail-open accept on non-source shapes. Rather than ship
-   that, this unit records the gap: the expressed Guess-leg digest check
-   is kept in the body as the documented policy core, but the unit as a
-   whole refuses and ships no artifact. GameParam is not translated (see
-   CU-141); off-chain endpoints are wallet/PAB plumbing (PAS-15(14), A7).
-   The forwarding minting policy has no second program to live in
-   (PAS-01). `pascard parse` still exits 0; `pascard check` and `pascard
-   compile` (default and -O1) exit 1 with no artifact.
-
+(**
    unit-id: CU-142-plutus-apps-use-case-game-state-machine
    corpus-row: CC-0142
    source-repo: IntersectMBO/plutus-apps
@@ -34,37 +6,274 @@
    source-path: plutus-use-cases/src/Plutus/Contracts/GameStateMachine.hs
    source-sha256: 379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a
    license: Apache-2.0
-   purpose: spending/minting (the source pairs a spending state-machine validator with a forwarding minting policy over it; the transition policy - the source's only on-chain policy - lives in the spending validator rendered here, and the source evaluates the transition's mint constraints there too; the forwarder adds no policy of its own)
+   purpose: spending/minting (the state-machine validator and its forwarding minting policy)
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-28
-   lane: w4-cu-0142-pascard
+   lane: w3d3-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
-*)
 
+   plutus-apps guessing game (GameStateMachine.hs), re-expressed over the
+   compositional surface on the original wire shape (Wave 3d-3, lane
+   w3d3): the r26 refusal form is retired. The game is a state machine
+   over
+
+     GameState = Initialised mph tn hash (Constr 0) | Locked mph tn hash
+                 (Constr 1) | Finished (Constr 2)     (:156-165, :268)
+     GameInput = MintToken (Constr 0) | Guess address clear hash value
+                 (Constr 1 [Address, B, B, Value])    (:180-184, :270)
+
+   (HashedString and ClearString are newtypes over bytes, :82-94). Both are
+   declared as variant types and decoded strictly, as the generated
+   FromData instances do: a wrong tag, wrong arity, non-Constr datum or
+   redeemer, a non-map taken Value, or an absent datum rejects. The
+   library validator SM.mkValidator (plutus-contract StateMachine/OnChain
+   .hs:107-141) runs `transition` (:197-219) on the spent input
+   (findOwnInput, StateMachine/OnChain.hs:117-118), here the input named by Spend.TxOutRef.
+   The machine is built by mkStateMachine Nothing (:225), so it has no
+   thread token, and mkStateMachine sets smCheck to a constant True
+   function (StateMachine/OnChain.hs:90-96): the whole condition is the transition plus its
+   constraints, checked by Ledger.Tx.Constraints.OnChain.V2 (a library
+   file outside the pinned snapshot, read as its documented meaning, the
+   family oracle assumption of CU-146/CU-147). GameParam (:72-77) only
+   parameterises the script address (:189-190) and is not read.
+
+   (Initialised, MintToken) -> Locked, same value (:198-205). The
+   constraint mustMintCurrency mph tn 1 (:199) is MintQty(mph, tn) = 1.
+   The successor is not final, so the framework adds
+   mustPayToTheScriptWithInlineDatum (Locked mph tn s) oldValue
+   (StateMachine/OnChain.hs:132-139): the outputs at the spent input's whole address
+   cover the spent value (Value leq, per asset, outputs summed), AND SOME
+   output (any address) carries the Locked datum inline.
+
+   (Locked, Guess recipient clear next taken) (:206-218), guarded by
+   checkGuess: sha2_256 clear = the stored hash (:176-177). The
+   constraints are mustPayToAddress recipient (token mph tn) (:208): the
+   outputs at the recipient's whole address hold at least one mph.tn; and
+   mustMintCurrency mph tn 0 (:209), which is `mempty` (TxConstraints.hs
+   mustMintCurrencyWithRedeemerAndReference: `if a == 0 then mempty`), so
+   NO mint condition at all. The new value is oldValue - taken (:210),
+   taken a redeemer-supplied Value, read per (policy, token) as a
+   normalised map and walked in full. When its Ada part is zero the next
+   state is Finished (:213-215): the framework then needs the WHOLE new
+   value zero (isZero newValue, S3, StateMachine/OnChain.hs:129-130) and S4 checks only
+   newConstraints, with no own output (checkScriptContext, StateMachine/OnChain.hs:130-131).
+   Otherwise the state stays Locked with the next secret (:216) and the
+   framework needs the new value (possibly negative per asset when taken
+   exceeds the spent value) covered at the spent address plus the Locked
+   datum inline on some output. Every other (state, input) pair is
+   Nothing (:219) and rejects.
+   Source line: Nothing -> trace S6 False (StateMachine/OnChain.hs:140).
+
+   The forwarding minting policy (:240-241, Typed/Scripts/MonetaryPolicies
+   forwardToValidator) accepts a mint when some input is locked at the
+   validator's script hash; validatorHash is that deployment parameter,
+   valued from the sidecar r37-batteries/CU-142.params.json. The
+   dispatch is the multi-purpose `case ctx.ScriptInfo of`; other
+   purposes reject.
+
+   Disclosed corners: the constraint checker and the forwarding policy are
+   plutus-apps library code outside the pinned file, read as above; the
+   policy-id and token-name fields are plain Bytes (the source newtypes
+   carry no length bound); off-chain endpoints, schema, error types,
+   GuessToken and covIdx (:145-146, :243-266) are wallet plumbing and are
+   not rendered.
+
+   (retired form, superseded w3d3) lane 88 r26 RECORDED GAP: the variant
+   datum had no spelling, the unit refused with [PASC-EP-E008] and
+   shipped no artifact.
+*)
 program PlutusAppsUseCaseGameStateMachine;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; validatorHash: Bytes;
+
 type
-  GameDatum = record
-    current_mph: Bytes;
-    current_tn: Bytes;
-    current_secret: Bytes;
-    state: Data;
-  end;
+  TValue = map of Bytes to map of Bytes to Integer;
+  TGameState = (
+    Initialised [constr 0] (Mph: Bytes; Tn: Bytes; Hash: Bytes),
+    Locked [constr 1] (Mph: Bytes; Tn: Bytes; Hash: Bytes),
+    Finished [constr 2]
+  );
+  TGameInput = (
+    MintToken [constr 0],
+    Guess [constr 1] (Recipient: Data; Clear: Bytes; NewHash: Bytes; Taken: TValue)
+  );
+
+{ Quantity of (P, T) in a Value map, summed over its entries. }
+function QtyOf(const V: TValue; const P: Bytes; const T: Bytes): Integer;
+var
+  E: Entry;
+  F: Entry;
+  S: Integer;
+begin
+  S := 0;
+  for E in MapEntries(V) do
+    if E.Key = P then
+      for F in MapEntries(E.Value) do
+        if F.Key = T then
+          S := S + F.Value;
+  QtyOf := S
+end;
+
+{ Sum of (P, T) over the outputs at the whole address (outputsAt). }
+function PaidAt(const Tx: TTxInfo; const Addr: Data; const P: Bytes; const T: Bytes): Integer;
+var
+  O: TTxOut;
+  S: Integer;
+begin
+  S := 0;
+  for O in Tx.Outputs do
+    if O.Address = Addr then
+      S := S + AssetOf(O.Value, P, T);
+  PaidAt := S
+end;
+
+{ Value leq of oldValue - taken against the outputs at Addr (OnChain.hs:
+  132-139): some asset of either map leaves more than the outputs hold. }
+function Short(const Tx: TTxInfo; const Addr: Data; const Old: TValue; const Taken: TValue): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Bad: Boolean;
+begin
+  Bad := false;
+  for E in MapEntries(Old) do
+    for F in MapEntries(E.Value) do
+      if QtyOf(Old, E.Key, F.Key) - QtyOf(Taken, E.Key, F.Key) > PaidAt(Tx, Addr, E.Key, F.Key) then
+        Bad := true;
+  for E in MapEntries(Taken) do
+    for F in MapEntries(E.Value) do
+      if QtyOf(Old, E.Key, F.Key) - QtyOf(Taken, E.Key, F.Key) > PaidAt(Tx, Addr, E.Key, F.Key) then
+        Bad := true;
+  Short := Bad
+end;
+
+{ Value half over the spent value alone (the MintToken arm, new value =
+  old value): some asset of Old exceeds what the outputs at Addr hold. }
+function Uncovered(const Tx: TTxInfo; const Addr: Data; const Old: TValue): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Bad: Boolean;
+begin
+  Bad := false;
+  for E in MapEntries(Old) do
+    for F in MapEntries(E.Value) do
+      if QtyOf(Old, E.Key, F.Key) > PaidAt(Tx, Addr, E.Key, F.Key) then
+        Bad := true;
+  Uncovered := Bad
+end;
+
+{ isZero newValue (oldValue - taken, S3, StateMachine/OnChain.hs:129-130): some asset of either map does
+  not cancel. }
+function Unbalanced(const Old: TValue; const Taken: TValue): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  Bad: Boolean;
+begin
+  Bad := false;
+  for E in MapEntries(Old) do
+    for F in MapEntries(E.Value) do
+      if QtyOf(Old, E.Key, F.Key) <> QtyOf(Taken, E.Key, F.Key) then
+        Bad := true;
+  for E in MapEntries(Taken) do
+    for F in MapEntries(E.Value) do
+      if QtyOf(Old, E.Key, F.Key) <> QtyOf(Taken, E.Key, F.Key) then
+        Bad := true;
+  Unbalanced := Bad
+end;
+
+{ Datum half of mustPayToTheScriptWithInlineDatum: SOME output carries
+  exactly Want inline. An output whose datum is of another shape compares
+  unequal and is skipped, not trapped. }
+function LockedSomewhere(const Tx: TTxInfo; const Want: TGameState): Boolean;
+var
+  O: TTxOut;
+  Hit: Boolean;
+begin
+  Hit := false;
+  for O in Tx.Outputs do
+    if O.HasInlineDatum then
+      if O.InlineDatum = Want then
+        Hit := true;
+  LockedSomewhere := Hit
+end;
+
 var
   Spend: PlutusV3.SpendingScript;
-  D: GameDatum;
+  State: TGameState;
+  Input: TGameInput;
+  In: Data;
+  Found: Boolean;
+  Fwd: Boolean;
+  NewAda: Integer;
+
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as GameDatum;
-  case ctx.Redeemer of
-    constr 0:
-      accept;
-    constr 1 (guess: Bytes):
-      require(Sha256Of(ctx.TxInfo, guess, D.current_secret));
-      accept;
-  end;
+  case ctx.ScriptInfo of
+    Spending:
+      begin
+        Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+        State := Spend.Datum as TGameState;
+        Input := ctx.Redeemer as TGameInput;
+        { findOwnInput (StateMachine/OnChain.hs:117-118): the input named by the ScriptInfo
+          out-ref, its whole address and value. }
+        Found := false;
+        for In in ctx.TxInfo.Inputs do
+          if In.OutRef = Spend.TxOutRef then
+          begin
+            Found := true;
+            case State of
+              Initialised(Mph, Tn, S):
+                case Input of
+                  MintToken:
+                    begin
+                      { (Initialised, MintToken) -> Locked mph tn s, same
+                        value (:198-205). }
+                      require(MintQty(ctx.TxInfo, Mph, Tn) = 1);
+                      require(not Uncovered(ctx.TxInfo, In.Output.Address, In.ValueData));
+                      require(LockedSomewhere(ctx.TxInfo, Locked(Mph, Tn, S)))
+                    end;
+                  Guess(R0, C0, N0, T0):
+                    reject
+                end;
+              Locked(Mph2, Tn2, Cur):
+                case Input of
+                  MintToken:
+                    reject;
+                  Guess(Rcp, Clr, Nxt, Tkn):
+                    begin
+                      { (Locked, Guess ...) (:206-218). }
+                      require(Sha2_256(Clr) = Cur);
+                      require(PaidAt(ctx.TxInfo, Rcp, Mph2, Tn2) >= 1);
+                      NewAda := QtyOf(In.ValueData, '', '') - QtyOf(Tkn, '', '');
+                      if NewAda = 0 then
+                        { Finished: the whole new value is zero, no
+                          continuation. }
+                        require(not Unbalanced(In.ValueData, Tkn))
+                      else
+                      begin
+                        require(not Short(ctx.TxInfo, In.Output.Address, In.ValueData, Tkn));
+                        require(LockedSomewhere(ctx.TxInfo, Locked(Mph2, Tn2, Nxt)))
+                      end
+                    end
+                end;
+              Finished:
+                reject
+            end
+          end;
+        require(Found);
+        accept
+      end;
+    Minting:
+      begin
+        { Forwarding policy (:240-241): some input sits at the validator. }
+        Fwd := false;
+        for In in ctx.TxInfo.Inputs do
+          if InPaysScript(In, validatorHash) then
+            Fwd := true;
+        require(Fwd);
+        accept
+      end
+  end
 end.

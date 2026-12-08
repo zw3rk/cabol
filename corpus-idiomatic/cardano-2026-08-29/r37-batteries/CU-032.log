@@ -1,0 +1,65 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-032.json
+unit: CU-032-cardano-foundation-template-simple-walle  corpus-row: CC-0032
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-wallet/fullstack/scalus/SimpleWalletTransactions.scala", "fetched_blob_sha256": "689b3c2f93c969dc9a0f3bcb22247c55b529adfa6fb2a1a5482a708837f5e359", "note": "w3d2 FAITHFUL re-expression on the original wire shape: the plain wallet needs no Plutus contract (:11-13) and the MultiSigWallet native script is Timelock.MOf(required, owners) (:49-59); verdicts read from the pinned SimpleWalletTransactions.scala (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateSimpleWalletMultisig
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-032-cardano-foundation-template-simple-walle/CU-032-cardano-foundation-template-simple-walle.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-032.params.json
+params sha256: 221d563588525dc9843feb5ec6da9c566d97278f1c9194abb10563e28fcb4ddc
+params body: {
+ "params": [
+  {
+   "name": "required",
+   "data": "02"
+  },
+  {
+   "name": "o1",
+   "data": "581c00000000000000000000000000000000000000000000000000000001"
+  },
+  {
+   "name": "o2",
+   "data": "581c00000000000000000000000000000000000000000000000000000002"
+  },
+  {
+   "name": "o3",
+   "data": "581c00000000000000000000000000000000000000000000000000000003"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x34 (post-opt x2, pre-opt x32); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 15 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-two-enrolled-sign                      expect=accept default=accept o1=accept OK
+  why: source accepts: 2 of 3 enrolled owners signed, 2 >= required 2 (SimpleWalletTransactions.scala:55) // artifact accepts: Count = 2 >= required
+row acc-three-enrolled-sign                    expect=accept default=accept o1=accept OK
+  why: source accepts: 3 of 3 enrolled owners signed, 3 >= required 2 (SimpleWalletTransactions.scala:55) // artifact accepts: Count = 3 >= required
+row rej-one-enrolled-signs                     expect=reject default=reject o1=reject OK
+  why: source rejects: only 1 of 3 enrolled owners signed, 1 < required 2 (SimpleWalletTransactions.scala:55) // artifact rejects at require(Count >= required)
+row rej-nobody-signs                           expect=reject default=reject o1=reject OK
+  why: source rejects: no owner signed, 0 < required 2 (SimpleWalletTransactions.scala:55) // artifact rejects at require(Count >= required)
+row rej-non-owner-signs                        expect=reject default=reject o1=reject OK
+  why: source rejects: the stranger key is not enrolled, 0 < required 2 (SimpleWalletTransactions.scala:55) // artifact rejects at require(Count >= required)
+row rej-owner-plus-non-owner                   expect=reject default=reject o1=reject OK
+  why: source rejects: only 1 enrolled owner signed, 1 < required 2 (SimpleWalletTransactions.scala:55) // artifact rejects at require(Count >= required)
+row acc-datum-present                          expect=accept default=accept o1=accept OK
+  why: source accepts: the native MOf witness never reads a datum, 2 >= 2 (SimpleWalletTransactions.scala:11-15) // artifact accepts: no datum is read
+row rej-minting-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source rejects: the MOf policy guards spends only (SimpleWalletTransactions.scala:49-88) // artifact rejects: the SpendingScript cast fails
+row acc-owners-two-three-sign                  expect=accept default=accept o1=accept OK
+  why: source accepts: owners 2 and 3 signed, 2 >= required 2 (SimpleWalletTransactions.scala:55) // artifact accepts: Count = 2 >= required
+row acc-owners-one-three-sign                  expect=accept default=accept o1=accept OK
+  why: source accepts: owners 1 and 3 signed, 2 >= required 2 (SimpleWalletTransactions.scala:55) // artifact accepts: Count = 2 >= required
+rows_tested=10 accepts_matched=5 rejects_matched=5
+
+RESULT: CLAIM-VERIFIED FAITHFUL

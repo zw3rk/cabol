@@ -8,105 +8,181 @@
    license: Apache-2.0
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-094-pascard
+   date: 2026-12-08
+   lane: w3d3-pascard
    reviewer: queued
 
    MeshJS mesh marketplace validator (Aiken spend validator, workspace
-   v2) under the locked PasCard surface, spending purpose, clauseless
-   route shell with case dispatch (CU-005/CU-047 precedent). Source
-   policy: redeemer Buy/Close over datum MarketplaceDatum [seller:
-   Address, price: Int, policy: ByteArray, tokenName: ByteArray]; Buy
-   demands exactly one transaction input at the script's own address
-   (marketplace.ak:32-39), proceeds to the seller of at least price
-   plus the lovelace held by the spent script input
-   (marketplace.ak:41-45), and a fee to the validator-parameter owner
-   of at least price * fee_percentage_basis_point / 10000
-   (marketplace.ak:46-50); Close requires the seller's signature via
-   address_pub_key + key_signed (marketplace.ak:53-56). The Aiken
-   else(_) { fail } arm is the purpose pinning of this artifact.
+   v2), FAITHFUL on the original wire shape (Wave 3d-3, lane w3d3): the
+   r27 refusal form is retired. The datum is MarketplaceDatum Constr 0
+   [seller: Address, price, policy, tokenName] (marketplace.ak:9-16),
+   the redeemer Buy / Close is constr 0 / 1 (marketplace.ak:18-21), and
+   the validator parameters owner and fee_percentage_basis_point
+   (marketplace.ak:23-29) ride as typed script parameters `owner: Data`
+   (the fee Address) and `feeBp: Integer`, valued per instance
+   from the deployment sidecar r37-batteries/CU-094.params.json (owner =
+   the pubkey address 22..22, feeBp = 250).
 
-   Expressible subset: the Close leg is faithful —
-   SignedBy(Datum.seller) for the source's
-   key_signed(extra_signatories, address_pub_key(seller)); the source
-   expect Some(pub_key) means only payment-pubkey seller addresses can
-   close, which the PaymentKeyHash field spelling makes structural.
-   Buy keeps its constructor and wire position and carries the
-   strongest expressible leg, ValuePaidToAtLeast(Datum.seller,
-   Datum.price) for the source's
-   get_all_value_to(tx.outputs, seller) >= from_lovelace(price + ...).
+   Buy (marketplace.ak:32-52) is expressed in full. The spent input is
+   the first input carrying the spent out-ref (find_input, marketplace.ak:33; row
+   rej-buy-own-input-missing). Exactly one input sits at the own whole
+   address (inputs_at is [_], marketplace.ak:35-39; rows acc-buy-extra-nonscript-inputs
+   accept foreign-address inputs and rej-buy-double-script-input and
+   rej-buy-double-script-input-fee-less reject a second script input).
+   The outputs at the seller's whole Address hold at least price plus
+   the spent input's lovelace (marketplace.ak:41-45; rows acc-buy-exact,
+   acc-buy-seller-paid-in-two-outputs, acc-buy-price-zero-needs-stepup
+   accept; rej-buy-price-only-no-stepup, rej-buy-seller-short-by-one,
+   rej-buy-proceeds-to-stranger reject), and the outputs at the owner
+   Address hold at least price * feeBp div 10000 (marketplace.ak:46-50; rows
+   acc-buy-fee-split-in-two-outputs and acc-buy-fee-floors-to-zero
+   accept; rej-buy-fee-unpaid, rej-buy-fee-short-by-one,
+   rej-buy-fee-to-stranger reject). Addresses compare whole, stake part
+   included (rows acc-buy-staked-seller-whole-address accept,
+   rej-buy-seller-stake-mismatch reject), and one output may serve both
+   legs when seller and owner coincide (row
+   acc-buy-seller-is-owner-one-output). A script-credential seller is
+   tolerated on Buy exactly as in the source (row
+   acc-buy-script-seller-tolerated); a signature is irrelevant on Buy
+   (row rej-buy-signed-but-unpaid). A missing datum or a datum that is
+   not a four-field record rejects (rows rej-buy-no-datum,
+   rej-buy-datum-not-constr). The fee bound uses Pascal div, which
+   truncates; the source `/` may floor for negative operands, which is
+   unobservable here because the compared lovelace sums are never
+   negative.
 
-   Recorded capability gaps, not silences: the own-input Lovelace
-   step-up of the proceeds floor needs the spent script input's value
-   (find_input, an own-input lookup in the FindOutput family, plus
-   Lovelace extraction) — no such access on this surface; the
-   exactly-one-script-input condition needs input enumeration and
-   counting; the fee leg needs integer multiplication and division
-   plus the owner validator parameter, which has no script-parameter
-   form here (CU-029 precedent) and whose only policy use is that
-   inexpressible leg, so owner and fee_percentage_basis_point are
-   recorded here and not instantiated — no key hash or fee literal is
-   fabricated (CU-047 precedent). The datum's policy and tokenName
-   ByteArray fields are dropped: no ByteArray field type is evidenced
-   and the source validator never reads them (no behavioral impact).
-   seller and owner are Addresses in the source, spelled as the
-   surface's PaymentKeyHash.
+   Close (marketplace.ak:53-56) requires the seller's payment pubkey
+   (address_pub_key, vodka_address) to appear in the signatories (rows
+   acc-close-seller-signed, acc-close-seller-among-signers,
+   acc-close-staked-seller-signed accept; rej-close-unsigned,
+   rej-close-signed-by-stranger, rej-close-signed-by-owner-not-seller,
+   rej-close-payment-without-signature, rej-close-no-datum reject). A
+   script-credential seller cannot close (row rej-close-script-seller).
+   The source else(_) { fail } arm (marketplace.ak:60-62) is the SpendingScript cast:
+   Minting, Rewarding and Certifying purposes reject (rows
+   rej-purpose-minting, rej-purpose-rewarding, rej-purpose-certifying).
 
-   Net acceptance relation: Close matches the source leg exactly on
-   expressible datums; Buy is strictly WEAKER than the source — its
-   proceeds floor is Datum.price where the source demands Datum.price
-   plus the spent input's Lovelace, and it drops the
-   one-script-input condition and the whole owner fee. A missing
-   datum still rejects at the binding (the source's expect
-   Some(datum) likewise rejects). The source has no validity-interval
-   constraint and none is added. Redeemer ABI preserved in source
-   constructor order (Buy = Constr 0, Close = Constr 1).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
-    r27 lane-88 C6 refusal: the corpus Buy arm is fail-open (drops the
-    one-script-input condition, the proceeds step-up over the spent input's
-    Lovelace, and the owner fee leg, marketplace.ak:32-50; a fee-less
-    double-spend Buy the source rejects is accepted, value-proven by r27
-    battery CU-094.prefail), so the unit refuses instead of shipping the
-    weakened Buy: the arm keeps its corpus ValuePaidToAtLeast floor and
-    appends the honest gate
-    require(MarketplaceBuyFullyPaid(ctx.TxInfo, D.seller, D.price)) spelling
-    the source's full Buy proceeds-plus-fee check. The faithful Close arm is
-    untouched. `pascard parse` stays exit 0; `pascard check` and `pascard
-    compile` (default and -O1) refuse with the located [PASC-EP-E008]
-    unknown-predicate diagnostic (106:15) and no artifact is written.
-    Batteries: CU-094.prefail (fail-open proof) and CU-094 (refusal).
+   Disclosed out-of-battery corners: the vodka helpers are not part of
+   the pinned source blob; their semantics (inputs_at / get_all_value_to
+   / value_geq / address_pub_key / key_signed) were read from
+   sidan-lab/vodka main (the aiken.toml pin 0.1.0-beta does not resolve
+   to a tag). The datum policy and tokenName fields are kept as opaque
+   Data (the source never reads them) while the artifact requires the
+   datum to carry all four fields, where the typed source reads only the
+   fields it touches; an unknown redeemer tag is outside the battery; a duplicated
+   own out-ref (ledger-unreachable) takes the first match like
+   find_input.
+
+   (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): the
+   Buy arm kept only the seller floor and appended the unknown predicate
+   MarketplaceBuyFullyPaid; the unit refused with the located
+   [PASC-EP-E008] diagnostic and shipped no artifact.
 *)
 program MeshMarketplace;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; owner: Data; feeBp: Integer;
 
 type
-  MarketplaceDatum = record
-    seller: PaymentKeyHash;
-    price: Integer;
+  TCred = (
+    PubKeyCred [constr 0] (H: Bytes),
+    ScriptCred [constr 1] (H: Bytes)
+  );
+  TStake = (
+    StakingHash [constr 0] (C: TCred),
+    StakingPtr [constr 1] (A: Integer; B: Integer; N: Integer)
+  );
+  TAddress = record [constr 0]
+    Payment: TCred;
+    Staking: option of TStake;
   end;
+  TMarketplaceDatum = record [constr 0]
+    Seller: Data;
+    Price: Integer;
+    Policy: Data;
+    TokenName: Data;
+  end;
+  TAction = (
+    Buy [constr 0],
+    Close [constr 1]
+  );
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: MarketplaceDatum;
+  D: TMarketplaceDatum;
+  Action: TAction;
+  SellerAddr: TAddress;
+  In: Data;
+  OwnIn: Data;
+  Out: TTxOut;
+  Found: Integer;
+  SameAddr: Integer;
+  ToSeller: Integer;
+  ToOwner: Integer;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   D :=
-    Spend.Datum as MarketplaceDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.price));
-      require(MarketplaceBuyFullyPaid(ctx.TxInfo, D.seller, D.price));
-      accept;
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.seller));
-      accept;
-  end;
+    Spend.Datum as TMarketplaceDatum;
+  Action :=
+    ctx.Redeemer as TAction;
+  case Action of
+    Buy:
+      begin
+        { expect Some(own_input) = find_input(tx.inputs, input)
+          (marketplace.ak:33): the first input with the spent out-ref. }
+        Found := 0;
+        for In in ctx.TxInfo.Inputs do
+          if (Found = 0) and (In.OutRef = Spend.TxOutRef) then
+          begin
+            Found := 1;
+            OwnIn := In
+          end;
+        require(Found = 1);
+        { is_only_one_input_from_script (marketplace.ak:35-39):
+          inputs_at(tx.inputs, own_address) is exactly one input, the
+          whole-address filter of vodka_inputs.i_at. }
+        SameAddr := 0;
+        for In in ctx.TxInfo.Inputs do
+          if In.Output.Address = OwnIn.Output.Address then
+            SameAddr := SameAddr + 1;
+        require(SameAddr = 1);
+        { is_proceed_paid (marketplace.ak:41-45): the lovelace of every
+          output at the seller's whole address is at least
+          price + the spent input's lovelace (vodka_value
+          get_all_value_to + value_geq(from_lovelace(..))). }
+        ToSeller := 0;
+        for Out in ctx.TxInfo.Outputs do
+          if Out.Address = D.Seller then
+            ToSeller := ToSeller + Out.Lovelace;
+        require(ToSeller >= D.Price + InLovelace(OwnIn));
+        { is_fee_paid (marketplace.ak:46-50): outputs at the owner
+          parameter pay at least price * fee_percentage_basis_point
+          / 10000 lovelace. }
+        ToOwner := 0;
+        for Out in ctx.TxInfo.Outputs do
+          if Out.Address = owner then
+            ToOwner := ToOwner + Out.Lovelace;
+        require(ToOwner >= (D.Price * feeBp) div 10000);
+        accept
+      end;
+    Close:
+      begin
+        { expect Some(pub_key) = address_pub_key(datum.seller);
+          key_signed(tx.extra_signatories, pub_key)
+          (marketplace.ak:53-56): only a payment-pubkey seller can
+          close, and only when that key signs. }
+        SellerAddr := D.Seller as TAddress;
+        case SellerAddr.Payment of
+          PubKeyCred(K):
+            begin
+              require(SignedBy(ctx.TxInfo, K));
+              accept
+            end;
+          ScriptCred(S):
+            reject
+        end
+      end
+  end
 end.

@@ -2,13 +2,14 @@
  "unit": "CU-138-plutus-apps-use-case-escrow",
  "corpus_row": "CC-138",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-138-plutus-apps-use-case-escrow/CU-138-plutus-apps-use-case-escrow.pascard",
- "artifact_sha256": "192c4f836a2b1236052a8c09ca102dc61cdd95edcaaea19eeea9d9913ce9f168",
+ "artifact_sha256": "4e46329984a1970e0ff9038f01474963dda9d95224dc9c792b262b7c48c7e18f",
  "oracle": {
   "repo": "IntersectMBO/plutus-apps",
   "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
   "path": "plutus-use-cases/src/Plutus/Contracts/Escrow.hs",
   "note": "Redeem deadline-after + meetsTarget (Escrow.hs:211-212); Refund (deadline-1)-before + txSignedBy (Escrow.hs:214-215); verified at pinned commit this session"
  },
+ "superseded_by": "r37-batteries/CU-138.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

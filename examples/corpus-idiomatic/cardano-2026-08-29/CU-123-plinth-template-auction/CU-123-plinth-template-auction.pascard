@@ -1,76 +1,277 @@
-(**
-   unit-id: CU-123-plinth-template-auction
-   corpus-row: CC-0123
-   source-repo: IntersectMBO/plinth-template
-   source-commit: af68a89b968f5978758047f6da855ba57553f447
-   source-path: template/src/AuctionValidator.hs
-   source-sha256: c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59
-   license: Apache-2.0
-   purpose: spending
-   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-123-pascard
-   reviewer: queued
+(** Family CU-123 Plinth template auction: the spending validator of a
+    first-price English auction (AuctionValidator.hs:84-214).
 
-   Plinth template auction (AuctionValidator) under the locked PasCard
-   surface, spending purpose. The source datum is Maybe Bid; this surface
-   has no Option, so the artifact datum is the with-bid state
-   (highest_bidder, highest_bid) and the no-bids-yet state lies outside
-   the artifact's datum envelope. The redeemer enum keeps the source
-   constructor order NewBid=0/Payout=1; the NewBid Bid payload has no
-   surface form, so sufficientBid is inexpressible and the whole NewBid
-   branch is a documented fail-open bare accept (PAS-19(c), the CU-005
-   posture): every one of its four source conditions lives in the
-   redeemer payload, the validity upper bound, an output scan, or the
-   continuing output's datum and value, none of which the locked surface
-   can express. Payout keeps the two expressible legs: validPayoutTime
-   (from endTime contains validity range; closed lower bound, inclusive)
-   spelled StartsAtOrAfter on the relocated datum end_time, and the
-   seller payment spelled ValuePaidToAtLeast, a weakening of the source's
-   exact lovelace equality. highestBidderGetsAsset (one token of
-   apCurrencySymbol/apTokenName) is a Value-operations gap. Seller and
-   end time relocate from validator parameters to the datum
-   (PAS-21(3)); min bid, currency symbol, and token name drop with the
-   inexpressible legs they gate. Net relation: the artifact is strictly
-   weaker than the source (fail-open) on its own datum ABI (see lane
-   limitations).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch F1): the NewBid arm is value-proven fail-open (r27 battery CU-123.prefail: a bare NewBid is accepted here while the source demands a higher bid, a valid bid time, a refund of the previous highest bid and a correct continuing output (AuctionValidator.hs:113-184)), and the Payout arm is fail-open on overpayment (source demands exact seller equality :195). The honest guards above spell those source checks, but the operands (continuing-output datum/value scan, exact asset leg) are inexpressible, so `pascard check` and `pascard compile` (default and -O1) refuse with the located unknown-predicate diagnostic and no artifact is written. Battery refs: r27 battery CU-CU-123.prefail (gap proof vs the current form, runner reports CLAIM-NOT-VERIFIED) and CU-CU-123.json (refusal, rows [], runner reports CLAIM-VERIFIED).
+    unit-id: CU-123-plinth-template-auction
+    corpus-row: CC-0123
+    source-repo: IntersectMBO/plinth-template
+    source-commit: af68a89b968f5978758047f6da855ba57553f447
+    source-path: template/src/AuctionValidator.hs
+    source-sha256: c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59
+    license: Apache-2.0
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-12-08
+    lane: w3d3-pascard
+    reviewer: queued
+
+    Wave 3d-3 FAITHFUL re-expression (lane w3d3): the retired refusal is
+    replaced by the validator itself, both redeemer legs of the source
+    (:97-131). The five AuctionParams fields (apSeller, apCurrencySymbol,
+    apTokenName, apMinBid, apEndTime; :20-33) are typed script parameters
+    valued from the deployment sidecar r37-batteries/CU-123.params.json
+    (seller 5e*28, policy 77*28, token AUCT, min bid 2000000, end time
+    10000), like the source's liftCode application at deployment
+    (:228-233). Nothing is relocated into the datum and nothing is invented.
+
+    Wire shapes (:40-82). The datum is the newtype AuctionDatum over
+    Maybe Bid (:65): Just bid = Constr 0 [bid], Nothing = Constr 1 [];
+    Bid = Constr 0 [bAddr, bPkh, bAmount] (:40-52). The redeemer is NewBid
+    bid = Constr 0 [bid] or Payout = Constr 1 [] (:78-82). Datum and
+    redeemer decode exactly, like the derived FromData (rows
+    rej-datum-malformed, rej-redeemer-bid-malformed,
+    rej-redeemer-unknown-tag); a spend without an inline datum and any
+    other purpose reject (:103-109, rows rej-datum-missing,
+    rej-minting-purpose).
+
+    NewBid (:113-123):
+    - sufficientBid (:132-135): the first bid is at least apMinBid, a later
+      one strictly above the highest (rows acc-first-bid-at-min,
+      acc-first-bid-above-min, acc-later-bid-higher-with-refund,
+      rej-bid-below-min, rej-bid-equal-to-highest,
+      rej-bid-lower-than-highest).
+    - validBidTime (:136-137): `to apEndTime` contains the validity range,
+      read on the RAW upper bound through Ctx.TxInfo.Validity as TInterval:
+      NegInf or Finite t with t <= apEndTime passes, closure unread, PosInf
+      or a later time fails (rows acc-bid-upper-bound-exactly-end-closed,
+      acc-bid-upper-bound-exactly-end-open, acc-bid-upper-bound-neg-inf,
+      rej-bid-too-late, rej-bid-upper-bound-pos-inf).
+    - refundsPreviousHighestBid (:138-149): when a bid exists some output at
+      that bidder's payment KEY (any staking part, other assets ignored)
+      carries exactly the bid's lovelace; a script credential with the same
+      hash does not count (rows acc-bid-refund-output-with-staking-part-and-extra-assets,
+      rej-bid-no-refund, rej-bid-refund-wrong-amount,
+      rej-bid-refund-to-wrong-key,
+      rej-bid-refund-to-script-credential-same-hash).
+    - correctOutput (:156-184): exactly one output sits at the spent
+      input's WHOLE address (getContinuingOutputs, every output counts; the
+      own input is the one named by the spent out-ref and a missing one
+      fails), its inline datum decodes to Just bid' with bid' == bid on
+      key and amount only (the Eq instance ignores bAddr, :54-60), its
+      lovelace equals the bid amount and it holds exactly one auctioned
+      token (rows acc-bid-continuing-datum-bid-addr-differs,
+      acc-bid-continuing-output-extra-assets, acc-bid-other-outputs-elsewhere,
+      rej-bid-no-continuing-output, rej-bid-two-continuing-outputs,
+      rej-bid-continuing-datum-nothing, rej-bid-continuing-datum-other-bidder,
+      rej-bid-continuing-datum-other-amount, rej-bid-continuing-datum-hash,
+      rej-bid-continuing-no-datum, rej-bid-continuing-datum-undecodable,
+      rej-bid-continuing-lovelace-wrong, rej-bid-continuing-lacks-token,
+      rej-bid-continuing-token-quantity-two, rej-bid-own-input-missing).
+
+    Payout (:124-131):
+    - validPayoutTime (:185-186): `from apEndTime` contains the range, read
+      on the RAW lower bound: PosInf or Finite t with t >= apEndTime
+      passes, closure unread, NegInf or an earlier time fails (rows
+      acc-payout-lower-bound-exactly-end-open,
+      acc-payout-lower-bound-after-end, acc-payout-lower-bound-pos-inf,
+      rej-payout-too-early, rej-payout-lower-bound-neg-inf).
+    - sellerGetsHighestBid (:188-199): with a bid some output at the
+      seller's payment key carries exactly the bid lovelace (rows
+      acc-payout-with-bid, acc-payout-seller-output-extra-assets-and-staking,
+      rej-payout-seller-paid-wrong-amount, rej-payout-seller-not-paid,
+      rej-payout-seller-paid-via-script-credential).
+    - highestBidderGetsAsset (:201-214): some output at the highest
+      bidder's key (the seller when there is no bid) holds exactly one
+      auctioned token (rows acc-payout-no-bid-asset-to-seller,
+      acc-payout-bidder-output-with-staking-part,
+      rej-payout-bidder-gets-no-asset,
+      rej-payout-asset-to-seller-when-bid-exists,
+      rej-payout-no-bid-asset-to-stranger, rej-payout-asset-quantity-two).
+
+    The Haskell scaffolding (makeLift, makeIsDataSchemaIndexed, deriveShow,
+    the untyped wrapper, and the trailing asData block :235-256) is
+    encoding plumbing, not policy. Assert message strings are dropped (no
+    reject channel).
+
+    Stated limits, none battery-witnessed: the V1 `contains` ordering of
+    interval bounds (:137, :186) is derived from the standard Ord instances
+    (closure unread at both ends), as the verdicts of the end-time rows
+    above assume; ledger-unreachable corners (a duplicated own out-ref, a
+    bidder key of non-28-byte length) are not instantiated. All 52 rows are
+    proven by r37-batteries/CU-123.json (pinned pluc, default and -O1, with
+    the sidecar), each also cross-checked against an independent Python
+    transcription of the source.
+
+    (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP): the located
+    refusal shipped no artifact.
 *)
 program PlinthTemplateAuction;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; AuctionSeller: Bytes; AuctionPolicy: Bytes; AuctionToken: Bytes; AuctionMinBid: Integer; AuctionEnd: Integer;
 
 type
-  AuctionDatum = record
-    seller: PaymentKeyHash;
-    highest_bidder: PaymentKeyHash;
-    highest_bid: Integer;
-    end_time: Integer;
+  { Bid = Constr 0 [bAddr, bPkh, bAmount] (AuctionValidator.hs:40-52). }
+  TBid = record [constr 0]
+    BAddr  : Bytes;
+    Pkh    : Bytes;
+    Amount : Integer;
   end;
+  { AuctionDatum is a newtype over Maybe Bid (:65): Just = Constr 0 [bid],
+    Nothing = Constr 1 []. }
+  THighest = (
+    JustBid [constr 0] (B: TBid),
+    NoBid   [constr 1]
+  );
+  { AuctionRedeemer = NewBid Bid | Payout (:78-82). }
+  TAction = (
+    NewBid [constr 0] (B: TBid),
+    Payout [constr 1]
+  );
+  { The raw validity Interval of POSIXTime (V1 Interval). }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+  TNoStake = record [constr 1]
+  end;
+
+{ Some output is paid to the payment KEY Who (toPubKeyHash addr == Just Who,
+  any staking part, :144, :194) and carries exactly Amt lovelace
+  (lovelaceValueOf, :145, :195). }
+function PaidLovelace(const Tx: TTxInfo; const Who: Bytes; const Amt: Integer): Boolean;
+var
+  O  : TTxOut;
+  Ok : Boolean;
+begin
+  Ok := false;
+  for O in Tx.Outputs do
+    if O.PaymentKey = SomeKey(Who) then
+      if O.Lovelace = Amt then Ok := true;
+  PaidLovelace := Ok
+end;
+
+{ Some output is paid to the payment KEY Who and holds exactly one of the
+  auctioned token (valueOf == 1, :210). }
+function PaidAsset(const Tx: TTxInfo; const Who: Bytes; const Pol: Bytes; const Tok: Bytes): Boolean;
+var
+  O  : TTxOut;
+  Ok : Boolean;
+begin
+  Ok := false;
+  for O in Tx.Outputs do
+    if O.PaymentKey = SomeKey(Who) then
+      if AssetOf(O.Value, Pol, Tok) = 1 then Ok := true;
+  PaidAsset := Ok
+end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: AuctionDatum;
+  Spend    : PlutusV3.SpendingScript;
+  Prev     : THighest;
+  Act      : TAction;
+  Iv       : TInterval;
+  In       : Data;
+  O        : TTxOut;
+  OwnFound : Boolean;
+  OwnAddr  : Data;
+  N        : Integer;
+  Good     : Boolean;
+  NewHigh  : THighest;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as AuctionDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(NewBidExceedsHighestBidAndRebuildsContinuingOutput(ctx.TxInfo, D.highest_bid));
-      accept;
-    constr 1:
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.end_time));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.seller, D.highest_bid));
-      require(SellerPaidExactlyHighestBidAndWinnerReceivesAsset(ctx.TxInfo, D.seller));
-      accept;
-  end;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  { Datum and redeemer decode exactly (the derived FromData is strict); a
+    spend without an inline datum is the traceError at :109. }
+  Prev := Spend.Datum as THighest;
+  Act := ctx.Redeemer as TAction;
+  Iv := ctx.TxInfo.Validity as TInterval;
+  case Act of
+    NewBid(Bid):
+      begin
+        { sufficientBid (:132-135). }
+        case Prev of
+          JustBid(PB): require(Bid.Amount > PB.Amount);
+          NoBid: require(Bid.Amount >= AuctionMinBid)
+        end;
+        { validBidTime (:136-137): `to endTime` contains the validity range;
+          the RAW upper bound is NegInf or Finite t <= endTime, closure
+          unread, PosInf fails. }
+        case Iv.Hi.Ext of
+          NegInf: require(true);
+          Finite(HiT): require(HiT <= AuctionEnd);
+          PosInf: reject
+        end;
+        { refundsPreviousHighestBid (:138-149). }
+        case Prev of
+          JustBid(RB): require(PaidLovelace(ctx.TxInfo, RB.Pkh, RB.Amount));
+          NoBid: require(true)
+        end;
+        { correctOutput (:156-184): getContinuingOutputs is every output at
+          the spent input's whole address (the first input named by the
+          spent out-ref; a missing own input is a traceError). }
+        OwnFound := false;
+        OwnAddr := TNoStake();
+        for In in ctx.TxInfo.Inputs do
+          if (not OwnFound) and (In.OutRef = Spend.TxOutRef) then
+          begin
+            OwnFound := true;
+            OwnAddr := In.Output.Address
+          end;
+        require(OwnFound);
+        N := 0;
+        Good := false;
+        for O in ctx.TxInfo.Outputs do
+          if O.Address = OwnAddr then
+          begin
+            N := N + 1;
+            { The continuing datum must be inline and Just bid' with
+              bid' == bid on key and amount only (the Eq instance ignores
+              bAddr, :54-60); hash, absent, Nothing and undecodable data
+              all fail (:165-172). }
+            require(O.HasInlineDatum);
+            NewHigh := O.InlineDatum as THighest;
+            case NewHigh of
+              JustBid(NB):
+                Good := (NB.Pkh = Bid.Pkh) and (NB.Amount = Bid.Amount)
+                        and (O.Lovelace = Bid.Amount)
+                        and (AssetOf(O.Value, AuctionPolicy, AuctionToken) = 1);
+              NoBid: reject
+            end
+          end;
+        require(N = 1);
+        require(Good);
+        accept
+      end;
+    Payout:
+      begin
+        { validPayoutTime (:185-186): `from endTime` contains the range; the
+          RAW lower bound is PosInf or Finite t >= endTime, closure unread,
+          NegInf fails. }
+        case Iv.Lo.Ext of
+          PosInf: require(true);
+          Finite(LoT): require(LoT >= AuctionEnd);
+          NegInf: reject
+        end;
+        { sellerGetsHighestBid (:188-199) and highestBidderGetsAsset
+          (:201-214); with no bid the seller is the receiver. }
+        case Prev of
+          JustBid(HB):
+            begin
+              require(PaidLovelace(ctx.TxInfo, AuctionSeller, HB.Amount));
+              require(PaidAsset(ctx.TxInfo, HB.Pkh, AuctionPolicy, AuctionToken))
+            end;
+          NoBid:
+            require(PaidAsset(ctx.TxInfo, AuctionSeller, AuctionPolicy, AuctionToken))
+        end;
+        accept
+      end
+  end
 end.

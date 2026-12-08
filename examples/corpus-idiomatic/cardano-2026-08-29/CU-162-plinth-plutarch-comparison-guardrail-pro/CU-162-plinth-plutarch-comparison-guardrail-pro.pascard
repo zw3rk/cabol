@@ -6,113 +6,406 @@
    source-path: src/Constitution/Contracts/ConstitutionSorted.hs
    source-sha256: ab554403149833dee4d37843488dbdaff4865f5e6d817bde5b43057faeb4bcdc
    license: BSD-3-Clause
-   purpose: proposing (the source matches PProposingScript and fails every other ScriptInfo; this surface has no proposing purpose clause - gap 13 - so the clauseless shell carries the purpose in this header only, never swapped to spending)
+   purpose: proposing
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
    date: 2026-09-29
-   lane: w5-cu-0162-pascard
+   lane: w3d3-pascard
    reviewer: queued
 
-   Family CU-162 constitution guardrail, proposing side (seungheonoh/ plinth-plutarch-comparison src/Constitution/Contracts/ ConstitutionSorted.hs, the Plutarch half of the comparison; the Plinth twin src/Constitution/Contracts/ConstitutionSortedPlinth.hs is a recorded variant, not translated - it is cited only to corroborate the governance-action wire indices and sits outside the row-pinned hash) under the locked PasCard surface, clauseless route-register shell (PAS-17(1)), proposing purpose. The source validator mkConstitutionValidator (ConstitutionSorted.hs:272-276) takes the constitution config in its V3 redeemer-slot first argument (named configData, coerced to a sorted config-entry list at :275) plus the script context, and pcheck's the guardrail decision (bool to unit, failure aborts, :32-33).
+   Plutarch constitution guardrail (ConstitutionSorted.hs): the Conway
+   PROPOSING-purpose script that vets a governance action when it is
+   proposed, re-expressed over the compositional surface on the original
+   wire shape (Wave 3d-3, lane w3d3): the r27 refusal form is retired.
+   mkConstitutionValidator (:272-276) takes the guardrail configuration as
+   an applied PData parameter (a list of PConfigEntry, :274-275) and fails
+   (pcheck, :32-33) unless pwithChangedParams (:238-266) holds. Only
+   PProposingScript passes (:248; every other ScriptInfo hits perror at
+   :266): the entry cast to ProposingScript rejects every other purpose.
+   The governance action is field 2 of the ScriptInfo proposal procedure
+   (not the tx proposals list), read as raw Constr Data (pasConstr, :250);
+   its constructor index selects the leg: 0 (ParameterChange) takes field 1
+   (:256, head of tail), the changed-parameters map (pasMap, :260), and runs
+   the sorted merge-join prunRules (:197-232) of the configuration against
+   it; 2 (TreasuryWithdrawals) is accepted outright (:263); any other index
+   fails (:265). Only the constructor index and field 1 are read, so the
+   other action fields are ignored and a ParameterChange with fewer than two
+   fields rejects (phead of an empty tail).
 
-   Source policy (every decision below is inexpressible on this surface;
-   recorded, not silenced): pwithChangedParams (:245-266) fails any
-   non-proposing ScriptInfo (:266); for a proposing script it decomposes
-   the proposal procedure's governance action with pasConstr (:250) and
-   switches on the constructor index: index 0 (ParameterChange; the name
-   corroborated by the Plinth twin, ConstitutionSortedPlinth.hs:164-165)
-   takes the changed parameters from constr field 1 (:256, head of tail),
-   coerces them (:258-260) to a list of (paramId, valueData) pairs and
-   runs prunRules against the config (:261); index 2 (TreasuryWithdrawals;
-   twin :170) accepts outright (:263); every other index fails (:265).
-   prunRules (:204-232) is a sorted merge-join, both sides ascending by
-   param id: equal ids validate the changed value and advance both sides
-   (:213-221); a config id below the changed id skips the config entry
-   (:222-224); a changed id below the config's - a change the constitution
-   does not list - fails (:225); an exhausted changed side leaves the
-   remaining config entries unchecked (:228); an exhausted config accepts
-   only when no changed parameter remains (:231). pvalidateParamValue
-   (:156-187): ParamInteger validates an integer predicate list (:160-161);
-   ParamRational reads the actual value as the [numerator, denominator]
-   list (:163-165) and validates a rational predicate list (:166);
-   ParamList recurses element-wise and fails on length mismatch (:167-186,
-   False at :181 and :184); ParamAny accepts (:187). Predicate keys:
-   MinValue expected <= actual, MaxValue expected >= actual, NotEqual
-   expected /= actual (:56-58 integers; :110-112 rationals, by
-   cross-multiplication), every expected entry required (walks :50-66 and
-   :103-121, base True :65/:120).
+   Wire shapes (Constitution/Types/ConstitutionConfig.hs, a library file
+   outside the pinned blob, read as the original's own type definitions):
+   PredKey = Constr 0/1/2 [] (MinValue / MaxValue / NotEqual); ParamValue =
+   Constr 0 [list of (PredKey, [Integer])] (ParamInteger) | Constr 1 [list of
+   (PredKey, [(num, den)])] (ParamRational) | Constr 2 [list of ParamValue]
+   (ParamList) | Constr 3 [] (ParamAny); every pair is Constr 0 [a, b];
+   PConfigEntry = Constr 0 [Integer paramId, ParamValue]. The configuration
+   rides as the typed script parameter `config`, valued per deployment from
+   the sidecar r37-batteries/CU-162.params.json.
 
-   Mapping: the whole policy is below the expressive subset. No proposing
-   context narrowing exists - the only evidenced `as` downcast on this
-   surface is the locked fixture's SpendingScript (PAS-05) - and the
-   governance action, its constr decomposition and its changed-params map
-   have no surface accessors. The config rule list has no surface carrier
-   (no list or map types, gaps 9/6); the merge-join and the predicate-list
-   walks need loops or recursion (gaps 6/7); the bounds need <=, = and /=
-   while the '=' comparison form ships (CU-058 precedent) though the
-   bound operands stay out of its reach (gap 11), and the rational arm needs
-   arithmetic (gap 11). The config stays a documented deploy-time
-   parameter: datum relocation (the PAS-21(3) default) is not taken - an
-   ordered list of typed predicate entries has no record spelling here and
-   relocation would buy no enforceable check - and no rule, parameter id or
-   predicate literal is invented (A7). No redeemer enum is declared: the
-   source dispatches no redeemer constructor (the redeemer-slot data is
-   the config itself, read only at :275), so PAS-18 raises no wire
-   position to protect. The artifact is datum-blind: the source consumes
-   the context only through scriptInfo (:246-247) and reads no spend
-   datum.
+   Rendering of the merge-join. prunRules walks the config entries and the
+   changed parameters in lockstep, both read ascending by parameter id: at
+   the heads (cfg id e, changed id a) a = e validates the changed value and
+   advances both lists, a > e skips the config entry, a < e fails, a
+   exhausted config with a changed parameter left fails, and an exhausted
+   changed list succeeds. This is exactly: for each changed parameter in
+   order, scan the configuration from the pointer for the first entry with
+   id >= a; none found fails; id > a fails; id = a validates the value and
+   moves the pointer past the entry. The loop below spells that scan with
+   the pointer Pos, so it equals the source for every configuration, sorted
+   or not, and needs no sortedness precondition.
 
-   Posture (PAS-19): fail-closed, rung (b), on the W5 governance
-   convention (the CU-143 sibling). Bare accept is barred: this is a
-   constitution guardrail, and a fail-open artifact would admit
-   ParameterChange proposals the constitution's bounds reject - plus the
-   non-proposing contexts, the unlisted parameter changes and every other
-   governance action class the source rejects - authorizing unverified
-   on-chain state transitions. No leg of the source policy is spellable,
-   so the single accepting path fails closed on the PAS-21(3)/CU-144
-   instantiation placeholder: signatory below is a 56-zero placeholder,
-   not a value taken from the source (the source fixes no key hash), and
-   no real key satisfies its signature - every transaction rejects. Net
-   acceptance relation against the source: strictly stronger - the
-   artifact rejects every transaction and accepts nothing the source
-   accepts (a disclosed liveness loss: the source's accepting legs,
-   bounded ParameterChange proposals and TreasuryWithdrawals proposals,
-   are all rejected).
+   pvalidateParamValue (:156-187): ParamInteger decodes the actual as an
+   Integer (:161) and requires, for every (key, expected list) entry, every
+   expected value e to satisfy MinValue e <= a, MaxValue e >= a, NotEqual
+   e <> a (:56-58); ParamRational decodes the actual as a list and reads
+   its head and the head of its tail (:163-165) as num and den, comparing
+   by cross-multiplication with no division and no sign handling (:110-112);
+   ParamList requires equal list lengths and elementwise validation
+   (:167-186, False at :181 and :184); ParamAny accepts (:187). A decode of
+   the wrong data shape traps, which rejects exactly as pasInt, pasList,
+   pasMap and phead do. The predicate lists and the ParamList element list
+   are folds over their lists, so an empty list is vacuously true as in the
+   source base cases (:65, :87, :120, :144).
 
-   date: 2026-09-29
-   lane: w5-cu-0162-pascard
-   reviewer: queued (a senior review is pending; you never self-accept)
-    lane l88 (2026-11-13): ported from the retired route-register shape
-    (params Context / Menhir-era-clause idiom) to the ep_* locked surface:
-    uses PlutusV3, params ctx: PlutusV3.ScriptContext, checked as-casts.
-    Checks unchanged; BASE-vs-HEAD verdict battery pairs-2.json CU-162-plinth-plutarch-comparison-guardrail-pro
-    (pinned pluc, default and -O1).
-        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed placeholder-signer posture rejects every transaction, including every source-accepted governance action. The guard cannot be
-    restored on the locked surface (proposing purpose unexercised (gap 13), proposing-context narrowing inexpressible (PAS-05)), so the unit refuses instead
-    of shipping it: the honest guards below spell the source check
-    (PProposingScript gate + ParameterChange rule run, ConstitutionSorted.hs:246-265), but the operands are inexpressible on the locked
-    surface, so `pascard check` and `pascard compile` (default and -O1)
-    refuse with the located unknown-predicate diagnostic and no artifact is
-    written. Battery refs: r27 battery CU-162.prefail (gap proof vs the
-    current form, CLAIM-NOT-VERIFIED) and CU-162.json (refusal,
-    CLAIM-VERIFIED).
+   Static termination bound. ParamList recurses without bound in the
+   source; PasCard routines are acyclic, so the nesting is unrolled to four
+   levels (ValidParam0 for the configured value, ValidParam1..ValidParam3
+   for up to three nested list levels). A ParamList nested deeper than that
+   rejects, where the source recurses without bound; list lengths are
+   unbounded runtime folds.
+
+   Disclosed corners: the configuration list is decoded strictly (as a
+   list of config entries) before the merge-join, where the source decodes
+   an entry only when the join reaches it, which differs only for a
+   malformed deployment configuration; the changed-parameters map is
+   decoded as a whole as `map of Integer to Data` (a non-integer key traps
+   up front), where the source decodes a key when the join reaches it, and
+   every unreached-key case already rejects (the join consumes every
+   changed parameter or fails first), so the verdict is unchanged; the
+   Plinth twin ConstitutionSortedPlinth.hs is a recorded variant, not
+   translated. The changed map is iterated as a typed map, in Data order
+   (iterating the raw pair list of UnMapData visits the entries in reverse
+   order, which a pointer-carrying merge cannot use).
+
+   (retired form, superseded w3d3) lane l88 r27 RECORDED GAP: the whole
+   policy was inexpressible and the unit refused with no artifact.
 *)
 program PlinthPlutarchComparisonGuardrailPro;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
 
-const
-  signatory: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+type
+  TPredKey = (
+    MinValue [constr 0],
+    MaxValue [constr 1],
+    NotEqual [constr 2]
+  );
+  TIntPred = record [constr 0]
+    Key: TPredKey;
+    Exps: list of Integer;
+  end;
+  TRatPair = record [constr 0]
+    Num: Integer;
+    Den: Integer;
+  end;
+  TRatPred = record [constr 0]
+    Key: TPredKey;
+    Exps: list of TRatPair;
+  end;
+  TParamValue = (
+    ParamInteger [constr 0] (IntPreds: list of TIntPred),
+    ParamRational [constr 1] (RatPreds: list of TRatPred),
+    ParamList [constr 2] (Items: list of Data),
+    ParamAny [constr 3]
+  );
+  TConfigEntry = record [constr 0]
+    ParamId: Integer;
+    Value: Data;
+  end;
+
+params ctx: PlutusV3.ScriptContext; config: Data;
+
+{ Field K of a Constr field list; a missing field traps (phead of an empty
+  list). }
+function FieldAt(const Fs: list of Data; const K: Integer): Data;
+var
+  F: Data;
+  I: Integer;
+  R: Data;
+  Hit: Boolean;
+begin
+  Hit := false;
+  R := Fs;
+  I := 0;
+  for F in Fs do
+  begin
+    if I = K then
+    begin
+      Hit := true;
+      R := F
+    end;
+    I := I + 1
+  end;
+  require(Hit);
+  FieldAt := R
+end;
+
+{ One comparison of the predicate key against the expected value E and the
+  actual A (:56-58). }
+function IntHolds(const Key: TPredKey; const E: Integer; const A: Integer): Boolean;
+var
+  R: Boolean;
+begin
+  R := false;
+  case Key of
+    MinValue: R := E <= A;
+    MaxValue: R := E >= A;
+    NotEqual: R := not (E = A)
+  end;
+  IntHolds := R
+end;
+
+{ The rational comparison by cross-multiplication (:110-112): expected
+  Num/Den against actual N/D. }
+function RatHolds(const Key: TPredKey; const P: TRatPair; const N: Integer; const D: Integer): Boolean;
+var
+  R: Boolean;
+begin
+  R := false;
+  case Key of
+    MinValue: R := P.Num * D <= N * P.Den;
+    MaxValue: R := P.Num * D >= N * P.Den;
+    NotEqual: R := not (P.Num * D = N * P.Den)
+  end;
+  RatHolds := R
+end;
+
+{ ParamInteger (:160-161, 42-88): the actual is an Integer and every
+  expected value of every predicate entry holds. }
+function IntLeaf(const Preds: list of TIntPred; const Actual: Data): Boolean;
+var
+  A: Integer;
+  P: TIntPred;
+  E: Integer;
+  Ok: Boolean;
+begin
+  A := UnIData(Actual);
+  Ok := true;
+  for P in Preds do
+    for E in P.Exps do
+      if not IntHolds(P.Key, E, A) then
+        Ok := false;
+  IntLeaf := Ok
+end;
+
+{ ParamRational (:162-166, 94-146): the actual is a list whose head and
+  head of tail are the numerator and denominator. }
+function RatLeaf(const Preds: list of TRatPred; const Actual: Data): Boolean;
+var
+  N: Integer;
+  D: Integer;
+  P: TRatPred;
+  E: TRatPair;
+  Ok: Boolean;
+begin
+  N := UnIData(FieldAt(UnListData(Actual), 0));
+  D := UnIData(FieldAt(UnListData(Actual), 1));
+  Ok := true;
+  for P in Preds do
+    for E in P.Exps do
+      if not RatHolds(P.Key, E, N, D) then
+        Ok := false;
+  RatLeaf := Ok
+end;
+
+{ Level 3: the innermost nesting level; a ParamList here is the static
+  bound and rejects. }
+function ValidParam3(const Pv: Data; const Actual: Data): Boolean;
+var
+  V: TParamValue;
+  R: Boolean;
+begin
+  V := Pv as TParamValue;
+  R := false;
+  case V of
+    ParamInteger(Ps): R := IntLeaf(Ps, Actual);
+    ParamRational(Qs): R := RatLeaf(Qs, Actual);
+    ParamList(Is3): R := false;
+    ParamAny: R := true
+  end;
+  ValidParam3 := R
+end;
+
+{ ParamList (:167-186): equal lengths, elementwise validation, expressed as
+  one fold over the expected elements that finds the actual at the same
+  index. }
+function ValidParam2(const Pv: Data; const Actual: Data): Boolean;
+var
+  V: TParamValue;
+  R: Boolean;
+  Ix: Integer;
+  Jx: Integer;
+  Q: Data;
+  A: Data;
+begin
+  V := Pv as TParamValue;
+  R := false;
+  Ix := 0;
+  Jx := 0;
+  case V of
+    ParamInteger(Ps): R := IntLeaf(Ps, Actual);
+    ParamRational(Qs): R := RatLeaf(Qs, Actual);
+    ParamList(Is2):
+      begin
+        R := Length(Is2) = Length(UnListData(Actual));
+        Ix := 0;
+        for Q in Is2 do
+        begin
+          Jx := 0;
+          for A in UnListData(Actual) do
+          begin
+            if Ix = Jx then
+              if not ValidParam3(Q, A) then
+                R := false;
+            Jx := Jx + 1
+          end;
+          Ix := Ix + 1
+        end
+      end;
+    ParamAny: R := true
+  end;
+  ValidParam2 := R
+end;
+
+function ValidParam1(const Pv: Data; const Actual: Data): Boolean;
+var
+  V: TParamValue;
+  R: Boolean;
+  Ix: Integer;
+  Jx: Integer;
+  Q: Data;
+  A: Data;
+begin
+  V := Pv as TParamValue;
+  R := false;
+  Ix := 0;
+  Jx := 0;
+  case V of
+    ParamInteger(Ps): R := IntLeaf(Ps, Actual);
+    ParamRational(Qs): R := RatLeaf(Qs, Actual);
+    ParamList(Is1):
+      begin
+        R := Length(Is1) = Length(UnListData(Actual));
+        Ix := 0;
+        for Q in Is1 do
+        begin
+          Jx := 0;
+          for A in UnListData(Actual) do
+          begin
+            if Ix = Jx then
+              if not ValidParam2(Q, A) then
+                R := false;
+            Jx := Jx + 1
+          end;
+          Ix := Ix + 1
+        end
+      end;
+    ParamAny: R := true
+  end;
+  ValidParam1 := R
+end;
+
+{ pvalidateParamValue for a configured value (:156-187). }
+function ValidParam0(const Pv: Data; const Actual: Data): Boolean;
+var
+  V: TParamValue;
+  R: Boolean;
+  Ix: Integer;
+  Jx: Integer;
+  Q: Data;
+  A: Data;
+begin
+  V := Pv as TParamValue;
+  R := false;
+  Ix := 0;
+  Jx := 0;
+  case V of
+    ParamInteger(Ps): R := IntLeaf(Ps, Actual);
+    ParamRational(Qs): R := RatLeaf(Qs, Actual);
+    ParamList(Is0):
+      begin
+        R := Length(Is0) = Length(UnListData(Actual));
+        Ix := 0;
+        for Q in Is0 do
+        begin
+          Jx := 0;
+          for A in UnListData(Actual) do
+          begin
+            if Ix = Jx then
+              if not ValidParam1(Q, A) then
+                R := false;
+            Jx := Jx + 1
+          end;
+          Ix := Ix + 1
+        end
+      end;
+    ParamAny: R := true
+  end;
+  ValidParam0 := R
+end;
 
 var
-  SpendScript: PlutusV3.SpendingScript;
+  Prop: PlutusV3.ProposingScript;
+  Cfg: list of TConfigEntry;
+  Changed: map of Integer to Data;
+  Action: Data;
+  Fields: list of Data;
+  Tag: Integer;
+  E: Entry;
+  C: TConfigEntry;
+  Pid: Integer;
+  Pos: Integer;
+  Ix: Integer;
+  Done: Boolean;
 
 begin
-  SpendScript :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-
-  require(ProposingScriptAuthorizesParameterChange(ctx.TxInfo));
-  require(SignedBy(ctx.TxInfo, signatory));
-  accept
+  { Only PProposingScript passes; every other ScriptInfo is perror (:266). }
+  Prop := ctx.ScriptInfo as PlutusV3.ProposingScript;
+  Cfg := config as list of TConfigEntry;
+  { The governance action is field 2 of the proposal procedure (:249-250). }
+  Action := FieldAt(UnConstrFields(Prop.Proposal), 2);
+  Tag := UnConstrTag(Action);
+  case Tag of
+    0:
+      begin
+        { ParameterChange: field 1 is the changed parameters (:256-260). }
+        Fields := UnConstrFields(Action);
+        Pos := 0;
+        Changed := FieldAt(Fields, 1) as map of Integer to Data;
+        for E in Changed do
+        begin
+          Pid := E.Key;
+          Done := false;
+          Ix := 0;
+          for C in Cfg do
+          begin
+            if not Done then
+              if Ix >= Pos then
+                if C.ParamId >= Pid then
+                begin
+                  Done := true;
+                  Pos := Ix + 1;
+                  require(C.ParamId = Pid);
+                  require(ValidParam0(C.Value, E.Value))
+                end;
+            Ix := Ix + 1
+          end;
+          require(Done)
+        end;
+        accept
+      end;
+    2:
+      accept
+  else
+    reject
+  end
 end.

@@ -39,10 +39,11 @@
 - exit: 0
 - mechanical state: parsed-clean
 - diagnostic: name: PlutusAppsUseCaseSimpleEscrow | params: [Context] | body: [case]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-4.json CU-139: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-139.prefail value-proves the pre-r27 form fail-open (late redeem accepts on payment alone); deadline leg inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (83:15), no artifact. R27 battery CU-139.json: CLAIM-VERIFIED RECORDED-GAP.
-- lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (MAIN worktree CLI, artifacts to /tmp). Battery r32-batteries/CU-139.json: 10 spec rows; probe run log shows 8 OK, 1 FAIL-CLOSED (Redeem arm) and 1 DISCLOSED-DIFF (malformed unread paying) at default and -O1.
+- lane w3d2: `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-139.json CLAIM-VERIFIED FAITHFUL (34/34 rows: 16 accepts, 18 rejects, verdicts derived from the original SimpleEscrow.hs:109-126; both Redeem and Refund arms rendered).
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-4.json CU-139: BASE-vs-HEAD agree (pinned pluc, default and -O1, 17 contexts).
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-139.prefail value-proves the pre-r27 form fail-open (late redeem accepts on payment alone); deadline leg inexpressible; located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (83:15), no artifact. R27 battery CU-139.json: CLAIM-VERIFIED RECORDED-GAP.
+- (superseded w3d2) lane l88 r32 (PARTIAL, ADDENDUM 16, review r31 B1): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1 (MAIN worktree CLI, artifacts to /tmp). Battery r32-batteries/CU-139.json: 10 spec rows; probe run log shows 8 OK, 1 FAIL-CLOSED (Redeem arm) and 1 DISCLOSED-DIFF (malformed unread paying) at default and -O1.
 
 ## RC N-1 provenance
 

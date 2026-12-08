@@ -2,13 +2,14 @@
  "unit": "CU-016-cardano-foundation-template-editable-nft",
  "corpus_row": "CC-0016",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-016-cardano-foundation-template-editable-nft/CU-016-cardano-foundation-template-editable-nft.pascard",
- "artifact_sha256": "27a73776f006c94865e23ebcafe38d2f9c604d6e630354e56596178bab1e60bb",
+ "artifact_sha256": "13e6d8691c2daf861c396ac07c65f7c774a50c5d3f2bf50e7842960764c5c533",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "editable-nft/fullstack/scalus/EditableNftValidator.scala",
   "note": "spend Spend(user-token + continuation + datum rules)/Burn(burn both) (EditableNftValidator.scala:118-172)"
  },
+ "superseded_by": "r37-batteries/CU-016.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

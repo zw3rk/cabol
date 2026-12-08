@@ -9,6 +9,7 @@
   "path": "src/lcValidator.hl",
   "note": "fetch at pinned commit returns 404 this round; oracle derived from SOURCE.md pin plus LIMITATIONS.md pascard-section quotes (AddAda/con gates lcValidator.hl:62-156; Mint owner sig LCV9 :108; Burn merchant legs :130,149-151)"
  },
+ "superseded_by": "r37-batteries/CU-131.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

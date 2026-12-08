@@ -2,13 +2,14 @@
  "unit": "CU-010-cardano-foundation-template-constant-pro",
  "corpus_row": "CC-0010",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.pascard",
- "artifact_sha256": "fdd4e135a9af4b217aaee86e2542c37715b25e2b95ff50b477e43faef57310e6",
+ "artifact_sha256": "77ac91b9adb15475d96777452726cbc7613fa70d300769b8fb6db353ec86a576",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala",
   "note": "spend Deposit/Redeem/Swap with datum-arithmetic + reserve binding (AmmValidator.scala:87-124)"
  },
+ "superseded_by": "r37-batteries/CU-010.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

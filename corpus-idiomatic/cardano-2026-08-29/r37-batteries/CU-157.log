@@ -1,0 +1,109 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-157.json
+unit: CU-157-anastasia-yield-farming  corpus-row: CC-0157
+oracle: {"repo": "Anastasia-Labs/yieldfarming", "commit": "ec10ce6bbf1c20338c6b786555319aa51fb042e4", "path": "src/YieldFarming.hs", "fetched_blob_sha256": "e088f24e9b0371e74405c21b303eb328b3789bc03225364014e77397c998db08", "note": "w3d2 FAITHFUL: verdicts read from YieldFarming.hs (terminate :129-134, harvest :136-154, addRewards :156-175, wrapper :177-189) instantiated with the sidecar batcher (policy ba*28, token name BTN); the PValue #< reading is the Plutarch pcheckBinRel strict-in-every-asset relation (Plutarch/Api/V1/Value.hs at the pinned flake.lock plutarch commit d3df05ce); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: AnastasiaYieldFarming
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-157-anastasia-yield-farming/CU-157-anastasia-yield-farming.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-157.params.json
+params sha256: 1342a0db77407152def0cf1b80b8eb4ca80d0402126dfa5dc62d98b1d8ef4e8d
+params body: {
+ "params": [
+  {"name": "BatcherCS", "data": "581cbabababababababababababababababababababababababababababa"},
+  {"name": "BatcherTN", "data": "4342544e"}
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x734 (post-opt x36, pre-opt x698); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 297 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-terminate-owner-signed                 expect=accept default=accept o1=accept OK
+  why: source accepts: pterminateYieldFarming matches PPubKeyCredential and pelem finds the owner hash among the signatories (YieldFarming.hs:129-134); PTerminate dispatches to it (YieldFarming.hs:178-179)
+row acc-terminate-extra-signers                expect=accept default=accept o1=accept OK
+  why: source accepts: pelem is membership, other signers do not matter (YieldFarming.hs:133-134)
+row rej-terminate-unsigned                     expect=reject default=reject o1=reject OK
+  why: source rejects: pelem does not find the owner hash among the signatories (YieldFarming.hs:133-134)
+row rej-terminate-wrong-signer                 expect=reject default=reject o1=reject OK
+  why: source rejects: pelem sees a signature by a key other than the datum owner (YieldFarming.hs:133-134)
+row rej-terminate-script-owner                 expect=reject default=reject o1=reject OK
+  why: source rejects: a PScriptCredential owner fails the single PPubKeyCredential pattern of pmatchC (YieldFarming.hs:132-133)
+row acc-harvest-continues                      expect=accept default=accept o1=accept OK
+  why: source accepts: the owner signed and the output at ownIndex 0 has the own input's address and datum (YieldFarming.hs:144-154)
+row acc-harvest-continues-at-index-1           expect=accept default=accept o1=accept OK
+  why: source accepts: pelemAt picks outputs[1] (YieldFarming.hs:145-146), which carries the same address and datum as ownInput (YieldFarming.hs:153-154)
+row acc-harvest-value-reduced                  expect=accept default=accept o1=accept OK
+  why: source accepts: correctOutput compares address and datum only, not the value (YieldFarming.hs:153-154)
+row rej-harvest-redirected-address             expect=reject default=reject o1=reject OK
+  why: source rejects: ownOutput.address differs from ownInput.address (YieldFarming.hs:153-154)
+row rej-harvest-datum-changed                  expect=reject default=reject o1=reject OK
+  why: source rejects: ownOutput.datum differs from ownInput.datum (YieldFarming.hs:153-154)
+row rej-harvest-datum-stripped                 expect=reject default=reject o1=reject OK
+  why: source rejects: ownOutput.datum is NoOutputDatum, which differs from the input's inline datum (YieldFarming.hs:153-154)
+row rej-harvest-continues-at-other-index       expect=reject default=reject o1=reject OK
+  why: source rejects: pelemAt takes outputs[ownIndex 0], which is another address (YieldFarming.hs:145-146), while the continuing output at index 1 is never compared by correctOutput (YieldFarming.hs:153-154)
+row rej-harvest-index-out-of-range             expect=reject default=reject o1=reject OK
+  why: source rejects: pelemAt past the end of the outputs errors (YieldFarming.hs:145-146)
+row rej-harvest-index-negative                 expect=reject default=reject o1=reject OK
+  why: source rejects: pelemAt with a negative index errors (YieldFarming.hs:145-146)
+row rej-harvest-unsigned                       expect=reject default=reject o1=reject OK
+  why: source rejects: signedByOwner is False (YieldFarming.hs:149-151,154)
+row rej-harvest-wrong-signer                   expect=reject default=reject o1=reject OK
+  why: source rejects: a signature by a key other than the datum owner (YieldFarming.hs:151)
+row rej-harvest-script-owner                   expect=reject default=reject o1=reject OK
+  why: source rejects: a PScriptCredential owner reaches perror (YieldFarming.hs:152)
+row rej-harvest-own-input-missing              expect=reject default=reject o1=reject OK
+  why: source rejects: ptryOwnInput finds no input with the spent out-ref and errors (YieldFarming.hs:109-118,144-145)
+row acc-add-honest                             expect=accept default=accept o1=accept OK
+  why: source accepts: inputs[0] is the own input (:164,171), outputs[0] keeps address and datum with strictly greater ada and token amounts (:172), inputs[1] holds exactly one batcher token (:173); no signature is required
+row acc-add-auth-input-first                   expect=accept default=accept o1=accept OK
+  why: source accepts: ownIndex 1 picks the own input and outputs[1] through pelemAt (YieldFarming.hs:164-171), the batcher input is inputs[0], picked by authTokenIndex and checked by hasAuth (YieldFarming.hs:173-175)
+row acc-add-five-entries                       expect=accept default=accept o1=accept OK
+  why: source accepts: pcountOfUniqueTokens counts exactly 5 (policy, token) entries, ada included (YieldFarming.hs:37-47), and 5 <= 5 with every asset grown holds in correctOutput (YieldFarming.hs:172)
+row acc-add-new-token-appears                  expect=accept default=accept o1=accept OK
+  why: source accepts: a token only in the output compares as 0 < amount under the union relation, everything else grew (YieldFarming.hs:172; Plutarch pcheckBinRel missing = 0)
+row acc-add-datum-unread                       expect=accept default=accept o1=accept OK
+  why: source accepts: paddYieldFarmRewards never reads the datum (YieldFarming.hs:156-175), which the wrapper only passes through punsafeCoerce (YieldFarming.hs:185-189), so a datum that is not a YieldFarmingDatum does not matter
+row rej-add-ada-only-growth                    expect=reject default=reject o1=reject OK
+  why: source rejects: ada grew but the token amount is unchanged, input.value #< output.value needs every asset strictly greater (YieldFarming.hs:172; Plutarch pcheckBinRel (#<))
+row rej-add-token-unchanged-ada-grew           expect=reject default=reject o1=reject OK
+  why: source rejects: same as above with a different growth, only ada strictly greater (YieldFarming.hs:172)
+row rej-add-token-shrinks                      expect=reject default=reject o1=reject OK
+  why: source rejects: the token amount fell, 100 < 90 is false (YieldFarming.hs:172)
+row rej-add-input-token-dropped                expect=reject default=reject o1=reject OK
+  why: source rejects: the input token is absent from the output, 100 < 0 is false (YieldFarming.hs:172)
+row rej-add-no-growth                          expect=reject default=reject o1=reject OK
+  why: source rejects: equal values are not strictly less (YieldFarming.hs:172)
+row rej-add-six-entries                        expect=reject default=reject o1=reject OK
+  why: source rejects: pcountOfUniqueTokens counts 6 (policy, token) entries (YieldFarming.hs:37-47), so 6 <= 5 is false in correctOutput (YieldFarming.hs:172)
+row rej-add-datum-changed                      expect=reject default=reject o1=reject OK
+  why: source rejects: ownInput.datum differs from ownOutput.datum (YieldFarming.hs:172)
+row rej-add-address-changed                    expect=reject default=reject o1=reject OK
+  why: source rejects: ownInput.address differs from ownOutput.address (YieldFarming.hs:172)
+row rej-add-no-auth-token                      expect=reject default=reject o1=reject OK
+  why: source rejects: hasAuth fails, pvalueOf finds no batcher token in inputs[authTokenIndex] (YieldFarming.hs:173-175)
+row rej-add-auth-quantity-two                  expect=reject default=reject o1=reject OK
+  why: source rejects: hasAuth fails on two batcher tokens, pvalueOf == 1 is false (YieldFarming.hs:173-175)
+row rej-add-wrong-auth-token                   expect=reject default=reject o1=reject OK
+  why: source rejects: hasAuth fails on a token of another name under the batcher policy (YieldFarming.hs:173-175)
+row rej-add-own-index-not-own-input            expect=reject default=reject o1=reject OK
+  why: source rejects: pelemAt takes ownIndex, which points at the batcher input (YieldFarming.hs:164-166), whose out-ref is not the spent one, so correctIdx is False (YieldFarming.hs:171-175)
+row rej-add-own-index-out-of-range             expect=reject default=reject o1=reject OK
+  why: source rejects: pelemAt past the inputs errors (YieldFarming.hs:164-166)
+row rej-add-auth-index-out-of-range            expect=reject default=reject o1=reject OK
+  why: source rejects: hasAuth applies pelemAt at authTokenIndex, past the end of the inputs it errors (YieldFarming.hs:173-175)
+row rej-redeemer-tag3                          expect=reject default=reject o1=reject OK
+  why: source rejects: YieldFarmRedeemer has the constructors Terminate, HarvestRewards, AddRewards (YieldFarming.hs:80-91); constructor 3 matches none
+row rej-minting-purpose-twin                   expect=reject default=reject o1=reject OK
+  why: source rejects: both reachable branches match PSpending only (YieldFarming.hs:141-142,166-168)
+rows_tested=39 accepts_matched=10 rejects_matched=29
+
+RESULT: CLAIM-VERIFIED FAITHFUL

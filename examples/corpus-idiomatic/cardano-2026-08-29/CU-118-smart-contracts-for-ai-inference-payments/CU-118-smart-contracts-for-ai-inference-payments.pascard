@@ -1,22 +1,5 @@
-(** CU-118 Smart-Contracts-for-AI subscription validator
-    (onchain/contract.py, spending purpose) PARTIAL rewrite. The
-    UpdateSubscription arm (contract.py:68-73) is kept exact — the
-    subscription owner's signature — over the SubscriptionDatum at its full
-    8-field source wire width (contract.py:44-52: owner and model-owner key
-    hashes, two FinitePOSIXTime Constr-1 times, interval, amount, Token
-    Constr-0 pair, Bool, pause-start time). The six unread fields carry
-    scalar placeholder types and are never decoded (fields the body never
-    reads are never decoded, USAGE.md:695-699), so the source 8-field datum
-    binds exactly. UnlockPayment (contract.py:75-116) and
-    PauseResumeSubscription (contract.py:118-175) are dropped fail-closed
-    (no case branch): their indexed own-input/own-output lookups,
-    arithmetic, constructed datums, and output equalities have no surface
-    form. The final assert False (contract.py:178-179) is the case
-    exhaustiveness: an undeclared redeemer constructor matches no branch
-    and rejects, as the source does (battery row rej-redeemer-constr3).
-    CAVEAT: the datum tag is assumed 0 —
-    requirements.txt pins no opshin version (r30 SOURCE SHAPE recorded tag
-    0; a modern opshin default hash would differ).
+(** Smart-Contracts-for-AI subscription validator (onchain/contract.py,
+    spending).
 
     unit-id: CU-118-smart-contracts-for-ai-inference-payments
     corpus-row: CC-0118
@@ -27,26 +10,124 @@
     license: GPL-3.0
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-30
-    lane: w7-cu-0118-pascard
+    date: 2026-12-08
+    lane: w3d3-pascard
     reviewer: queued
-    lane l88 r27 (PARTIAL, superseded r32): the retired 6-field record was
-    withdrawn — it rejected every source-shaped 8-field datum at the binding
-    and accepted 6-field datums the source never produces.
-    lane l88 r30 (RECORDED GAP, superseded r32): the retired form shipped no
-    artifact; the honest DatumHasEightFields guard refused with the located
-    unknown-predicate diagnostic.
-    lane l88 r32 (2026-11-25): PARTIAL rewrite (review r31 B1, ADDENDUM 16)
-    — the 8-field wire-width record binds the source datum; the
-    UpdateSubscription arm is exact (rows acc-update-owner-signed,
-    acc-update-owner-signed-paused agree); the Pause arm and the 6-field
-    strict row are dropped fail-closed (rows
-    FAILCLOSED-pause-model-owner-valid and
-    FAILCLOSED-strict-decode-6field-datum reject where the source
-    accepts).
-    Battery r32-batteries/CU-118.json (pinned pluc, default and -O1). Disclosure:
-    Pause arm dropped; datum strictness (the exact-arity 8-field record
-    rejects the source-accepted 6-field datum shape).
+
+    Wave 3d-3 FAITHFUL re-expression (lane w3d3): all three redeemer arms
+    of the validator are rendered, including PauseResumeSubscription, which
+    the earlier PARTIAL form left unrendered. The datum and the redeemer
+    are read the way the opshin source reads them, positionally and
+    leniently, on the lenient Data surface (`Spend.Datum as Data`,
+    `UnConstrFields`, `UnConstrTag`, a counting Nth fold, `UnBData` and
+    `UnIData` per field).
+
+    The layout. The datum is SubscriptionDatum (:44-52): Constr 0 [owner,
+    model_owner, next_payment_date as FinitePOSIXTime Constr 1 [t],
+    payment_intervall, payment_amount, payment_token Constr 0 [policy,
+    name], is_paused Bool, pause_start_time FinitePOSIXTime]. The redeemer
+    is UnlockPayment Constr 0 [input_index, output_index] (:8-17),
+    UpdateSubscription Constr 1 [] (:21-28) or PauseResumeSubscription
+    Constr 2 [pause] (:30-37). A non-spending purpose rejects (:66, row
+    rej-mint-purpose-twin) and a redeemer constructor outside the three or
+    a non-constructor redeemer rejects (:178-179, rows rej-redeemer-constr3,
+    rej-redeemer-integer).
+
+    Lenient reads. contract.py has no check_integrity (unlike
+    micropayments.py), so the datum tag, the datum arity and the redeemer
+    arity are never checked: only the fields the taken arm reads are read,
+    each by position. Rows acc-update-redeemer-extra-field,
+    acc-update-datum-six-fields, acc-update-datum-one-field,
+    acc-update-datum-other-tag, acc-unlock-redeemer-extra-field,
+    acc-unlock-datum-trailing-field and acc-unlock-datum-other-tag accept
+    as the source does. A missing field or a field of the wrong scalar
+    type fails the read: rows rej-update-datum-empty,
+    rej-update-datum-owner-integer, rej-update-datum-not-constr,
+    rej-unlock-redeemer-missing-field, rej-unlock-redeemer-index-bytes,
+    rej-unlock-datum-short-model-owner, rej-unlock-datum-short-token,
+    rej-unlock-datum-amount-bytes, rej-unlock-datum-next-payment-integer
+    and rej-unlock-datum-token-name-integer reject as the source does.
+
+    UpdateSubscription (:68-73): the subscription owner (datum field 0)
+    signed (rows acc-update-owner-signed, rej-update-unsigned,
+    rej-update-model-owner-signed, rej-update-foreign-signer).
+
+    UnlockPayment (:75-116): the model owner signed (:82-85); the
+    subscription is not paused (:88); the payment date is strictly in the
+    past, after_ext(valid_range, payment_time) (:92) with the pinned
+    onchain/utils.py:3-22 semantics (the same-time case turns on the
+    lower-bound closure): the validity lower bound is Finite t with
+    payment_time < t, or Finite t equal to payment_time with the bound
+    OPEN, or PosInf; NegInf and a closed equal bound do not satisfy it
+    (rows rej-unlock-lower-closed-equal, acc-unlock-lower-open-equal,
+    rej-unlock-lower-before, acc-unlock-lower-after-closed,
+    rej-unlock-lower-neginf, acc-unlock-lower-posinf). The own input is
+    the input AT index input_index and the own output the output AT index
+    output_index (:78-79; an index outside the list rejects, rows
+    rej-unlock-input-index-out-of-range and
+    rej-unlock-output-index-out-of-range). The token amount of the output
+    is the quantity of payment_token in its value, 0 when absent (:55-56);
+    the output must hold strictly more than the input's amount minus
+    payment_amount (:95-100, rows acc-unlock-floor-boundary-901,
+    rej-unlock-floor-boundary-900). The output must carry a datum
+    resolvable by resolve_datum_unsafe, inline or by a datum hash the
+    transaction supplies (:116; rows acc-unlock-output-datum-hash-resolved,
+    rej-unlock-output-datum-hash-unresolved, rej-unlock-output-no-datum);
+    no equality is asserted on it, so the computed new_payment_date and
+    new_subscription_datum (:103-115) stay the dead bindings they are in
+    the source.
+
+    PauseResumeSubscription (:118-175): the model owner signed (:121-124,
+    rows rej-pause-model-owner-unsigned,
+    rej-pause-subscription-owner-signed-instead,
+    rej-resume-model-owner-unsigned); the own input and own output are the
+    transaction's FIRST input and FIRST output, not the spent input
+    (:127-128; rows acc-pause-uses-first-input-and-output,
+    rej-pause-first-output-not-own, rej-pause-no-outputs); current_time is
+    the time of the validity lower bound (:131, see the stated reading
+    below; rows acc-pause-lower-bound-closure-unread,
+    acc-pause-upper-bound-irrelevant, rej-pause-lower-bound-neginf,
+    rej-pause-lower-bound-posinf, rej-resume-lower-bound-neginf). The pause
+    payload is a Bool constructor (rows rej-pause-payload-not-bool,
+    rej-pause-payload-missing). Pausing (:133-146) needs a not-paused
+    subscription (row rej-pause-already-paused) and expects the output
+    datum to equal the input datum with is_paused True and pause_start_time
+    FinitePOSIXTime(current_time) (rows acc-pause-honest,
+    rej-pause-output-datum-pause-start-wrong,
+    rej-pause-output-datum-not-paused, rej-pause-output-datum-amount-changed,
+    rej-pause-output-datum-owner-changed,
+    rej-pause-output-datum-next-date-changed,
+    rej-pause-output-datum-extra-field). Resuming (:147-166) needs a paused
+    subscription (row rej-resume-not-paused), extends next_payment_date by
+    current_time - pause_start_time.time and resets is_paused and
+    pause_start_time (rows acc-resume-honest, acc-resume-zero-duration,
+    rej-resume-date-not-extended, rej-resume-pause-start-not-reset,
+    rej-resume-output-still-paused). The output datum is resolved like
+    resolve_datum_unsafe (:169-170; rows acc-pause-output-datum-hash-resolved,
+    acc-resume-output-datum-hash-resolved, rej-pause-output-no-datum,
+    rej-pause-output-datum-hash-unresolved) and the token funds must stay
+    equal (:172-175; rows acc-pause-token-absent-both, rej-pause-funds-drained,
+    rej-pause-funds-grow, rej-resume-funds-drained).
+
+    Stated limits. (1) Line 131, `tx_info.valid_range.valid_range.lower_bound.time`,
+    does not type-check against the pinned onchain/utils.py:3-22 (a
+    POSIXTimeRange lower bound has `limit` and `closed`, no `valid_range`
+    and no `time`). The pause and resume rows rest on the one defined
+    reading, shared with the CardaLog sibling battery: current_time is the
+    time of a FINITE validity lower bound, the closure is unread, an
+    infinite lower bound has no time and rejects. (2) The body of
+    resolve_datum_unsafe is outside the pinned files and is modelled as the
+    inline datum, or the datum of the datum hash looked up in the
+    transaction datums, failing otherwise; the equality of :170 is full
+    Data equality. Out-of-battery corners, no row pins them: an is_paused,
+    pause or next_payment_date constructor tag outside False/True and
+    Finite (the artifact requires tag 0/1 and tag 1); whether opshin
+    evaluates the dead bindings of :103-115, which would read the datum
+    fields 0, 3 and 7 on the Unlock path; negative indices. Assert message
+    strings are dropped (no reject channel). All 90 rows of
+    r37-batteries/CU-118.json agree with the source verdict at default and
+    -O1 (pinned pluc), each also cross-checked against an independent
+    Python transcription of the source.
 *)
 program SmartContractsForAiInferencePayments;
 uses PlutusV3;
@@ -54,29 +135,291 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  SubscriptionDatum = record
-    owner_pubkeyhash: PaymentKeyHash;
-    model_owner_pubkeyhash: PaymentKeyHash;
-    next_payment_date: Integer;
-    payment_intervall: Integer;
-    payment_amount: Integer;
-    payment_token: Integer;
-    is_paused: Integer;
-    pause_start_time: Integer;
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
   end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+  { Constant constructors compared against datum fields as Data: the Bool
+    values of is_paused and FinitePOSIXTime(t) = Constr 1 [t]. }
+  TFalse = record [constr 0]
+  end;
+  TTrue = record [constr 1]
+  end;
+  TFin = record [constr 1]
+    T: Integer;
+  end;
+
+{ The N-th element of a positional field list (opshin reads PlutusData
+  fields by position). A missing position yields a list Data, which every
+  UnIData/UnBData/UnConstrFields read then rejects, like the source's read
+  past the end of the field list. }
+function Nth(const Fs: list of Data; const N: Integer): Data;
+var
+  X: Data;
+  Idx: Integer;
+  Got: Data;
+begin
+  Idx := 0;
+  Got := ListData(Fs);
+  for X in Fs do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  Nth := Got
+end;
+
+{ resolve_datum_unsafe(output, tx_info) (contract.py:116, :169): the inline
+  datum, or the datum the transaction supplies for the output's datum hash;
+  an unresolved hash or no datum fails. }
+function ResolveDatum(const Tx: TTxInfo; const O: TTxOut): Data;
+var
+  Got: Data;
+begin
+  Got := BData('');
+  if O.HasInlineDatum then
+    Got := O.InlineDatum
+  else
+    case Tx.DatumByHash(O.DatumHash) of
+      Some(W): Got := W;
+      None: reject
+    end;
+  ResolveDatum := Got
+end;
+
+{ The datum half of resolve_datum_unsafe without its value: the output
+  carries an inline datum, or the transaction supplies the datum of its
+  datum hash. }
+function HasResolvableDatum(const Tx: TTxInfo; const O: TTxOut): Boolean;
+var
+  Ok: Boolean;
+begin
+  Ok := false;
+  if O.HasInlineDatum then
+    Ok := true
+  else
+    case Tx.DatumByHash(O.DatumHash) of
+      Some(W): Ok := true;
+      None: Ok := false
+    end;
+  HasResolvableDatum := Ok
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: SubscriptionDatum;
+  Dat: Data;
+  DFs: list of Data;
+  Act: Data;
+  AFs: list of Data;
+  Tag: Integer;
+  PayFs: list of Data;
+  TokFs: list of Data;
+  PauseTag: Integer;
+  PaymentTime: Integer;
+  PaymentAmount: Integer;
+  Policy: Bytes;
+  TokenName: Bytes;
+  InputIndex: Integer;
+  OutputIndex: Integer;
+  Iv: TInterval;
+  In: Data;
+  O: TxOut;
+  Ix: Integer;
+  InFound: Integer;
+  OutFound: Integer;
+  InputAmount: Integer;
+  OutputAmount: Integer;
+  Due: Boolean;
+  Resolvable: Boolean;
+  { PauseResumeSubscription }
+  POut: TxOut;
+  PFlag: Integer;
+  Cur: Integer;
+  NextT: Integer;
+  StartT: Integer;
+  OutD: Data;
+  OutFs: list of Data;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as SubscriptionDatum;
-  case ctx.Redeemer of
-    constr 1:
-      require(SignedBy(ctx.TxInfo, D.owner_pubkeyhash));
-      accept;
-  end;
+  Dat :=
+    Spend.Datum as Data;
+  DFs := UnConstrFields(Dat);
+  Act := ctx.Redeemer as Data;
+  Tag := UnConstrTag(Act);
+  AFs := UnConstrFields(Act);
+  if Tag = 1 then
+  begin
+    { UpdateSubscription, contract.py:68-73: only the subscription owner
+      (field 0) is read; the redeemer arguments are unread. }
+    require(SignedBy(ctx.TxInfo, UnBData(Nth(DFs, 0))));
+    accept
+  end
+  else if Tag = 0 then
+  begin
+    { UnlockPayment, contract.py:75-116 (constructor 0). }
+    InputIndex := UnIData(Nth(AFs, 0));
+    OutputIndex := UnIData(Nth(AFs, 1));
+    require(SignedBy(ctx.TxInfo, UnBData(Nth(DFs, 1))));
+    PauseTag := UnConstrTag(Nth(DFs, 6));
+    require(PauseTag = 0);
+    { next_payment_date is the FinitePOSIXTime Constr 1 [time]. }
+    PayFs := UnConstrFields(Nth(DFs, 2));
+    require(UnConstrTag(Nth(DFs, 2)) = 1);
+    PaymentTime := UnIData(Nth(PayFs, 0));
+    PaymentAmount := UnIData(Nth(DFs, 4));
+    TokFs := UnConstrFields(Nth(DFs, 5));
+    Policy := UnBData(Nth(TokFs, 0));
+    TokenName := UnBData(Nth(TokFs, 1));
+    { after_ext(tx_info.valid_range, payment_time), contract.py:92 with
+      onchain/utils.py:3-22. }
+    Iv :=
+      ctx.TxInfo.Validity as TInterval;
+    Due := false;
+    case Iv.Lo.Ext of
+      Finite(LoT):
+        if PaymentTime < LoT then Due := true
+        else if PaymentTime = LoT then Due := not Iv.Lo.Closed;
+      PosInf: Due := true;
+      NegInf: Due := false
+    end;
+    require(Due);
+    { own_input = tx_info.inputs[input_index], contract.py:78. }
+    Ix := 0;
+    InFound := 0;
+    InputAmount := 0;
+    for In in ctx.TxInfo.Inputs do
+    begin
+      if Ix = InputIndex then
+      begin
+        InFound := 1;
+        InputAmount := AssetOf(In.Output.Value, Policy, TokenName)
+      end;
+      Ix := Ix + 1
+    end;
+    require(InFound = 1);
+    { own_output = tx_info.outputs[output_index], contract.py:79. }
+    Ix := 0;
+    OutFound := 0;
+    OutputAmount := 0;
+    Resolvable := false;
+    for O in ctx.TxInfo.Outputs do
+    begin
+      if Ix = OutputIndex then
+      begin
+        OutFound := 1;
+        OutputAmount := AssetOf(O.Value, Policy, TokenName);
+        { resolve_datum_unsafe(own_output, tx_info), contract.py:116: the
+          output must carry a resolvable datum; no equality is asserted. }
+        Resolvable := HasResolvableDatum(ctx.TxInfo, O)
+      end;
+      Ix := Ix + 1
+    end;
+    require(OutFound = 1);
+    require(Resolvable);
+    { amount_of_token_in_output, contract.py:55-56, :95-100. }
+    require(OutputAmount > InputAmount - PaymentAmount);
+    accept
+  end
+  else if Tag = 2 then
+  begin
+    { PauseResumeSubscription, contract.py:118-175 (constructor 2). The
+      model owner signs (:121-124); the own input and output are the
+      transaction's first input and first output (:127-128). }
+    require(SignedBy(ctx.TxInfo, UnBData(Nth(DFs, 1))));
+    Ix := 0;
+    InFound := 0;
+    InputAmount := 0;
+    TokFs := UnConstrFields(Nth(DFs, 5));
+    Policy := UnBData(Nth(TokFs, 0));
+    TokenName := UnBData(Nth(TokFs, 1));
+    for In in ctx.TxInfo.Inputs do
+    begin
+      if Ix = 0 then
+      begin
+        InFound := 1;
+        InputAmount := AssetOf(In.Output.Value, Policy, TokenName)
+      end;
+      Ix := Ix + 1
+    end;
+    require(InFound = 1);
+    Ix := 0;
+    OutFound := 0;
+    OutputAmount := 0;
+    OutD := Dat;
+    for POut in ctx.TxInfo.Outputs do
+    begin
+      if Ix = 0 then
+      begin
+        OutFound := 1;
+        OutputAmount := AssetOf(POut.Value, Policy, TokenName);
+        OutD := ResolveDatum(ctx.TxInfo, POut)
+      end;
+      Ix := Ix + 1
+    end;
+    require(OutFound = 1);
+    { current_time (:131): the time of the finite validity lower bound; an
+      infinite lower bound has no time and fails (stated limit). }
+    Iv :=
+      ctx.TxInfo.Validity as TInterval;
+    Cur := 0;
+    case Iv.Lo.Ext of
+      Finite(CurT): Cur := CurT;
+      NegInf: reject;
+      PosInf: reject
+    end;
+    { The rebuilt datum shares the owner, model owner, interval, amount and
+      token with the input datum (:137-146, :157-166). }
+    require(UnConstrTag(OutD) = 0);
+    OutFs := UnConstrFields(OutD);
+    require(Length(OutFs) = 8);
+    require(Nth(OutFs, 0) = BData(UnBData(Nth(DFs, 0))));
+    require(Nth(OutFs, 1) = BData(UnBData(Nth(DFs, 1))));
+    require(Nth(OutFs, 3) = IData(UnIData(Nth(DFs, 3))));
+    require(Nth(OutFs, 4) = IData(UnIData(Nth(DFs, 4))));
+    require(Nth(OutFs, 5) = Nth(DFs, 5));
+    NextT := 0;
+    StartT := 0;
+    PFlag := UnConstrTag(Nth(AFs, 0));
+    PauseTag := UnConstrTag(Nth(DFs, 6));
+    if PFlag = 1 then
+    begin
+      { Pausing (:133-146): the subscription must not be paused; the new
+        datum keeps next_payment_date and records is_paused = True with
+        pause_start_time = FinitePOSIXTime(current_time). }
+      require(PauseTag = 0);
+      require(Nth(OutFs, 2) = Nth(DFs, 2));
+      require(Nth(OutFs, 6) = TTrue());
+      require(Nth(OutFs, 7) = TFin(Cur))
+    end
+    else
+    begin
+      { Resuming (:147-166): the subscription must be paused; the next
+        payment date moves by the paused duration current_time -
+        pause_start_time.time and the new datum is_paused = False with
+        pause_start_time = FinitePOSIXTime(0). }
+      require(PFlag = 0);
+      require(PauseTag = 1);
+      NextT := UnIData(Nth(UnConstrFields(Nth(DFs, 2)), 0));
+      StartT := UnIData(Nth(UnConstrFields(Nth(DFs, 7)), 0));
+      require(Nth(OutFs, 2) = TFin(NextT + (Cur - StartT)));
+      require(Nth(OutFs, 6) = TFalse());
+      require(Nth(OutFs, 7) = TFin(0))
+    end;
+    { Funds stay the same (:172-175). }
+    require(InputAmount = OutputAmount);
+    accept
+  end
+  else
+    reject
 end.

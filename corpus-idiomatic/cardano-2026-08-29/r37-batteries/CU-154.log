@@ -1,0 +1,100 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-154.json
+unit: CU-154-plutus-apps-use-case-vesting  corpus-row: CC-0154
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Vesting.hs", "fetched_blob_sha256": "fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577", "note": "Wave 3d-2 rewrite; rows in the ORIGINAL wire shape (datum () = Constr 0 [], redeemer () = Constr 0 []); instance: owner a1*28, tranche1 date 1000 amount 100000000 lovelace + 5 CUR/TOK, tranche2 date 2000 amount 100000000 lovelace + 7 CUR/TOK + 3 CUR2/TOK2; every verdict derived by hand from Vesting.hs:109-147 and the pinned V1/Interval.hs from/contains/isEmpty/inclusive*Bound definitions, not from the artifact"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseVesting
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-154-plutus-apps-use-case-vesting/CU-154-plutus-apps-use-case-vesting.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-154.params.json
+params sha256: ab56c0d46066c72143d6b504f2f21901623c55dfdd681c4be7a821fd78525b41
+params body: {"params": [{"data": "1903e8", "name": "tranche1Date"}, {"data": "a240a1401a05f5e100581c77777777777777777777777777777777777777777777777777777777a1447665737405", "name": "tranche1Amount"}, {"data": "1907d0", "name": "tranche2Date"}, {"data": "a340a1401a05f5e100581c77777777777777777777777777777777777777777777777777777777a1447665737407581c99999999999999999999999999999999999999999999999999999999a144746f6b3203", "name": "tranche2Amount"}, {"data": "581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "name": "owner"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x716 (post-opt x81, pre-opt x635); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 317 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-fully-vested-at-t2-boundary            expect=accept default=accept o1=accept OK
+  why: lo=2000 closed: Interval.from 2000 and from 1000 both contain the range (:110-116), remainingExpected is zero (:136-138); owner signs (:145); nothing re-locked
+row acc-fully-vested-owner-among-others        expect=accept default=accept o1=accept OK
+  why: txSignedBy is membership in the signatories (:145); both tranches released
+row acc-fully-vested-bounded-upper             expect=accept default=accept o1=accept OK
+  why: lo=2000, upper 3000 open: from 2000 contains [2000,2999] (:110-116)
+row acc-between-dates-at-t1-boundary-t2-relocked expect=accept default=accept o1=accept OK
+  why: lo=1000: tranche 1 released, tranche 2 owed (:110-116,126-128): 100M ada + 7 CUR/TOK + 3 CUR2/TOK2 re-locked covers it (:140)
+row acc-between-dates-one-before-t2            expect=accept default=accept o1=accept OK
+  why: lo=1999: tranche 2 still owed, covered by the re-locked share (:110-116,140)
+row acc-between-dates-surplus-relocked         expect=accept default=accept o1=accept OK
+  why: geq holds for more than expected (:140)
+row acc-before-both-full-relock                expect=accept default=accept o1=accept OK
+  why: lo=500: nothing released, the whole total stays locked (:136-140)
+row acc-before-both-relock-split-over-two-outputs expect=accept default=accept o1=accept OK
+  why: valueLockedBy sums every output at the script credential (:134)
+row acc-before-both-relock-extra-asset         expect=accept default=accept o1=accept OK
+  why: geq ignores assets the expected remainder lacks (:140)
+row acc-before-both-relock-with-stake-part     expect=accept default=accept o1=accept OK
+  why: valueLockedBy matches the script credential regardless of the staking part (:134)
+row acc-unbounded-lower-full-relock            expect=accept default=accept o1=accept OK
+  why: lower bound -inf releases nothing (:110-116): the full total stays locked (:136-140)
+row acc-open-lower-1000-t1-released            expect=accept default=accept o1=accept OK
+  why: lower 1000 open: inclusive 1001, from 1000 contains it, tranche 1 released (:110-116, Interval.hs:226-232)
+row acc-open-lower-999-t1-released             expect=accept default=accept o1=accept OK
+  why: lower 999 open: inclusive 1000, 1000 <= 1000 so tranche 1 released (:110-116, Interval.hs:230-231)
+row rej-open-lower-998-t1-not-released         expect=reject default=reject o1=reject OK
+  why: lower 998 open: inclusive 999 < 1000, tranche 1 not released, only the tranche 2 share is re-locked (:136-140)
+row acc-empty-range-nothing-relocked           expect=accept default=accept o1=accept OK
+  why: range [500,400] is empty (Interval.hs:414-421): every interval contains it, both tranches released, remainingExpected zero (:110-116, Interval.hs:403-404)
+row acc-posinf-lower-nothing-relocked          expect=accept default=accept o1=accept OK
+  why: lower +inf, upper +inf is not empty and Finite 2000 <= PosInf, so both tranches are released (:110-116; deriveOrd Extended, Interval.hs:243-244)
+row rej-before-both-nothing-relocked           expect=reject default=reject o1=reject OK
+  why: lo=500: the whole total is owed but no output is at the script (valueLockedBy is outputs only, :134-140)
+row rej-before-both-one-lovelace-short         expect=reject default=reject o1=reject OK
+  why: re-locked lovelace 199999999 < 200000000 (:140)
+row rej-before-both-one-native-short           expect=reject default=reject o1=reject OK
+  why: re-locked CUR/TOK 11 < 12 (:140)
+row rej-before-both-second-asset-missing       expect=reject default=reject o1=reject OK
+  why: CUR2/TOK2 owed from tranche 2 but not re-locked (:140)
+row rej-before-both-lovelace-only-relocked     expect=reject default=reject o1=reject OK
+  why: the native assets are owed and not re-locked (:140)
+row rej-between-dates-one-lovelace-short       expect=reject default=reject o1=reject OK
+  why: tranche 2 lovelace owed 100000000, re-locked 99999999 (:126-128,140)
+row rej-between-dates-native-short             expect=reject default=reject o1=reject OK
+  why: tranche 2 CUR/TOK owed 7, re-locked 6 (:126-128,140)
+row rej-between-dates-second-asset-short       expect=reject default=reject o1=reject OK
+  why: tranche 2 CUR2/TOK2 owed 3, re-locked 2 (:126-128,140)
+row rej-lo-t1-minus-1-only-t2-share            expect=reject default=reject o1=reject OK
+  why: lo=999 closed: tranche 1 not released yet (:110-116), only the tranche 2 share re-locked (:140)
+row rej-unbounded-lower-nothing-relocked       expect=reject default=reject o1=reject OK
+  why: lower -inf releases nothing (:110-116); nothing re-locked (:140)
+row rej-unbounded-lower-only-t2-share          expect=reject default=reject o1=reject OK
+  why: lower -inf: the full total stays owed (:136-140)
+row rej-fully-vested-unsigned                  expect=reject default=reject o1=reject OK
+  why: txSignedBy owner fails: no signatories (:145)
+row rej-fully-vested-other-signer              expect=reject default=reject o1=reject OK
+  why: the owner did not sign (:145)
+row rej-before-both-full-relock-unsigned       expect=reject default=reject o1=reject OK
+  why: the value leg alone does not suffice, the owner must sign (:140-145)
+row rej-before-both-value-at-other-script      expect=reject default=reject o1=reject OK
+  why: valueLockedBy reads the own script credential only (:134)
+row rej-before-both-value-at-owner-key         expect=reject default=reject o1=reject OK
+  why: an output at the owner's key address is not locked at the script (:134)
+row rej-datum-tag1                             expect=reject default=reject o1=reject OK
+  why: the datum () is Constr 0 [] (:80-81); Constr 1 [] does not decode
+row rej-datum-absent                           expect=reject default=reject o1=reject OK
+  why: the typed validator takes the () datum of the spent output (:80-81); a missing datum cannot decode
+row rej-redeemer-tag1                          expect=reject default=reject o1=reject OK
+  why: the redeemer () is Constr 0 [] (:80); Constr 1 [] does not decode
+row rej-redeemer-int                           expect=reject default=reject o1=reject OK
+  why: the redeemer () is a constructor, not an integer (:80)
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: a typed spending validator only (:152-157): a minting-purpose context carries no () datum
+rows_tested=37 accepts_matched=15 rejects_matched=22
+
+RESULT: CLAIM-VERIFIED FAITHFUL

@@ -9,6 +9,7 @@
   "path": "lazer/contracts/cardano/validators/pyth_price.ak",
   "note": "pinned commit unfetchable from GitHub (404); logic confirmed against HEAD main 2026-11-24 (publish trivially accepts RegisterCredential; withdraw verifies wormhole sigs over reference state + active script, incl. test vectors validate_single_price/validate_multiple_prices) + LIMITATIONS.md pascard quotes"
  },
+ "superseded_by": "r37-batteries/CU-060.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

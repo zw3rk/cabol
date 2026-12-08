@@ -15,15 +15,16 @@
 
 ## pascard
 
-- command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 0
-- mechanical state: parsed-clean
-- diagnostic: name: PlutusAppsUseCaseGame | params: [ctx] | body: [require-cardano; accept]
-- command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
-- exit: 1
-- diagnostic: CU-141-plutus-apps-use-case-game.pascard:48:6: error: [PASC-EP-E005] unknown type 'Bytes': the locked surface knows PaymentKeyHash and PosixTime
-- `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 48:6 diagnostic)
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-141.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard parse`, `check` and `compile` (default and -O1) exit 0. Battery r37-batteries/CU-141.json, run with scripts/test/pascard/run_battery.py and the pinned pluc: CLAIM-VERIFIED FAITHFUL, 17 rows (4 accepts, 13 rejects, e.g. rows valid-good-guess and valid-empty-guess accept, rows rej-wrong-guess and rej-datum-is-an-integer and rej-spending-datum-absent reject), default and -O1 agree on every row. Log: r37-batteries/CU-141.log.
+- (retired form, superseded w3d3) command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 0
+- (retired form, superseded w3d3) mechanical state: parsed-clean
+- (retired form, superseded w3d3) diagnostic: name: PlutusAppsUseCaseGame | params: [ctx] | body: [require-cardano; accept]
+- (retired form, superseded w3d3) command: `dune exec pascard -- check <artifact>` (executed via _build/install/default/bin/pascard)
+- (retired form, superseded w3d3) exit: 1
+- (retired form, superseded w3d3) diagnostic: CU-141-plutus-apps-use-case-game.pascard:48:6: error: [PASC-EP-E005] unknown type 'Bytes': the locked surface knows PaymentKeyHash and PosixTime
+- (retired form, superseded w3d3) `pascard compile` default and `pascard compile -O 1` exit 1, no artifact (same 48:6 diagnostic)
+- (retired form, superseded w3d3) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-141.json re-verifies the refusal (CLAIM-VERIFIED RECORDED-GAP): parse exit 0, check and compile (default, -O1) exit 1 with the same located diagnostic, no artifact.
 
 ## adabasic
 

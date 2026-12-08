@@ -1,0 +1,153 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-123.json
+unit: CU-123-plinth-template-auction  corpus-row: CC-0123
+oracle: {"repo": "IntersectMBO/plinth-template", "commit": "af68a89b968f5978758047f6da855ba57553f447", "path": "template/src/AuctionValidator.hs", "fetched_blob_sha256": "c5a113cba7ffe17e68853839e36754b0bd01c4982fa0f2bd50f72ebd1569db59", "note": "w3d3 FAITHFUL: verdicts hand-derived from AuctionValidator.hs:84-214 instantiated with the sidecar AuctionParams (seller 5e*28, policy 77*28, token AUCT, min bid 2000000, end time 10000; :20-33, :228-233); each verdict is also cross-checked by an independent Python transcription of the source over the parsed row Data. Stated limit: the V1 Interval `contains` ordering (:137, :186) is read off the standard Ord instances of LowerBound/UpperBound (closure unread for both ends); no row depends on a corner where a different library version could differ."}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlinthTemplateAuction
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-123-plinth-template-auction/CU-123-plinth-template-auction.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-123.params.json
+params sha256: 5fe8b515cf29cddf28e7a91d96ab1e86dbdeb993e3566085b7b5557b58bf599a
+params body: {
+ "params": [
+  {
+   "name": "AuctionSeller",
+   "data": "581c5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+  },
+  {
+   "name": "AuctionPolicy",
+   "data": "581c77777777777777777777777777777777777777777777777777777777"
+  },
+  {
+   "name": "AuctionToken",
+   "data": "4441554354"
+  },
+  {
+   "name": "AuctionMinBid",
+   "data": "1a001e8480"
+  },
+  {
+   "name": "AuctionEnd",
+   "data": "192710"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x363 (post-opt x71, pre-opt x292); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 111 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-first-bid-at-min                       expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:133-135 first bid >= apMinBid, :156-179 one continuing output
+row acc-first-bid-above-min                    expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:135 amt >= apMinBid
+row acc-later-bid-higher-with-refund           expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:134,139-149 strictly higher, previous bidder refunded
+row acc-bid-upper-bound-exactly-end-closed     expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:137 to endTime contains the range
+row acc-bid-upper-bound-exactly-end-open       expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:137 closure is unread
+row acc-bid-upper-bound-neg-inf                expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:137 a NegInf upper bound is contained
+row acc-bid-refund-output-with-staking-part-and-extra-assets expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:144-145 toPubKeyHash ignores staking, lovelaceValueOf ignores tokens
+row acc-bid-continuing-datum-bid-addr-differs  expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:54-60 Eq ignores bAddr
+row acc-bid-continuing-output-extra-assets     expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:176-178 only lovelace and the auctioned token are measured
+row acc-bid-other-outputs-elsewhere            expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:157-158 getContinuingOutputs ctx; only outputs at the own address are continuing
+row rej-bid-below-min                          expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:135 below apMinBid
+row rej-bid-equal-to-highest                   expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:134 amt > amt' is strict
+row rej-bid-lower-than-highest                 expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:134
+row rej-bid-too-late                           expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:137 upper bound after endTime
+row rej-bid-upper-bound-pos-inf                expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:137 a PosInf upper bound is not contained in to endTime
+row rej-bid-no-refund                          expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:149 Not found: refund output
+row rej-bid-refund-wrong-amount                expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:145 lovelace must equal the previous bid
+row rej-bid-refund-to-wrong-key                expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:144 refund to the previous bidder's key
+row rej-bid-refund-to-script-credential-same-hash expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:144 toPubKeyHash is Nothing for a script credential
+row rej-bid-no-continuing-output               expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:180-184 Expected exactly one continuing output
+row rej-bid-two-continuing-outputs             expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:180-184 two continuing outputs
+row rej-bid-continuing-datum-nothing           expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:165-166 expected Just Bid, got Nothing
+row rej-bid-continuing-datum-other-bidder      expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:56-58,164 bPkh PlutusTx.== bid'; the continuing bid names another bidder key
+row rej-bid-continuing-datum-other-amount      expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:59-60,164 bAmount PlutusTx.== bid'; the continuing bid differs in amount
+row rej-bid-continuing-datum-hash              expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:169-170 Expected OutputDatum, got OutputDatumHash
+row rej-bid-continuing-no-datum                expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:171-172 Expected OutputDatum, got NoOutputDatum
+row rej-bid-continuing-datum-undecodable       expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:167-168 Failed to decode output datum
+row rej-bid-continuing-lovelace-wrong          expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:177 lovelace must equal bAmount
+row rej-bid-continuing-lacks-token             expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:178 the auctioned token must be held
+row rej-bid-continuing-token-quantity-two      expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:178 valueOf == 1 is exact
+row rej-bid-own-input-missing                  expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:157-158 getContinuingOutputs ctx; the own input must be found
+row rej-redeemer-bid-malformed                 expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:78-82 fromBuiltinData fails on a two-field Bid: Failed to parse AuctionRedeemer
+row rej-redeemer-unknown-tag                   expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:78-82 only NewBid 0 and Payout 1
+row rej-datum-malformed                        expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:106-108 fromBuiltinData datum Nothing traceError; Failed to parse AuctionDatum
+row rej-datum-missing                          expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:103-109 Expected SpendingScript with datum
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:109 Expected SpendingScript with datum
+row acc-payout-no-bid-asset-to-seller          expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:186,189-190,203-205 no bid: the asset goes to the seller
+row acc-payout-with-bid                        expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:188-214 seller paid the bid, bidder gets the asset
+row acc-payout-lower-bound-exactly-end-open    expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:186 closure is unread
+row acc-payout-lower-bound-after-end           expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:186 from endTime contains the range
+row acc-payout-lower-bound-pos-inf             expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:186 a PosInf lower bound is contained
+row acc-payout-seller-output-extra-assets-and-staking expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:194-195 toPubKeyHash ignores staking, lovelaceValueOf ignores tokens
+row acc-payout-bidder-output-with-staking-part expect=accept default=accept o1=accept OK
+  why: accept: AuctionValidator.hs:209-210
+row rej-payout-too-early                       expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:186 lower bound before endTime
+row rej-payout-lower-bound-neg-inf             expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:186 a NegInf lower bound is not contained in from endTime
+row rej-payout-seller-paid-wrong-amount        expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:195 lovelaceValueOf bAmount; the seller output must carry exactly the bid lovelace
+row rej-payout-seller-not-paid                 expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:192-199 no output to the seller
+row rej-payout-seller-paid-via-script-credential expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:194 toPubKeyHash is Nothing for a script credential
+row rej-payout-bidder-gets-no-asset            expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:210 valueOf currencySymbol tokenName; the highest bidder output must hold the auctioned token
+row rej-payout-asset-to-seller-when-bid-exists expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:206 with a bid the bidder gets the asset
+row rej-payout-no-bid-asset-to-stranger        expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:205,209 no bid: the seller is the receiver
+row rej-payout-asset-quantity-two              expect=reject default=reject o1=reject OK
+  why: reject: AuctionValidator.hs:210 valueOf == 1 is exact
+rows_tested=52 accepts_matched=17 rejects_matched=35
+
+RESULT: CLAIM-VERIFIED FAITHFUL

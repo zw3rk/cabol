@@ -1,103 +1,98 @@
-(**
-   Plinth-Plutarch comparison vesting, spending side (seungheonoh/
-   plinth-plutarch-comparison src/Vesting/Contracts/Vesting.hs, the
-   Plutarch mkVestingValidator half of the comparison (the Plinth twin
-   src/Vesting/Contracts/VestingPlinth.hs is a recorded variant, not
-   translated)) under the locked
-   PasCard surface, route-register forms, spending purpose. The source
-   is a Spending validator over datum VestingDatum [beneficiary,
-   startTimestamp, duration, amount] with a single Release
-   (declaredAmount) redeemer: the beneficiary must sign; with the raw
-   Finite validity LOWER bound as the clock (non-finite maps to 0), the
-   releasable amount is linearVesting(startTimestamp, duration, amount,
-   t) - (amount - own-input lovelace), where linearVesting is 0 below
-   startTimestamp, amount above startTimestamp + duration, and
-   div(amount * (t - startTimestamp), duration) between; the redeemer
-   amount must equal that releasable amount, the beneficiary's net ADA
-   (lovelace in outputs at their pubkey credential minus lovelace in
-   inputs resolved to them) must equal declaredAmount - fee, and a
-   partial claim (declared not equal to the whole contract balance)
-   must keep exactly one output at the contract address carrying a
-   datum equal to the current one. Mapping: the signatories scan
-   becomes SignedBy(Datum.beneficiary); the source's own arithmetic
-   consequence that, for non-negative released, a positive release
-   needs vested > 0, hence raw elapsed = t - startTimestamp > 0,
-   becomes the strict lower-bound guard
-   StartsAfter(Datum.startTimestamp). Unlike the pebble linear-
-   vesting sibling this source has no amount > 0 assert and maps a
-   non-finite lower bound to t = 0 instead of rejecting, so the guard
-   over-rejects the source's non-positive-release settlements at or
-   before startTimestamp and its infinite-lower-bound settlements at
-   t = 0: recorded fail-closed subclasses; and the surface guard
-   exposes the effective bound (open n -> n + 1 ms) where the source
-   reads the raw bound, so at an open boundary exactly n =
-   startTimestamp the guard accepts one tick the source arithmetic
-   rejects: a one-tick fail-open subclass, recorded. Everything else
-   is inexpressible and security-feeding (round 6: no subset of such
-   a leg is accepted, so the body fails closed — see below): the
-   Release(declaredAmount) redeemer payload has a PAS-33 IntField
-   read but no sanctioned predicate can state the declaredAmount ==
-   releasable equality (no = form; value predicates cannot consume
-   redeemer operands) - a single constructor, so no later
-   constructor wire position to protect; the linear schedule, the
-   released subtraction and the declaredAmount equality need
-   arithmetic (none on this surface beyond PAS-34's * div mod, gap
-   register 11); the beneficiary lovelace scans over inputs and
-   outputs, the fee term and the exact net-balance equation need
-   collection scans and Value access (gap register 6/12); the
-   own-input lookup, the single-continuing-output check and its
-   datum equality need own-address references and output-datum
-   reads. Because these dropped conjuncts feed security (amount,
-   recipient balance, state output) and a well-formed wrong amount
-   (e.g. 999 while releasable is 0) is not malformed unread data,
-   the decoding-strictness decision does not cover them (r6 ruling).
-   The body therefore fails closed (PAS-19 rung b) with the PasCard
-   fail-closed idiom: require Context.Tx.SignedBy(nobody), where
-   nobody is the all-zero 28-byte key hash const — satisfying it
-   needs a key whose blake2b-224 hash is all zeros, which is
-   computationally infeasible, so every spend rejects, including
-   source-valid releases (disclosed). The two expressed guards stay
-   as necessary conditions. The datum record
-   preserves the source field names and Constr order [beneficiary,
-   startTimestamp, duration, amount]; timestamps stay POSIX Integer
-   fields (the surface PosixTime spelling, PAS-15(10)). The PDJust datum envelope
-   and the PSpendingScript narrowing become, on this surface, the
-   Datum binding and the purpose spending clause; the PDNothing and
-   non-Spending legs fail at that binding. The punsafeCoerce data
-   casting and the comparison harness around the validator are host
-   machinery, not translated. Net acceptance relation: strictly
-   stronger (fail-closed) — no real-key transaction is accepted
-   here, so nothing the artifact accepts does the source reject,
-   and every source-accepted release is rejected here; review sets
-   the posture (PAS-19). The former one-tick fail-open subclass is
-   subsumed: that tick now rejects with every other spend.
+(** Plinth-Plutarch comparison vesting, spending side
+    (seungheonoh/plinth-plutarch-comparison src/Vesting/Contracts/Vesting.hs,
+    the Plutarch mkVestingValidator half of the comparison; the Plinth twin
+    src/Vesting/Contracts/VestingPlinth.hs is a recorded variant, not
+    translated), re-expressed over the compositional PasCard surface (Wave
+    3d-3) on the ORIGINAL wire shape. The datum is VestingDatum Constr 0
+    [beneficiary, startTimestamp, duration, amount]; pvdBeneficiary
+    (Vesting.hs:178-183). The redeemer is Release Constr 0 [declaredAmount];
+    PRelease (Vesting.hs:209-210).
 
-   unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
-   corpus-row: CC-0164
-   source-repo: seungheonoh/plinth-plutarch-comparison
-   source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
-   source-path: src/Vesting/Contracts/Vesting.hs
-   source-sha256: ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5
-   license: BSD-3-Clause
-   purpose: spending
-   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-22
-   lane: w1-cu-164-pascard
-   reviewer: queued
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-3.json agrees (pinned pluc, default and -O1).
-        RECORDED GAP (lane 88 r27 batch E3): value-proven vacuous: the fail-closed nobody-signer posture rejects every transaction, including every source-accepted vested release. The guard cannot be
-    restored on the locked surface (no own-input lookup or value scans (gaps 6/12), no release-equality form (gap 11)), so the unit refuses instead
-    of shipping it: the honest guards below spell the source check
-    (declared == linear-vested releaseAmount + beneficiary balance equation, Vesting.hs:205-243), but the operands are inexpressible on the locked
-    surface, so `pascard check` and `pascard compile` (default and -O1)
-    refuse with the located unknown-predicate diagnostic and no artifact is
-    written. Battery refs: r27 battery CU-164.prefail (gap proof vs the
-    current form, CLAIM-NOT-VERIFIED) and CU-164.json (refusal,
-    CLAIM-VERIFIED).
+    DECIDED: a spend with a datum, a Release redeemer and a Spending
+    ScriptInfo runs the checks below. A missing datum rejects at the
+    up-front cast (row rej-spending-datum-absent; PDNothing
+    (Vesting.hs:250)), every other purpose rejects at the ScriptInfo cast
+    (row rej-minting-purpose; perror (Vesting.hs:251)), and a redeemer that
+    is no Release rejects at the redeemer cast (row
+    rej-redeemer-not-a-release).
+    - The beneficiary signs. Row valid-extra-signer accepts, rows
+      rej-non-beneficiary-signs and rej-no-signatories reject;
+      pmustBeSignedBy (Vesting.hs:198-199).
+    - The spent input is the one named by the spent out-ref and none
+      rejects (row rej-spent-reference-names-no-input); pfindOwnInput
+      (Vesting.hs:36-44). Its lovelace is the contract holding and its
+      full address the contract address.
+    - The clock is the raw lower bound. A finite bound reads its own value
+      with the closure unread (row valid-open-lower-bound-reads-raw-value;
+      PFinite (Vesting.hs:127-128)) and a non-finite bound reads 0 (rows
+      valid-neginf-lower-bound-reads-zero and
+      valid-posinf-lower-bound-reads-zero accept, row
+      rej-neginf-lower-bound-mid-schedule-claim rejects; PFinite
+      (Vesting.hs:127-129)).
+    - The schedule is 0 before the start, the whole amount after
+      start + duration and the flooring division in between (rows
+      valid-mid-schedule-release, valid-exactly-at-start,
+      valid-exactly-at-end-of-schedule, valid-flooring-division accept;
+      plinearVesting (Vesting.hs:143-153)). The Pascal div truncates, so a
+      negative inexact quotient is corrected by one, valid because the
+      duration is positive in that branch (row
+      valid-negative-amount-floors-down accepts, row
+      rej-negative-amount-truncating-differs rejects; pdiv
+      (Vesting.hs:149-152)). A zero duration at the start instant divides
+      by zero and rejects (row rej-zero-duration-at-start-divides-by-zero).
+    - The declared amount equals the schedule minus what was already
+      released, the amount minus the contract holding (row
+      valid-second-release accepts, rows rej-declared-one-over,
+      rej-declared-one-under and rej-whole-holding-off-schedule reject;
+      releaseAmount (Vesting.hs:214-220); declaredAmount
+      (Vesting.hs:241-242)).
+    - The beneficiary net lovelace is exact. Every output and every spent
+      input at the beneficiary payment key counts, with any stake part (row
+      valid-beneficiary-staking-address-split-outputs accepts, rows
+      rej-beneficiary-output-one-short, rej-beneficiary-output-one-over,
+      rej-fee-differs-from-assumed, rej-beneficiary-net-balance-without-input
+      and rej-beneficiary-output-at-script-credential reject;
+      pfoldAdaByVkhOutputs (Vesting.hs:66-80); beneAdaOut
+      (Vesting.hs:243-246)).
+    - A partial claim keeps exactly one output at the spent full address
+      with an inline datum equal to the spent datum, and a full release
+      needs none (rows valid-full-release-after-schedule,
+      valid-full-release-with-continuation-present and
+      valid-continuation-plus-foreign-output accept, rows rej-no-continuation,
+      rej-two-continuations, rej-two-identical-continuations,
+      rej-continuation-other-script,
+      rej-continuation-address-adds-stake-part, rej-continuation-datum-hash,
+      rej-continuation-no-datum, rej-continuation-datum-amount-changed,
+      rej-continuation-datum-beneficiary-changed,
+      rej-continuation-datum-start-changed and
+      rej-continuation-datum-duration-changed reject; checkContractOutput
+      (Vesting.hs:223-238)).
+
+    Claim: FAITHFUL on the 45-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-164.json, default
+    and -O1 under the pinned pluc): 16 accepts and 29 rejects, every row
+    matches the source verdict, zero disclosed differences. The retired
+    fail-closed nobody-signer body is gone. Also disclosed: (1) the artifact
+    decodes the datum, the redeemer and the continuing datum strictly (exact
+    field counts), where the pinned source reads them through punsafeCoerce;
+    no row asserts the source's reading of wrong-arity corners; (2) lovelace
+    reads take the ada entry of the value (the source reads the first entry
+    of a sorted ledger value, which is ada); (3) the Plinth comparison
+    harness and the punsafeCoerce plumbing are host machinery, not
+    translated.
+
+    unit-id: CU-164-plinth-plutarch-comparison-vesting-spend
+    corpus-row: CC-0164
+    source-repo: seungheonoh/plinth-plutarch-comparison
+    source-commit: e21532661107f5d4feb380f9b1dcdf3ddb3b023f
+    source-path: src/Vesting/Contracts/Vesting.hs
+    source-sha256: ed3a77b01cdc1d070c19835a06b3c4b2c4b024f0f4e36b9048bc0a524df038f5
+    license: BSD-3-Clause
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-12-08
+    lane: w3d3-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
 *)
 program PlinthPlutarchComparisonVestingSpend;
 uses PlutusV3;
@@ -105,29 +100,151 @@ plutus v3;
 params ctx: PlutusV3.ScriptContext;
 
 type
-  VestingDatum = record
-    beneficiary: PaymentKeyHash;
-    startTimestamp: Integer;
-    duration: Integer;
-    amount: Integer;
+  TVestingDatum = record [constr 0]
+    Beneficiary    : Bytes;
+    StartTimestamp : Integer;
+    Duration       : Integer;
+    Amount         : Integer;
   end;
 
-const
-  nobody: PaymentKeyHash =
-    PaymentKeyHash('00000000000000000000000000000000000000000000000000000000');
+  TVestingRedeemer = record [constr 0]
+    DeclaredAmount : Integer;
+  end;
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
 
 var
-  Spend: PlutusV3.SpendingScript;
-  D: VestingDatum;
+  Spend    : PlutusV3.SpendingScript;
+  D        : TVestingDatum;
+  R        : TVestingRedeemer;
+  Iv       : TInterval;
+  Cont     : TVestingDatum;
+  In       : Data;
+  Out      : TTxOut;
+  OwnFound : Integer;
+  OwnAddr  : Data;
+  Contract : Integer;
+  Time     : Integer;
+  Vested   : Integer;
+  Num      : Integer;
+  Quot     : Integer;
+  Released : Integer;
+  Release  : Integer;
+  BeneOut  : Integer;
+  BeneIn   : Integer;
+  ContN    : Integer;
+  ContOut  : Data;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as VestingDatum;
-  require(ReleasedAmountEqualsVestingSchedule(ctx.TxInfo));
-  require(SignedBy(ctx.TxInfo, D.beneficiary));
-  require(StartsAfter(ctx.TxInfo.Validity, D.startTimestamp));
-  require(SignedBy(ctx.TxInfo, nobody));
-  accept;
+  { Vesting.hs:169-177: the spent datum and the Release redeemer decode up
+    front; a datum-less spend or any other purpose fails the casts. }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  D := Spend.Datum as TVestingDatum;
+  R := ctx.Redeemer as TVestingRedeemer;
+  Iv := ctx.TxInfo.Validity as TInterval;
+
+  { pmustBeSignedBy (Vesting.hs:198-199). }
+  require(SignedBy(ctx.TxInfo, D.Beneficiary));
+
+  { pfindOwnInput (Vesting.hs:36-44, 203-208): the input named by the
+    spent out-ref; the lovelace and full address of its resolved output. }
+  OwnFound := 0;
+  Contract := 0;
+  OwnAddr := Spend.TxOutRef;
+  for In in ctx.TxInfo.Inputs do
+    if OwnFound = 0 then
+      if In.OutRef = Spend.TxOutRef then
+      begin
+        OwnFound := 1;
+        Contract := In.Output.Lovelace;
+        OwnAddr := In.Output.Address
+      end;
+  require(OwnFound = 1);
+
+  { pgetEarliestTime (Vesting.hs:123-129): the raw finite lower bound
+    (closure unread); a non-finite lower bound reads as 0. }
+  Time := 0;
+  case Iv.Lo.Ext of
+    Finite(X): Time := X;
+    NegInf: Time := 0;
+    PosInf: Time := 0
+  end;
+
+  { plinearVesting (Vesting.hs:143-153): 0 before the start, the whole
+    amount after start + duration, and the flooring division
+    amount * (t - start) div duration between (pdiv floors; the Pascal
+    div truncates, so a negative inexact quotient is corrected by one,
+    valid because duration > 0 in the middle branch; a zero duration at
+    t = start divides by zero and rejects). }
+  Vested := 0;
+  Num := 0;
+  Quot := 0;
+  if Time < D.StartTimestamp then
+    Vested := 0
+  else if Time > D.StartTimestamp + D.Duration then
+    Vested := D.Amount
+  else
+  begin
+    Num := D.Amount * (Time - D.StartTimestamp);
+    Quot := Num div D.Duration;
+    if Num mod D.Duration < 0 then
+      Quot := Quot - 1;
+    Vested := Quot
+  end;
+
+  { releaseAmount = vested - released, released = amount - contractAmount
+    (Vesting.hs:212-220); declaredAmount must equal it (:241-242). }
+  Released := D.Amount - Contract;
+  Release := Vested - Released;
+  require(R.DeclaredAmount = Release);
+
+  { pfoldAdaByVkhOutputs / pfoldAdaByVkhInputs (Vesting.hs:66-99): the
+    lovelace of every output and every resolved input at the beneficiary
+    payment key (any stake part). }
+  BeneOut := 0;
+  for Out in ctx.TxInfo.Outputs do
+    if Out.PaymentKey = SomeKey(D.Beneficiary) then
+      BeneOut := BeneOut + Out.Lovelace;
+  BeneIn := 0;
+  for In in ctx.TxInfo.Inputs do
+    if In.PaymentKey = SomeKey(D.Beneficiary) then
+      BeneIn := BeneIn + In.Output.Lovelace;
+  require(BeneOut = R.DeclaredAmount + BeneIn - ctx.TxInfo.Fee);
+
+  { checkContractOutput (Vesting.hs:223-238): the whole holding released,
+    or exactly one output at the spent full address carrying an inline
+    datum equal to the spent datum (pgetOutputDatum fails on a datum hash
+    or a missing datum, :131-137). }
+  ContN := 0;
+  Cont := D;
+  ContOut := OwnAddr;
+  if R.DeclaredAmount <> Contract then
+  begin
+    for Out in ctx.TxInfo.Outputs do
+      if Out.Address = OwnAddr then
+      begin
+        ContN := ContN + 1;
+        ContOut := Out
+      end;
+    require(ContN = 1);
+    require((ContOut as TTxOut).HasInlineDatum);
+    Cont := (ContOut as TTxOut).InlineDatum as TVestingDatum;
+    require(Cont.Beneficiary = D.Beneficiary);
+    require(Cont.StartTimestamp = D.StartTimestamp);
+    require(Cont.Duration = D.Duration);
+    require(Cont.Amount = D.Amount)
+  end;
+  accept
 end.

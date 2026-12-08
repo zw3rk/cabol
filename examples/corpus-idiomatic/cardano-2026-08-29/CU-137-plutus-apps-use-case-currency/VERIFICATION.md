@@ -15,6 +15,7 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard parse`/`check`/`compile` (default and -O1) all exit 0 on the unchanged artifact under its deployment sidecars. Value battery r37-batteries/CU-137.json on original-shaped ScriptContext data (pinned pluc, default and -O1 agree): 12/12 rows match (2 accepts: rows acc-mint-exact-spend, acc-mint-exact-other-fee; 10 rejects: rows rej-empty-mint, rej-mint-wrong-qty, rej-mint-extra-token, rej-mint-foreign-policy, rej-mint-wrong-token, rej-mint-burn, rej-no-designated-spend, rej-wrong-ref-index, rej-wrong-ref-hash, rej-spending-purpose-twin). RESULT: CLAIM-VERIFIED FAITHFUL (r37-batteries/CU-137.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean

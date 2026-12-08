@@ -10,50 +10,85 @@
     license: unknown
     purpose: spending
     base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-    date: 2026-09-30
-    lane: w7-cu-0057-pascard
+    date: 2026-12-08
+    lane: w3d2-cu-057-pascard
     reviewer: queued (a senior review is pending; you never self-accept)
 
-    The validator takes five parameters (swap.ak:12-18). hashed_password,
-    owner_ada_pubkey_hash, deadline and external_user_chain_pubkey are the
-    typed script parameters HashedPassword: Bytes, Owner: PaymentKeyHash,
-    Deadline: Integer and ExtPubKey: Bytes valued from the deployment
-    sidecar r37-batteries/CU-057.params.json; the unused
-    _owner_external_chain_pubkey is not rendered. The datum is _datum (swap.ak:20).
-    It stays unread, so every datum shape the source accepts is accepted
-    here too. The redeemer is decoded as SwapRedeemer =
-    Claim { preimage, signature } | Cancel (constr 0 / constr 1,
-    swap.ak:25-48).
+    Wave 3d-2 FAITHFUL closure of the Wave 3A PARTIAL form (lane
+    w3d2): both disclosed differences are closed. The validator takes
+    five parameters (swap.ak:12-18). hashed_password,
+    owner_ada_pubkey_hash, deadline and external_user_chain_pubkey are
+    the typed script parameters HashedPassword: Bytes, Owner:
+    PaymentKeyHash, Deadline: Integer and ExtPubKey: Bytes valued from
+    the deployment sidecar r37-batteries/CU-057.params.json; the unused
+    _owner_external_chain_pubkey is not rendered. The datum is _datum
+    (swap.ak:20); it stays unread, so every datum shape the source
+    accepts is accepted here too (row acc-claim-btc-framed carries
+    none). The redeemer is decoded as SwapRedeemer = Claim { preimage,
+    signature } | Cancel (constr 0 / constr 1, swap.ak:25-48); any
+    other purpose fails the SpendingScript cast like the source else
+    handler (swap.ak:52-54).
 
     Claim (swap.ak:26-44): the preimage hashes to the password
     (sha2_256(preimage) == hashed_password, swap.ak:29) and the ECDSA
-    secp256k1 signature verifies over the Bitcoin-framed preimage hash
-    (get_hash_from_bytearray_btc, swap.ak:65-81: #18 ++ magic ++ one length
-    byte ++ preimage, sha2_256 twice, verify_ecdsa_secp256k1_signature with
-    the external public key, swap.ak:99-101). The Ethereum-framed
-    alternative of the source's `or` (get_hash_from_bytearray_eth, keccak_256
-    over an ASCII-decimal length framing, swap.ak:83-97) is NOT
-    rendered: its magic string is in the unpinned lib/constants.ak, so the
-    leg is not rendered (a Claim signed only under the Ethereum
-    framing is outside the subset the battery covers). The Bitcoin magic
-    string 'Bitcoin Signed Message:' + LF is confirmed by the source's own
-    test vector (swap.ak:103-129), which the battery replays.
+    secp256k1 signature verifies under EITHER framing (the source
+    `or`, swap.ak:30-41):
+    - Bitcoin framing (get_hash_from_bytearray_btc, swap.ak:65-81):
+      #18 ++ magic_btc ++ one big-endian length byte ++ preimage,
+      sha2_256 twice (row acc-claim-btc-framed). magic_btc is
+      "Bitcoin Signed Message:" plus LF (lib/constants.ak at the pinned
+      commit). The length byte (bytearray.from_int_big_endian(size, 1)
+      fails above 255) is the byte n of the 256-byte identity table,
+      picked with Slice; a longer preimage rejects.
+    - Ethereum framing (get_hash_from_bytearray_eth, swap.ak:83-97):
+      #19 ++ magic_eth ++ the ASCII decimal digits of the length ++
+      preimage, keccak_256 (row acc-claim-eth-framed). magic_eth is
+      "Ethereum Signed Message:" plus LF (lib/constants.ak at the
+      pinned commit). The decimal digits are picked from a digit table
+      for the one, two or three digit length; size =
+      string.to_bytearray(to_string(length(concat_message))) (swap.ak:86).
+    The verifier is verify_ecdsa_secp256k1_signature with the external
+    public key (swap.ak:99-101). Rows rej-claim-wrong-preimage,
+    rej-claim-tampered-btc-signature, rej-claim-tampered-eth-signature,
+    rej-claim-btc-signature-by-other-key,
+    rej-claim-eth-signature-by-other-key, rej-claim-unframed-signature,
+    rej-claim-btc-single-sha, rej-claim-eth-with-sha256,
+    rej-claim-short-signature and rej-claim-empty-signature reject.
 
     Cancel (swap.ak:45-48, validate_swap_expired swap.ak:57-63): the
-    validity range starts after the deadline (StartsAfter) and the owner
-    key signed (list.has extra_signatories). The source tests the raw
-    finite lower bound (begin > deadline); StartsAfter reads the effective
-    bound, so an open finite lower bound exactly at the deadline is
-    rejected by the source and accepted here (battery row
-    DIFF-LD-A3-cancel-open-lower-bound-at-deadline; the ledger builds
-    only closed lower bounds, LD-A3).
+    RAW validity lower bound is Finite(begin) with begin > deadline,
+    read through the Interval decode (the closure flag is not read, as
+    in the source), and the owner key signed (list.has
+    extra_signatories). The closed and the open finite bound above the
+    deadline accept (rows acc-cancel-after-deadline-signed,
+    acc-cancel-open-lower-bound-above-deadline); a bound at the
+    deadline, closed or open, rejects (rows rej-cancel-at-deadline,
+    rej-cancel-open-lower-bound-at-deadline), as do an earlier bound,
+    an unbounded or positive-infinite lower bound, a missing owner
+    signature and a wrong signer. The earlier one-tick difference
+    (StartsAfter reads the effective bound) is closed.
 
-    Wave 3A re-expression (lane w3a, 2026-12-07): the earlier forms used
-    the retired two-argument Sha256 verb with a never-satisfiable
-    placeholder password; the compositional surface exposes sha256, byte
-    framing and the secp256k1 verifier, so the Claim leg is live. Battery
-    r37-batteries/CU-057.json (pinned pluc, default and -O1). License is
-    recorded as unknown exactly as the corpus row carries it. *)
+    Verification note: the battery key pair is generated for the
+    sidecar so that both framings can be signed. The framing code
+    (python, replicating swap.ak:65-97) is cross-checked against the
+    source's own test vector (swap.ak:103-129): the Bitcoin-framed
+    hash of the vector preimage verifies under the vector signature
+    and public key. Disclosed out-of-battery corners: the sidecar
+    password fixes one preimage per battery, so the digit-length
+    branches for other preimage lengths and the 255/256 boundary were
+    exercised separately with per-length sidecars (not battery rows);
+    a Cancel redeemer carrying extra fields is rejected by the strict
+    redeemer decode while the source reads constructors only; license
+    is recorded as unknown exactly as the corpus row carries it.
+
+    (retired form, superseded w3d2) lane w3a: the Ethereum-framed
+    alternative was not rendered (its magic string is in the unpinned
+    lib/constants.ak, fetched at the pinned commit for this lane) and
+    Cancel used the effective-bound StartsAfter, so an open lower
+    bound exactly at the deadline was accepted where the source rejects
+    (row DIFF-LD-A3-cancel-open-lower-bound-at-deadline, now row
+    rej-cancel-open-lower-bound-at-deadline).
+*)
 program Fluidswaps;
 uses PlutusV3;
 plutus v3;
@@ -66,9 +101,40 @@ type
     Cancel [constr 1]
   );
 
+  { The ledger validity Interval as Data (raw bounds). }
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T : Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext    : TExt;
+    Closed : Boolean;
+  end;
+  TInterval = record [constr 0]
+    Lo : TBound;
+    Hi : TBound;
+  end;
+
+const
+  { The byte n at index n: picks the one-byte big-endian length. }
+  IdTable: Bytes = Hex('000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff');
+  { ASCII digits 0-9: picks the decimal digits of the length. }
+  DigitTable: Bytes = Hex('30313233343536373839');
+  { 0x18 ++ "Bitcoin Signed Message:" ++ LF (swap.ak:75-76). }
+  BtcPrefix: Bytes = Hex('18426974636f696e205369676e6564204d6573736167653a0a');
+  { 0x19 ++ "Ethereum Signed Message:" ++ LF (swap.ak:91-92). }
+  EthPrefix: Bytes = Hex('19457468657265756d205369676e6564204d6573736167653a0a');
+
 var
   Spend  : TSpendingScript;
   Action : TSwapRedeemer;
+  Iv     : TInterval;
+  Expired: Boolean;
+  N      : Integer;
+  Digits : Bytes;
+  BtcOk  : Boolean;
+  EthOk  : Boolean;
 
 begin
   Spend  := Ctx.ScriptInfo as TSpendingScript;
@@ -78,22 +144,45 @@ begin
       begin
         { swap.ak:29 }
         require(Sha256(Preimage) = HashedPassword);
-        { swap.ak:65-81: #18 ++ magic_btc ++ one length byte ++ preimage, sha2_256
-          twice. The length byte (from_int_big_endian(size, 1) fails above 255)
-          is the byte n of the 256-byte identity table, picked with Slice; the
-          ConsByte verb is not used because the backend types its result as an
-          integer. swap.ak:99-101: the verification. }
-        require(Length(Preimage) <= 255);
-        require(VerifyEcdsaSecp256k1(ExtPubKey,
-          Sha256(Sha256(Append(Hex('18426974636f696e205369676e6564204d6573736167653a0a'),
-            Append(Slice(Length(Preimage), 1, Hex('000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff')), Preimage)))),
-          Signature));
+        { swap.ak:73: from_int_big_endian(size, 1) fails above 255. }
+        N := Length(Preimage);
+        require(N <= 255);
+        { swap.ak:65-81 and 99-101: Bitcoin framing, double sha2_256. }
+        BtcOk := VerifyEcdsaSecp256k1(ExtPubKey,
+          Sha256(Sha256(Append(BtcPrefix,
+            Append(Slice(N, 1, IdTable), Preimage)))),
+          Signature);
+        { swap.ak:83-97 and 99-101: Ethereum framing, ASCII decimal
+          length (to_string), keccak_256. }
+        if N < 10 then
+          Digits := Slice(N, 1, DigitTable)
+        else if N < 100 then
+          Digits := Append(Slice(N div 10, 1, DigitTable),
+                           Slice(N mod 10, 1, DigitTable))
+        else
+          Digits := Append(Slice(N div 100, 1, DigitTable),
+                           Append(Slice((N div 10) mod 10, 1, DigitTable),
+                                  Slice(N mod 10, 1, DigitTable)));
+        EthOk := VerifyEcdsaSecp256k1(ExtPubKey,
+          Keccak_256(Append(EthPrefix, Append(Digits, Preimage))),
+          Signature);
+        { swap.ak:30-41 }
+        require(BtcOk or EthOk);
         accept
       end;
     Cancel:
       begin
-        { swap.ak:57-63, 47 }
-        require(StartsAfter(Ctx.TxInfo.Validity, Deadline));
+        { swap.ak:57-63: Finite(begin) -> begin > deadline; any other
+          bound type is False. The closure flag is not read. }
+        Iv := Ctx.TxInfo.Validity as TInterval;
+        Expired := false;
+        case Iv.Lo.Ext of
+          Finite(T): Expired := T > Deadline;
+          NegInf: Expired := false;
+          PosInf: Expired := false
+        end;
+        require(Expired);
+        { swap.ak:47 }
         require(SignedBy(Ctx.TxInfo, Owner));
         accept
       end

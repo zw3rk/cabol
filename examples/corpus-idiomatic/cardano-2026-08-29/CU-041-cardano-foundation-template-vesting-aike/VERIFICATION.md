@@ -34,6 +34,7 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard parse` exit 0 (`name: CardanoFoundationTemplateVesting`); `pascard check` exit 0; `pascard compile` default and `pascard compile -O 1` exit 0 with artifacts. Value battery r37-batteries/CU-041.json on original-shaped ScriptContext data (pinned pluc, default and -O1 agree): 4/4 rows match (2 accepts: rows accept-beneficiary-claim, acc-owner-clawback; 2 rejects: rows reject-beneficiary-early, reject-wrong-signer). RESULT: CLAIM-VERIFIED FAITHFUL (r37-batteries/CU-041.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean

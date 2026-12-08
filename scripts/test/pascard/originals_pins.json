@@ -59,5 +59,111 @@
       "path": "src/codegen/makeRawFuncs.js",
       "why": "unit header 'pinned HeliosLang compiler ... makeRawFuncs.js:10695-10708'; LIMITATIONS.md:93 pinned compiler at 35440c890c12; .clog src/codegen/makeRawFuncs.js path"
     }
+  },
+  "CU-154-plutus-apps-use-case-vesting": {
+    "Interval.hs": {
+      "repo": "IntersectMBO/plutus",
+      "commit": "c3077e3665ffaea48bee5c7e177eb1cc0082dc75",
+      "path": "plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs",
+      "why": "unit header 'the pinned V1/Interval.hs' (IntersectMBO/plutus c3077e3665ff, PlutusLedgerApi/V1/Interval.hs); the same pin as the CU-138 escrow sibling"
+    }
+  },
+  "CU-139-plutus-apps-use-case-simple-escrow": {
+    "Interval.hs": {
+      "repo": "IntersectMBO/plutus",
+      "commit": "c3077e3665ffaea48bee5c7e177eb1cc0082dc75",
+      "path": "plutus-ledger-api/src/PlutusLedgerApi/V1/Interval.hs",
+      "why": "unit header 'plutus-ledger-api V1/Interval.hs:174-180, 226-232, 421-431' and battery rows citing Interval.hs; the pinned plutus c3077e3665ff V1/Interval.hs (inclusiveUpperBound/inclusiveLowerBound/deriveOrd Extended/before/after); the same pin as the CU-138 and CU-154 siblings"
+    }
+  },
+  "CU-147-plutus-apps-use-case-prism": {
+    "OnChain.hs": {
+      "repo": "IntersectMBO/plutus-apps",
+      "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+      "path": "plutus-contract/src/Plutus/Contract/StateMachine/OnChain.hs",
+      "why": "unit header 'framework validator (OnChain.hs:114-141)' and battery rows: the state-machine mkValidator of the same pinned plutus-apps commit (S0-S6 traceIfFalse legs at :118-140), not the Uniswap OnChain.hs"
+    },
+    "ThreadToken.hs": {
+      "repo": "IntersectMBO/plutus-apps",
+      "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a",
+      "path": "plutus-contract/src/Plutus/Contract/StateMachine/ThreadToken.hs",
+      "why": "unit header 'no thread token, trivial smCheck: OnChain.hs:94, ThreadToken.hs:99' (checkThreadToken Nothing = True at :99), not the test Spec/ThreadToken.hs"
+    }
+  },
+  "CU-060-pyth-crosschain-cardano-components": {
+    "lib/pyth.ak": {
+      "repo": "pyth-network/pyth-lazer-cardano",
+      "commit": "217b5917228b17f015719b27dd616a75ad6bd800",
+      "path": "lib/pyth.ak",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): library read at pyth-lazer-cardano 217b5917228b (aiken.lock etag-pinned dependency of the snapshot); stdlib per the snapshot's aiken.lock aiken-lang/stdlib v3.0.0"
+    },
+    "lib/pyth/message.ak": {
+      "repo": "pyth-network/pyth-lazer-cardano",
+      "commit": "217b5917228b17f015719b27dd616a75ad6bd800",
+      "path": "lib/pyth/message.ak",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): library read at pyth-lazer-cardano 217b5917228b (aiken.lock etag-pinned dependency of the snapshot); stdlib per the snapshot's aiken.lock aiken-lang/stdlib v3.0.0"
+    },
+    "message.ak": {
+      "repo": "pyth-network/pyth-lazer-cardano",
+      "commit": "217b5917228b17f015719b27dd616a75ad6bd800",
+      "path": "lib/pyth/message.ak",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): library read at pyth-lazer-cardano 217b5917228b (aiken.lock etag-pinned dependency of the snapshot); stdlib per the snapshot's aiken.lock aiken-lang/stdlib v3.0.0"
+    },
+    "assets.ak": {
+      "repo": "aiken-lang/stdlib",
+      "commit": "95e58c6c400eaf38ed213728c92f8e545e49967e",
+      "path": "lib/cardano/assets.ak",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): library read at pyth-lazer-cardano 217b5917228b (aiken.lock etag-pinned dependency of the snapshot); stdlib per the snapshot's aiken.lock aiken-lang/stdlib v3.0.0"
+    },
+    "interval.ak": {
+      "repo": "aiken-lang/stdlib",
+      "commit": "95e58c6c400eaf38ed213728c92f8e545e49967e",
+      "path": "lib/aiken/interval.ak",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): library read at pyth-lazer-cardano 217b5917228b (aiken.lock etag-pinned dependency of the snapshot); stdlib per the snapshot's aiken.lock aiken-lang/stdlib v3.0.0"
+    },
+    "pyth.ak": {
+      "repo": "pyth-network/pyth-lazer-cardano",
+      "commit": "217b5917228b17f015719b27dd616a75ad6bd800",
+      "path": "lib/pyth.ak",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): library read at pyth-lazer-cardano 217b5917228b (aiken.lock etag-pinned dependency of the snapshot); stdlib per the snapshot's aiken.lock aiken-lang/stdlib v3.0.0"
+    }
+  },
+  "CU-115-teddyswap-uada": {
+    "compiler.py": {
+      "repo": "OpShin/opshin",
+      "commit": "97bac7a90a57881bcd43245494a03548c7fabfb8",
+      "path": "opshin/compiler.py",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): OpShin 0.20.0 library (pyproject pins ^0.20.0); the fetched snapshot holds only uada.py and util.py"
+    },
+    "prelude.py": {
+      "repo": "OpShin/opshin",
+      "commit": "97bac7a90a57881bcd43245494a03548c7fabfb8",
+      "path": "opshin/prelude.py",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): OpShin 0.20.0 library (pyproject pins ^0.20.0); the fetched snapshot holds only uada.py and util.py"
+    },
+    "fractions.py": {
+      "repo": "OpShin/opshin",
+      "commit": "97bac7a90a57881bcd43245494a03548c7fabfb8",
+      "path": "opshin/std/fractions.py",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): OpShin 0.20.0 library (pyproject pins ^0.20.0); the fetched snapshot holds only uada.py and util.py"
+    },
+    "std/fractions.py": {
+      "repo": "OpShin/opshin",
+      "commit": "97bac7a90a57881bcd43245494a03548c7fabfb8",
+      "path": "opshin/std/fractions.py",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): OpShin 0.20.0 library (pyproject pins ^0.20.0); the fetched snapshot holds only uada.py and util.py"
+    },
+    "std/math.py": {
+      "repo": "OpShin/opshin",
+      "commit": "97bac7a90a57881bcd43245494a03548c7fabfb8",
+      "path": "opshin/std/math.py",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): OpShin 0.20.0 library (pyproject pins ^0.20.0); the fetched snapshot holds only uada.py and util.py"
+    },
+    "math.py": {
+      "repo": "OpShin/opshin",
+      "commit": "97bac7a90a57881bcd43245494a03548c7fabfb8",
+      "path": "opshin/std/math.py",
+      "why": "unit header/LIMITATIONS.md (lane w3d3): OpShin 0.20.0 library (pyproject pins ^0.20.0); the fetched snapshot holds only uada.py and util.py"
+    }
   }
 }

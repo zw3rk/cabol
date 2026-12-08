@@ -1,0 +1,213 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-027.json
+unit: CU-027-cardano-foundation-template-price-bet-ai  corpus-row: CC-0027
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "pricebet/onchain/aiken/validators/bet.ak", "fetched_blob_sha256": "f51c8a737f5e40306fe3b62cdc975c00e95420431f88cb56ba0726c66731e9f3", "note": "w3d2 FAITHFUL re-expression of the whole price bet (thin entry bet.ak:8-18 over lib/price_bet.ak validate_bet :34-167 and oracle_datum.ak) on the original wire shape (PriceBetDatum price_bet.ak:19-26, redeemer :28-32, OracleDatum oracle_datum.ak:10-22); verdicts read from the pinned bet.ak and the cached price_bet.ak/oracle_datum.ak (SOURCE.md sha256 verified for bet.ak)"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplatePriceBet
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x477 (post-opt x74, pre-opt x403); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 181 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-join-valid                             expect=accept default=accept o1=accept OK
+  why: source accepts: datum.player == None (price_bet.ak:54), own input found (:56), exactly one output at the spent address (:58-61) with an inline PriceBetDatum (:63-64) whose player is set and signed (:67-70) and owner/oracle/target/deadline/bet unchanged (:71-75), lovelace >= 2*bet (:76), upper bound 9000 <= deadline (:79-82)
+row acc-join-exact-double-lovelace             expect=accept default=accept o1=accept OK
+  why: source accepts: lovelace_of(output) >= 2 * bet_amount holds with equality (price_bet.ak:76)
+row acc-join-lovelace-above-double             expect=accept default=accept o1=accept OK
+  why: source accepts: >= is not exact (price_bet.ak:76)
+row acc-join-upper-open-at-deadline            expect=accept default=accept o1=accept OK
+  why: source accepts: tx_upper <= deadline compares the raw endpoint 10000 (price_bet.ak:80)
+row acc-join-upper-closed-at-deadline          expect=accept default=accept o1=accept OK
+  why: source accepts: the closure flag is ignored: raw upper 10000 <= 10000 (price_bet.ak:80)
+row acc-join-extra-outputs-ignored             expect=accept default=accept o1=accept OK
+  why: source accepts: only outputs at the spent address are filtered (price_bet.ak:59-61)
+row acc-join-spent-input-not-first             expect=accept default=accept o1=accept OK
+  why: source accepts: find_input matches by output reference (price_bet.ak:56)
+row acc-join-staked-address-preserved          expect=accept default=accept o1=accept OK
+  why: source accepts: outputs are matched on the full address, stake part included, and the output keeps it (price_bet.ak:58-61)
+row acc-join-updated-player-is-owner           expect=accept default=accept o1=accept OK
+  why: source accepts: no check forbids player == owner (price_bet.ak:66-83); the owner is the joiner and signs
+row rej-join-missing-spending-datum            expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(datum) = datum fails without a datum (bet.ak:15)
+row rej-join-spending-datum-integer            expect=reject default=reject o1=reject OK
+  why: source rejects: the datum is not a PriceBetDatum (bet.ak:15-16; price_bet.ak:54)
+row rej-join-player-already-joined             expect=reject default=reject o1=reject OK
+  why: source rejects: expect datum.player == None fails (price_bet.ak:54)
+row rej-join-updated-player-none               expect=reject default=reject o1=reject OK
+  why: source rejects: option.is_some(updated_datum.player) fails (price_bet.ak:67)
+row rej-join-joiner-unsigned                   expect=reject default=reject o1=reject OK
+  why: source rejects: list.has(extra_signatories, player) fails (price_bet.ak:68-70)
+row rej-join-other-key-signed                  expect=reject default=reject o1=reject OK
+  why: source rejects: another key signs, not the new player (price_bet.ak:68-70)
+row rej-join-owner-changed                     expect=reject default=reject o1=reject OK
+  why: source rejects: updated_datum.owner == datum.owner fails (price_bet.ak:71)
+row rej-join-oracle-changed                    expect=reject default=reject o1=reject OK
+  why: source rejects: updated_datum.oracle_vkh == datum.oracle_vkh fails (price_bet.ak:72)
+row rej-join-target-changed                    expect=reject default=reject o1=reject OK
+  why: source rejects: target_rate unchanged fails (price_bet.ak:73)
+row rej-join-deadline-changed                  expect=reject default=reject o1=reject OK
+  why: source rejects: deadline unchanged fails (price_bet.ak:74)
+row rej-join-bet-amount-changed                expect=reject default=reject o1=reject OK
+  why: source rejects: bet_amount unchanged fails (price_bet.ak:75)
+row rej-join-lovelace-short-by-one             expect=reject default=reject o1=reject OK
+  why: source rejects: lovelace_of(output) >= 2 * bet_amount fails by one (price_bet.ak:76)
+row rej-join-upper-after-deadline-open         expect=reject default=reject o1=reject OK
+  why: source rejects: raw upper 10001 > deadline (price_bet.ak:80)
+row rej-join-upper-after-deadline-closed       expect=reject default=reject o1=reject OK
+  why: source rejects: raw upper 10001 > deadline (price_bet.ak:80)
+row rej-join-upper-infinite                    expect=reject default=reject o1=reject OK
+  why: source rejects: a non-finite upper bound is False (price_bet.ak:79-82)
+row rej-join-no-continuing-output              expect=reject default=reject o1=reject OK
+  why: source rejects: expect [continuing_output] fails with none (price_bet.ak:61)
+row rej-join-two-script-outputs                expect=reject default=reject o1=reject OK
+  why: source rejects: expect [continuing_output] needs exactly one; no de-duplication (price_bet.ak:59-61)
+row rej-join-continuing-other-script           expect=reject default=reject o1=reject OK
+  why: source rejects: no output at the spent address (price_bet.ak:58-61)
+row rej-join-continuing-adds-stake             expect=reject default=reject o1=reject OK
+  why: source rejects: output.address == script_address compares the staking credential too (price_bet.ak:60)
+row rej-join-continuing-no-datum               expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum(data) fails (price_bet.ak:63)
+row rej-join-continuing-datum-hash             expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not InlineDatum (price_bet.ak:63)
+row rej-join-continuing-malformed-datum        expect=reject default=reject o1=reject OK
+  why: source rejects: expect updated_datum: PriceBetDatum = data fails (price_bet.ak:64)
+row rej-join-spent-input-missing               expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(own_input) = find_input fails (price_bet.ak:56)
+row rej-spend-unknown-redeemer-tag             expect=reject default=reject o1=reject OK
+  why: source rejects: PriceBetRedeemer has constructors 0..2 (price_bet.ak:28-32)
+row rej-spend-integer-redeemer                 expect=reject default=reject o1=reject OK
+  why: source rejects: the redeemer is not a PriceBetRedeemer (bet.ak:11)
+row acc-win-valid                              expect=accept default=accept o1=accept OK
+  why: source accepts: a player joined (price_bet.ak:92) and signed (:94), the first reference input at the oracle script holds an inline OracleDatum (:96-110) with price 1500 >= target 1000 (:112,130) and expiry 20000 >= the upper bound 9000 (:124-127), some output pays the player's key address at least the pot (:119-122), upper bound <= deadline (:133-136)
+row acc-win-price-equals-target                expect=accept default=accept o1=accept OK
+  why: source accepts: current_price >= target_rate holds with equality (price_bet.ak:130)
+row acc-win-expiry-equals-upper                expect=accept default=accept o1=accept OK
+  why: source accepts: is_oracle_valid is current_time <= expiry (oracle_datum.ak:78-80); equality
+row acc-win-upper-equals-deadline              expect=accept default=accept o1=accept OK
+  why: source accepts: tx_upper <= deadline holds with raw upper 10000 (price_bet.ak:134)
+row acc-win-upper-closed-at-deadline           expect=accept default=accept o1=accept OK
+  why: source accepts: the closure flag is ignored (price_bet.ak:134)
+row acc-win-payout-above-pot                   expect=accept default=accept o1=accept OK
+  why: source accepts: payout lovelace >= the spent lovelace (price_bet.ak:119-122)
+row acc-win-payout-second-output               expect=accept default=accept o1=accept OK
+  why: source accepts: list.any over the outputs (price_bet.ak:119-122)
+row acc-win-extra-price-keys                   expect=accept default=accept o1=accept OK
+  why: source accepts: only keys 0 and 2 are read (oracle_datum.ak:35,65)
+row acc-win-key-reference-before-oracle-skipped expect=accept default=accept o1=accept OK
+  why: source accepts: list.find skips reference inputs that are not at the oracle script credential (price_bet.ak:97-106)
+row acc-win-other-script-reference-before-oracle-skipped expect=accept default=accept o1=accept OK
+  why: source accepts: a reference input at another script hash is skipped (price_bet.ak:102)
+row acc-win-oracle-staked-address-matches-credential expect=accept default=accept o1=accept OK
+  why: source accepts: the oracle is matched on the script payment credential only (price_bet.ak:101-103)
+row acc-win-pot-ada-only-counts                expect=accept default=accept o1=accept OK
+  why: source accepts: the pot is lovelace_of(total_pot); other assets in the pot are ignored (price_bet.ak:115,121)
+row acc-win-signed-by-others-too               expect=accept default=accept o1=accept OK
+  why: source accepts: list.has over several signatories (price_bet.ak:94)
+row rej-win-no-player                          expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(player) = datum.player fails (price_bet.ak:92)
+row rej-win-player-unsigned                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect list.has(extra_signatories, player) fails (price_bet.ak:94)
+row rej-win-owner-signs-not-player             expect=reject default=reject o1=reject OK
+  why: source rejects: the owner's signature is not the player's (price_bet.ak:94)
+row rej-win-price-below-target                 expect=reject default=reject o1=reject OK
+  why: source rejects: current_price >= target_rate fails by one (price_bet.ak:130)
+row rej-win-no-reference-inputs                expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(input) = oracle_input fails (price_bet.ak:108)
+row rej-win-oracle-at-other-script             expect=reject default=reject o1=reject OK
+  why: source rejects: no reference input at the datum's oracle hash (price_bet.ak:102,108)
+row rej-win-oracle-at-key-address              expect=reject default=reject o1=reject OK
+  why: source rejects: only Script credentials match (price_bet.ak:101-103)
+row rej-win-oracle-spent-not-referenced        expect=reject default=reject o1=reject OK
+  why: source rejects: the oracle is looked up in reference_inputs only (price_bet.ak:96-98)
+row rej-win-first-oracle-reference-used        expect=reject default=reject o1=reject OK
+  why: source rejects: list.find takes the first matching reference input, whose price 999 is below target (price_bet.ak:96-106,130); the second is never read
+row rej-win-oracle-no-datum                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect InlineDatum(d) fails (price_bet.ak:109)
+row rej-win-oracle-datum-hash                  expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not InlineDatum (price_bet.ak:109)
+row rej-win-oracle-datum-malformed             expect=reject default=reject o1=reject OK
+  why: source rejects: expect oracle: OracleDatum = d fails on an integer (price_bet.ak:110)
+row rej-win-oracle-shared-data                 expect=reject default=reject o1=reject OK
+  why: source rejects: SharedData is not GenericData; fail 'Invalid PriceData variant' (oracle_datum.ak:39), in get_price
+row rej-win-oracle-extended-data               expect=reject default=reject o1=reject OK
+  why: source rejects: ExtendedData is not GenericData; fail (oracle_datum.ak:39), in get_price
+row rej-win-price-key-missing                  expect=reject default=reject o1=reject OK
+  why: source rejects: get_price fails 'Price not found' (oracle_datum.ak:35-37)
+row rej-win-expiry-key-missing                 expect=reject default=reject o1=reject OK
+  why: source rejects: key 2 is absent from the price map, None -> fail 'Expiry not found' (oracle_datum.ak:65-67); is_oracle_valid reads it (price_bet.ak:125)
+row rej-win-duplicate-price-key-first-used     expect=reject default=reject o1=reject OK
+  why: source rejects: pairs.get_first returns the first pair with key 0 (price 500 < target), not the later one (oracle_datum.ak:35)
+row rej-win-oracle-expired                     expect=reject default=reject o1=reject OK
+  why: source rejects: upper 9000 > expiry 8999, current_time <= get_expiry fails (oracle_datum.ak:78-80); the Win arm tests it with tx_upper (price_bet.ak:125)
+row rej-win-upper-after-deadline               expect=reject default=reject o1=reject OK
+  why: source rejects: tx_upper <= deadline fails with raw upper 10001 (price_bet.ak:134)
+row rej-win-upper-infinite                     expect=reject default=reject o1=reject OK
+  why: source rejects: a non-finite upper bound is False for the oracle and deadline legs (price_bet.ak:124-127,133-136)
+row rej-win-payout-short-by-one                expect=reject default=reject o1=reject OK
+  why: source rejects: payout lovelace >= the pot fails by one (price_bet.ak:119-122)
+row rej-win-payout-to-owner                    expect=reject default=reject o1=reject OK
+  why: source rejects: payout_to_player needs the player's key address (price_bet.ak:120)
+row rej-win-payout-address-with-stake          expect=reject default=reject o1=reject OK
+  why: source rejects: out.address == from_verification_key(player) compares the staking part (price_bet.ak:120)
+row rej-win-payout-script-credential           expect=reject default=reject o1=reject OK
+  why: source rejects: a script credential with the player's hash is not from_verification_key (price_bet.ak:120)
+row rej-win-payout-split-over-outputs          expect=reject default=reject o1=reject OK
+  why: source rejects: list.any needs one output covering the pot (price_bet.ak:119-122)
+row rej-win-spent-input-missing                expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(own_input) = find_input fails (price_bet.ak:114)
+row rej-win-missing-spending-datum             expect=reject default=reject o1=reject OK
+  why: source rejects: no datum (bet.ak:15)
+row acc-timeout-valid                          expect=accept default=accept o1=accept OK
+  why: source accepts: raw lower bound 10001 > deadline (price_bet.ak:145-146), owner signed (:150), some output pays the owner's key address at least the pot (:155-158)
+row acc-timeout-no-player-joined               expect=accept default=accept o1=accept OK
+  why: source accepts: Timeout never reads the player (price_bet.ak:143-165)
+row acc-timeout-open-lower-bound-just-above-deadline expect=accept default=accept o1=accept OK
+  why: source accepts: the raw lower endpoint 10001 > 10000, closure ignored (price_bet.ak:146)
+row acc-timeout-payout-above-pot               expect=accept default=accept o1=accept OK
+  why: source accepts: payout lovelace >= the pot (price_bet.ak:157)
+row acc-timeout-payout-second-output           expect=accept default=accept o1=accept OK
+  why: source accepts: list.any over the outputs (price_bet.ak:155-158)
+row acc-timeout-player-also-signs              expect=accept default=accept o1=accept OK
+  why: source accepts: signed_by_owner = list.has(extra_signatories, datum.owner) (price_bet.ak:150), so the owner signature suffices among others
+row acc-timeout-large-lower-bound-with-upper   expect=accept default=accept o1=accept OK
+  why: source accepts: Timeout reads only the lower bound (price_bet.ak:144-148)
+row rej-timeout-lower-at-deadline              expect=reject default=reject o1=reject OK
+  why: source rejects: tx_lower > deadline is strict: raw lower 10000 (price_bet.ak:146)
+row rej-timeout-lower-open-at-deadline         expect=reject default=reject o1=reject OK
+  why: source rejects: raw lower endpoint 10000 > 10000 fails whatever the closure (price_bet.ak:146)
+row rej-timeout-lower-before-deadline          expect=reject default=reject o1=reject OK
+  why: source rejects: raw lower 5000 < deadline (price_bet.ak:146)
+row rej-timeout-lower-infinite                 expect=reject default=reject o1=reject OK
+  why: source rejects: a non-finite lower bound is False (price_bet.ak:145-148)
+row rej-timeout-owner-unsigned                 expect=reject default=reject o1=reject OK
+  why: source rejects: the owner is not in extra_signatories, list.has(extra_signatories, datum.owner) (price_bet.ak:150)
+row rej-timeout-player-signs-not-owner         expect=reject default=reject o1=reject OK
+  why: source rejects: the player signs, not the owner; signed_by_owner (price_bet.ak:150), the only signature test
+row rej-timeout-payout-short-by-one            expect=reject default=reject o1=reject OK
+  why: source rejects: payout lovelace >= the pot fails by one (price_bet.ak:157)
+row rej-timeout-payout-to-player               expect=reject default=reject o1=reject OK
+  why: source rejects: payout_to_owner needs the owner's key address (price_bet.ak:156)
+row rej-timeout-payout-address-with-stake      expect=reject default=reject o1=reject OK
+  why: source rejects: the owner's address compared with its staking part (price_bet.ak:156)
+row rej-timeout-payout-split-over-outputs      expect=reject default=reject o1=reject OK
+  why: source rejects: list.any tests each out.address and lovelace_of(out.value) against total_pot, so one output must cover the pot (price_bet.ak:155-158)
+row rej-timeout-spent-input-missing            expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(own_input) = find_input fails (price_bet.ak:152)
+row rej-timeout-malformed-datum                expect=reject default=reject o1=reject OK
+  why: source rejects: the datum is not a PriceBetDatum (bet.ak:15-16)
+row rej-minting-purpose                        expect=reject default=reject o1=reject OK
+  why: source rejects: bet has only a spend handler; no else, the default fails (bet.ak:8-18)
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: source rejects: no withdraw handler (bet.ak:8-18)
+rows_tested=95 accepts_matched=29 rejects_matched=66
+
+RESULT: CLAIM-VERIFIED FAITHFUL

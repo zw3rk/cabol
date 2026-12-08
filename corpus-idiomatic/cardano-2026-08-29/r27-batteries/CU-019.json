@@ -8,6 +8,7 @@
   "path": "factory/onchain/aiken/validators/factory.ak",
   "note": "r26 recorded gap; r27 re-verifies the refusal"
  },
+ "superseded_by": "r37-batteries/CU-019.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*MintsAssetExactly.*PaymentKeyHash const or parameter",
  "rows": [],

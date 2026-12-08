@@ -8,87 +8,224 @@
    license: Apache-2.0
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-138-pascard
+   date: 2026-12-09
+   lane: w3d3-pascard
    reviewer: queued
 
-   plutus-apps use-case Escrow (general-purpose multi-target escrow) under
-   the locked PasCard surface, spending purpose. The source validator is
-   parameterized by EscrowParams (escrowDeadline and escrowTargets, a list
-   of PaymentPubKeyTarget and ScriptTarget entries) with the contributor
-   PaymentPubKeyHash as its datum and dispatches on the redeemer Action;
-   the redeemer enum keeps the source constructor order
-   (Escrow.hs:175). Redeem=0/Refund=1. The deadline and the target list relocate from
-   validator parameters into the datum (PAS-21(3)), alongside the source
-   datum field contributor, giving one Spending Just-datum [Constr 0
-   [contributor, deadline, recipient, amount]]; the unbounded target list
-   is reduced to its single expressible PaymentPubKeyTarget leg as the
-   datum fields recipient and amount, while the ScriptTarget leg
-   (scriptOutputsAt with OutputDatumHash equality, Escrow.hs:199-204) has
-   no surface form (no output-datum inspection, no script-address value
-   check) and is a recorded capability gap. The Redeem branch keeps the
-   expressible meetsTarget valuePaidTo pkh geq vl. The leg (Escrow.hs:198),
-   spelled ValuePaidToAtLeast with the source's deliberate at-least excess
-   tolerance; the guard (Escrow.hs:211) is above, an upper-bound requirement,
-   the whole validity range strictly before the deadline
-   via after-upperBound (vendored plutus Interval.hs:430-431), and
-   no upper-bound Validity predicate is evidenced on this surface, so that
-   leg is dropped and the Redeem residual is fail-open in time. The Refund
-   branch keeps both source legs: (escrowDeadline - 1) before
-   txInfoValidRange requires the validity lower bound at or after the
-   deadline after closure normalization via lowerBound and inclusiveLowerBound (Interval.hs:226-231, 277-279,
-   298-299, 425-426), spelled StartsAtOrAfter, and txSignedBy contributor
-   (Escrow.hs:215) is spelled SignedBy(Datum.contributor). Net relation:
-   the artifact is strictly weaker than the source, since Redeem loses the
-   deadline bound and all but one target, while Refund is neither weaker
-   nor stronger. The off-chain endpoints (pay, redeem, refund), the
-   datum-hash UTxO filtering, and the payRedeemRefund driver have no form
-   on this surface (no procedures-as-effects) and are not translated.
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
-    RECORDED GAP (lane 88 r27 batch E1): value-proven fail-open on
-    source-shaped scenarios (r27 battery CU-138.prefail, runner reports
-    CLAIM-NOT-VERIFIED; the -O1 column carries the clean per-row evidence).
-    The honest guard(s) below spell(s) the source check, but the operand is
-    inexpressible on the locked surface, so `pascard check` and
-    `pascard compile` (default and -O1) refuse with the located
-    unknown-predicate diagnostic and no artifact is written. Battery refs:
-    r27 battery CU-138.prefail (gap proof vs the current compiling form) and
-    CU-138.json (refusal, CLAIM-VERIFIED).
+   plutus-apps use-case Escrow (general-purpose multi-target escrow), spending
+   purpose, re-expressed over the compositional PasCard surface (Wave 3d-3) on
+   the ORIGINAL wire shape. The typed validator (Escrow.hs:217-222) is
+   parameterised by EscrowParams {escrowDeadline, escrowTargets} (:143-151,
+   mkTypedValidatorParam :219): here two deployment parameters bound from the
+   sidecar, the deadline as an Integer and the target list as Data read as
+   list of TTarget, in declaration order (PaymentPubKeyTarget pkh vl = Constr 0
+   [pkh, Value]; ScriptTarget validatorHash datumHash vl = Constr 1 [vh, dh,
+   Value], the datum hash because typedValidator maps datumHash over the
+   targets, :219-222). The datum is the contributor's PaymentPubKeyHash, a bare
+   bytestring (:180); the redeemer is Action = Redeem Constr 0 | Refund Constr 1
+   (:175, unstableMakeIsData :182). The typed wrapper decodes both strictly, so
+   an absent or non-bytes datum and an unknown redeemer reject even on Redeem,
+   which never reads the contributor (rows rej-redeem-datum-absent,
+   rej-redeem-datum-not-bytes, rej-redeemer-unknown-constr-2).
+
+   Redeem (validate :210-212): (1) escrowDeadline `after` txInfoValidRange
+   (:211): Interval.after h (Interval _ t) = upperBound h > t (Interval.hs:
+   430-431), compared through inclusiveUpperBound, so a NegInf upper bound
+   passes, a closed Finite e passes when e < deadline, an open Finite e passes
+   when e <= deadline, and a PosInf upper bound fails; the raw bound is read
+   (`Validity as TInterval`). (2) all (meetsTarget ptx) escrowTargets (:212):
+   a key target (:197-198) needs valuePaidTo, the sum of EVERY output whose
+   address carries the key's PubKeyCredential (any staking part; a script
+   credential never counts), to `geq` the target value, i.e. per asset of the
+   target the summed paid quantity reaches it (excess is tolerated, the :184-190
+   comment); a script target (:199-204) needs scriptOutputsAt, the outputs at
+   that script credential, to be EXACTLY one output whose datum is the hash
+   datum with the target's datum hash (an inline or absent datum fails, :202;
+   Out.DatumHash fails closed there, which the source also rejects) and whose
+   value `geq` the target value (:203); zero or several outputs fail (:204).
+   No signature is read on this leg.
+
+   Refund (:213-215): (escrowDeadline - 1) `before` txInfoValidRange (:214):
+   Interval.before h (Interval f _) = lowerBound h < f (Interval.hs:424-426)
+   through inclusiveLowerBound (an open Finite e reads as e + 1), so a PosInf
+   lower bound passes, a NegInf one fails, a closed Finite e passes when
+   e > deadline - 1 and an open Finite e when e >= deadline - 1; and the
+   contributor signs (:215 txSignedBy, `SignedBy`). The off-chain endpoints,
+   the datum-hash UTxO filtering, payRedeemRefund and the coverage index
+   (:224-381) have no on-chain counterpart and are not translated.
+
+   Claim: FAITHFUL on the 53-row original-shaped battery
+   (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-138.json, default and
+   -O1 under the pinned pluc, 20 accepts and 33 rejects, every row matching
+   the source verdict). Disclosed, not row-tested: the Value targets are read
+   as nested maps with distinct policy and token keys (a Value in canonical
+   form); the instance is the sidecar's (deadline, targets), the battery fixes
+   one three-target instance; error trace strings are not carried.
 *)
 program PlutusAppsUseCaseEscrow;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
-
 type
-  EscrowDatum = record
-    contributor: PaymentKeyHash;
-    deadline: Integer;
-    recipient: PaymentKeyHash;
-    amount: Integer;
+  TValue = map of Bytes to map of Bytes to Integer;
+
+  { EscrowTarget DatumHash (Escrow.hs:126-129, :219-222 fmap datumHash). }
+  TTarget = (
+    PkTarget [constr 0] (Pkh: Bytes; Want: TValue),
+    ScriptTarget [constr 1] (Vh: Bytes; Dh: Bytes; Want2: TValue)
+  );
+
+  { Action (Escrow.hs:175, unstableMakeIsData :182). }
+  TAction = (
+    Redeem [constr 0],
+    Refund [constr 1]
+  );
+
+  TExt = (
+    NegInf [constr 0],
+    Finite [constr 1] (T: Integer),
+    PosInf [constr 2]
+  );
+  TBound = record [constr 0]
+    Ext: TExt;
+    Closed: Boolean;
   end;
+  TInterval = record [constr 0]
+    Lo: TBound;
+    Hi: TBound;
+  end;
+
+params ctx: PlutusV3.ScriptContext; Deadline: Integer; Targets: Data;
+
+{ Quantity of one asset in a value (zero when absent). }
+function QtyOf(const V: TValue; const P: Bytes; const N: Bytes): Integer;
+var
+  E: Entry;
+  F: Entry;
+  Q: Integer;
+begin
+  Q := 0;
+  for E in MapEntries(V) do
+    if E.Key = P then
+      for F in MapEntries(E.Value) do
+        if F.Key = N then
+          Q := Q + F.Value;
+  QtyOf := Q
+end;
+
+{ valuePaidTo ptx pkh `geq` vl (Escrow.hs:198): for every asset of the target
+  the quantities paid to the key credential, over every output, reach it. }
+function KeyTargetMet(const Pkh: Bytes; const Want: TValue): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  O: TTxOut;
+  Paid: Integer;
+  Ok: Integer;
+begin
+  Ok := 1;
+  for E in MapEntries(Want) do
+    for F in MapEntries(E.Value) do
+    begin
+      Paid := 0;
+      for O in ctx.TxInfo.Outputs do
+        if O.PaymentKey = SomeKey(Pkh) then
+          Paid := Paid + QtyOf(O.ValueData, E.Key, F.Key);
+      if Paid < F.Value then
+        Ok := 0
+    end;
+  KeyTargetMet := Ok = 1
+end;
+
+{ scriptOutputsAt vh ptx = [(dataValue', vl')] with dataValue' ==
+  OutputDatumHash dh and vl' `geq` vl (Escrow.hs:199-204). Out.DatumHash
+  fails closed for an inline or absent datum, which the source also rejects. }
+function ScriptTargetMet(const Vh: Bytes; const Dh: Bytes; const Want: TValue): Boolean;
+var
+  E: Entry;
+  F: Entry;
+  O: TTxOut;
+  N: Integer;
+  Ok: Integer;
+begin
+  N := 0;
+  Ok := 1;
+  for O in ctx.TxInfo.Outputs do
+    if O.ScriptHash = SomeScript(Vh) then
+    begin
+      N := N + 1;
+      if O.DatumHash <> Dh then
+        Ok := 0;
+      for E in MapEntries(Want) do
+        for F in MapEntries(E.Value) do
+          if QtyOf(O.ValueData, E.Key, F.Key) < F.Value then
+            Ok := 0
+    end;
+  ScriptTargetMet := (N = 1) and (Ok = 1)
+end;
+
+{ meetsTarget ptx tgt (Escrow.hs:195-204). }
+function TargetMet(const T: TTarget): Boolean;
+var
+  R: Boolean;
+begin
+  R := false;
+  case T of
+    PkTarget(Pkh, Want): R := KeyTargetMet(Pkh, Want);
+    ScriptTarget(Vh, Dh, Want2): R := ScriptTargetMet(Vh, Dh, Want2)
+  end;
+  TargetMet := R
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: EscrowDatum;
+  Contributor: Bytes;
+  Act: TAction;
+  Iv: TInterval;
+  Tg: TTarget;
+  Ok: Boolean;
 
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as EscrowDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(RedeemMeetsAllTargetsBeforeDeadline(ctx.TxInfo, D.recipient, D.amount));
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.recipient, D.amount));
-      accept;
-    constr 1:
-      require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline));
-      require(SignedBy(ctx.TxInfo, D.contributor));
-      accept;
-  end;
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  { The typed validator decodes datum and redeemer strictly (Escrow.hs:222). }
+  Contributor := Spend.Datum as Bytes;
+  Act := ctx.Redeemer as TAction;
+  Iv := ctx.TxInfo.Validity as TInterval;
+  case Act of
+    Redeem:
+      begin
+        { deadline `after` txInfoValidRange (Escrow.hs:211): Interval.after h
+          (Interval _ t) = upperBound h > t (Interval.hs:430-431), compared
+          through inclusiveUpperBound (open Finite e -> e - 1). }
+        Ok := false;
+        case Iv.Hi.Ext of
+          NegInf: Ok := true;
+          Finite(E):
+            if Iv.Hi.Closed then Ok := E < Deadline
+            else Ok := E <= Deadline;
+          PosInf: Ok := false
+        end;
+        require(Ok);
+        { all (meetsTarget ptx) escrowTargets (Escrow.hs:212). }
+        for Tg in (Targets as list of TTarget) do
+          require(TargetMet(Tg));
+        accept
+      end;
+    Refund:
+      begin
+        { (escrowDeadline - 1) `before` txInfoValidRange (Escrow.hs:214):
+          Interval.before h (Interval f _) = lowerBound h < f (Interval.hs:
+          425-426), through inclusiveLowerBound (open Finite e -> e + 1). }
+        Ok := false;
+        case Iv.Lo.Ext of
+          NegInf: Ok := false;
+          Finite(E2):
+            if Iv.Lo.Closed then Ok := Deadline - 1 < E2
+            else Ok := Deadline - 1 < E2 + 1;
+          PosInf: Ok := true
+        end;
+        require(Ok);
+        require(SignedBy(ctx.TxInfo, Contributor));
+        accept
+      end
+  end
 end.

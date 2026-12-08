@@ -9,6 +9,7 @@
   "fetched_blob_sha256": "98ce993ea539a6fed24bfcdb8ffd7607de97e8b27c58d768468d403a6cf20b74",
   "note": "fetched at pinned commit (r30/fetch/ORIGINALS.md, sha256 == SOURCE.md); on-chain body compares bare pkh Data with signatories (validator.pluto:50-62)"
  },
+ "superseded_by": "r37-batteries/CU-231.json (Wave 3d-2 (lane w3d2): bare key-hash datum binds as Bytes, unit FAITHFUL; the refusal battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'DatumIsBareKeyHash'",
  "rows": [],

@@ -9,6 +9,7 @@
   "note": "total pure classifier: destructures bounds, returns ClosedRange/FromNegInf/ToPosInf/Always/InvalidRange values for every input, aborts for none; sha256 matches SOURCE.md",
   "fetched_blob_sha256": "6d8e3379285513c8d4458ea43538ecbe2d316755b70fcb9ae084bc56ca2cc5a9"
  },
+ "superseded_by": "r37-batteries/CU-089.json (Wave 3d-2 (lane w3d2): PARTIAL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

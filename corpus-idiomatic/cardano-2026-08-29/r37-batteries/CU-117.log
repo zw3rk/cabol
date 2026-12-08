@@ -1,0 +1,47 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-117.json
+unit: CU-117-vesting-permissioned-oracle  corpus-row: CC-0117
+oracle: {"repo": "cardano-apexpool/opshin-smart-contract-examples", "commit": "686fa1a8fa2bb895400044f5a03e1df07d7022ce", "path": "vesting_oracle_fee/vesting/contract.py", "fetched_blob_sha256": "d9c5f49170301048149b3e7cae3645645bec76dbc1b0b84f91cd22bf476b6f61", "note": "w3d2 FAITHFUL re-expression on the original wire shape: VestingParams constr 0 (contract.py:17-22), Claim/Refund redeemers constr 0/1 (contract.py:39-48), beneficiary plus deadline plus fee scan plus oracle permission claim leg (contract.py:56-91); verdicts read from the pinned contract.py (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: VestingPermissionedOracle
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-117-vesting-permissioned-oracle/CU-117-vesting-permissioned-oracle.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x156 (post-opt x23, pre-opt x133); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 40 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row refund-ok                                  expect=accept default=accept o1=accept OK
+  why: source accepts: the source key signed (contract.py:92-93) // artifact accepts: SignedBy(ctx.TxInfo, D.source) holds
+row refund-nosig                               expect=reject default=reject o1=reject OK
+  why: source rejects: nobody signed (contract.py:92-93) // artifact rejects at require(SignedBy(ctx.TxInfo, D.source))
+row claim-honest                               expect=accept default=accept o1=accept OK
+  why: source accepts: beneficiary signed, validity from the deadline, fee paid, oracle info 42 above limit 7 (contract.py:56-91) // artifact accepts: every Claim leg holds
+row claim-nosig                                expect=reject default=reject o1=reject OK
+  why: source rejects: beneficiary did not sign (contract.py:61-63) // artifact rejects at require(SignedBy(ctx.TxInfo, D.beneficiary))
+row claim-early                                expect=reject default=reject o1=reject OK
+  why: source rejects: validity starts at 500, before deadline 1000 (contract.py:64-66) // artifact rejects at require(StartsAtOrAfter(ctx.TxInfo.Validity, D.deadline))
+row claim-nofee                                expect=reject default=reject o1=reject OK
+  why: source rejects: fee output carries 100 below fee 500 (contract.py:70-78) // artifact rejects at require(FeeFound = 1)
+row bad-redeemer-tag2                          expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer tag 2 matches no arm, assert False (contract.py:94-95) // artifact rejects: no case arm matches constr 2
+row minting-purpose                            expect=reject default=reject o1=reject OK
+  why: source rejects: the validator guards spends only (contract.py:51-55) // artifact rejects: the SpendingScript cast fails
+row refund-signed-by-beneficiary-only          expect=reject default=reject o1=reject OK
+  why: source rejects: source key did not sign (contract.py:92-93) // artifact rejects at require(SignedBy(ctx.TxInfo, D.source))
+row refund-fee-address-27-bytes                expect=accept default=accept o1=accept OK
+  why: source accepts: the 27-byte fee address is opaque bytes, refund needs only the source signature (contract.py:92-93) // artifact accepts: FeeAddr is Bytes and no Claim leg runs
+row claim-oracle-info-below-limit              expect=reject default=reject o1=reject OK
+  why: source rejects: oracle info 5 is not above limit 7 (contract.py:82-91) // artifact rejects at require(OracleOk = 1)
+row claim-no-reference-inputs                  expect=reject default=reject o1=reject OK
+  why: source rejects: no reference input carries oracle info (contract.py:82-91) // artifact rejects at require(OracleOk = 1)
+rows_tested=12 accepts_matched=3 rejects_matched=9
+
+RESULT: CLAIM-VERIFIED FAITHFUL

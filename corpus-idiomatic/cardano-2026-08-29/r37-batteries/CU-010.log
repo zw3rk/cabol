@@ -1,0 +1,159 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-010.json
+unit: CU-010-cardano-foundation-template-constant-pro  corpus-row: CC-0010
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "constant-product-amm/fullstack/scalus/AmmValidator.scala", "fetched_blob_sha256": "9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d", "note": "w3d2 FAITHFUL re-expression on the original wire shape: datum Constr 0 [r0,r1,lpSupply] (AmmValidator.scala:22-27), redeemer AmmRedeemer Deposit/Redeem/Swap = Constr 0/1/2 (:36-39), AmmParams delivered as six typed script parameters in the --params sidecar (instance: t0=(a1*28,'tok0'), t1=(b2*28,'tok1'), feeNumerator 1010 / feeDenominator 1000 -- chosen so the k-invariant leg :204 can fail; with feeNumerator <= feeDenominator it is implied by the rounding); verdicts come from the pinned AmmValidator.scala mint (:65-86) and spend (:87-208) legs, cross-checked by an independent Python transcription of that text (integer floor division on the rows' non-negative operands; Math.sqrt taken as the floor square root, the Scalus prelude source is not in the fetched file); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateConstantPro
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-010-cardano-foundation-template-constant-pro/CU-010-cardano-foundation-template-constant-pro.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-010.params.json
+params sha256: 9b8ae357d810fc2ccf58c9fc6b91ba0ff76f194c374cf4a53f2a17b0a981d509
+params body: {
+ "params": [
+  {
+   "name": "T0Policy",
+   "data": "581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+  },
+  {
+   "name": "T0Name",
+   "data": "44746f6b30"
+  },
+  {
+   "name": "T1Policy",
+   "data": "581cb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+  },
+  {
+   "name": "T1Name",
+   "data": "44746f6b31"
+  },
+  {
+   "name": "FeeNumerator",
+   "data": "1903f2"
+  },
+  {
+   "name": "FeeDenominator",
+   "data": "1903e8"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x612 (post-opt x57, pre-opt x555); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 146 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-deposit-100-200                        expect=accept default=accept o1=accept OK
+  why: accept: ratio 100*2000=200*1000 holds (:138), lp=min(141,141)=141>0 (:139-144), output datum (1100,2200,1555) matches (:146-151), reserves bound (:116-123)
+row rej-deposit-ratio-mismatch                 expect=reject default=reject o1=reject OK
+  why: reject: x0*r1=100*2000 != x1*r0=201*1000 (:138)
+row rej-deposit-zero-x0                        expect=reject default=reject o1=reject OK
+  why: reject: x0 > 0 fails (:133)
+row rej-deposit-zero-x1                        expect=reject default=reject o1=reject OK
+  why: reject: x1 > 0 fails (:133)
+row rej-deposit-lp-one-too-many                expect=reject default=reject o1=reject OK
+  why: reject: output datum lpSupply one above lpSupply+lpMinted (:146-151)
+row rej-deposit-lp-one-too-few                 expect=reject default=reject o1=reject OK
+  why: reject: output datum lpSupply one below lpSupply+lpMinted (:146-151)
+row rej-deposit-r0-wrong                       expect=reject default=reject o1=reject OK
+  why: reject: output datum r0 is not r0+x0 (:147,:151) even though the output holds r0 tokens
+row acc-first-deposit-exact-root               expect=accept default=accept o1=accept OK
+  why: accept: lpSupply 0 so lpMinted=sqrt(1000*4000)=2000 (:136), datum (1000,4000,2000) (:146-151)
+row acc-first-deposit-root-floors              expect=accept default=accept o1=accept OK
+  why: accept: sqrt(3*5)=sqrt(15) floors to 3 (:136), datum (3,5,3)
+row rej-first-deposit-lp-above-root            expect=reject default=reject o1=reject OK
+  why: reject: datum lpSupply 4 != sqrt(15)=3 (:136,:151)
+row rej-first-deposit-lp-below-root            expect=reject default=reject o1=reject OK
+  why: reject: datum lpSupply 3 != sqrt(16)=4 (:136,:151)
+row acc-first-deposit-ratio-not-checked        expect=accept default=accept o1=accept OK
+  why: accept: with lpSupply 0 the ratio check (:138) is in the else branch only; reserves (5,7,0), x=(3,5): datum (8,12,sqrt(15)=3)
+row rej-first-deposit-zero-root                expect=reject default=reject o1=reject OK
+  why: reject: x0=0 fails x0 > 0 (:133) even on an empty pool
+row rej-deposit-zero-reserve-division          expect=reject default=reject o1=reject OK
+  why: reject: lpSupply>0 with r0=0 divides by zero at :139 (evaluation error) while x0*r1=x1*r0 holds (0=0)
+row rej-deposit-minted-zero                    expect=reject default=reject o1=reject OK
+  why: reject: lp0=1*1/1000 floors to 0 so lpMinted>0 fails (:144); ratio 1*2000=2*1000 holds
+row acc-redeem-141                             expect=accept default=accept o1=accept OK
+  why: accept: 0<141<=1414 (:164-165), out0=100,out1=200 (:167-168), datum (900,1800,1273) matches (:170-175)
+row acc-redeem-all-supply                      expect=accept default=accept o1=accept OK
+  why: accept: lp==lpSupply passes lp <= lpSupply (:165); out0=r0,out1=r1; datum (0,0,0); the output holds no reserve tokens (quantityOf 0 == 0, :116-123)
+row rej-redeem-over-supply                     expect=reject default=reject o1=reject OK
+  why: reject: lp=1415 > lpSupply 1414 (:165)
+row rej-redeem-zero                            expect=reject default=reject o1=reject OK
+  why: reject: lp > 0 fails (:164)
+row rej-redeem-negative                        expect=reject default=reject o1=reject OK
+  why: reject: lp=-1 fails lp > 0 (:164)
+row rej-redeem-wrong-datum                     expect=reject default=reject o1=reject OK
+  why: reject: output datum r1 one above r1-out1 (:170-175)
+row rej-redeem-lp-supply-unchanged             expect=reject default=reject o1=reject OK
+  why: reject: output datum keeps lpSupply instead of lpSupply-lp (:173-175)
+row acc-swap-t0-in-10                          expect=accept default=accept o1=accept OK
+  why: accept: out=2000*10100//(1000*1000+10100)=19 (:197), datum (1010,1981,1414), amountOut>=0 (:203), k'=1010*1981>=2000000 (:204)
+row acc-swap-t1-in-20                          expect=accept default=accept o1=accept OK
+  why: accept: t0In false: out=1000*20200//(2000*1000+20200)=9 (:200), datum (991,2020,1414) (:201), amountOut>=0 (:203), k'=991*2020=2001820>=2000000 (:204)
+row rej-swap-t1-in-invariant-violated          expect=reject default=reject o1=reject OK
+  why: reject: t0In false, amountIn 10: out=5, k'=995*2010=1999950 < 2000000 (:204) with consistent datum and reserves
+row acc-swap-minout-exact                      expect=accept default=accept o1=accept OK
+  why: accept: minAmountOut == amountOut (19) passes amountOut >= minAmountOut (:203)
+row rej-swap-slippage-one-over                 expect=reject default=reject o1=reject OK
+  why: reject: minAmountOut 20 > amountOut 19 (:203)
+row rej-swap-invariant-violated                expect=reject default=reject o1=reject OK
+  why: reject: amountIn 5, feeNumerator>feeDenominator: out=10, k'=1005*1990=1999950 < 2000000 so newR0*newR1 >= r0*r1 fails (:204) although datum and reserves are consistent
+row rej-swap-invariant-violated-50             expect=reject default=reject o1=reject OK
+  why: reject: amountIn 50 breaks the k-invariant (:204)
+row rej-swap-wrong-datum-r1                    expect=reject default=reject o1=reject OK
+  why: reject: output datum r1 one above the computed newR1 (:206-207)
+row rej-swap-lp-supply-changed                 expect=reject default=reject o1=reject OK
+  why: reject: swap must keep lpSupply (:206); output datum lpSupply+1
+row rej-swap-amount-in-zero                    expect=reject default=reject o1=reject OK
+  why: reject: amountIn > 0 fails (:191)
+row rej-swap-amount-in-negative                expect=reject default=reject o1=reject OK
+  why: reject: amountIn=-5 fails amountIn > 0 (:191)
+row rej-reserve-t0-short                       expect=reject default=reject o1=reject OK
+  why: reject: pool output holds r0-1 of token 0 while the datum says r0 (:116-119)
+row rej-reserve-t0-extra                       expect=reject default=reject o1=reject OK
+  why: reject: pool output holds r0+1 of token 0 (quantityOf === r0 is exact, :116-119)
+row rej-reserve-t1-short                       expect=reject default=reject o1=reject OK
+  why: reject: pool output holds r1-1 of token 1 (:120-123)
+row rej-reserve-drain-to-other                 expect=reject default=reject o1=reject OK
+  why: reject: datum claims the swapped reserves but the pool output holds only ada (drain attempt; :113-123)
+row rej-two-pool-outputs                       expect=reject default=reject o1=reject OK
+  why: reject: two outputs at the pool address (:62 Multiple pool outputs found)
+row rej-no-pool-output                         expect=reject default=reject o1=reject OK
+  why: reject: no output at the pool address (:61 No pool output found)
+row acc-extra-output-elsewhere                 expect=accept default=accept o1=accept OK
+  why: accept: an extra output at another address is not a pool output (filter by address, :58); the pool output is unique
+row rej-pool-output-datum-hash                 expect=reject default=reject o1=reject OK
+  why: reject: continuing output carries a datum hash, not an inline datum (:54 Pool output must have inline datum)
+row rej-pool-output-no-datum                   expect=reject default=reject o1=reject OK
+  why: reject: continuing output has no datum (:54)
+row rej-spend-without-datum                    expect=reject default=reject o1=reject OK
+  why: reject: ScriptInfo carries no datum: d.getOrFail('Pool datum missing') (:100)
+row acc-mint-lp-delta-matches                  expect=accept default=accept o1=accept OK
+  why: accept: tx.mint under the policy sums to 141 == newDatum.lpSupply-poolDatum.lpSupply (1555-1414) (:81-85)
+row rej-mint-lp-delta-mismatch                 expect=reject default=reject o1=reject OK
+  why: reject: minted 142 != lpDelta 141 (:85 LP delta mismatch)
+row acc-mint-burn-negative-delta               expect=accept default=accept o1=accept OK
+  why: accept: burn of 141 matches lpDelta -141 (datum lpSupply 1273) (:81-85)
+row acc-mint-two-token-names-summed            expect=accept default=accept o1=accept OK
+  why: accept: actualDelta folds every token under the policy: 5+3 == lpDelta 8 (:82-84)
+row rej-mint-no-pool-input                     expect=reject default=reject o1=reject OK
+  why: reject: no input at the policy's script credential (:73 Mint: no pool input found)
+row rej-mint-pool-input-without-datum          expect=reject default=reject o1=reject OK
+  why: reject: pool input without an inline datum (:74, :53-54)
+row rej-mint-two-pool-outputs                  expect=reject default=reject o1=reject OK
+  why: reject: two outputs at the pool address (:77, :62)
+row rej-mint-no-pool-output                    expect=reject default=reject o1=reject OK
+  why: reject: no continuing output (:77, :61)
+row rej-mint-continuation-datum-hash           expect=reject default=reject o1=reject OK
+  why: reject: continuation output without inline datum (:78, :54)
+row rej-mint-foreign-policy-only               expect=reject default=reject o1=reject OK
+  why: reject: only a foreign policy is minted, so actualDelta 0 != lpDelta 141 (:82-85)
+rows_tested=53 accepts_matched=13 rejects_matched=40
+
+RESULT: CLAIM-VERIFIED FAITHFUL

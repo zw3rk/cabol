@@ -34,11 +34,13 @@
 
 ## pascard
 
+- (superseded w3d3) lane w3d2 (PARTIAL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1; value battery r37-batteries/CU-017.json CLAIM-VERIFIED PARTIAL (67 rows: 18 accepts and 48 rejects match, 1 disclosed divergence row div-deposit-unsorted-asset-names; pinned pluc, default and -O1 agree; r37-batteries/CU-017.log).
+- lane w3d3 (FAITHFUL, 2026-12-08): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1; `python3 -I scripts/test/pascard/run_battery.py corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-017.json` (pinned pluc, frozen compiler) RESULT: CLAIM-VERIFIED FAITHFUL, log r37-batteries/CU-017.log: 97 rows, 31 accepts and 66 rejects match the source, zero disclosed-difference rows (the host load average was about 90 during this run, so the compile timeout of the runner was raised from 300 s to 3000 s in a scratch copy of run_battery.py, nothing else changed; at about 30-37 s of compiler CPU the compile needs well under 300 s on an idle host). Asset-name order: row div-deposit-unsorted-asset-names now rejects, rows acc-deposit-ascending-asset-names and acc-deposit-prefix-name-shorter-first accept, rows rej-deposit-unsorted-in-second-policy and rej-complete-initiator-bundle-unsorted reject.
 - command: `_build/default/src/pascard/pascard_main.exe parse <artifact>`
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: CardanoFoundationTemplateEscrow | uses: [PlutusV3]
-- lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1. Live battery r37-batteries/CU-017.json: CLAIM-VERIFIED PARTIAL, 12 rows through the pinned pluc at both levels (3 accepts matched, e.g. row acc-cancel-initiation-signed; 6 rejects matched, e.g. row rej-cancel-initiation-unsigned; rows FAILCLOSED-cancel-active-unrendered, FAILCLOSED-complete-trade-unrendered and FAILCLOSED-cancel-second-script-input are the disclosed fail-closed differences, the source accepts and the artifact rejects).
+- diagnostic: name: CardanoFoundationTemplateEscrow | uses: [PlutusV3] | types: 9 | routines: 8 | statements: 36
+- (superseded w3d2) lane w3a (Wave 3A PARTIAL, 2026-12-07): `pascard check` exit 0; `pascard compile` exit 0 at default and -O1. Live battery r37-batteries/CU-017.json: CLAIM-VERIFIED PARTIAL, 12 rows through the pinned pluc at both levels (3 accepts matched, e.g. row acc-cancel-initiation-signed; 6 rejects matched, e.g. row rej-cancel-initiation-unsigned; rows FAILCLOSED-cancel-active-unrendered, FAILCLOSED-complete-trade-unrendered and FAILCLOSED-cancel-second-script-input are the disclosed fail-closed differences, the source accepts and the artifact rejects).
 - (retired form, superseded w3a) lane l88 r27 (RECORDED GAP): r27 battery CU-017.json refused and r27 battery CU-017.prefail.json keeps the retired-form proof against r27-batteries/CU-017.prefail.pascard.
 
 ## R1 K3 provenance

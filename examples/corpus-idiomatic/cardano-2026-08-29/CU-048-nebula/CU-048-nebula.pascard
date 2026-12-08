@@ -8,139 +8,694 @@
    license: MIT
    purpose: spending
    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-27
-   lane: w3-cu-0048-pascard
+   date: 2026-12-08
+   lane: w3d2-cu-048-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Nebula NFT marketplace bid/listing spend validator (SpaceBudz, Aiken;
-   policy spans validators/nebula.ak plus lib/nebula/{types,utils,validation,
-   constants}.ak) under the locked PasCard surface, spending purpose, shell 2
-   of style-guide PAS-17 (params before purpose, no era clause; CU-105/CU-112
-   shape) with the FC05 case dispatch and the CU-005/CU-047 marketplace
-   precedent. Source policy: a three-way TradeAction dispatch Sell/Buy/Cancel
-   over a two-variant TradeDatum (Listing | Bid). Sell (accept a bid) expects
-   the Bid datum, takes the accepted lovelace from the spent output's own
-   value, and demands the royalty fee trail (paid_fee: a reference input
-   holding exactly one royalty token, its datum decoded to RoyaltyInfo, then
-   per-recipient fees of accepted_lovelace * 10 / fee clamped to min/max and
-   each recipient paid via a unique output carrying the inline payment
-   datum), the optional protocol payment, and the bidder's requested value
-   (paid_buyer: exact value-without-lovelace equality, or a same-policy asset
-   under CIP-68 label/type/trait constraints checked against a metadata
-   reference input). Buy (accept a listing) expects the Listing datum, runs
-   the same fee trail over the requested_lovelace, keeps the remaining
-   lovelace, demands the private-listing owner's signature when
-   private_listing is set, the optional protocol payment, and pays the
-   listing owner at least the remaining lovelace (paid_seller). Cancel
-   demands the signature of the datum owner, where tx_signed_by_address
-   accepts either a key-hash owner via extra signatories or a script owner
-   via an input from the same script (nebula.ak:20-55; types.ak:16-25,57-84;
-   utils.ak:14-66,91-107; validation.ak:18-55,76-102,168-258,332-341;
-   constants.ak:1-25).
+   Wave 3d-2 PARTIAL re-expression (lane w3d2): the RECORDED-GAP refusal
+   form (fail-open Sell arm, weakened Buy arm, unknown predicate
+   NebulaTradeSettlementComplete) is replaced by the source's own legs
+   over the compositional surface. The pinned source is the SpaceBudz
+   Nebula NFT marketplace spend validator (validators/nebula.ak:10-57 with
+   lib/nebula/{types,utils,validation,constants}.ak). The validator
+   parameters protocol_key: Option<PublicKeyHash> and
+   royalty_token: RoyaltyToken (nebula.ak:10-13) ride as typed deployment
+   parameters (PAS-26; ProtocolKey, RoyaltyPolicy, RoyaltyName) valued
+   from the sidecar r37-batteries/CU-048.params.json (protocol key
+   Some(44*28), royalty token 55*28 / RY_NFT).
 
-   Expressed subset: Buy keeps the seller-payment leg as
-   ValuePaidToAtLeast(Datum.owner, Datum.requested_lovelace) - the source's
-   >= kept (PAS-12, no exact-equality tightening) with the amount substituted
-   remaining_lovelace (accepted minus fees) -> requested_lovelace, strictly
-   stronger on that leg because the fee subtraction is uncomputable here (no
-   arithmetic, PAS-15(11)); Cancel keeps the owner-signature leg as
-   SignedBy(Datum.owner), matching the source's VerificationKeyCredential arm
-   (list.has checks keyhash over extra_signatories, utils.ak:46). Sell keeps
-   no policy leg and
-   accepts - every Sell condition sits below the surface (the own-input value
-   read, the royalty fee trail, the protocol-output scan, the buyer value
-   checks), so it is recorded fail-open exactly like CU-047's Buy - adding
-   any require would change, not translate, the policy. The dropped Buy
-   conjuncts are the fee trail (reference-input scan, dict/Option decode,
-   recipient-list recursion, the * 10 / fee formula with min/max clamping,
-   per-recipient output scans - PAS-15(6)/(8)/(9)/(11)), the private_listing
-   check (an Option<Address> datum field with no form, PAS-15(8), whose
-   script-owner arm is an input scan and whose arms cannot be split without
-   if/else, PAS-15(5)/(6)), and paid_protocol (an Option<PublicKeyHash>
-   validator parameter over an output scan, PAS-15(6)/(8)). The
-   payment-datum tagging is dropped on every paid leg: the source pays only
-   outputs that carry the inline PaymentDatum { output_reference of the
-   spent input } and are the unique such output for the address. The own
-   input payment_datum output_reference (nebula.ak:16-18, utils.ak:91-107);
-   ValuePaidToAtLeast checks address and amount only.
+   Datum and redeemer: TradeDatum is Listing(ListingDetails) = Constr 0 |
+   Bid(BiddingDetails) = Constr 1 with ListingDetails Constr 0
+   [owner: Address, requested_lovelace, private_listing: Option<Address>]
+   and BiddingDetails Constr 0 [owner, requested_option: BidOption]
+   (types.ak:16-25,57-74); the Address is declared with its ledger shape
+   and the BidOption is SpecificValue(Value) Constr 0 |
+   SpecificPolicyIdWithConstraints(policy, types, Option<List<TraitOption>>)
+   Constr 1 (types.ak:52-64). The redeemer is Sell = Constr 0, Buy =
+   Constr 1, Cancel = Constr 2 (types.ak:76-80). Every action first
+   resolves the own input by the ScriptInfo out-ref, the first match of
+   list.find (utils.ak:14-22; row rej-cancel-own-input-missing,
+   rej-sell-own-input-missing); a non-spending purpose rejects (rows
+   rej-sell-minting-purpose-twin, rej-cancel-minting-purpose-twin).
 
-   Datum ABI: the two-variant TradeDatum flattens to one record (variant
-   payloads are PAS-15(3)); it keeps owner (field 0 in both source variants)
-   and requested_lovelace (Listing field 1) in source field order, and drops
-   private_listing and requested_option. owner is the source Address spelled
-   as the surface's PaymentKeyHash (no Address field type, PAS-15(10);
-   CU-105/CU-007 recorded nominal coarsening): full-address equality becomes
-   payment-credential matching through the predicates. Against the
-   byte-exact source wire schema (Address structs at field 0) no datum
-   decodes, so the acceptance relation is stated on the artifact's
-   re-spelled ABI; on that ABI the Buy branch's requested_lovelace read at
-   field 1 echoes the source's expect Listing - a source-shaped Bid datum
-   (a Constr payload at field 1) fails the decode.
+   Payment tagging (utils.ak:91-107): a payment is the VALUE of the one
+   output at the whole address that carries the inline PaymentDatum
+   { own output reference }; none or several is an error (rows
+   rej-sell-fee-output-missing, rej-sell-fee-output-untagged,
+   rej-sell-fee-output-wrong-tag, rej-sell-fee-output-datum-hash-tag,
+   rej-sell-fee-output-duplicated, rej-buy-seller-output-duplicated).
+   The address comparison is whole-Address equality (row
+   rej-sell-bidder-stake-part-differs).
 
-   Redeemer ABI preserved in source constructor order Sell/Buy/Cancel =
-   Constr 0/1/2 (types.ak:76-80, PAS-18); the source enum is payload-free
-   and stays so. Validator parameters protocol_key: Option<PublicKeyHash>
-   and royalty_token: RoyaltyToken have no form on this surface (no
-   generics/params, PAS-21(3)); their only policy uses live inside dropped
-   legs, so they are recorded here, not relocated or instantiated - no key
-   hash or policy-id literal is fabricated (CU-047 precedent). The
-   CIP-0067/0068 constants the dropped buyer checks would use are recorded,
-   not instantiated: label_length 4, label_100 000643b0, label_500 001f4d70,
-   label_600 00258a50, type_key 74797065, traits_key 747261697473
-   (constants.ak:1-25). Net acceptance relation vs the source, on the
-   artifact's re-spelled ABI: Sell strictly weaker (accepts unconditionally);
-   Buy neither weaker nor stronger (strictly stronger on the seller amount,
-   strictly weaker on every dropped conjunct); Cancel matches the source's
-   key-credential arm (signed_with_input), and is strictly stronger over the source's full owner
-   domain, which additionally admits script owners through the
-   same-script-input mechanism (utils.ak:51-66) that a key-hash-typed owner
-   field cannot represent. The source states no validity-interval or mint
-   constraint and none is added. The Aiken test blocks in utils.ak and
-   validation.ak, the fixture module, and the sibling oneshot.ak validator
-   (outside this unit's pinned source-path) are off-surface or out of scope
-   (no host-language code).
-    r2 locked-surface rewrite (lane 88, item 4): the body is the locked
-    spelling of the same checks (uses PlutusV3, params ctx:
-    PlutusV3.ScriptContext, checked as-casts, case dispatch on constr
-    indices in source arm order). Checks unchanged; BASE-vs-HEAD verdict
-    battery pairs-4.json agrees (pinned pluc, default and -O1).
-   RECORDED GAP (lane 88 r27, C4): Sell accepts unconditionally and Buy drops the fee-trail/private-listing/protocol conjuncts (fail-open on guarded paths). The prior body is kept except that the
-   inexpressible guard is spelled honestly as require(NebulaTradeSettlementComplete) - an unknown predicate,
-   so `pascard check` and `pascard compile` (default, -O1) exit 1 with the located
-   [PASC-EP-E008] unknown-predicate diagnostic naming 'NebulaTradeSettlementComplete' (measured line:col recorded
-   in CU-048.verification.md), `pascard parse` still exits 0, and no artifact ships.
-   Batteries: CU-048.json (refusal) + CU-048.prefail.json (conversion evidence).
+   Fee trail (validation.ak:18-102): the first reference input holding
+   exactly one royalty token supplies the inline RoyaltyInfo (rows
+   rej-sell-no-reference-inputs, rej-sell-royalty-token-wrong-policy,
+   rej-sell-royalty-token-quantity-two,
+   acc-sell-royalty-second-ref-used-when-first-lacks-token,
+   acc-sell-first-royalty-ref-wins-over-bad-second,
+   rej-sell-first-royalty-ref-malformed-second-valid,
+   rej-sell-royalty-ref-no-datum, rej-sell-royalty-datum-wrong-constr).
+   Each recipient owes accepted_lovelace * 10 / fee (floored division,
+   division by zero rejects: row rej-sell-zero-fee-divisor) lifted to
+   min_fee and capped at max_fee (utils.ak:153-186; rows
+   acc-sell-min-fee-clamp-met, rej-sell-min-fee-clamp-raw-paid,
+   acc-sell-max-fee-clamp-met, rej-sell-max-fee-clamp-underpaid-by-one)
+   and must be paid at least that through its own tagged output (rows
+   acc-sell-honest-value-bid, rej-sell-fee-underpaid-by-one,
+   rej-sell-second-recipient-underpaid-by-one, acc-sell-fee-overpaid,
+   acc-sell-three-recipients, rej-sell-three-recipients-third-underpaid,
+   acc-sell-no-recipients). The base is the own input lovelace on Sell;
+   accepted_lovelace = value.lovelace_of(own_input.output.value)
+   (nebula.ak:23; rows acc-sell-fee-follows-own-input-value,
+   rej-sell-fee-computed-for-smaller-value). On Buy the base is the
+   datum requested_lovelace; accepted_lovelace =
+   listing_details.requested_lovelace (nebula.ak:34; row
+   acc-buy-fee-base-is-requested-lovelace-not-own-input). What remains
+   after the fees is the seller's due.
+
+   Sell (nebula.ak:21-31) demands the Bid datum (row
+   rej-sell-listing-datum), the fee trail, the protocol payment
+   (paid_protocol, validation.ak:57-74: some output at the protocol key
+   credential; rows rej-sell-protocol-not-paid,
+   rej-sell-protocol-script-credential-output) and paid_buyer
+   (validation.ak:168-258). SpecificValue compares the non-ada part of
+   the requested value with the non-ada part of the tagged bidder output
+   as ordered Data (rows acc-sell-buyer-lovelace-ignored,
+   rej-sell-buyer-token-missing, rej-sell-buyer-extra-token,
+   rej-sell-buyer-quantity-differs, rej-sell-buyer-output-untagged,
+   rej-sell-buyer-output-wrong-tag, rej-sell-buyer-output-duplicated,
+   rej-sell-buyer-paid-to-another-address). SpecificPolicy with no type
+   and no trait constraint takes the first flattened asset of the policy
+   in the bidder output and bars the three CIP-67 labels (rows
+   acc-sell-policy-bid-plain-name, rej-sell-policy-bid-label-100-name,
+   rej-sell-policy-bid-label-500-name, rej-sell-policy-bid-label-600-name,
+   acc-sell-policy-bid-short-name, acc-sell-policy-bid-label-lookalike,
+   rej-sell-policy-bid-policy-absent,
+   rej-sell-policy-bid-first-asset-reserved,
+   acc-sell-policy-bid-first-asset-ok-second-reserved). Any other
+   constraint reads the CIP-68 label-100 metadata reference input of the
+   sold asset, its type and traits entries, and bars only label_100
+   (rows acc-sell-constrained-type-matches,
+   acc-sell-constrained-type-among-several,
+   rej-sell-constrained-type-mismatch,
+   acc-sell-constrained-trait-included-present,
+   rej-sell-constrained-trait-included-absent,
+   acc-sell-constrained-trait-excluded-absent,
+   rej-sell-constrained-trait-excluded-present,
+   acc-sell-constrained-all-traits-met, rej-sell-constrained-one-trait-fails,
+   acc-sell-constrained-empty-traits-vs-empty-metadata,
+   rej-sell-constrained-empty-traits-vs-nonempty-metadata,
+   acc-sell-constrained-types-empty-traits-some,
+   rej-sell-constrained-no-metadata-reference,
+   rej-sell-constrained-metadata-token-quantity-two,
+   rej-sell-constrained-metadata-missing-type-key,
+   rej-sell-constrained-metadata-missing-traits-key,
+   rej-sell-constrained-metadata-ref-no-datum,
+   rej-sell-constrained-sold-name-label-100,
+   acc-sell-constrained-sold-name-label-500).
+
+   Buy (nebula.ak:32-47) demands the Listing datum (row rej-buy-bid-datum),
+   the fee trail, the protocol payment, the private-listing signature
+   when private_listing is Some (key owner through the extra
+   signatories, script owner through an input at that script hash,
+   utils.ak:43-66; rows acc-buy-private-listing-key-owner-signed,
+   rej-buy-private-listing-unsigned, rej-buy-private-listing-wrong-signer,
+   acc-buy-private-listing-script-owner-input-present,
+   rej-buy-private-listing-script-owner-no-input,
+   rej-buy-private-listing-script-owner-key-input-same-hash,
+   rej-buy-private-listing-script-owner-signature-same-hash) and a
+   seller payment of at least the remaining lovelace through the tagged
+   seller output (paid_seller, validation.ak:332-341; rows acc-buy-honest,
+   acc-buy-seller-overpaid, rej-buy-seller-underpaid-by-one,
+   rej-buy-seller-output-missing, rej-buy-seller-output-untagged,
+   acc-buy-fees-exceed-requested,
+   rej-buy-fees-exceed-requested-seller-output-missing,
+   acc-buy-seller-is-fee-recipient-single-output,
+   rej-buy-seller-is-fee-recipient-two-outputs, acc-buy-no-recipients-seller-gets-all,
+   rej-buy-no-recipients-seller-underpaid, rej-buy-fee-underpaid-by-one,
+   rej-buy-protocol-not-paid, rej-buy-no-reference-inputs,
+   acc-buy-multiple-recipients, rej-buy-multiple-recipients-third-underpaid).
+   Cancel (nebula.ak:48-54) needs only tx_signed_by_address on the datum
+   owner of either variant (rows acc-cancel-listing-owner-signs,
+   acc-cancel-bid-owner-signs, acc-cancel-owner-among-several-signers,
+   rej-cancel-listing-unsigned, rej-cancel-bid-unsigned,
+   rej-cancel-listing-signed-by-other-party,
+   acc-cancel-script-owner-input-at-script, rej-cancel-script-owner-no-input,
+   rej-cancel-script-owner-key-input-same-hash,
+   rej-cancel-key-owner-script-input-same-hash). A missing datum rejects
+   (row rej-no-datum).
+
+   FAITHFUL (lane w3d3): the royalty reference input and the CIP-68
+   metadata reference input are read through GetData, the rendering of
+   utils.get_data (utils.ak:24-33): NoDatum is `error`, DatumHash(h)
+   resolves through the witness-set datums (Tx.DatumByHash; an unresolved
+   hash rejects like `expect Some(d) = dict.get(tx.datums, h)`), and
+   InlineDatum(d) is d (rows acc-sell-royalty-info-by-datum-hash,
+   acc-buy-royalty-info-by-datum-hash,
+   acc-sell-constrained-metadata-by-datum-hash,
+   rej-sell-royalty-datum-hash-unresolved,
+   rej-sell-royalty-datum-hash-resolves-to-garbage). Disclosed out-of-battery corners: the typed datum decode is
+   stricter than Aiken's lazy field access, so a datum with a malformed
+   field that the source never reads (for example a Bid whose
+   requested_option is malformed, cancelled by its owner) is rejected
+   here; the battery deployment fixes ProtocolKey to Some, so no row
+   reaches the None arm of paid_protocol; None -> True (validation.ak:72);
+   the integer division follows Aiken's floored divideInteger for
+   negative operands, which no row instantiates; the PaymentDatum is
+   built from the ScriptInfo out-ref Data as the ledger provides it on
+   the V3 wire (the V2 TransactionId wrapper of the source stdlib does not
+   exist there). The Aiken test blocks in utils.ak and validation.ak and
+   the sibling oneshot.ak validator are outside the pinned source-path and
+   are not translated.
 *)
 program Nebula;
 uses PlutusV3;
 plutus v3;
-params ctx: PlutusV3.ScriptContext;
+params ctx: PlutusV3.ScriptContext; ProtocolKey: option of PaymentKeyHash; RoyaltyPolicy: PolicyId; RoyaltyName: AssetName;
 
 type
-  TradeDatum = record
-    owner: PaymentKeyHash;
-    requested_lovelace: Integer;
+  TCred = (
+    PubKeyCred [constr 0] (H: Bytes),
+    ScriptCred [constr 1] (H: Bytes)
+  );
+  TStake = (
+    StakingHash [constr 0] (C: TCred),
+    StakingPtr [constr 1] (A: Integer; B: Integer; N: Integer)
+  );
+  TAddress = record [constr 0]
+    Payment: TCred;
+    Staking: option of TStake;
   end;
+  TInner = map of Bytes to Integer;
+  TValue = map of Bytes to TInner;
+  TDataList = list of Data;
+  TBytesList = list of Bytes;
+  TTrait = (
+    Included [constr 0] (Trait: Bytes),
+    Excluded [constr 1] (Trait: Bytes)
+  );
+  TTraitList = list of TTrait;
+  TBidOption = (
+    SpecificValue [constr 0] (Requested: TValue),
+    SpecificPolicy [constr 1] (Policy: Bytes; Types: TBytesList; Traits: option of TTraitList)
+  );
+  TListing = record [constr 0]
+    Owner: TAddress;
+    RequestedLovelace: Integer;
+    PrivateListing: option of TAddress;
+  end;
+  TBidding = record [constr 0]
+    Owner: TAddress;
+    RequestedOption: TBidOption;
+  end;
+  TTradeDatum = (
+    Listing [constr 0] (L: TListing),
+    Bid [constr 1] (B: TBidding)
+  );
+  TAction = (
+    Sell [constr 0],
+    Buy [constr 1],
+    Cancel [constr 2]
+  );
+  TPayment = record [constr 0]
+    OutRef: Data;
+  end;
+  TRecipient = record [constr 0]
+    Address: TAddress;
+    Fee: Integer;
+    MinFee: option of Integer;
+    MaxFee: option of Integer;
+  end;
+  TRecipientList = list of TRecipient;
+  TRoyaltyInfo = record [constr 0]
+    Recipients: TRecipientList;
+    Version: Integer;
+    Extra: Data;
+  end;
+  TMetadata = map of Bytes to Data;
+  TDatumMetadata = record [constr 0]
+    Metadata: TMetadata;
+    Version: Integer;
+    Extra: Data;
+  end;
+  TOutRec = record [constr 0]
+    Address : Data;
+    Value   : TValue;
+    Datum   : Data;
+    RefScr  : Data;
+  end;
+
+{ The N-th component of a map entry (pairs are Data lists of two). }
+function Nth(const L: Data; const N: Integer): Data;
+var
+  X: Data;
+  Idx: Integer;
+  Got: Data;
+begin
+  Idx := 0;
+  Got := L;
+  for X in (L as TDataList) do
+  begin
+    if Idx = N then Got := X;
+    Idx := Idx + 1
+  end;
+  Nth := Got
+end;
+
+{ Aiken integer division is floored (divideInteger); the surface div
+  truncates, so a differing sign of remainder and divisor is corrected. }
+function FloorDiv(const A: Integer; const B: Integer): Integer;
+var
+  Q: Integer;
+  R: Integer;
+begin
+  Q := A div B;
+  R := A mod B;
+  if (R > 0) and (B < 0) then Q := Q - 1;
+  if (R < 0) and (B > 0) then Q := Q - 1;
+  FloorDiv := Q
+end;
+
+{ utils.value_paid_to_with_datum: the unique output at the address that
+  carries the inline payment datum; none or several is an error. }
+function PaidOutput(const Tx: TTxInfo; const Addr: Data; const Pd: Data): Data;
+var
+  Out: TTxOut;
+  N: Integer;
+  Got: Data;
+begin
+  N := 0;
+  Got := Addr;
+  for Out in Tx.Outputs do
+    if Out.Address = Addr then
+      if Out.HasInlineDatum then
+        if Out.InlineDatum = Pd then
+        begin
+          N := N + 1;
+          Got := Out as Data
+        end;
+  require(N = 1);
+  PaidOutput := Got
+end;
+
+function PaidLovelace(const Tx: TTxInfo; const Addr: Data; const Pd: Data): Integer;
+var
+  O: TTxOut;
+begin
+  O := PaidOutput(Tx, Addr, Pd) as TTxOut;
+  PaidLovelace := O.Lovelace
+end;
+
+
+{ utils.adjust_lower_bound / adjust_upper_bound (utils.ak:129-150). }
+function AdjustLower(const Fee: Integer; const Lo: option of Integer): Integer;
+var
+  R: Integer;
+begin
+  R := Fee;
+  case Lo of
+    Some(M): if Fee < M then R := M;
+    None: R := Fee
+  end;
+  AdjustLower := R
+end;
+
+function AdjustUpper(const Fee: Integer; const Hi: option of Integer): Integer;
+var
+  R: Integer;
+begin
+  R := Fee;
+  case Hi of
+    Some(M): if Fee > M then R := M;
+    None: R := Fee
+  end;
+  AdjustUpper := R
+end;
+
+
+{ utils.get_data (utils.ak:22-32): the datum of a reference input is read
+  through its OutputDatum: NoDatum is `error`, DatumHash(h) resolves through
+  the witness-set datums (`expect Some(d) = dict.get(tx.datums, h)`), and
+  InlineDatum(d) is d. }
+function GetData(const Tx: TTxInfo; const RIn: Data): Data;
+var
+  OutD: Data;
+  Rec: TOutRec;
+  Res: Data;
+begin
+  OutD := InOutput(RIn);
+  Rec := OutD as TOutRec;
+  Res := Rec.Datum;
+  case UnConstrTag(Rec.Datum) of
+    2: Res := InInlineDatum(RIn);
+    1:
+      case Tx.DatumByHash(InDatumHash(RIn)) of
+        Some(D): Res := D;
+        None: reject
+      end
+  else
+    reject
+  end;
+  GetData := Res
+end;
+
+{ validation.paid_fee with checked_fee_recipients (validation.ak:18-102):
+  the first reference input holding exactly one royalty token carries the
+  inline RoyaltyInfo; each recipient is paid at least its adjusted fee
+  through a unique tagged output; the result is what remains of the
+  accepted lovelace. }
+function PaidFee(const Tx: TTxInfo; const Pd: Data; const Accepted: Integer): Integer;
+var
+  R: Data;
+  RIn: Data;
+  Found: Integer;
+  Info: TRoyaltyInfo;
+  Rec: TRecipient;
+  Fee: Integer;
+  Adj: Integer;
+  Remaining: Integer;
+begin
+  Found := 0;
+  RIn := Pd;
+  for R in Tx.ReferenceInputs do
+    if Found = 0 then
+      if InAsset(R, RoyaltyPolicy, RoyaltyName) = 1 then
+      begin
+        Found := 1;
+        RIn := R
+      end;
+  require(Found = 1);
+  Info := GetData(Tx, RIn) as TRoyaltyInfo;
+  Remaining := Accepted;
+  for Rec in Info.Recipients do
+  begin
+    Fee := FloorDiv(Accepted * 10, Rec.Fee);
+    Adj := AdjustUpper(AdjustLower(Fee, Rec.MinFee), Rec.MaxFee);
+    require(PaidLovelace(Tx, Rec.Address, Pd) >= Adj);
+    Remaining := Remaining - Adj
+  end;
+  PaidFee := Remaining
+end;
+
+{ validation.paid_protocol (validation.ak:57-74). }
+function PaidProtocol(const Tx: TTxInfo): Boolean;
+var
+  Out: TTxOut;
+  Ok: Boolean;
+begin
+  Ok := true;
+  case ProtocolKey of
+    Some(K):
+      begin
+        Ok := false;
+        for Out in Tx.Outputs do
+          if Out.PaymentKey = SomeKey(K) then Ok := true
+      end;
+    None: Ok := true
+  end;
+  PaidProtocol := Ok
+end;
+
+{ utils.tx_signed_by_address (utils.ak:43-66): a key owner signed through
+  the extra signatories, a script owner through an input at that script. }
+function SignedByAddress(const Tx: TTxInfo; const A: TAddress): Boolean;
+var
+  In: Data;
+  Ok: Boolean;
+begin
+  Ok := false;
+  case A.Payment of
+    PubKeyCred(H): Ok := SignedBy(Tx, H);
+    ScriptCred(H2):
+      for In in Tx.Inputs do
+        if In.ScriptHash = SomeScript(H2) then Ok := true
+  end;
+  SignedByAddress := Ok
+end;
+
+{ The non-ada entries of two values compare as ordered Data lists
+  (value.without_lovelace on both sides, then ==). }
+function NonAdaEqual(const A: TValue; const B: TValue): Boolean;
+var
+  X: Data;
+  Y: Data;
+  Ia: Integer;
+  Ib: Integer;
+  Nb: Integer;
+  Matches: Integer;
+begin
+  Ia := 0;
+  Matches := 0;
+  for X in A do
+    if (Nth(X, 0) as Bytes) <> '' then
+    begin
+      Ib := 0;
+      for Y in B do
+        if (Nth(Y, 0) as Bytes) <> '' then
+        begin
+          if Ia = Ib then
+            if X = Y then Matches := Matches + 1;
+          Ib := Ib + 1
+        end;
+      Ia := Ia + 1
+    end;
+  Nb := 0;
+  for Y in B do
+    if (Nth(Y, 0) as Bytes) <> '' then Nb := Nb + 1;
+  NonAdaEqual := (Matches = Ia) and (Nb = Ia)
+end;
+
+{ paid_buyer, SpecificValue arm (validation.ak:174-177). }
+function PaidBuyerValue(const Tx: TTxInfo; const Pd: Data; const Owner: TAddress; const V: TValue): Boolean;
+var
+  Paid: TOutRec;
+begin
+  Paid := PaidOutput(Tx, Owner, Pd) as TOutRec;
+  PaidBuyerValue := NonAdaEqual(V, Paid.Value)
+end;
+
+{ paid_buyer, constrained arm tail (validation.ak:231-255): the type and
+  trait constraints against the metadata type and traits. }
+function ConstraintsHold(const Name: Bytes; const Types: TBytesList;
+                         const Traits: option of TTraitList;
+                         const MType: Bytes; const MTraits: TBytesList): Boolean;
+var
+  HasType: Boolean;
+  HasTraits: Boolean;
+  TraitOk: Boolean;
+  Present: Integer;
+  T: TTrait;
+  RT: Bytes;
+  MT: Bytes;
+begin
+  HasType := true;
+  if Length(Types) > 0 then
+  begin
+    HasType := false;
+    for RT in Types do
+      if RT = MType then HasType := true
+  end;
+  HasTraits := true;
+  TraitOk := true;
+  Present := 0;
+  case Traits of
+    Some(Tr1):
+      if Length(Tr1) = 0 then
+        HasTraits := Length(MTraits) = 0
+      else
+        for T in Tr1 do
+        begin
+          Present := 0;
+          case T of
+            Included(Tn):
+              begin
+                for MT in MTraits do
+                  if MT = Tn then Present := 1;
+                TraitOk := Present = 1
+              end;
+            Excluded(Tx2):
+              begin
+                for MT in MTraits do
+                  if MT = Tx2 then Present := 1;
+                TraitOk := Present = 0
+              end
+          end;
+          HasTraits := HasTraits and TraitOk
+        end;
+    None: HasTraits := true
+  end;
+  ConstraintsHold := HasType and HasTraits and (Slice(0, 4, Name) <> Hex('000643b0'))
+end;
+
+{ paid_buyer, constrained arm (validation.ak:196-256): the CIP-68 metadata
+  reference input of the sold asset decides the type and trait constraints. }
+function PaidBuyerConstrained(const Tx: TTxInfo; const Pd: Data; const Pol: Bytes;
+                              const Name: Bytes; const Types: TBytesList;
+                              const Traits: option of TTraitList): Boolean;
+var
+  RIn: Data;
+  R: Data;
+  RFound: Integer;
+  Meta: TDatumMetadata;
+  Res: Boolean;
+begin
+  RFound := 0;
+  RIn := Pd;
+  for R in Tx.ReferenceInputs do
+    if RFound = 0 then
+      if InAsset(R, Pol, Append(Hex('000643b0'), Slice(4, Length(Name), Name))) = 1 then
+      begin
+        RFound := 1;
+        RIn := R
+      end;
+  require(RFound = 1);
+  Meta := GetData(Tx, RIn) as TDatumMetadata;
+  Res := false;
+  case Lookup(Meta.Metadata, Hex('74797065')) of
+    Some(G):
+      case Lookup(Meta.Metadata, Hex('747261697473')) of
+        Some(G2): Res := ConstraintsHold(Name, Types, Traits, G as Bytes, G2 as TBytesList);
+        None: reject
+      end;
+    None: reject
+  end;
+  PaidBuyerConstrained := Res
+end;
+
+{ paid_buyer, SpecificPolicyIdWithConstraints arms (validation.ak:178-256). }
+function PaidBuyerPolicy(const Tx: TTxInfo; const Pd: Data; const Owner: TAddress;
+                         const Pol: Bytes; const Types: TBytesList;
+                         const Traits: option of TTraitList): Boolean;
+var
+  Paid: TOutRec;
+  E: Data;
+  F: Data;
+  Found: Integer;
+  Name: Bytes;
+  Used: Bytes;
+  Branch2: Boolean;
+  Res: Boolean;
+begin
+  Paid := PaidOutput(Tx, Owner, Pd) as TOutRec;
+  { The first flattened asset whose policy is the requested one. }
+  Found := 0;
+  Name := '';
+  for E in Paid.Value do
+    if Found = 0 then
+      if (Nth(E, 0) as Bytes) = Pol then
+        for F in (Nth(E, 1) as TInner) do
+          if Found = 0 then
+          begin
+            Found := 1;
+            Name := Nth(F, 0) as Bytes
+          end;
+  require(Found = 1);
+  Used := Slice(0, 4, Name);
+  Branch2 := false;
+  case Traits of
+    Some(Tr0): Branch2 := false;
+    None: Branch2 := Length(Types) = 0
+  end;
+  Res := false;
+  if Branch2 then
+    Res := (Used <> Hex('000643b0')) and (Used <> Hex('001f4d70')) and (Used <> Hex('00258a50'))
+  else
+    Res := PaidBuyerConstrained(Tx, Pd, Pol, Name, Types, Traits);
+  PaidBuyerPolicy := Res
+end;
+
+function PaidBuyer(const Tx: TTxInfo; const Pd: Data; const Bidder: TBidding): Boolean;
+var
+  Res: Boolean;
+begin
+  Res := false;
+  case Bidder.RequestedOption of
+    SpecificValue(V): Res := PaidBuyerValue(Tx, Pd, Bidder.Owner, V);
+    SpecificPolicy(Pol, Types, Traits): Res := PaidBuyerPolicy(Tx, Pd, Bidder.Owner, Pol, Types, Traits)
+  end;
+  PaidBuyer := Res
+end;
 
 var
   Spend: PlutusV3.SpendingScript;
-  D: TradeDatum;
+  D: TTradeDatum;
+  Action: TAction;
+  In: Data;
+  OwnIn: Data;
+  Found: Integer;
+  Pd: Data;
+  Accepted: Integer;
+  Remaining: Integer;
+  Ignored: Integer;
+  PrivOk: Boolean;
+  SellerPaid: Integer;
 
 begin
   Spend :=
     ctx.ScriptInfo as PlutusV3.SpendingScript;
   D :=
-    Spend.Datum as TradeDatum;
-  case ctx.Redeemer of
-    constr 0:
-      require(NebulaTradeSettlementComplete(ctx.TxInfo));
-      accept;
-    constr 1:
-      require(ValuePaidToAtLeast(ctx.TxInfo, D.owner, D.requested_lovelace));
-      require(NebulaTradeSettlementComplete(ctx.TxInfo));
-      accept;
-    constr 2:
-      require(SignedBy(ctx.TxInfo, D.owner));
-      accept;
-  end;
+    Spend.Datum as TTradeDatum;
+  Action :=
+    ctx.Redeemer as TAction;
+  { get_own_input (utils.ak:14-21): the spent input named by the
+    ScriptInfo out-ref, the first match of list.find. }
+  Found := 0;
+  OwnIn := Spend.TxOutRef;
+  for In in ctx.TxInfo.Inputs do
+    if Found = 0 then
+      if In.OutRef = Spend.TxOutRef then
+      begin
+        Found := 1;
+        OwnIn := In
+      end;
+  require(Found = 1);
+  Pd := TPayment(InOutRef(OwnIn));
+  case Action of
+    Sell:
+      case D of
+        Bid(Bd):
+          begin
+            Accepted := InLovelace(OwnIn);
+            Ignored := PaidFee(ctx.TxInfo, Pd, Accepted);
+            require(PaidProtocol(ctx.TxInfo));
+            require(PaidBuyer(ctx.TxInfo, Pd, Bd));
+            accept
+          end;
+        Listing(Lx):
+          reject
+      end;
+    Buy:
+      case D of
+        Listing(Ld):
+          begin
+            Accepted := Ld.RequestedLovelace;
+            Remaining := PaidFee(ctx.TxInfo, Pd, Accepted);
+            PrivOk := true;
+            case Ld.PrivateListing of
+              Some(Po): PrivOk := SignedByAddress(ctx.TxInfo, Po);
+              None: PrivOk := true
+            end;
+            require(PaidProtocol(ctx.TxInfo));
+            require(PrivOk);
+            SellerPaid := PaidLovelace(ctx.TxInfo, Ld.Owner, Pd);
+            require(SellerPaid >= Remaining);
+            accept
+          end;
+        Bid(By):
+          reject
+      end;
+    Cancel:
+      case D of
+        Listing(Lc):
+          begin
+            require(SignedByAddress(ctx.TxInfo, Lc.Owner));
+            accept
+          end;
+        Bid(Bc):
+          begin
+            require(SignedByAddress(ctx.TxInfo, Bc.Owner));
+            accept
+          end
+      end
+  end
 end.

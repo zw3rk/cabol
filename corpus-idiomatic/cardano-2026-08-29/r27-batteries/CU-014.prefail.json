@@ -2,13 +2,14 @@
  "unit": "CU-014-cardano-foundation-template-decentralize",
  "corpus_row": "CC-0014",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-014-cardano-foundation-template-decentralize/CU-014-cardano-foundation-template-decentralize.pascard",
- "artifact_sha256": "7de43d0e6c67130b6355a82d6ad742886ee9c333495efe8c954b3aed87e923fa",
+ "artifact_sha256": "0efd17dc253885e4a7c368779f8fc9a5371d96b34b6629612eb8f6ba5fc4dfbe",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "decentralized-identity/fullstack/DecentralizedIdentityValidator.scala",
   "note": "spend TransferOwnership/RevokeDelegate/RevokeAttribute (DecentralizedIdentityValidator.scala:257-337)"
  },
+ "superseded_by": "r37-batteries/CU-014.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

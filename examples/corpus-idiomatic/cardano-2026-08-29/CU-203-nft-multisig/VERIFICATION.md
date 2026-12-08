@@ -15,13 +15,14 @@
 
 ## pascard
 
+- lane w3d2 (FAITHFUL, 2026-12-08): `pascard check` exit 0, compile exit 0 at default and -O1 (with sidecar r37-batteries/CU-203.params.json); value battery r37-batteries/CU-203.json CLAIM-VERIFIED FAITHFUL (19/19 rows: 4 accepts, 15 rejects; pinned pluc, default and -O1 agree; r37-batteries/CU-203.log).
 - command: `dune exec pascard -- parse <artifact>` (executed via _build/install/default/bin/pascard)
 - exit: 0
 - mechanical state: parsed-clean
-- diagnostic: name: NftMultisig | params: [Context] | body: [require; require; require; require; require; accept]
-- lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
-- verdict battery pairs-5.json CU-203: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
-- lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-203.prefail value-proves the pre-r27 form fail-open (single-token mint of another name passes NFT1; asset identity inexpressible PAS-15(12)); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (93:11), no artifact. R27 battery CU-203.json: CLAIM-VERIFIED RECORDED-GAP.
+- diagnostic: name: NftMultisig | uses: [PlutusV3] | statements: 10
+- (superseded w3d2) lane l88 r2 port: `pascard check` exit 0 on the rewritten artifact.
+- (superseded w3d2) verdict battery pairs-5.json CU-203: BASE-vs-HEAD agree (pinned pluc, default and -O1, 12 contexts).
+- (superseded w3d2) lane l88 r27 (RECORDED GAP, ADDENDUM 13(3)): r27 battery CU-203.prefail value-proves the pre-r27 form fail-open (single-token mint of another name passes NFT1; asset identity inexpressible PAS-15(12)); located refusal, no artifact ships at default and -O1; the unit now refuses — `pascard parse` exit 0, `pascard check` and `pascard compile` (default, -O1) exit 1 with the located [PASC-EP-E008] (93:11), no artifact. R27 battery CU-203.json: CLAIM-VERIFIED RECORDED-GAP.
 
 ## adabasic
 

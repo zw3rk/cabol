@@ -1,0 +1,8 @@
+{
+ "params": [
+  {"name": "TokName", "data": "4b68656c6c6f20776f726c64"},
+  {"name": "GiftPolicy", "data": "581cc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1"},
+  {"name": "RefTxId", "data": "58207171717171717171717171717171717171717171717171717171717171717171"},
+  {"name": "RefIdx", "data": "00"}
+ ]
+}

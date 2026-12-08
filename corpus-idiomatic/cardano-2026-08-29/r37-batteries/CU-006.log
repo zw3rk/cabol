@@ -1,0 +1,358 @@
+battery: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-006.json
+unit: CU-006-cardano-foundation-template-auction-scal  corpus-row: CC-0006
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "auction/fullstack/scalus/Auction.scala", "fetched_blob_sha256": "425d6cfce3871b8c17fad6e222f4e137ca1db50df1e97e67c2afe54cc075f0bc", "note": "w3d2 FAITHFUL re-expression of the whole AuctionValidator (spend :107-365 and mint :367-466) on the original wire shape (Datum :34-41, Action :57-93, one-shot TxOutRef param :101-114); verdicts read from the pinned Auction.scala (SOURCE.md sha256 verified); isEntirelyBefore/isEntirelyAfter are Scalus library code (scalus ea3f939bdc3b v1 Contexts.scala) outside the pinned file; boundary rows cite the library semantics"}
+claim: FAITHFUL
+cli: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateAuctionScal
+check exit=0
+  ok: /Users/angerman/Projects/zw3rk/cabol-wt-w3d-pascard/examples/corpus-idiomatic/cardano-2026-08-29/CU-006-cardano-foundation-template-auction-scal/CU-006-cardano-foundation-template-auction-scal.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-006.params.json
+params sha256: 4c52b942f6dc07470a98da2647a5a290d7c325b667d7afa8f3c75258b9ea0b6f
+params body: {"params": [{"data": "d8799f5820bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb05ff", "name": "OneShot"}]}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x4 (post-opt x2, pre-opt x2); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 379 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-bid-with-previous-bidder               expect=accept default=accept o1=accept OK
+  why: source accepts: indexed input is the spent out-ref at a script credential with inline Datum (Auction.scala:119-130), before the end, bidder signs and is not the seller, 6000000 > 5000000, continuing output at the script address with the rebuilt datum, NFT 1, lovelace >= bid, refund output to the previous bidder of exactly 5000000 (Auction.scala:175-252)
+row acc-bid-first-bid-no-refund                expect=accept default=accept o1=accept OK
+  why: source accepts: no previous bidder (Option.None), no refund output needed (Auction.scala:253-255); refundOutputIdx -1 unused
+row acc-bid-first-bid-refund-idx-garbage-ignored expect=accept default=accept o1=accept OK
+  why: source accepts: Option.None arm does not read refundOutputIdx (Auction.scala:253-255)
+row acc-bid-input-idx-zero                     expect=accept default=accept o1=accept OK
+  why: source accepts: inputs.at(0) is the spent auction input (Auction.scala:119-120)
+row acc-bid-continuing-lovelace-above-bid      expect=accept default=accept o1=accept OK
+  why: source accepts: continuing output lovelace >= bidAmount, not exact (Auction.scala:231-234)
+row acc-bid-spending-datum-ignored             expect=accept default=accept o1=accept OK
+  why: source accepts: the spending datum parameter is unused (Auction.scala:109); here a garbage spending datum
+row acc-bid-spending-datum-absent              expect=accept default=accept o1=accept OK
+  why: source accepts: datum: Option[Data] unused (Auction.scala:109); here absent
+row acc-bid-other-inputs-ignored               expect=accept default=accept o1=accept OK
+  why: source accepts: only the indexed input is read in Bid; a second auction-shaped input elsewhere is ignored (Auction.scala:119-130)
+row acc-bid-extra-outputs-ignored              expect=accept default=accept o1=accept OK
+  why: source accepts: txInfo.outputs.at(outputIdx) (Auction.scala:199) and txInfo.outputs.at(refundOutputIdx) (Auction.scala:244); outputs are read only by index
+row acc-bid-refund-ignores-extra-assets        expect=accept default=accept o1=accept OK
+  why: source accepts: refund output checks only address and getLovelace (Auction.scala:245-252)
+row acc-bid-continuing-extra-token-names       expect=accept default=accept o1=accept OK
+  why: source accepts: continuing output only needs quantityOf(scriptHash,itemId) === 1 (Auction.scala:225-228)
+row rej-bid-validity-ends-after-end            expect=reject default=reject o1=reject OK
+  why: source rejects: validRange.isEntirelyBefore(auctionEndTime) fails with upper bound 1500 > 1000 (Auction.scala:175-178)
+row rej-bid-validity-entirely-after-end        expect=reject default=reject o1=reject OK
+  why: source rejects: validity 1200..1500 is after the end (Auction.scala:175-178)
+row rej-bid-bidder-unsigned                    expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.isSignedBy(bidder) fails (Auction.scala:181-184)
+row rej-bid-other-key-signed                   expect=reject default=reject o1=reject OK
+  why: source rejects: a different key signs, not the redeemer bidder (Auction.scala:181-184)
+row rej-bid-bidder-is-seller                   expect=reject default=reject o1=reject OK
+  why: source rejects: !(bidder === seller) fails (Auction.scala:187-190)
+row rej-bid-amount-equals-current              expect=reject default=reject o1=reject OK
+  why: source rejects: bidAmount > currentHighestBid is strict (Auction.scala:193-196); 5000000 vs 5000000
+row rej-bid-amount-below-current               expect=reject default=reject o1=reject OK
+  why: source rejects: 4000000 < 5000000 (Auction.scala:193-196)
+row rej-bid-first-amount-equals-starting-bid   expect=reject default=reject o1=reject OK
+  why: source rejects: first bid must exceed the starting bid 2000000 strictly (Auction.scala:193-196)
+row rej-bid-input-idx-out-of-range             expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.inputs.at(inputIdx) (Auction.scala:119); index 5 is past the end and at fails
+row rej-bid-input-idx-negative                 expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.inputs.at(inputIdx) (Auction.scala:119); index -1 selects nothing
+row rej-bid-input-idx-selects-other-input      expect=reject default=reject o1=reject OK
+  why: source rejects: inputs.at(0) is a key input, not the spent out-ref and without script credential (Auction.scala:119-130)
+row rej-bid-input-outref-not-spent             expect=reject default=reject o1=reject OK
+  why: source rejects: input.outRef === txOutRef fails (Auction.scala:120); the indexed input is another auction UTxO
+row rej-bid-input-no-datum                     expect=reject default=reject o1=reject OK
+  why: source rejects: input resolved datum must be an inline OutputDatum (Auction.scala:122-130); NoOutputDatum
+row rej-bid-input-datum-hash                   expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not OutputDatum.OutputDatum (Auction.scala:126,130)
+row rej-bid-input-key-credential               expect=reject default=reject o1=reject OK
+  why: source rejects: a key address does not match ScriptCredential, so the fail arm runs (Auction.scala:123-130)
+row rej-bid-input-malformed-datum              expect=reject default=reject o1=reject OK
+  why: source rejects: inlineDatum.to[Datum] fails on a non-Datum (Auction.scala:126-129)
+row rej-bid-continuing-idx-out-of-range        expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.outputs.at(outputIdx) (Auction.scala:199); index 7 is past the end and at fails
+row rej-bid-continuing-idx-negative            expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.outputs.at(outputIdx) (Auction.scala:199); index -1 selects nothing
+row rej-bid-continuing-idx-points-at-refund    expect=reject default=reject o1=reject OK
+  why: source rejects: outputs.at(0) is the pubkey refund output, not the auction address (Auction.scala:202-205)
+row rej-bid-continuing-other-script-address    expect=reject default=reject o1=reject OK
+  why: source rejects: continuing address must equal Address.fromScriptHash(scriptHash) (Auction.scala:202-205); a different script hash
+row rej-bid-continuing-key-address             expect=reject default=reject o1=reject OK
+  why: source rejects: continuing address is a pubkey address (Auction.scala:202-205)
+row rej-bid-continuing-address-with-stake      expect=reject default=reject o1=reject OK
+  why: source rejects: Address === compares the staking credential too; fromScriptHash has None (Auction.scala:203)
+row rej-bid-continuing-no-datum                expect=reject default=reject o1=reject OK
+  why: source rejects: continuing output must carry an inline datum (Auction.scala:207-209)
+row rej-bid-continuing-datum-hash              expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not inline (Auction.scala:207-209)
+row rej-bid-continuing-malformed-datum         expect=reject default=reject o1=reject OK
+  why: source rejects: newDatumData.to[Datum] fails (Auction.scala:208)
+row rej-bid-datum-bidder-not-redeemer-bidder   expect=reject default=reject o1=reject OK
+  why: source rejects: highestBidder = Option.Some(bidder) (Auction.scala:214); newDatum === expectedNewDatum (Auction.scala:219-222); the new datum highestBidder must be Some(bidder)
+row rej-bid-datum-bidder-none                  expect=reject default=reject o1=reject OK
+  why: source rejects: highestBidder = Option.Some(bidder) (Auction.scala:214); the new datum highestBidder None != Some(bidder)
+row rej-bid-datum-amount-wrong                 expect=reject default=reject o1=reject OK
+  why: source rejects: highestBid = bidAmount (Auction.scala:215); the new datum highestBid must equal bidAmount
+row rej-bid-datum-seller-changed               expect=reject default=reject o1=reject OK
+  why: source rejects: seller = seller (Auction.scala:213); the seller must be preserved
+row rej-bid-datum-end-time-changed             expect=reject default=reject o1=reject OK
+  why: source rejects: auctionEndTime = auctionEndTime (Auction.scala:216); the end time must be preserved
+row rej-bid-datum-item-changed                 expect=reject default=reject o1=reject OK
+  why: source rejects: itemId = itemId (Auction.scala:217); the item id must be preserved
+row rej-bid-continuing-nft-missing             expect=reject default=reject o1=reject OK
+  why: source rejects: quantityOf(scriptHash,itemId) === 1 fails with 0 (Auction.scala:225-228)
+row rej-bid-continuing-nft-quantity-two        expect=reject default=reject o1=reject OK
+  why: source rejects: quantity 2 is not === 1 (Auction.scala:226)
+row rej-bid-continuing-nft-wrong-policy        expect=reject default=reject o1=reject OK
+  why: source rejects: the NFT must be under the script hash (Auction.scala:226)
+row rej-bid-continuing-nft-wrong-item          expect=reject default=reject o1=reject OK
+  why: source rejects: the NFT token name must be itemId (Auction.scala:226)
+row rej-bid-continuing-lovelace-below-bid      expect=reject default=reject o1=reject OK
+  why: source rejects: getLovelace >= bidAmount fails by one (Auction.scala:231-234)
+row rej-bid-refund-idx-negative-with-previous  expect=reject default=reject o1=reject OK
+  why: source rejects: refundOutputIdx >= 0 required when a previous bidder exists (Auction.scala:240-243)
+row rej-bid-refund-idx-out-of-range            expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.outputs.at(refundOutputIdx) (Auction.scala:244); index 9 is past the end and at fails
+row rej-bid-refund-wrong-address               expect=reject default=reject o1=reject OK
+  why: source rejects: refund must go to Address.fromPubKeyHash(previousBidder) (Auction.scala:245-248)
+row rej-bid-refund-script-credential           expect=reject default=reject o1=reject OK
+  why: source rejects: the previous bidder hash under a ScriptCredential is not fromPubKeyHash (Auction.scala:246)
+row rej-bid-refund-address-with-stake          expect=reject default=reject o1=reject OK
+  why: source rejects: refund address with staking credential != fromPubKeyHash (Auction.scala:246)
+row rej-bid-refund-underpaid                   expect=reject default=reject o1=reject OK
+  why: source rejects: refund lovelace === currentHighestBid exactly; 4999999 (Auction.scala:249-252)
+row rej-bid-refund-overpaid                    expect=reject default=reject o1=reject OK
+  why: source rejects: refund lovelace === currentHighestBid is exact; 5000001 (Auction.scala:249-252)
+row rej-bid-refund-idx-points-at-continuing    expect=reject default=reject o1=reject OK
+  why: source rejects: outputs.at(1) is the script output, not the previous bidder's address (Auction.scala:245-248)
+row rej-spend-start-redeemer                   expect=reject default=reject o1=reject OK
+  why: source rejects: Action.Start in a spend fails 'Start action is only valid for minting' (Auction.scala:159-160)
+row rej-spend-unknown-redeemer-tag             expect=reject default=reject o1=reject OK
+  why: source rejects: the Action enum (Auction.scala:57-93); redeemer.to[Action] fails on constructor 3 (Auction.scala:116-117)
+row rej-spend-integer-redeemer                 expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer.to[Action] fails on an integer (Auction.scala:116-117)
+row acc-end-winner-paid                        expect=accept default=accept o1=accept OK
+  why: source accepts: after the end, exactly one auction NFT spent, winner differs from seller, winner output at the winner key address with exactly one auction NFT, seller output at the seller key address with >= the bid and the script hash as inline datum (Auction.scala:268-340)
+row acc-end-winner-no-signature-needed         expect=accept default=accept o1=accept OK
+  why: source accepts: the winner branch requires no signature (Auction.scala:286-340); signers empty
+row acc-end-seller-paid-above-bid              expect=accept default=accept o1=accept OK
+  why: source accepts: seller output lovelace >= highest bid (Auction.scala:323-326); 7000000
+row acc-end-winner-output-extra-lovelace-and-other-policy expect=accept default=accept o1=accept OK
+  why: source accepts: only tokens(scriptHash).values totals of the winner output are checked (Auction.scala:306-315); extra ada and other-policy tokens ignored
+row acc-end-input-idx-nonzero                  expect=accept default=accept o1=accept OK
+  why: source accepts: inputs.at(1) is the spent auction input (Auction.scala:144-145)
+row acc-end-key-input-holding-policy-ignored   expect=accept default=accept o1=accept OK
+  why: source accepts: only inputs at the script address count in totalAuctionNftsSpent (Auction.scala:276-280); a key-address input holding the policy is ignored
+row acc-end-other-script-input-ignored         expect=accept default=accept o1=accept OK
+  why: source accepts: a different script address is not counted (Auction.scala:277)
+row acc-end-spending-datum-ignored             expect=accept default=accept o1=accept OK
+  why: source accepts: the spending datum is unused (Auction.scala:109)
+row acc-end-no-bid-seller-reclaims             expect=accept default=accept o1=accept OK
+  why: source accepts: no bidder, seller signs, outputs.at(sellerIdx) at the seller key address with exactly one auction NFT of itemId (Auction.scala:342-365)
+row acc-end-no-bid-winner-idx-ignored          expect=accept default=accept o1=accept OK
+  why: source accepts: the None arm never reads winnerOutputIdx (Auction.scala:342-365)
+row acc-end-no-bid-output-extra-lovelace       expect=accept default=accept o1=accept OK
+  why: source accepts: NFT checks only; extra assets of other policies ignored (Auction.scala:356-365)
+row rej-end-before-end-time                    expect=reject default=reject o1=reject OK
+  why: source rejects: validRange.isEntirelyAfter(auctionEndTime) fails with lower bound 500 (Auction.scala:268-271)
+row rej-end-straddles-end-time                 expect=reject default=reject o1=reject OK
+  why: source rejects: lower bound 800 is not after the end time 1000 (Auction.scala:268-271)
+row rej-end-input-idx-out-of-range             expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.inputs.at(inputIdx) (Auction.scala:144); index 4 is past the end and at fails
+row rej-end-input-idx-negative                 expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.inputs.at(inputIdx) (Auction.scala:144); index -1 selects nothing
+row rej-end-input-outref-not-spent             expect=reject default=reject o1=reject OK
+  why: source rejects: input.outRef === txOutRef fails (Auction.scala:145)
+row rej-end-input-no-datum                     expect=reject default=reject o1=reject OK
+  why: source rejects: no inline datum (Auction.scala:147-155)
+row rej-end-input-key-credential               expect=reject default=reject o1=reject OK
+  why: source rejects: input address is not a ScriptCredential (Auction.scala:148-155)
+row rej-end-input-malformed-datum              expect=reject default=reject o1=reject OK
+  why: source rejects: inlineDatum.to[Datum] fails (Auction.scala:151-154)
+row rej-end-two-auction-nfts-spent             expect=reject default=reject o1=reject OK
+  why: source rejects: totalAuctionNftsSpent === 1 fails with two NFTs at the script address (Auction.scala:276-284)
+row rej-end-one-input-holding-two-nfts         expect=reject default=reject o1=reject OK
+  why: source rejects: the per-input sum tokens(scriptHash).values.foldLeft counts all names of the policy (Auction.scala:278); totalAuctionNftsSpent === BigInt(1) fails on 2 (Auction.scala:282)
+row rej-end-script-input-nft-quantity-two      expect=reject default=reject o1=reject OK
+  why: source rejects: totalAuctionNftsSpent === BigInt(1) fails when the script address holds 2 (Auction.scala:282)
+row rej-end-script-address-input-without-any-policy-token-alone expect=reject default=reject o1=reject OK
+  why: source rejects: the only script-address input holds none of the policy, total 0 !== 1 (Auction.scala:276-284)
+row rej-end-winner-is-seller                   expect=reject default=reject o1=reject OK
+  why: source rejects: !(winner === seller) fails (Auction.scala:289-292)
+row rej-end-winner-idx-negative                expect=reject default=reject o1=reject OK
+  why: source rejects: winnerOutputIdx >= 0 required with a winner (Auction.scala:295-298)
+row rej-end-winner-idx-out-of-range            expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.outputs.at(winnerOutputIdx) (Auction.scala:299); index 9 is past the end and at fails
+row rej-end-winner-wrong-address               expect=reject default=reject o1=reject OK
+  why: source rejects: winner output must go to the winner (Auction.scala:300-303)
+row rej-end-winner-script-credential           expect=reject default=reject o1=reject OK
+  why: source rejects: fromPubKeyHash(winner) is a key credential (Auction.scala:301)
+row rej-end-winner-address-with-stake          expect=reject default=reject o1=reject OK
+  why: source rejects: winner address with a stake credential != fromPubKeyHash (Auction.scala:301)
+row rej-end-winner-no-nft                      expect=reject default=reject o1=reject OK
+  why: source rejects: total NFTs in the winner output must be exactly 1 (Auction.scala:306-311); 0
+row rej-end-winner-two-nfts-bundled            expect=reject default=reject o1=reject OK
+  why: source rejects: winner output must hold exactly one NFT of the policy, no bundling (Auction.scala:308-311)
+row rej-end-winner-nft-quantity-two            expect=reject default=reject o1=reject OK
+  why: source rejects: NFT total 2 (Auction.scala:308-311)
+row rej-end-winner-wrong-item                  expect=reject default=reject o1=reject OK
+  why: source rejects: quantityOf(scriptHash,itemId) === 1 fails: the one NFT has another name (Auction.scala:312-315)
+row rej-end-winner-nft-wrong-policy            expect=reject default=reject o1=reject OK
+  why: source rejects: the NFT is under another policy, tokens(scriptHash) total 0 (Auction.scala:306-311)
+row rej-end-seller-idx-out-of-range            expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.outputs.at(sellerOutputIdx) (Auction.scala:318); index 9 is past the end and at fails
+row rej-end-seller-idx-negative                expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.outputs.at(sellerOutputIdx) (Auction.scala:318); index -1 selects nothing
+row rej-end-seller-wrong-address               expect=reject default=reject o1=reject OK
+  why: source rejects: seller output must go to the seller (Auction.scala:319-322)
+row rej-end-seller-underpaid                   expect=reject default=reject o1=reject OK
+  why: source rejects: seller lovelace >= highestBid fails by one (Auction.scala:323-326)
+row rej-end-seller-output-no-datum             expect=reject default=reject o1=reject OK
+  why: source rejects: seller output must carry an inline id datum (Auction.scala:334-336)
+row rej-end-seller-output-datum-hash           expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not OutputDatum.OutputDatum (Auction.scala:334-336)
+row rej-end-seller-output-wrong-tag            expect=reject default=reject o1=reject OK
+  why: source rejects: sellerOutputDatum == scriptHash.toData fails (Auction.scala:337-340); another hash
+row rej-end-seller-output-tag-not-bytes        expect=reject default=reject o1=reject OK
+  why: source rejects: the inline datum is not the script hash bytes (Auction.scala:337-340)
+row rej-end-winner-and-seller-same-output-untagged expect=reject default=reject o1=reject OK
+  why: source rejects: one output cannot be both: the winner NFT output at the winner address lacks the seller tag and address (Auction.scala:318-340)
+row rej-end-no-bid-seller-unsigned             expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.isSignedBy(seller) fails without bids (Auction.scala:345-348)
+row rej-end-no-bid-other-signer                expect=reject default=reject o1=reject OK
+  why: source rejects: another key signing is not the seller (Auction.scala:345-348)
+row rej-end-no-bid-seller-output-wrong-address expect=reject default=reject o1=reject OK
+  why: source rejects: the NFT must go to the seller (Auction.scala:351-354)
+row rej-end-no-bid-seller-output-no-nft        expect=reject default=reject o1=reject OK
+  why: source rejects: totalNftsInSellerOutput === BigInt(1) (Auction.scala:356-361); the seller output must hold exactly one NFT of the policy; 0
+row rej-end-no-bid-seller-output-two-nfts      expect=reject default=reject o1=reject OK
+  why: source rejects: no bundling, total 2 (Auction.scala:358-361)
+row rej-end-no-bid-seller-output-wrong-item    expect=reject default=reject o1=reject OK
+  why: source rejects: quantityOf(scriptHash,itemId) must be 1 (Auction.scala:362-365)
+row rej-end-no-bid-before-end                  expect=reject default=reject o1=reject OK
+  why: source rejects: isEntirelyAfter fails before the end time (Auction.scala:268-271)
+row rej-end-no-bid-seller-idx-out-of-range     expect=reject default=reject o1=reject OK
+  why: source rejects: txInfo.outputs.at(sellerOutputIdx) (Auction.scala:350); index 9 is past the end and at fails
+row acc-mint-start                             expect=accept default=accept o1=accept OK
+  why: source accepts: one-shot UTxO spent, seller signs, exactly one token name = itemId qty 1, end in the future, positive starting bid, exactly one output at the script address with the NFT and the exact initial datum (Auction.scala:393-455)
+row acc-mint-start-other-policy-minted-too     expect=accept default=accept o1=accept OK
+  why: source accepts: txInfo.mint.tokens(policyId) (Auction.scala:405); only tokens under this policy are inspected; another policy's mint is ignored
+row acc-mint-start-extra-outputs-ignored       expect=accept default=accept o1=accept OK
+  why: source accepts: only outputs at the script address are filtered (Auction.scala:429-433); other outputs ignored
+row acc-mint-start-stakeful-script-output-ignored expect=accept default=accept o1=accept OK
+  why: source accepts: the filter requires address === fromScriptHash(policyId) (Auction.scala:430); an output with a staking credential is not counted
+row acc-mint-start-oneshot-among-many-inputs   expect=accept default=accept o1=accept OK
+  why: source accepts: inputs.exists(outRef === oneShot) (Auction.scala:393-396)
+row acc-mint-start-extra-signers               expect=accept default=accept o1=accept OK
+  why: source accepts: isSignedBy only needs the seller among signers (Auction.scala:399-402)
+row acc-mint-start-script-output-extra-assets  expect=accept default=accept o1=accept OK
+  why: source accepts: the script output needs only quantityOf(policyId,itemId) === 1 and the datum (Auction.scala:436-455)
+row rej-mint-start-oneshot-not-spent           expect=reject default=reject o1=reject OK
+  why: source rejects: inputs.exists(_.outRef === oneShot) fails (Auction.scala:393-396)
+row rej-mint-start-oneshot-wrong-index         expect=reject default=reject o1=reject OK
+  why: source rejects: same tx id but index 6 != 5 (Auction.scala:394)
+row rej-mint-start-oneshot-wrong-txid          expect=reject default=reject o1=reject OK
+  why: source rejects: index 5 but another tx id (Auction.scala:394)
+row rej-mint-start-seller-unsigned             expect=reject default=reject o1=reject OK
+  why: source rejects: isSignedBy(seller) fails (Auction.scala:399-402)
+row rej-mint-start-other-signer                expect=reject default=reject o1=reject OK
+  why: source rejects: another key signs (Auction.scala:399-402)
+row rej-mint-start-two-token-names             expect=reject default=reject o1=reject OK
+  why: source rejects: mintedTokens.size === 1 fails with two names (Auction.scala:406-409)
+row rej-mint-start-wrong-token-name            expect=reject default=reject o1=reject OK
+  why: source rejects: mintedTokenName === itemId fails (Auction.scala:411-413)
+row rej-mint-start-quantity-two                expect=reject default=reject o1=reject OK
+  why: source rejects: mintedQuantity === 1 fails with 2 (Auction.scala:412)
+row rej-mint-start-quantity-negative           expect=reject default=reject o1=reject OK
+  why: source rejects: mintedQuantity === 1 fails with -1 (Auction.scala:412)
+row rej-mint-start-nothing-minted-under-policy expect=reject default=reject o1=reject OK
+  why: source rejects: no tokens under the policy, size 0 !== 1 (Auction.scala:405-409)
+row rej-mint-start-end-time-not-future         expect=reject default=reject o1=reject OK
+  why: source rejects: validRange.isEntirelyBefore(auctionEndTime) fails with upper bound 1500 > 1000 (Auction.scala:417-420)
+row rej-mint-start-starting-bid-zero           expect=reject default=reject o1=reject OK
+  why: source rejects: startingBid > 0 fails (Auction.scala:423-426)
+row rej-mint-start-starting-bid-negative       expect=reject default=reject o1=reject OK
+  why: source rejects: startingBid > 0 fails (Auction.scala:423-426)
+row rej-mint-start-no-script-output            expect=reject default=reject o1=reject OK
+  why: source rejects: exactly one output to the auction script required (Auction.scala:429-433); none
+row rej-mint-start-two-script-outputs          expect=reject default=reject o1=reject OK
+  why: source rejects: List.Cons(out, Nil) fails with two script outputs (Auction.scala:432-433)
+row rej-mint-start-script-output-other-script  expect=reject default=reject o1=reject OK
+  why: source rejects: the only output is at another script address (Auction.scala:430-433)
+row rej-mint-start-script-output-no-nft        expect=reject default=reject o1=reject OK
+  why: source rejects: quantityOf(policyId,itemId) === 1 fails with 0 (Auction.scala:436-439)
+row rej-mint-start-script-output-nft-wrong-item expect=reject default=reject o1=reject OK
+  why: source rejects: the output NFT has another name (Auction.scala:437)
+row rej-mint-start-script-output-no-datum      expect=reject default=reject o1=reject OK
+  why: source rejects: 'Auction output must have inline datum' (Auction.scala:449-455)
+row rej-mint-start-script-output-datum-hash    expect=reject default=reject o1=reject OK
+  why: source rejects: a datum hash is not inline (Auction.scala:449-455)
+row rej-mint-start-datum-malformed             expect=reject default=reject o1=reject OK
+  why: source rejects: datumData.to[Datum] fails (Auction.scala:452)
+row rej-mint-start-datum-seller-wrong          expect=reject default=reject o1=reject OK
+  why: source rejects: seller = seller (Auction.scala:443); datumData.to[Datum] === expectedDatum (Auction.scala:451-453); the initial datum seller must equal the redeemer seller
+row rej-mint-start-datum-has-bidder            expect=reject default=reject o1=reject OK
+  why: source rejects: highestBidder must be Option.None (Auction.scala:444)
+row rej-mint-start-datum-bid-wrong             expect=reject default=reject o1=reject OK
+  why: source rejects: highestBid = startingBid (Auction.scala:445); the datum highestBid must equal startingBid
+row rej-mint-start-datum-end-wrong             expect=reject default=reject o1=reject OK
+  why: source rejects: auctionEndTime = auctionEndTime (Auction.scala:446); the datum value equals the redeemer value
+row rej-mint-start-datum-item-wrong            expect=reject default=reject o1=reject OK
+  why: source rejects: itemId = itemId (Auction.scala:447); the datum itemId equals the redeemer itemId
+row acc-mint-burn-end-redeemer                 expect=accept default=accept o1=accept OK
+  why: source accepts: any non-Start action goes to handleBurn: all own-policy amounts negative (Auction.scala:379-381,457-466)
+row acc-mint-burn-bid-redeemer                 expect=accept default=accept o1=accept OK
+  why: source accepts: Action.Bid also falls to `case _` and burns (Auction.scala:379-381)
+row acc-mint-burn-multiple-names               expect=accept default=accept o1=accept OK
+  why: source accepts: forall amounts < 0 over every name (Auction.scala:463-466)
+row acc-mint-burn-other-policy-positive-ignored expect=accept default=accept o1=accept OK
+  why: source accepts: only tokens(policyId) are checked (Auction.scala:462-466)
+row rej-mint-burn-positive-amount              expect=reject default=reject o1=reject OK
+  why: source rejects: forall amount < 0 fails on +1 (Auction.scala:463-466)
+row rej-mint-burn-mixed-amounts                expect=reject default=reject o1=reject OK
+  why: source rejects: one positive amount among negatives (Auction.scala:463-466)
+row rej-mint-unknown-redeemer                  expect=reject default=reject o1=reject OK
+  why: source rejects: redeemer.to[Action] (Auction.scala:374); the decode fails
+row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
+  why: source rejects: the object extends DataParameterizedValidator, so the Validator trait default for withdrawals fails (Auction.scala:104-105)
+row rej-certifying-purpose                     expect=reject default=reject o1=reject OK
+  why: source rejects: the object extends DataParameterizedValidator, so the Validator trait default for certifying fails (Auction.scala:104-105)
+row acc-bid-upper-closed-just-before-end       expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:175-178) accepts a closed upper bound 999 < 1000
+row rej-bid-upper-closed-at-end                expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:175-178) with closed upper bound 1000 needs toTime < time
+row acc-bid-upper-open-at-end                  expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:175-178) with an open upper bound 1000 needs toTime <= time
+row rej-bid-upper-open-past-end                expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:175-178) with open upper bound 1001 > 1000
+row rej-bid-upper-infinite                     expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:175-178) is false on a non-finite upper bound
+row acc-end-lower-closed-just-after-end        expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:268-271) with closed lower bound 1001 needs time < fromTime
+row rej-end-lower-closed-at-end                expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:268-271) with closed lower bound 1000 needs time < fromTime
+row acc-end-lower-open-at-end                  expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:268-271) with open lower bound 1000 needs time <= fromTime
+row rej-end-lower-open-before-end              expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:268-271) with open lower bound 999 < 1000
+row rej-end-lower-infinite                     expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:268-271) is false on a non-finite lower bound
+row acc-end-no-bid-lower-closed-just-after-end expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:268-271) with closed lower bound 1001; no-bid branch
+row rej-end-no-bid-lower-closed-at-end         expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyAfter (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:268-271) with closed lower bound 1000; no-bid branch
+row acc-mint-start-upper-open-at-end           expect=accept default=accept o1=accept OK
+  why: source accepts: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:175-178) with open upper bound 1000 (Auction.scala:417-420)
+row rej-mint-start-upper-closed-at-end         expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:175-178) with closed upper bound 1000 (Auction.scala:417-420)
+row rej-mint-start-upper-infinite              expect=reject default=reject o1=reject OK
+  why: source rejects: Scalus library Interval.isEntirelyBefore (scalus ea3f939bdc3b, v1 Contexts.scala; reached from Auction.scala:175-178) is false on a non-finite upper bound (Auction.scala:417-420)
+rows_tested=166 accepts_matched=39 rejects_matched=127
+
+RESULT: CLAIM-VERIFIED FAITHFUL

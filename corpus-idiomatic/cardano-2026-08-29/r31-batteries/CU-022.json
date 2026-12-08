@@ -9,6 +9,7 @@
   "note": "r31 rebuild in the ORIGINAL wire shape: datum Config = Constr 0 [committer, receiver, image, timeout] (HtlcValidator.scala:33-36 at the pinned commit), redeemer Timeout = Constr 0 [] / Reveal = Constr 1 [preimage]; base 9 rows carried from the r27 battery (original-shaped); 6 strict-shape rows from the review code-read probes (cu022_shape.tsv: FromDataMacros.scala at scalus v0.18.2, lines cited per row) \u2014 source-accept/artifact-reject rows stated as such (review r30 B3b); oracle blob equals SOURCE.md (checker-enforced)",
   "fetched_blob_sha256": "a5e945cfa5bb41c6761658e3340aca44b7dcc8daeffeb0bdd9c69ba6d7e9c049"
  },
+ "superseded_by": "r37-batteries/CU-022.json (Wave 3d-2 (lane w3d2): PARTIAL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

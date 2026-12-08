@@ -1,78 +1,344 @@
 (** Two-player commit-reveal-punish lottery (Cardano Foundation template,
-   Scalus) under the locked PasCard surface, spending purpose, route
-   register shell (program/params Context/type declarations, FC05 case
-   dispatch and FC06 Sha256 redeemer predicate). RECORDED GAP — the unit
-   refuses at check time with a located diagnostic and ships no artifact.
+    Scalus, spending purpose) re-expressed
+    over the compositional PasCard surface on the ORIGINAL wire shape
+    (Wave 3d-3 pass 2).
 
-   The source datum State is Constr 0 [s1, s2, deadline, lotteryState]
-   (LotteryValidator.scala), where lotteryState is a nested constructor
-   variant (Empty | PlayerOneRevealed(len,pkh) |
-   PlayerTwoRevealed(len,pkh), :23-26). The locked datum record keeps the
-   source State field order for the expressible fields, but the fourth
-   field has no spelling: record fields must hold values the legs can
-   read (PaymentKeyHash/Bytes/Integer/subrange), and a nested
-   constructor variant is none of those — the honest four-field
-   declaration below refuses at check time (PASC-EP-E008 at the program,
-   or PASC-EP-E005 on the field typename). The r22 three-field rewrite
-   compiled but, the locked cast being arity- and tag-strict, rejected
-   every source-shaped four-field State datum — including every
-   source-accepting RevealPlayerOne transaction. Rather than ship that
-   reject-all, this unit records the gap.
+    unit-id: CU-024-cardano-foundation-template-lottery-scal
+    corpus-row: CC-0024
+    source-repo: cardano-foundation/cardano-templates
+    source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
+    source-path: lottery/fullstack/scalus/LotteryValidator.scala
+    source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
+    license: MIT
+    purpose: spending
+    base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
+    date: 2026-12-09
+    lane: w3d3-pascard
+    reviewer: queued (a senior review is pending; you never self-accept)
 
-   The state-blind branches, the dropped continuation/output/inline-datum/
-   transition/upper-fence/parity guards, and the mirrored-leg fail-closeds
-   of the r22 rendering are documented in LIMITATIONS.md as the expressed
-   subset that a future variant-datum surface would restore; they are not
-   re-argued here because no artifact ships. `pascard parse` still exits
-   0; `pascard check` and `pascard compile` (default and -O1) exit 1
-   with no artifact.
+    Shape. The datum State is Constr 0 [playerOneSecret, playerTwoSecret,
+    revealDeadline, lotteryState] with lotteryState Empty = Constr 0,
+    PlayerOneRevealed(length, pubKeyHash) = Constr 1 and
+    PlayerTwoRevealed(length, pubKeyHash) = Constr 2
+    (LotteryValidator.scala:15-26); the redeemer Action is
+    RevealPlayerOne / RevealPlayerTwo / Lose / Timeout = Constr 0..3
+    (LotteryValidator.scala:29-33). The validator takes no deployment
+    parameters. The spent datum is required and decoded as State, the
+    redeemer as Action, and the spent input is the one named by the
+    out-ref (datum.getOrFail, findOwnInputOrFail, LotteryValidator.scala:
+    76-80): a spend without a ScriptInfo datum, with a short datum, with a
+    redeemer outside the four arms, or at another purpose rejects (rows
+    scriptinfo-datum-missing, datum-fewer-fields, redeemer-tag-4,
+    minting-purpose); a second UTxO at the script is ignored (row
+    two-script-inputs).
 
-   unit-id: CU-024-cardano-foundation-template-lottery-scal
-   corpus-row: CC-0024
-   source-repo: cardano-foundation/cardano-templates
-   source-commit: cbc86fc5d5a25daece94666a9e6f1c48368c1c72
-   source-path: lottery/fullstack/scalus/LotteryValidator.scala
-   source-sha256: 11e898905bd2c7233ab4eba78c5475d69934950e0c0edaa575ed8d4201771bd3
-   license: MIT
-   purpose: spending
-   base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
-   date: 2026-09-24
-   lane: w2-cu-024-pascard
-   reviewer: queued
+    Empty state (LotteryValidator.scala:84-176). A reveal needs the
+    sha2_256 of the preimage to equal the player's secret and exactly one
+    output at the own input's address with an inline State (rows
+    empty-reveal1-accept, empty-reveal2-accept,
+    empty-reveal1-accept-with-unrelated-output,
+    empty-reveal1-reject-bad-preimage, empty-reveal2-reject-bad-preimage,
+    empty-reveal1-reject-no-continuation,
+    empty-reveal1-reject-two-continuations,
+    empty-reveal1-reject-continuation-other-stake,
+    empty-reveal1-reject-no-inline-datum,
+    empty-reveal1-reject-hash-datum); the new state must be the matching
+    PlayerXRevealed with the preimage length and a signing pkh, and
+    secrets and deadline must not change (rows
+    empty-reveal1-accept-any-signed-pkh,
+    empty-reveal1-reject-wrong-next-state,
+    empty-reveal1-reject-empty-next-state,
+    empty-reveal1-reject-length-mismatch,
+    empty-reveal1-reject-unsigned-pkh,
+    empty-reveal1-reject-secret1-changed,
+    empty-reveal1-reject-secret2-changed,
+    empty-reveal1-reject-deadline-changed,
+    empty-reveal2-reject-wrong-next-state,
+    empty-reveal2-reject-deadline-changed). Lose and Timeout are too
+    early (rows empty-lose-reject, empty-timeout-reject).
+
+    Revealed states (LotteryValidator.scala:186-294). The revealer cannot
+    reveal again (rows one-reveal1-reject, two-reveal2-reject). The
+    opponent reveals with the sha2_256 of the preimage equal to their
+    secret, a validity range entirely before the deadline and an even sum
+    of the two preimage lengths (rows one-reveal2-accept-even-total,
+    one-reveal2-accept-no-signature-needed, two-reveal1-accept-even-total,
+    one-reveal2-reject-odd-total, two-reveal1-reject-odd-total,
+    two-reveal1-reject-odd-total-nineteen,
+    one-reveal2-reject-bad-preimage, two-reveal1-reject-bad-preimage,
+    one-reveal2-reject-late, one-reveal2-reject-upper-at-deadline,
+    one-reveal2-reject-unbounded-upper, two-reveal1-reject-late). Lose
+    needs the opponent's preimage and the output at the redeemer index to
+    pay at least the pot to the revealer's public key (rows
+    one-lose-accept, two-lose-accept, one-lose-reject-wrong-winner,
+    one-lose-reject-bad-preimage, one-lose-reject-index-out-of-range,
+    one-lose-reject-underpay, one-lose-reject-script-winner-output,
+    two-lose-reject-wrong-winner, two-lose-reject-bad-preimage,
+    two-lose-reject-underpay, two-lose-reject-index-out-of-range).
+    Timeout needs the revealer's preimage, a validity range entirely
+    after the deadline and some output paying the revealer at least the
+    pot (rows one-timeout-accept, one-timeout-accept-larger-payout,
+    two-timeout-accept, one-timeout-reject-before-deadline,
+    one-timeout-reject-lower-at-deadline,
+    one-timeout-reject-unbounded-lower, one-timeout-reject-pays-too-little,
+    one-timeout-reject-pays-someone-else,
+    one-timeout-reject-script-payout, one-timeout-reject-wrong-preimage,
+    two-timeout-reject-before-deadline,
+    two-timeout-reject-lower-at-deadline,
+    two-timeout-reject-unbounded-lower, two-timeout-reject-pays-too-little,
+    two-timeout-reject-pays-player-one,
+    two-timeout-reject-wrong-preimage).
+
+    Claim: FAITHFUL on the 68-row original-shaped battery
+    (corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-024.json,
+    default and -O1 under the pinned pluc): every row matches the source
+    verdict, which was derived from the pinned spend handler and
+    cross-checked against an independent Python transcription of it.
+    Disclosed out-of-battery corners: (1) the Scalus interval helpers
+    isEntirelyBefore and isEntirelyAfter are library code outside the
+    pinned file; they are read strict on a closed bound and as EndsBefore
+    and StartsAfter on an open bound (the CU-006 reading), and the rows
+    pin closed and unbounded bounds only; (2) the artifact decodes State,
+    LotteryState and Action strictly (exact tag and arity), while the
+    pinned Scalus derivation source is not in the cache, so no row
+    asserts the source's reading of a wrong-tag datum or of a redeemer
+    with trailing fields (the CU-040 convention), and the sibling
+    adabasic lane reports that the derived decoders ignore the datum tag
+    and trailing fields, which would be source accepts the artifact
+    rejects; (3) error strings are not carried.
 *)
-
 program CardanoFoundationTemplateLotteryScal;
 uses PlutusV3;
 plutus v3;
 params ctx: PlutusV3.ScriptContext;
+
 type
-  LotteryDatum = record
-    player_one_secret: Bytes;
-    player_two_secret: Bytes;
-    reveal_deadline: Integer;
-    lottery_state: Data;
+  { LotteryValidator.scala:23-26 LotteryState. }
+  TLState = (
+    Empty       [constr 0],
+    OneRevealed [constr 1] (Len: Integer; Pkh: Bytes),
+    TwoRevealed [constr 2] (Len: Integer; Pkh: Bytes)
+  );
+
+  { LotteryValidator.scala:15-21 State, the spent and the continuing datum. }
+  TState = record [constr 0]
+    SecretOne : Bytes;
+    SecretTwo : Bytes;
+    Deadline  : Integer;
+    LState    : TLState;
   end;
+
+  { LotteryValidator.scala:29-33 Action. }
+  TAction = (
+    RevealOne [constr 0] (Pre: Bytes),
+    RevealTwo [constr 1] (Pre: Bytes),
+    Lose      [constr 2] (Pre: Bytes; Idx: Integer),
+    Timeout   [constr 3] (Pre: Bytes)
+  );
+
+  TNone = record [constr 0]
+  end;
+
+{ tx.outputs.at(idx) (LotteryValidator.scala:210,265): the idx-th output;
+  no output at idx (negative or too large) rejects. }
+function OutAt(const Tx: TTxInfo; const Idx: Integer): TTxOut;
 var
-  Spend: PlutusV3.SpendingScript;
-  D: LotteryDatum;
+  O     : TTxOut;
+  R     : TTxOut;
+  I     : Integer;
+  Found : Integer;
 begin
-  Spend :=
-    ctx.ScriptInfo as PlutusV3.SpendingScript;
-  D :=
-    Spend.Datum as LotteryDatum;
-  case ctx.Redeemer of
-    constr 0 (preimage: Bytes):
-      require(Sha256Of(ctx.TxInfo, preimage, D.player_one_secret));
-      accept;
-    constr 1 (preimage: Bytes):
-      require(Sha256Of(ctx.TxInfo, preimage, D.player_two_secret));
-      accept;
-    constr 2 (preimage: Bytes, winner_idx: Integer):
-      require(Sha256Of(ctx.TxInfo, preimage, D.player_two_secret));
-      accept;
-    constr 3 (preimage: Bytes):
-      require(Sha256Of(ctx.TxInfo, preimage, D.player_one_secret));
-      require(StartsAfter(ctx.TxInfo.Validity, D.reveal_deadline));
-      accept;
+  I := 0;
+  Found := 0;
+  for O in Tx.Outputs do
+  begin
+    if I = Idx then
+    begin
+      Found := 1;
+      R := O
+    end;
+    I := I + 1
   end;
+  require(Found = 1);
+  OutAt := R
+end;
+
+{ The Lose payout check (LotteryValidator.scala:209-219, 265-274): the
+  output at the redeemer index is a public-key output of the winner (a
+  script credential fails) holding at least the pot. }
+function PaidAtIndex(const Tx: TTxInfo; const Idx: Integer;
+                     const Winner: Bytes; const Amt: Integer): Boolean;
+var
+  O : TTxOut;
+begin
+  O := OutAt(Tx, Idx);
+  PaidAtIndex := (O.PaymentKey = SomeKey(Winner)) and (O.Lovelace >= Amt)
+end;
+
+{ paysAtLeast (LotteryValidator.scala:298-305): some output pays at least
+  Amt lovelace to the public-key hash Pkh. }
+function PaysAtLeast(const Tx: TTxInfo; const Pkh: Bytes;
+                     const Amt: Integer): Boolean;
+var
+  O  : TTxOut;
+  Ok : Integer;
+begin
+  Ok := 0;
+  for O in Tx.Outputs do
+    if O.PaymentKey = SomeKey(Pkh) then
+      if O.Lovelace >= Amt then
+        Ok := 1;
+  PaysAtLeast := Ok = 1
+end;
+
+var
+  Spend    : PlutusV3.SpendingScript;
+  Action   : TAction;
+  D        : TState;
+  NewSt    : TState;
+  In       : Data;
+  Out      : TTxOut;
+  OwnCount : Integer;
+  OwnAddr  : Data;
+  Amount   : Integer;
+  Cont     : Integer;
+  COut     : Data;
+
+begin
+  { The spent datum is required (datum.getOrFail, scala:80) and the
+    redeemer decodes as an Action (scala:79); a non-spending purpose
+    fails the cast (the Validator base class default). }
+  Spend := ctx.ScriptInfo as PlutusV3.SpendingScript;
+  Action := ctx.Redeemer as TAction;
+  D := Spend.Datum as TState;
+
+  { ownInput = tx.findOwnInputOrFail(ownRef); amount = its lovelace
+    (scala:76-77). }
+  OwnCount := 0;
+  OwnAddr := TNone();
+  Amount := 0;
+  for In in ctx.TxInfo.Inputs do
+    if In.OutRef = Spend.TxOutRef then
+    begin
+      OwnCount := OwnCount + 1;
+      OwnAddr := In.Output.Address;
+      Amount := In.Output.Lovelace
+    end;
+  require(OwnCount = 1);
+
+  { The continuation output (scala:91-103, 136-147): exactly one output at
+    the own input's address, carrying an inline State. Only the reveals
+    out of Empty read it, but every other arm fails first or never reaches
+    it, so it is read lazily below. }
+  case D.LState of
+    Empty:
+      case Action of
+        RevealOne(Pre):
+          begin
+            require(Sha256(Pre) = D.SecretOne);
+            Cont := 0;
+            COut := TNone();
+            for Out in ctx.TxInfo.Outputs do
+              if Out.Address = OwnAddr then
+              begin
+                Cont := Cont + 1;
+                COut := Out
+              end;
+            require(Cont = 1);
+            require((COut as TTxOut).HasInlineDatum);
+            NewSt := (COut as TTxOut).InlineDatum as TState;
+            case NewSt.LState of
+              OneRevealed(L, P):
+                begin
+                  require(L = Length(Pre));
+                  require(SignedBy(ctx.TxInfo, P))
+                end;
+              Empty: reject;
+              TwoRevealed(L, P): reject
+            end;
+            require(NewSt.SecretOne = D.SecretOne);
+            require(NewSt.SecretTwo = D.SecretTwo);
+            require(NewSt.Deadline = D.Deadline);
+            accept
+          end;
+        RevealTwo(Pre):
+          begin
+            require(Sha256(Pre) = D.SecretTwo);
+            Cont := 0;
+            COut := TNone();
+            for Out in ctx.TxInfo.Outputs do
+              if Out.Address = OwnAddr then
+              begin
+                Cont := Cont + 1;
+                COut := Out
+              end;
+            require(Cont = 1);
+            require((COut as TTxOut).HasInlineDatum);
+            NewSt := (COut as TTxOut).InlineDatum as TState;
+            case NewSt.LState of
+              TwoRevealed(L, P):
+                begin
+                  require(L = Length(Pre));
+                  require(SignedBy(ctx.TxInfo, P))
+                end;
+              Empty: reject;
+              OneRevealed(L, P): reject
+            end;
+            require(NewSt.SecretOne = D.SecretOne);
+            require(NewSt.SecretTwo = D.SecretTwo);
+            require(NewSt.Deadline = D.Deadline);
+            accept
+          end;
+        Lose(Pre, Idx): reject;
+        Timeout(Pre): reject
+      end;
+    OneRevealed(L1, P1):
+      case Action of
+        RevealOne(Pre): reject;
+        RevealTwo(Pre):
+          begin
+            require(Sha256(Pre) = D.SecretTwo);
+            require(EndsBefore(ctx.TxInfo.Validity, D.Deadline));
+            require((L1 + Length(Pre)) mod 2 = 0);
+            accept
+          end;
+        Lose(Pre, Idx):
+          begin
+            require(Sha256(Pre) = D.SecretTwo);
+            require(PaidAtIndex(ctx.TxInfo, Idx, P1, Amount));
+            accept
+          end;
+        Timeout(Pre):
+          begin
+            require(Sha256(Pre) = D.SecretOne);
+            require(StartsAfter(ctx.TxInfo.Validity, D.Deadline));
+            require(PaysAtLeast(ctx.TxInfo, P1, Amount));
+            accept
+          end
+      end;
+    TwoRevealed(L2, P2):
+      case Action of
+        RevealTwo(Pre): reject;
+        RevealOne(Pre):
+          begin
+            require(Sha256(Pre) = D.SecretOne);
+            require(EndsBefore(ctx.TxInfo.Validity, D.Deadline));
+            require((L2 + Length(Pre)) mod 2 = 0);
+            accept
+          end;
+        Lose(Pre, Idx):
+          begin
+            require(Sha256(Pre) = D.SecretOne);
+            require(PaidAtIndex(ctx.TxInfo, Idx, P2, Amount));
+            accept
+          end;
+        Timeout(Pre):
+          begin
+            require(Sha256(Pre) = D.SecretTwo);
+            require(StartsAfter(ctx.TxInfo.Validity, D.Deadline));
+            require(PaysAtLeast(ctx.TxInfo, P2, Amount));
+            accept
+          end
+      end
+  end
 end.

@@ -2,13 +2,14 @@
  "unit": "CU-212-pebble-two-party-escrow",
  "corpus_row": "CC-0212",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-212-pebble-two-party-escrow/CU-212-pebble-two-party-escrow.pascard",
- "artifact_sha256": "bb95b2f5c3f19e7314186d7536e004589d569d4d253e4ecded7eb980090018cc",
+ "artifact_sha256": "f8dccc3361859940224fa868b973264af9489a55426dd2857a32c99ed8d3a0bc",
  "oracle": {
   "repo": "HarmonicLabs/pebble",
   "commit": "9f1ee2edb7d8a9e12093146bf0757118ac957ae1",
   "path": "examples/two-party-escrow/src/index.pebble",
   "note": "fetched at pinned commit 2026-11-24; sha256 matches SOURCE.md 01a193df. accept needs seller sig + upper-bound txLatest <= deadline + exactly-one-input + seller payment >= price with inline-datum pin (index.pebble:41-70)"
  },
+ "superseded_by": "r37-batteries/CU-212.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

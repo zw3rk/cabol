@@ -9,6 +9,7 @@
   "note": "r31 rebuild in the ORIGINAL wire shape: datum () = Constr 0 [], redeemer () = Constr 0 []; instance tranche dates 1000/2000, owner = sidecar 0x11*28; compared tranche amounts 100 ADA each (fixtures lock 10 ADA except the value-covered row at 200 ADA); Vesting.hs:131-145; original re-fetched at the pin by review r30 (spot/A/orig + SHA256SUMS manifest), blob sha256 re-verified 2026-11-25",
   "fetched_blob_sha256": "fd3fe01e7125ee757dbf1cf48f8fe6d029a5f88d731ca13015b3f152f7709577"
  },
+ "superseded_by": "r37-batteries/CU-154.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "params": "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-154.params.json",
  "expect_compiles": true,
  "rows": [
@@ -31,7 +32,7 @@
   {
    "name": "accept-unconstrained-redeemer-int",
    "expect": "accept",
-   "why": "DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread",
+   "why": "DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts \u2014 redeemer unread",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], I 0, Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "accept"
@@ -39,7 +40,7 @@
   {
    "name": "accept-unconstrained-redeemer-constr1",
    "expect": "accept",
-   "why": "DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts — redeemer unread",
+   "why": "DISCLOSED DIFFERENCE (review r30 N3): source rejects non-unit redeemer (V2 () fromData); artifact accepts \u2014 redeemer unread",
    "arg": "(con data (Constr 0 [Constr 0 [List [Constr 0 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 [Constr 1 [B #5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c], Constr 1 []], Map [(B #, Map [(B #, I 10000000)])], Constr 2 [Constr 0 []], Constr 1 []]]], List [], List [], I 200000, Map [], List [], Map [], Constr 0 [Constr 0 [Constr 1 [I 2000], Constr 1 []], Constr 0 [Constr 2 [], Constr 0 []]], List [B #11111111111111111111111111111111111111111111111111111111], Map [], Map [], B #eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee, Map [], List [], Constr 1 [], Constr 1 []], Constr 1 [], Constr 1 [Constr 0 [B #aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, I 0], Constr 0 [Constr 0 []]]]))",
    "original_verdict": "reject",
    "artifact_verdict": "accept"
@@ -102,6 +103,6 @@
   }
  ],
  "claim": "PARTIAL",
- "disclosure": "Stated subset: owner-signature + both-tranche time gates on unit-datum spends, exact vs source Vesting.hs:131-145 in the fully-vested region (remainingExpected zero). DISCLOSED DIFFERENCES: the value-conservation leg is a fail-closed time-gate approximation (a value-covered between-date spend the source accepts is rejected here — row reject-partial-value-covered); any redeemer accepted here, rejected by the source V2 () decoder (review r30 N3). Compared instance amounts 100 ADA/tranche. V2 source runs the V3 context. See unit header + LIMITATIONS.md pascard section (lane l88 r31). DISCLOSED STRICTNESS DIFFERENCE (decided datum-shape rule; review r31 B2(a)): the source ACCEPTS Constr 0 [I 1] as the () datum (plutus-tx TH nullary-constructor decoder checks only the index and ignores fields); the artifact's exact-arity UnitDatum decode rejects (battery row reject-malformed-datum-field). DISCLOSED V2-TO-V3 DIFFERENCE (review r31 N5): the mint-purpose twin is notionally source-accept (V1/V2 3-argument validator at minting returns a lambda) and artifact-reject (SpendingScript cast).",
+ "disclosure": "Stated subset: owner-signature + both-tranche time gates on unit-datum spends, exact vs source Vesting.hs:131-145 in the fully-vested region (remainingExpected zero). DISCLOSED DIFFERENCES: the value-conservation leg is a fail-closed time-gate approximation (a value-covered between-date spend the source accepts is rejected here \u2014 row reject-partial-value-covered); any redeemer accepted here, rejected by the source V2 () decoder (review r30 N3). Compared instance amounts 100 ADA/tranche. V2 source runs the V3 context. See unit header + LIMITATIONS.md pascard section (lane l88 r31). DISCLOSED STRICTNESS DIFFERENCE (decided datum-shape rule; review r31 B2(a)): the source ACCEPTS Constr 0 [I 1] as the () datum (plutus-tx TH nullary-constructor decoder checks only the index and ignores fields); the artifact's exact-arity UnitDatum decode rejects (battery row reject-malformed-datum-field). DISCLOSED V2-TO-V3 DIFFERENCE (review r31 N5): the mint-purpose twin is notionally source-accept (V1/V2 3-argument validator at minting returns a lambda) and artifact-reject (SpendingScript cast).",
  "reason": "vesting gates exact on original-shaped unit-datum rows in the fully-vested region; value-leg and any-redeemer differences disclosed"
 }

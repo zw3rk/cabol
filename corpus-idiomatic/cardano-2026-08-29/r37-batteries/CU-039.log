@@ -1,0 +1,129 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-039.json
+unit: CU-039-cardano-foundation-template-vault-aiken  corpus-row: CC-0039
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vault/onchain/aiken/validators/vault.ak", "fetched_blob_sha256": "7b3968ac1ce84a3a7eeb66e195a78d3aba7d2492a6169373b41980dbcdfb32ba", "note": "w3d2 FAITHFUL re-expression on the original wire shape: Action WITHDRAW/FINALIZE/CANCEL = Constr 0/1/2 [] (vault.ak:20-24), datum Option<WithdrawDatum> = Constr 0 [lock_time] (:26-28), validator parameters owner (VerificationKeyHash) and waitTime (Int) delivered as the two script parameters in the --params sidecar (:30; instance owner 0a*28, waitTime 3600; w3d3: the spent datum is the inline datum or the witness-set datum named by the hash); verdicts come from the pinned vault.ak spend handler (:31-99) with vodka valid_after read as the strict lock_time < finite lower bound (the vodka library source is not in the fetched file; sibling cardalog lane CLG-16 ruling), cross-checked by an independent Python transcription; SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateVault
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-039.params.json
+params sha256: 6232ee0421f07d03a141e8ddf5b3814216f98c3a59976c7bbe7228f4ffd6ddc6
+params body: {
+ "params": [
+  {
+   "name": "owner",
+   "data": "581c0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+  },
+  {
+   "name": "waitTime",
+   "data": "190e10"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x353 (post-opt x53, pre-opt x300); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 138 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-withdraw-datumless-drain               expect=accept default=accept o1=accept OK
+  why: accept: idle vault (no spent datum), the single script output returns 10 ada = spent lovelace (:47-51, :66), no datum so no lock check (:55), owner signs (:67)
+row acc-withdraw-reschedule                    expect=accept default=accept o1=accept OK
+  why: accept: the continuing output carries an inline WithdrawDatum with lock 1000 < lower bound 2000 (:52-64), conservation holds
+row acc-withdraw-split-outputs                 expect=accept default=accept o1=accept OK
+  why: accept: lovelace is summed over every output at the spent address, 4 + 6 = 10 ada (:47-51), mixed datum-less and scheduled outputs
+row acc-withdraw-other-address-ignored         expect=accept default=accept o1=accept OK
+  why: accept: outputs at another script or a key do not count and are not datum-checked (:49, :55)
+row acc-withdraw-datumless-no-lower-bound      expect=accept default=accept o1=accept OK
+  why: accept: with no datum-bearing continuing output valid_after is never called, so an unbounded lower validity is fine (:52-64)
+row acc-withdraw-spent-with-datum              expect=accept default=accept o1=accept OK
+  why: accept: the spent datum is never read in WITHDRAW (:45-69); a scheduled vault can be re-scheduled
+row acc-withdraw-lock-one-below-bound          expect=accept default=accept o1=accept OK
+  why: accept: lock 1999 < lower bound 2000 (strict valid_after, :62)
+row rej-withdraw-lock-equals-bound             expect=reject default=reject o1=reject OK
+  why: reject: lock 2000 is not strictly before lower bound 2000 (vodka valid_after strict, :62)
+row rej-withdraw-lock-in-future                expect=reject default=reject o1=reject OK
+  why: reject: lock 5000 is after the lower bound; the clock may not be pushed forward (:42-44, :62)
+row rej-withdraw-datum-output-no-lower-bound   expect=reject default=reject o1=reject OK
+  why: reject: a datum-bearing continuing output needs valid_after, an unbounded lower validity is False (:62)
+row rej-withdraw-second-output-future          expect=reject default=reject o1=reject OK
+  why: reject: one of two continuing outputs has a future lock (:53-64 checks every datum-bearing output)
+row rej-withdraw-datum-hash-output             expect=reject default=reject o1=reject OK
+  why: reject: a continuing output with a datum hash fails `expect InlineDatum` (:60)
+row rej-withdraw-malformed-inline-datum        expect=reject default=reject o1=reject OK
+  why: reject: an inline datum that is not a WithdrawDatum fails `expect WithdrawDatum { lock_time }` (:61)
+row rej-withdraw-lovelace-one-short            expect=reject default=reject o1=reject OK
+  why: reject: 9999999 returned vs 10000000 spent (:66)
+row rej-withdraw-lovelace-one-over             expect=reject default=reject o1=reject OK
+  why: reject: 10000001 returned, conservation is equality (:66)
+row rej-withdraw-no-output-to-script           expect=reject default=reject o1=reject OK
+  why: reject: nothing returns to the vault address, 0 != 10 ada (:66)
+row rej-withdraw-staked-address-not-counted    expect=reject default=reject o1=reject OK
+  why: reject: an output at the same payment credential but with a staking part has a different address (:49), so nothing returns
+row rej-withdraw-unsigned                      expect=reject default=reject o1=reject OK
+  why: reject: owner did not sign (:67)
+row rej-withdraw-stranger-signs                expect=reject default=reject o1=reject OK
+  why: reject: only another key signed (:67)
+row rej-withdraw-own-input-missing             expect=reject default=reject o1=reject OK
+  why: reject: expect Some(spent_utxo) = find_input fails when the spent out-ref is absent (:46)
+row acc-finalize-after-cooldown                expect=accept default=accept o1=accept OK
+  why: accept: owner signs (:77), lower bound 4601 > waitTime 3600 + lock 1000 (:78)
+row acc-finalize-later                         expect=accept default=accept o1=accept OK
+  why: accept: far past the cool-down (:78)
+row rej-finalize-at-boundary                   expect=reject default=reject o1=reject OK
+  why: reject: lower bound 4600 == waitTime + lock, valid_after is strict (:78)
+row rej-finalize-in-cooldown                   expect=reject default=reject o1=reject OK
+  why: reject: lower bound 2000 is inside (lock, lock + waitTime], the cool-down window (:78)
+row rej-finalize-no-lower-bound                expect=reject default=reject o1=reject OK
+  why: reject: an unbounded lower validity is not valid_after (:78)
+row rej-finalize-unsigned                      expect=reject default=reject o1=reject OK
+  why: reject: owner did not sign (:77)
+row rej-finalize-stranger-signs                expect=reject default=reject o1=reject OK
+  why: reject: only another key signed (:77)
+row rej-finalize-no-datum                      expect=reject default=reject o1=reject OK
+  why: reject: expect Some(withdraw_datum) = datum fails on a datum-less vault (:75)
+row acc-finalize-lock-zero                     expect=accept default=accept o1=accept OK
+  why: accept: lock 0 + wait 3600 < lower bound 3601 (:78)
+row acc-cancel-conserving                      expect=accept default=accept o1=accept OK
+  why: accept: conservation holds (:93-94) and the owner signs (:95)
+row acc-cancel-future-lock-output-unchecked    expect=accept default=accept o1=accept OK
+  why: accept: CANCEL has no continuing-output datum check (:85-96), a future-lock inline datum output is allowed
+row acc-cancel-datum-hash-output-unchecked     expect=accept default=accept o1=accept OK
+  why: accept: CANCEL does not inspect continuing datums, a datum-hash output is allowed (:85-96)
+row acc-cancel-spent-with-datum                expect=accept default=accept o1=accept OK
+  why: accept: scheduled vault aborted back to the script, conservation and owner signature (:93-96)
+row rej-cancel-lovelace-short                  expect=reject default=reject o1=reject OK
+  why: reject: 9999999 returned vs 10000000 spent (:94)
+row rej-cancel-lovelace-over                   expect=reject default=reject o1=reject OK
+  why: reject: 10000001 returned (:94)
+row rej-cancel-unsigned                        expect=reject default=reject o1=reject OK
+  why: reject: owner did not sign (:95)
+row rej-cancel-own-input-missing               expect=reject default=reject o1=reject OK
+  why: reject: find_input fails (:86)
+row rej-redeemer-unknown-tag                   expect=reject default=reject o1=reject OK
+  why: reject: Action has three constructors, tag 3 fails the redeemer cast (:20-24, :33)
+row acc-withdraw-multiple-inputs               expect=accept default=accept o1=accept OK
+  why: accept: other inputs do not matter; find_input picks the spent out-ref (:46), conservation against the spent input only
+row acc-finalize-hash-datum-utxo               expect=accept default=accept o1=accept OK
+  why: accept: the spent UTxO carries a datum HASH and the transaction supplies the WithdrawDatum (lock 1000) in its witness-set datums, so the ScriptInfo datum is Some(lock 1000) and `expect Some(withdraw_datum) = datum` holds (:75); owner signs (:77), lower bound 4601 > 3600 + 1000 (:78). The artifact resolves the hash through Tx.DatumByHash
+row acc-withdraw-hash-datum-utxo               expect=accept default=accept o1=accept OK
+  why: accept: WITHDRAW never reads the spent datum (:45-69), so a datum-hash spent UTxO behaves like any other; conservation holds and the owner signs
+row acc-cancel-hash-datum-utxo                 expect=accept default=accept o1=accept OK
+  why: accept: CANCEL never reads the spent datum (:85-96)
+row rej-finalize-hash-datum-unsupplied         expect=reject default=reject o1=reject OK
+  why: reject: the spent UTxO carries a datum hash the transaction does not supply, so the ScriptInfo datum is None and `expect Some(withdraw_datum)` fails (:75)
+row rej-finalize-hash-datum-other-hash         expect=reject default=reject o1=reject OK
+  why: reject: the witness set supplies a datum under a different hash, so the spent hash resolves to nothing (:75)
+row rej-finalize-hash-datum-in-cooldown        expect=reject default=reject o1=reject OK
+  why: reject: the supplied datum has lock 1000, lower bound 2000 is inside the cool-down (lock, lock + waitTime], valid_after is false (:78)
+row rej-finalize-hash-datum-malformed          expect=reject default=reject o1=reject OK
+  why: reject: the supplied datum is not a WithdrawDatum, `expect Some(withdraw_datum)` fails the typed read at the validator boundary (:75)
+rows_tested=46 accepts_matched=18 rejects_matched=28
+
+RESULT: CLAIM-VERIFIED FAITHFUL

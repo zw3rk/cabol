@@ -2,13 +2,14 @@
  "unit": "CU-039-cardano-foundation-template-vault-aiken",
  "corpus_row": "CC-039",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-039-cardano-foundation-template-vault-aiken/CU-039-cardano-foundation-template-vault-aiken.pascard",
- "artifact_sha256": "7c469d68ec7fe4ae130cfc95a22330154aa09d5723ef8db375eef7ab34a06be2",
+ "artifact_sha256": "a9929652e7bc5494e705cd3d3be12f1774756ddeeb6fffb32bee9b5db93bfed9",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "vault/onchain/aiken/validators/vault.ak",
   "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"
  },
+ "superseded_by": "r37-batteries/CU-039.json (Wave 3d-2 (lane w3d2): PARTIAL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

@@ -8,6 +8,7 @@
   "path": "pricebet/onchain/aiken/validators/bet.ak",
   "note": "spend entry over PriceBetDatum/PriceBetRedeemer (Win arm); source Win needs joined player plus oracle price/freshness/payout/deadline (bet.ak thin entry; price_bet.ak:91-138); fail-open proven by CU-027.prefail"
  },
+ "superseded_by": "r37-batteries/CU-027.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E013.*unknown type 'Pairs'",
  "rows": [],

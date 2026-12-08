@@ -9,6 +9,7 @@
   "note": "r31 rebuild in the ORIGINAL wire shape: datum () = Constr 0 [], redeemer () = Constr 0 []; instance owner = sidecar 0x11*28; PubKey.hs:38-39 txSignedBy; original re-fetched at the pin by review r30 (spot/A/orig + SHA256SUMS manifest), blob sha256 re-verified 2026-11-25",
   "fetched_blob_sha256": "c16a63c3bf74d3ac33205456e7a37bc7b8a2ec4af7e1b7b4abb0c4fe35f08188"
  },
+ "superseded_by": "r37-batteries/CU-148.json (Wave 3d-2 (lane w3d2): strict unit redeemer, unit FAITHFUL; the PARTIAL battery is retired history)",
  "params": "corpus-idiomatic/cardano-2026-08-29/r31-batteries/CU-148.params.json",
  "expect_compiles": true,
  "rows": [

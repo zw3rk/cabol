@@ -1,0 +1,56 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-141.json
+unit: CU-141-plutus-apps-use-case-game  corpus-row: CC-0141
+oracle: {"repo": "IntersectMBO/plutus-apps", "commit": "dbafa0ffdc1babcf8e9143ca5a7adde78d021a9a", "path": "plutus-use-cases/src/Plutus/Contracts/Game/Alonzo.hs", "fetched_blob_sha256": "7f54f265ffa2d2837913421ac50fc6d7699d041064537edcac34962e8dd9e044", "note": "Wave 3d-3 (lane w3d3) FAITHFUL re-expression on the original wire shape: datum and redeemer are newtype-derived bare bytestrings (Alonzo.hs:82-88); row verdicts are derived from the pinned mkValidator and isGoodGuess (Alonzo.hs:120-125); SOURCE.md sha256 verified"}
+claim: FAITHFUL
+cli: /tmp/cabol-open-world/w3d3_tools/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: PlutusAppsUseCaseGame
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-141-plutus-apps-use-case-game/CU-141-plutus-apps-use-case-game.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x1 (pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x16 (post-opt x2, pre-opt x14); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 10 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x30 (post-opt x14, pre-opt x16); rerun with --verbose for the full list
+row valid-good-guess                           expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: the datum is sha2_256 of the redeemer bytes. isGoodGuess (Alonzo.hs:124-125); sha2_256 (Alonzo.hs:125).
+row valid-empty-guess                          expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: the empty guess against the digest of the empty string. isGoodGuess (Alonzo.hs:124-125).
+row valid-long-secret                          expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: a 200-byte secret against its digest, the guess has no length bound. isGoodGuess (Alonzo.hs:124-125).
+row valid-context-contents-ignored             expect=accept default=accept o1=accept OK
+  why: SOURCE ACCEPTS: the script context is not read, so another fee, an extra output and extra signers change nothing. mkValidator (Alonzo.hs:120-121).
+row rej-wrong-guess                            expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the digest of the guess differs from the datum. isGoodGuess (Alonzo.hs:124-125).
+row rej-case-differs                           expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: a guess differing only in case hashes to another digest. isGoodGuess (Alonzo.hs:124-125).
+row rej-datum-holds-clear-text                 expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the datum holds the clear text, not its digest, so the digest of the guess differs. isGoodGuess (Alonzo.hs:124-125).
+row rej-truncated-digest                       expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: a 31-byte truncated digest is not equal to the 32-byte digest. isGoodGuess (Alonzo.hs:124-125).
+row rej-extended-digest                        expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: a digest with an appended byte is not equal to the 32-byte digest. isGoodGuess (Alonzo.hs:124-125).
+row rej-redeemer-repeats-the-digest            expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the redeemer is the digest itself, whose own digest differs from the datum. isGoodGuess (Alonzo.hs:124-125).
+row rej-datum-is-sha3-digest                   expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: only sha2_256 is compared, a sha3_256 digest of the guess differs. sha2_256 (Alonzo.hs:125).
+row rej-datum-is-blake2b-digest                expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: only sha2_256 is compared, a blake2b-256 digest of the guess differs. sha2_256 (Alonzo.hs:125).
+row rej-datum-is-an-integer                    expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the datum is no bytestring, the unsafe decode errors. HashedString (Alonzo.hs:82-83).
+row rej-datum-is-a-constr                      expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the newtype datum is bare bytes, a constructor wrapper fails the decode. HashedString (Alonzo.hs:82-83).
+row rej-redeemer-is-an-integer                 expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the redeemer is no bytestring, the unsafe decode errors. ClearString (Alonzo.hs:87-88).
+row rej-redeemer-is-a-constr                   expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the newtype redeemer is bare bytes, a constructor wrapper fails the decode. ClearString (Alonzo.hs:87-88).
+row rej-spending-datum-absent                  expect=reject default=reject o1=reject OK
+  why: SOURCE REJECTS: the validator takes the datum as an argument and compares it, a spend of a script output without a datum has nothing to compare. mkValidator (Alonzo.hs:120-121).
+rows_tested=17 accepts_matched=4 rejects_matched=13
+
+RESULT: CLAIM-VERIFIED FAITHFUL

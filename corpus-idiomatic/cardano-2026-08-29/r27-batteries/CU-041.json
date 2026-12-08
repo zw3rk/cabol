@@ -9,6 +9,7 @@
   "note": "beneficiary claim path plus dropped owner clawback (vesting.ak:22-44)",
   "fetched_blob_sha256": "88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef"
  },
+ "superseded_by": "r37-batteries/CU-041.json (Wave 3d-2 (lane w3d2): owner clawback or-path rendered, unit FAITHFUL; the PARTIAL battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

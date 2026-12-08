@@ -11,6 +11,7 @@
   "repo": "IntersectMBO/plutus-apps",
   "sha256": "379c88ce361535611754df4b6a45b824497a7956f9dd7b369a417cc1decfa12a"
  },
+ "superseded_by": "r37-batteries/CU-142.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "reason": "reject-all path (prefail battery) converted to a located refusal; no artifact ships at check/compile default/-O1",
  "refusal_re": "KARD-E2905.*unknown function .StateMachineTransitionHolds.",
  "rows": [],

@@ -1,0 +1,79 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-031.json
+unit: CU-031-cardano-foundation-template-simple-walle  corpus-row: CC-0031
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "simple-wallet/onchain/aiken/validators/funds.ak", "fetched_blob_sha256": "1bd109cacaa0013b52e60e92f9c927ab43f349fe7a71a843f762e36551f9f019", "note": "w3d2 FAITHFUL re-expression on the original wire shape: Action ExecuteTx/Withdraw constr 0/1 nullary (funds.ak:15-18), owner + wallet_script_hash params (funds.ak:20), Withdraw owner-only sweep (funds.ak:75), ExecuteTx intent flow (funds.ak:34-70); verdicts read from the pinned funds.ak (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateSimpleWallet
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-031-cardano-foundation-template-simple-walle/CU-031-cardano-foundation-template-simple-walle.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-031.params.json
+params sha256: a1a18513ab707b5b24975f654b65716cd5e42e3ad54b08f15a544868fc23d05a
+params body: {
+ "params": [
+  {
+   "name": "owner",
+   "data": "581c11111111111111111111111111111111111111111111111111111111"
+  },
+  {
+   "name": "wallet",
+   "data": "581c77777777777777777777777777777777777777777777777777777777"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x128 (post-opt x20, pre-opt x108); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 37 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-withdraw-owner-signed-nodatum          expect=accept default=accept o1=accept OK
+  why: source accepts: Withdraw needs only key_signed(owner) (funds.ak:75); _datum_opt Option<Data> (funds.ak:22). Here absent // artifact accepts: SignedBy(ctx.TxInfo, owner) holds; no datum is read
+row rej-withdraw-unsigned                      expect=reject default=reject o1=reject OK
+  why: source rejects: key_signed false with no signatories (funds.ak:75) // artifact rejects at require(SignedBy(ctx.TxInfo, owner))
+row rej-withdraw-wrong-signer                  expect=reject default=reject o1=reject OK
+  why: source rejects: signer is not the owner parameter (funds.ak:75) // artifact rejects at require(SignedBy(ctx.TxInfo, owner))
+row acc-withdraw-owner-signed-anydatum         expect=accept default=accept o1=accept OK
+  why: source accepts: _datum_opt Option<Data> (funds.ak:22). A garbage Constr-9 payload is ignored like absence // artifact accepts: no datum is read
+row acc-executetx-honest-flow                  expect=accept default=accept o1=accept OK
+  why: source accepts: one intent input with the marker (funds.ak:35-36), inline PaymentIntent datum (funds.ak:37-38), exact 5 ADA payment to the recipient (funds.ak:65-67), marker burned -1 (funds.ak:62-63), owner signed (funds.ak:67-70) // artifact accepts: Count = 1, Paid = Amt, MintQty = -1, SignedBy(owner) all hold
+row rej-executetx-no-owner                     expect=reject default=reject o1=reject OK
+  why: source rejects: owner did not sign (funds.ak:67-70) // artifact rejects at require(SignedBy(ctx.TxInfo, owner))
+row rej-executetx-no-intent                    expect=reject default=reject o1=reject OK
+  why: source rejects: expect [intent_refin] fails with no intent input (funds.ak:35-36) // artifact rejects at require(Count = 1)
+row rej-executetx-no-payment                   expect=reject default=reject o1=reject OK
+  why: source rejects: recipient paid 0 of 5 ADA, exact equality fails (funds.ak:65-67) // artifact rejects at require(Paid = Intent.Amt)
+row rej-executetx-no-burn                      expect=reject default=reject o1=reject OK
+  why: source rejects: no (wallet, INTENT_MARKER, -1) mint entry (funds.ak:62-63) // artifact rejects at require(MintQty(...) = -1)
+row rej-redeemer-tag2                          expect=reject default=reject o1=reject OK
+  why: source rejects: Action has only constrs 0,1 (funds.ak:15-18) // artifact rejects: no case arm matches constr 2
+row rej-redeemer-int                           expect=reject default=reject o1=reject OK
+  why: source rejects: the redeemer is not an Action constr (funds.ak:15-18) // artifact rejects: the strict TAction as-cast fails
+row rej-redeemer-withdraw-payload              expect=reject default=reject o1=reject OK
+  why: source rejects: strict Aiken cast, Withdraw is nullary (funds.ak:15-18) // artifact rejects: the strict TAction as-cast fails
+row rej-redeemer-executetx-payload             expect=reject default=reject o1=reject OK
+  why: source rejects: strict Aiken cast, ExecuteTx is nullary (funds.ak:15-18) // artifact rejects: the strict TAction as-cast fails
+row rej-mint-purpose-twin                      expect=reject default=reject o1=reject OK
+  why: source rejects: non-spend purpose hits else fail (funds.ak:79-81) // artifact rejects: the SpendingScript cast fails
+row rej-executetx-overpayment                  expect=reject default=reject o1=reject OK
+  why: source rejects: 5000001 != 5000000, exact equality not >= (funds.ak:65-67) // artifact rejects at require(Paid = Intent.Amt)
+row rej-executetx-two-intent-inputs            expect=reject default=reject o1=reject OK
+  why: source rejects: expect [x] fails on two intent inputs (funds.ak:35-36) // artifact rejects at require(Count = 1)
+row rej-executetx-no-inline-datum              expect=reject default=reject o1=reject OK
+  why: source rejects: intent input carries no inline datum (funds.ak:37) // artifact rejects at require(InHasInlineDatum(IntentIn))
+row rej-executetx-foreign-policy               expect=reject default=reject o1=reject OK
+  why: source rejects: marker under a foreign policy, wallet re-check fails (funds.ak:35-36,46-49) // artifact rejects at require(Count = 1)
+row rej-executetx-marker-qty-two               expect=reject default=reject o1=reject OK
+  why: source rejects: marker quantity 2, inputs_with selects qty 1 (funds.ak:35-36) // artifact rejects at require(Count = 1)
+row rej-executetx-malformed-datum              expect=reject default=reject o1=reject OK
+  why: source rejects: intent datum is not a PaymentIntent triple (funds.ak:38) // artifact rejects: the strict TPaymentIntent as-cast fails
+row acc-executetx-extra-input                  expect=accept default=accept o1=accept OK
+  why: source accepts: an extra plain input is not an intent input (funds.ak:34-70) // artifact accepts: Count stays 1 and every ExecuteTx leg holds
+rows_tested=21 accepts_matched=4 rejects_matched=17
+
+RESULT: CLAIM-VERIFIED FAITHFUL

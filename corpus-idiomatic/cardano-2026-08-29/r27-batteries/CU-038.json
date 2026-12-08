@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*redeemer field 'newLogicHash' takes type Bytes or Integer, not 'ValidatorHash'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "Upgrade arm is fail-open: owner-signed upgrades accepted without continuation checks (withdrawal observation and continuing-output datum reads inexpressible); located refusal, no artifact ships"
+ "reason": "Upgrade arm is fail-open: owner-signed upgrades accepted without continuation checks (withdrawal observation and continuing-output datum reads inexpressible); located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-038.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)"
 }

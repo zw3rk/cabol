@@ -1,0 +1,16 @@
+{
+ "params": [
+  {
+   "name": "campaignDeadline",
+   "data": "1903e8"
+  },
+  {
+   "name": "campaignCollectionDeadline",
+   "data": "1907d0"
+  },
+  {
+   "name": "campaignOwner",
+   "data": "581c11111111111111111111111111111111111111111111111111111111"
+  }
+ ]
+}

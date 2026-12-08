@@ -1,0 +1,31 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-041.json
+unit: CU-041-cardano-foundation-template-vesting-aike  corpus-row: CC-0041
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "vesting/onchain/aiken/validators/vesting.ak", "note": "w3d2 FAITHFUL: beneficiary claim plus owner clawback or-path; verdicts read from the pinned vesting.ak (SOURCE.md sha256 verified)", "fetched_blob_sha256": "88fa5bb100db93cd65369d6fdea6f0a23d524871b644e9e5da72dfe1b3a554ef"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: CardanoFoundationTemplateVesting
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-041-cardano-foundation-template-vesting-aike/CU-041-cardano-foundation-template-vesting-aike.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x32 (post-opt x5, pre-opt x27); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 14 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row accept-beneficiary-claim                   expect=accept default=accept o1=accept OK
+  why: source accepts: beneficiary signed, validity starts strictly after lock_until (vesting.ak:33-38; vodka valid_after STRICT)
+row reject-beneficiary-early                   expect=reject default=reject o1=reject OK
+  why: source rejects: lower bound 1000 is not strictly after lock_until valid_after (vesting.ak:36); artifact rejects: StartsAfter fails
+row reject-wrong-signer                        expect=reject default=reject o1=reject OK
+  why: source rejects: neither owner nor beneficiary signed (vesting.ak:32-38); artifact rejects
+row acc-owner-clawback                         expect=accept default=accept o1=accept OK
+  why: source ACCEPTS via the owner clawback path (vesting.ak:32-33; cf. test success_unlocking_with_only_owner_signature) // artifact accepts: SignedBy(ctx.TxInfo, D.owner) holds
+rows_tested=4 accepts_matched=2 rejects_matched=2
+
+RESULT: CLAIM-VERIFIED FAITHFUL

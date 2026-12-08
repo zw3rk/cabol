@@ -2,13 +2,14 @@
  "unit": "CU-027-cardano-foundation-template-price-bet-ai",
  "corpus_row": "CC-027",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-027-cardano-foundation-template-price-bet-ai/CU-027-cardano-foundation-template-price-bet-ai.pascard",
- "artifact_sha256": "1378c73f54c454b13179e7d4bd3178b4f69dd631f1fc5c5aabbc79b001565ac6",
+ "artifact_sha256": "6eabf67f60527cdda7607bdb2f4400b5b9f343bb92abddcd31190f55d5982eba",
  "oracle": {
   "repo": "cardano-foundation/cardano-templates",
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "pricebet/onchain/aiken/validators/bet.ak",
   "note": "PREFAIL probe of the pre-conversion form; expecting mismatch to evidence the gap"
  },
+ "superseded_by": "r37-batteries/CU-027.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

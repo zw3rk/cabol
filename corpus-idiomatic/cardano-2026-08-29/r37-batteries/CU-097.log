@@ -1,0 +1,115 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-097.json
+unit: CU-097-mesh-swap  corpus-row: CC-0097
+oracle: {"repo": "MeshJS/mesh", "commit": "bb18f6138413b74a575ab71928e32afc2dd334dc", "path": "packages/mesh-contract/src/swap/aiken-workspace-v2/validators/swap.ak", "fetched_blob_sha256": "054d752c4b38eff556f0e2ee360f8f5c1e023377d3ba03815fd1eb9ab825a3fa", "note": "w3d3 FAITHFUL re-expression on the original wire shape: Redeemer Cancel/Swap constr 0/1 nullary (swap.ak:24-27), SwapDatum{initiator: Address, to_provide: MValue, to_receive: MValue} Constr 0 with MValue = Pairs<PolicyId, Pairs<AssetName, Int>> encoded as a Data map of maps (swap.ak:17-22), Swap :38-55, Cancel :56-59, else fail :63-65; vodka helpers read from sidan-lab/vodka main lib/cocktail (the 0.1.0-beta pin of aiken.toml is not a resolvable tag; blob sha256s vodka_inputs 4d077005..., vodka_value f3f33e89..., vodka_address 767699b4..., vodka_extra_signatories 13f7db20...) and cardano/assets.ak from_asset_list / aiken/collection/dict.ak from_ascending_pairs_with read from aiken-lang/stdlib tag v2 (sha256 assets.ak fdd05633..., dict.ak 0add468e...); verdicts read from the pinned swap.ak (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: /tmp/w3d3_verify/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: MeshSwap
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-097-mesh-swap/CU-097-mesh-swap.pascard
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 147 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-swap-exact                             expect=accept default=accept o1=accept OK
+  why: source accepts: one script input; the initiator receives 2000000 lovelace and 1000 BBB (swap.ak:48-50) and the own input holds the 15000000 lovelace and 3 AAA to provide (swap.ak:51-53); value_geq holds on both // artifact accepts: own input found, one input at the own address, both datum values well-formed, receive and provide sums met
+row acc-swap-overpay                           expect=accept default=accept o1=accept OK
+  why: source accepts: the initiator receives 9000000 lovelace and 4000 BBB, more than to_receive (swap.ak:48-50) // artifact accepts: sums exceed the to_receive requirement
+row acc-swap-paid-in-two-outputs               expect=accept default=accept o1=accept OK
+  why: source accepts: get_all_value_to merges every output at the initiator address: lovelace in one output, BBB in another (swap.ak:48-50) // artifact accepts: the receive fold sums AssetOf over both outputs at the whole initiator address
+row acc-swap-foreign-inputs-ignored            expect=accept default=accept o1=accept OK
+  why: source accepts: inputs_at counts only inputs at the whole script address: the two pubkey inputs do not count (swap.ak:41-46) // artifact accepts: the own-address count ignores the foreign-address inputs
+row acc-swap-own-input-richer-than-provide     expect=accept default=accept o1=accept OK
+  why: source accepts: the single script input holds 20000000 lovelace, 3 AAA and an unrelated token, more than to_provide demands (swap.ak:51-53) // artifact accepts: the provide fold needs only >= per listed asset
+row acc-swap-policy-order-free                 expect=accept default=accept o1=accept OK
+  why: source accepts: from_asset_list inserts policies into a dict: a descending policy order in the datum is accepted (stdlib from_asset_list) // artifact accepts: the well-formedness fold checks duplicates, not policy order
+row acc-swap-empty-values                      expect=accept default=accept o1=accept OK
+  why: source accepts: to_provide and to_receive are empty lists: from_asset_list([]) is zero and both value_geq checks are vacuous (swap.ak:48-53); the only live check is one script input // artifact accepts: empty maps pass the well-formedness and sum folds
+row acc-swap-names-prefix-ascending            expect=accept default=accept o1=accept OK
+  why: source accepts: asset names "A" < "AB" are strictly ascending bytewise (stdlib dict.from_ascending_pairs_with); both are paid // artifact accepts: the OrderKey of a name that is a proper prefix is smaller
+row acc-swap-names-zero-extension-ascending    expect=accept default=accept o1=accept OK
+  why: source accepts: asset names "A" < "A\x00" are strictly ascending bytewise (stdlib dict.from_ascending_pairs_with) // artifact accepts: OrderKey breaks the equal zero-padded value by length
+row acc-swap-empty-name-first                  expect=accept default=accept o1=accept OK
+  why: source accepts: the empty asset name sorts before every other name (stdlib dict.from_ascending_pairs_with): [("", 1), ("A", 1)] under one policy // artifact accepts: OrderKey of the empty name is the smallest
+row acc-swap-staked-initiator-whole-address    expect=accept default=accept o1=accept OK
+  why: source accepts: the initiator Address carries a stake credential: get_all_value_to compares the whole Address (swap.ak:48-50), the output carries the same one // artifact accepts: whole-address Data equality on the staked initiator address
+row acc-swap-script-initiator-tolerated        expect=accept default=accept o1=accept OK
+  why: source accepts: a script-credential initiator is fine on Swap: address_pub_key is evaluated only on Cancel (swap.ak:56-59) // artifact accepts: the initiator stays Data on the Swap arm
+row acc-cancel-initiator-signed                expect=accept default=accept o1=accept OK
+  why: source accepts: Cancel: the pubkey initiator signs, key_signed holds (swap.ak:56-59); no payment is required // artifact accepts: the initiator key is in the signatories; no payment fold on this arm
+row acc-cancel-among-signers-staked            expect=accept default=accept o1=accept OK
+  why: source accepts: Cancel with several signatories and a staked pubkey initiator: address_pub_key reads the payment credential only (swap.ak:56-59) // artifact accepts: SignedBy scans the whole signatory list; the stake part is ignored
+row rej-swap-double-script-input               expect=reject default=reject o1=reject OK
+  why: source rejects: a second input at the script address makes inputs_at length 2, not [_] (swap.ak:41-46) although proceeds and provide are met (the original test fail_swapping_attempting_double_satisfaction) // artifact rejects: the own-address count is 2
+row rej-swap-own-input-missing                 expect=reject default=reject o1=reject OK
+  why: source rejects: expect Some(own_input) = find_input(tx.inputs, input) fails when no input has the spent out-ref (swap.ak:39) // artifact rejects: no input matches Spend.TxOutRef
+row rej-swap-no-datum                          expect=reject default=reject o1=reject OK
+  why: source rejects: datum_opt is None: expect Some(datum) fails (swap.ak:36) // artifact rejects: the spent datum cast fails
+row rej-swap-datum-not-constr                  expect=reject default=reject o1=reject OK
+  why: source rejects: the datum is the integer 7: reading datum.initiator from a non-constr fails (swap.ak:48-50) // artifact rejects: the datum cast to the three-field record fails
+row rej-swap-unpaid                            expect=reject default=reject o1=reject OK
+  why: source rejects: no output pays the initiator (swap.ak:48-50; the original test fail_swapping_without_proceed_paid) // artifact rejects: the receive sums are 0
+row rej-swap-short-ada-by-one                  expect=reject default=reject o1=reject OK
+  why: source rejects: the initiator receives 1999999 lovelace < 2000000 (swap.ak:48-50) // artifact rejects: the lovelace sum 1999999 < 2000000
+row rej-swap-short-token-by-one                expect=reject default=reject o1=reject OK
+  why: source rejects: the initiator receives 999 BBB < 1000 (swap.ak:48-50) // artifact rejects: the BBB sum 999 < 1000
+row rej-swap-token-missing                     expect=reject default=reject o1=reject OK
+  why: source rejects: the initiator receives lovelace only, no BBB (swap.ak:48-50) // artifact rejects: the BBB sum is 0
+row rej-swap-paid-to-stranger                  expect=reject default=reject o1=reject OK
+  why: source rejects: the full proceeds go to a stranger, not the initiator (swap.ak:48-50) // artifact rejects: no output at the initiator address
+row rej-swap-initiator-stake-mismatch          expect=reject default=reject o1=reject OK
+  why: source rejects: the initiator Address has a stake credential but the paid output has none: the whole addresses differ (swap.ak:48-50) // artifact rejects: whole-address Data equality fails on the stake part
+row rej-swap-provide-ada-short-by-one          expect=reject default=reject o1=reject OK
+  why: source rejects: the script input holds 14999999 lovelace < the 15000000 to_provide (swap.ak:51-53; the original test fail_swapping_without_sufficient_proceed) // artifact rejects: the provide fold: input lovelace 14999999 < 15000000
+row rej-swap-provide-token-short               expect=reject default=reject o1=reject OK
+  why: source rejects: the script input holds 2 AAA < the 3 AAA to_provide (swap.ak:51-53) // artifact rejects: the provide fold: AAA 2 < 3
+row rej-swap-provide-token-absent              expect=reject default=reject o1=reject OK
+  why: source rejects: the script input holds no AAA at all (swap.ak:51-53) // artifact rejects: the provide fold: AAA 0 < 3
+row rej-swap-receive-names-descending          expect=reject default=reject o1=reject OK
+  why: source rejects: to_receive lists asset names ("BBB", "AAA") descending: from_ascending_pairs_with fails (stdlib from_asset_list and dict.from_ascending_pairs_with) although the outputs hold both // artifact rejects: the Violations count of to_receive is non-zero
+row rej-swap-receive-names-prefix-descending   expect=reject default=reject o1=reject OK
+  why: source rejects: to_receive lists ("AB", "A"): not ascending, so from_asset_list fails (stdlib dict.from_ascending_pairs_with) // artifact rejects: OrderKey of the longer name is larger
+row rej-swap-receive-names-zero-extension-descending expect=reject default=reject o1=reject OK
+  why: source rejects: to_receive lists ("A\x00", "A"): not ascending, so from_asset_list fails (stdlib dict.from_ascending_pairs_with) // artifact rejects: OrderKey breaks the equal padded value by length
+row rej-swap-receive-duplicate-name            expect=reject default=reject o1=reject OK
+  why: source rejects: to_receive lists the name "BBB" twice under one policy: not strictly ascending, from_asset_list fails (stdlib dict.from_ascending_pairs_with) // artifact rejects: equal OrderKeys are not strictly ascending
+row rej-swap-receive-duplicate-policy          expect=reject default=reject o1=reject OK
+  why: source rejects: to_receive lists the policy PB twice: dict.insert_with fails with "Duplicate policy in the asset list." (stdlib from_asset_list) // artifact rejects: the Violations count of to_receive counts the repeated policy
+row rej-swap-receive-empty-asset-list          expect=reject default=reject o1=reject OK
+  why: source rejects: to_receive lists the policy PB with no assets: expect Pair(p, [_, ..] as x) fails (stdlib from_asset_list) // artifact rejects: a policy with no assets is a violation
+row rej-swap-receive-zero-quantity             expect=reject default=reject o1=reject OK
+  why: source rejects: to_receive lists BBB with quantity 0: from_ascending_pairs_with fails "value doesn't satisfy predicate" (stdlib from_asset_list and dict.from_ascending_pairs_with) // artifact rejects: a zero quantity is a violation
+row rej-swap-provide-names-descending          expect=reject default=reject o1=reject OK
+  why: source rejects: to_provide lists asset names ("BBB", "AAA") descending: from_ascending_pairs_with fails (stdlib from_asset_list and dict.from_ascending_pairs_with) although the input holds both // artifact rejects: the Violations count of to_provide is non-zero
+row rej-swap-provide-duplicate-policy          expect=reject default=reject o1=reject OK
+  why: source rejects: to_provide lists the policy PA twice: dict.insert_with fails (stdlib from_asset_list) // artifact rejects: the Violations count of to_provide counts the repeated policy
+row rej-swap-provide-zero-quantity             expect=reject default=reject o1=reject OK
+  why: source rejects: to_provide lists AAA with quantity 0: from_ascending_pairs_with fails (stdlib from_asset_list and dict.from_ascending_pairs_with) // artifact rejects: a zero quantity is a violation
+row rej-swap-signed-but-unpaid                 expect=reject default=reject o1=reject OK
+  why: source rejects: the initiator signs a Swap with no payment: signatures play no part on the Swap arm (swap.ak:38-55) // artifact rejects: the receive fold fails; the signature is irrelevant
+row rej-cancel-unsigned                        expect=reject default=reject o1=reject OK
+  why: source rejects: no signatory: key_signed is False (swap.ak:56-59; the original test fail_cancel_without_key) // artifact rejects: SignedBy over the empty signatory list is false
+row rej-cancel-signed-by-stranger              expect=reject default=reject o1=reject OK
+  why: source rejects: only a stranger signs; the initiator key is absent (swap.ak:56-59) // artifact rejects: SignedBy(initiator key) is false
+row rej-cancel-payment-without-signature       expect=reject default=reject o1=reject OK
+  why: source rejects: paying the initiator in full does not cancel: Cancel needs the initiator signature (swap.ak:56-59) // artifact rejects: the Cancel arm ignores outputs and demands the signature
+row rej-cancel-script-initiator                expect=reject default=reject o1=reject OK
+  why: source rejects: a script-credential initiator: address_pub_key is None, expect Some(pub_key) fails (swap.ak:56-59) even though a signatory equals the script hash // artifact rejects: the ScriptCred arm rejects
+row rej-cancel-no-datum                        expect=reject default=reject o1=reject OK
+  why: source rejects: datum_opt is None: expect Some(datum) fails before the redeemer is examined (swap.ak:36) // artifact rejects: the spent datum cast fails
+row rej-purpose-minting                        expect=reject default=reject o1=reject OK
+  why: source rejects: a Minting purpose runs else(_) { fail } (swap.ak:63-65) // artifact rejects: the SpendingScript cast fails on a Minting script info
+row rej-purpose-rewarding                      expect=reject default=reject o1=reject OK
+  why: source rejects: a Rewarding purpose runs else(_) { fail } (swap.ak:63-65) // artifact rejects: the SpendingScript cast fails
+row rej-purpose-voting                         expect=reject default=reject o1=reject OK
+  why: source rejects: a Voting purpose runs else(_) { fail } (swap.ak:63-65) // artifact rejects: the SpendingScript cast fails
+rows_tested=46 accepts_matched=14 rejects_matched=32
+
+RESULT: CLAIM-VERIFIED FAITHFUL

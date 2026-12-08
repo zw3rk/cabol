@@ -2,13 +2,14 @@
  "unit": "CU-163-plinth-plutarch-comparison-crowdfund-spe",
  "corpus_row": "CC-0163",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-163-plinth-plutarch-comparison-crowdfund-spe/CU-163-plinth-plutarch-comparison-crowdfund-spe.pascard",
- "artifact_sha256": "d3c92d57a439277c4eaefa9fb2ddcda5f9b6907fac2a0b2a2df35ce3ef75e0da",
+ "artifact_sha256": "60551dfee422770b90b1473b5d9d7e6bb75c5b7859db863a94fd5101b77dc8a7",
  "oracle": {
   "repo": "seungheonoh/plinth-plutarch-comparison",
   "commit": "e21532661107f5d4feb380f9b1dcdf3ddb3b023f",
   "path": "src/Crowdfund/Contracts/Crowdfund.hs",
   "note": "spend Donate/Withdraw/Reclaim (pcheckDonate :182-242, pcheckWithdraw :250-260, pcheckReclaim :266-331)"
  },
+ "superseded_by": "r37-batteries/CU-163.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

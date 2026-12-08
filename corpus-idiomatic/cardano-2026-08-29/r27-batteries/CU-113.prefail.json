@@ -2,13 +2,14 @@
  "unit": "CU-113-opshin-example-wrapped-token",
  "corpus_row": "CC-0113",
  "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-113-opshin-example-wrapped-token/CU-113-opshin-example-wrapped-token.pascard",
- "artifact_sha256": "ae6bc41eac97c0948955673fda7316e573d3ad865222f5d0183bc1a220bad676",
+ "artifact_sha256": "a5c4dbd0d20fa586f62abccf9d1235a6f94f3fad1c0796f41aed50f2a434017c",
  "oracle": {
   "repo": "OpShin/opshin",
   "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae",
   "path": "examples/smart_contracts/wrapped_token.py",
   "note": "spending leg: (locked-unlocked)*factor==minted over own_addr values; bare-accept unit ignores all of it"
  },
+ "superseded_by": "r37-batteries/CU-113.json (Wave 3d-3 (lane w3d3): FAITHFUL; the old battery is retired history)",
  "expect_compiles": true,
  "rows": [
   {

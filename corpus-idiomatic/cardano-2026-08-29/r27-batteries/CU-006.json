@@ -8,6 +8,7 @@
   "path": "auction/fullstack/scalus/Auction.scala",
   "note": "spend Start(fail)/Bid/End; Start spends always fail, Bid reads continuing outputs/payloads (Auction.scala:107-234)"
  },
+ "superseded_by": "r37-batteries/CU-006.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E008.*unknown predicate 'StartSpendHasNoAcceptingPath'",
  "rows": [],

@@ -8,6 +8,7 @@
   "path": "pricebet/fullstack/scalus/PricebetValidator.scala",
   "note": "spend entry over PricebetState/Action (Win arm); source Win needs player, pre-deadline, oracle script match, beacon, rate beat (PricebetValidator.scala:101-145); fail-open proven by CU-028.prefail"
  },
+ "superseded_by": "r37-batteries/CU-028.json (Wave 3d-2 (lane w3d2): FAITHFUL; the old battery is retired history)",
  "expect_compiles": false,
  "refusal_re": "PASC-EP-E005.*unknown script parameter type 'ByteString'",
  "rows": [],
