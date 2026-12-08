@@ -1,7 +1,7 @@
 {
  "unit": "CU-204-vesting",
  "corpus_row": "CC-0204",
- "artifact": "examples/corpus-idiomatic/cardano-2026-08-29/CU-204-vesting/CU-204-vesting.pascard",
+ "artifact": "corpus-idiomatic/cardano-2026-08-29/r27-batteries/CU-204.retired.pascard",
  "artifact_sha256": "b1eb0549c70bf9f382919cec8127bfda36952ab35fa456b3c586e801ebb6edde",
  "oracle": {
   "repo": "lley154/helios-examples",

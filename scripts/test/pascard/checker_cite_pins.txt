@@ -495,7 +495,6 @@ UpgradeableProxyValidator.scala:43-48
 UpgradeableProxyValidator.scala:56-74,86-92
 UpgradeableProxyValidator.scala:77-84
 UpgradeableProxyValidator.scala:88
-VERIFICATION.md:39-41
 VERIFICATION.md:41
 ValidityInterval.hs:72-76
 ValidityInterval.hs:78-82
@@ -1535,8 +1534,6 @@ vesting.ak:33-38
 vesting.ak:35-36
 vesting.ak:36
 vesting.ak:46-139
-vesting.py:452,474
-vesting.ts:216-219
 vesting_oracle_fee/vesting/contract.py:51-95
 vodka_validity_range.ak:14
 vodka_validity_range.ak:16
