@@ -12,5 +12,6 @@
  "refusal_re": "PASC-EP-E008.*unknown predicate 'EachMintedLpSpendsPoolNft'",
  "rows": [],
  "claim": "RECORDED-GAP",
- "reason": "bare-accept fail-open (accepts source-rejected unbacked mints); per-name pool-NFT backing inexpressible; located refusal, no artifact ships"
+ "reason": "bare-accept fail-open (accepts source-rejected unbacked mints); per-name pool-NFT backing inexpressible; located refusal, no artifact ships",
+ "superseded_by": "r37-batteries/CU-104.json"
 }

@@ -1,0 +1,65 @@
+battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-104.json
+unit: CU-104-opshin-example-lp-minting-policy  corpus-row: CC-0104
+oracle: {"repo": "OpShin/opshin", "commit": "870817746fecf13ac7d0bdea99ff3f35702c38ae", "path": "examples/smart_contracts/lp_minting_policy.py", "fetched_blob_sha256": "5747b066be8cfa3b2fa7a42c8ec689a7da60a3130edfa48bf79c2d68559d972d", "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: pool NFT policy as the sole script parameter (lp_minting_policy.py:20-21), minting ScriptInfo constr 0 [own policy] (lp_minting_policy.py:24-25); opshin dict subscripts raise on a missing key (pinned opshin/compiler.py:1083-1106), so a missing own symbol, policy or token name rejects; verdicts read from the pinned lp_minting_policy.py (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
+cli: ./_build/default/src/pascard/pascard_main.exe
+pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
+parse exit=0
+name: OpshinExampleLpMintingPolicy
+check exit=0
+  ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-104-opshin-example-lp-minting-policy/CU-104-opshin-example-lp-minting-policy.pascard
+params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-104-opshin-example-lp-minting-policy.params.json
+params sha256: 5ee5f940dfe5268320f90eaf0c96e5056e843f8bac0b284ce19a9a3b60f4145e
+params body: {
+ "params": [
+  {
+   "name": "PoolNftCs",
+   "data": "581c4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e"
+  }
+ ]
+}
+compile default exit=0
+  stamp=[HOST-FOLD] ok
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x142 (post-opt x8, pre-opt x134); rerun with --verbose for the full list
+compile -O1 exit=0
+  stamp=[HOST-FOLD] ok
+  CPS optimizations: 37 substitutions
+  warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+row acc-single-name-backed                     expect=accept default=accept o1=accept OK
+  why: source accepts: one minted name whose pool NFT is held at quantity one by a spent input (lp_minting_policy.py:30-31, has_nft lp_minting_policy.py:5-8)
+row acc-two-names-one-input                    expect=accept default=accept o1=accept OK
+  why: source accepts: both minted names are backed by one input holding both pool NFTs at quantity one (lp_minting_policy.py:30-31)
+row acc-two-names-two-inputs                   expect=accept default=accept o1=accept OK
+  why: source accepts: name A is backed by the first input; name B is skipped there (quantity two, present but not one) and backed by the second input (lp_minting_policy.py:14-17)
+row acc-qty-two-then-backed                    expect=accept default=accept o1=accept OK
+  why: source accepts: the first input holds the pool NFT at quantity two, so has_nft is False and the scan continues to the second input holding quantity one (lp_minting_policy.py:14-17)
+row acc-burn-name-backed                       expect=accept default=accept o1=accept OK
+  why: source accepts: the minted quantity is never read, only the names, so a burn of a backed name passes (lp_minting_policy.py:29-31)
+row acc-foreign-mint-ignored                   expect=accept default=accept o1=accept OK
+  why: source accepts: only tx.mint[own_symbol].keys() is iterated, a foreign-policy entry is not (lp_minting_policy.py:29)
+row acc-later-input-not-probed                 expect=accept default=accept o1=accept OK
+  why: source accepts: the scan returns True at the first backing input, so a later ada-only input is never probed (lp_minting_policy.py:15-16)
+row rej-no-nft-input                           expect=reject default=reject o1=reject OK
+  why: source rejects: the only input lacks the pool NFT policy, so the nested value lookup raises (lp_minting_policy.py:8)
+row rej-nft-wrong-name                         expect=reject default=reject o1=reject OK
+  why: source rejects: the input holds the pool NFT policy but under another token name than the minted one, so the name lookup raises (lp_minting_policy.py:8)
+row rej-nft-qty-two-only                       expect=reject default=reject o1=reject OK
+  why: source rejects: the only backing candidate holds quantity two, has_nft is False for every input and spends_pool_nft returns False (lp_minting_policy.py:5-17)
+row rej-second-name-unbacked                   expect=reject default=reject o1=reject OK
+  why: source rejects: name A is backed but name B is minted with no matching pool NFT entry, so the per-name assert fails on B (lp_minting_policy.py:30-31)
+row rej-ada-input-before-nft                   expect=reject default=reject o1=reject OK
+  why: source rejects: the first input lacks the pool NFT policy and its lookup raises before the backing second input is reached (lp_minting_policy.py:14-16)
+row rej-empty-mint                             expect=reject default=reject o1=reject OK
+  why: source rejects: tx.mint[own_symbol] has no own_symbol key (lp_minting_policy.py:29)
+row rej-only-foreign-mint                      expect=reject default=reject o1=reject OK
+  why: source rejects: tx.mint[own_symbol] has no own_symbol key, only a foreign policy (lp_minting_policy.py:29)
+row rej-no-inputs                              expect=reject default=reject o1=reject OK
+  why: source rejects: with no inputs spends_pool_nft returns False for the minted name (lp_minting_policy.py:11-17)
+row rej-spending-purpose                       expect=reject default=reject o1=reject OK
+  why: source rejects: a non-Minting purpose trips assert False (lp_minting_policy.py:27)
+rows_tested=16 accepts_matched=7 rejects_matched=9
+
+RESULT: CLAIM-VERIFIED FAITHFUL
