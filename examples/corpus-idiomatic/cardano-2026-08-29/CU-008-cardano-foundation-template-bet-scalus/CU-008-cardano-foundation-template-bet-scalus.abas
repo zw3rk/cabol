@@ -5,22 +5,20 @@
 ' source-path: bet/fullstack/scalus/BettingValidator.scala
 ' source-sha256: 1f4d9ab4aeea1f81ed396387c3e5d4b33804d01bbe1bfa01df6b5228c50a7322
 ' license: MIT
-' purpose: spending
+' purpose: spending+minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-26
 ' lane: w2-cu-008-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
-' Two-player oracle-resolved bet, spending arm of the Scalus validator
-' BettingValidator.spend (BettingValidator.scala:71-242): Join,
+' Open-world Structured BASIC (Wave 3c-2 re-expression, ADDENDUM 13(3)).
+' Two-player oracle-resolved bet: the Scalus validator BettingValidator
+' with spend (BettingValidator.scala:71-242) and mint (BettingValidator.scala:261-305): Join,
 ' AnnounceWinner(winner, payoutOutputIdx) and Timeout. As in the
 ' source, the bet state is read from the spent input's own inline
 ' datum (BettingValidator.scala:77-89) and the ScriptInfo datum is
-' never read, so a datum-less spend is decided by the input alone. The
-' source's mint handler (BettingValidator.scala:261-305) is a second
-' purpose; one AdaBasic validator carries one purpose, so that arm is a
-' disclosed difference.
+' never read, so a datum-less spend is decided by the input alone.
+' The MULTI validator hosts both purposes (spend and mint) of the source.
 CONTRACT FamilyBetScalus
 TARGET Cardano.PlutusV3
 
@@ -191,108 +189,144 @@ FUNCTION TokenIsBurnt(Toks AS MAP OF ByteString TO Integer, Pol AS ByteString, M
   RETURN (Count = 1) AND (Quantity = -1)
 END FUNCTION
 
-VALIDATOR Betting SPENDING CONTEXT Ctx
-  DIM Act AS Action = Ctx.Redeemer
+VALIDATOR Betting MULTI CONTEXT Ctx
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+    DIM Act AS Action = Ctx.Redeemer
 
-  ' findOwnInputOrFail (BettingValidator.scala:78): the spent input.
-  DIM Found AS Integer = 0
-  DIM Cur AS Config = Config(ByteString(""), ByteString(""), ByteString(""), 0)
-  DIM ScriptH AS ByteString = ByteString("")
-  DIM InAddr AS Data = Ctx.OwnRef
-  DIM InLovelace AS Integer = 0
-  DIM InToks AS Data = Ctx.OwnRef
-  FOR EACH Spent IN Ctx.Inputs
-    DIM Inp AS ChainIn = Spent
-    IF Inp.Ref = Ctx.OwnRef THEN
-      Found = Found + 1
-      ScriptH = ScriptHashOf(Inp.Resolved.Address)
-      InAddr = Inp.Resolved.Address
-      InLovelace = LovelaceOf(Inp.Resolved.Value)
-      InToks = TokensOf(Inp.Resolved.Value, ScriptH)
-      Cur = InlineConfig(Inp.Resolved)
-    END IF
-  NEXT Spent
-  REQUIRE Found >= 1
-
-  SELECT CASE Act
-    CASE PlayerJoins
-      REQUIRE LENGTH(Cur.Player2) = 0
-
-      ' A single continuing script output with an inline Config
-      ' (BettingValidator.scala:97-108) that keeps the token and the
-      ' address, doubles the lovelace and renews the same terms.
-      DIM ContCount AS Integer = 0
-      DIM ContOk AS Boolean = FALSE
-      FOR EACH Out IN Ctx.Outputs
-        IF AtScript(Out.Address, ScriptH) THEN
-          DIM Rec AS ChainOut = Out
-          DIM New AS Config = OUTPUT_INLINE_DATUM(Out, Config)
-          ContCount = ContCount + 1
-          ContOk = OwnsPolicy(Rec.Value, ScriptH) _
-               AND (Out.Address = InAddr) _
-               AND (New.Player2 IN Ctx.Signers) _
-               AND (New.Oracle = Cur.Oracle) _
-               AND (New.Player1 = Cur.Player1) _
-               AND (New.Player2 <> Cur.Player1) _
-               AND (New.Player2 <> Cur.Oracle) _
-               AND (Out.Lovelace = 2 * InLovelace) _
-               AND (New.Expiration = Cur.Expiration) _
-               AND VALIDITY_ENDS_BEFORE(Ctx.Validity, New.Expiration)
-        END IF
-      NEXT Out
-      REQUIRE ContCount = 1 AND ContOk
-      ACCEPT
-
-    CASE AnnounceWinner(Winner, PayoutIdx)
-      REQUIRE PayoutIdx >= 0
-      REQUIRE (Winner = Cur.Player1) OR (Winner = Cur.Player2)
-      REQUIRE LENGTH(Cur.Player2) <> 0
-      REQUIRE Cur.Oracle IN Ctx.Signers
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Expiration)
-
-      ' outputs.at(payoutOutputIdx): pays the winner's key address at
-      ' least the bet (BettingValidator.scala:166-184).
-      DIM PayFound AS Integer = 0
-      DIM PayOk AS Boolean = FALSE
-      FOR EACH Out AT Ix IN Ctx.Outputs
-        IF Ix = PayoutIdx THEN
-          PayFound = PayFound + 1
-          PayOk = IsKeyAddress(Out.Address, Winner) AND (Out.Lovelace >= InLovelace)
-        END IF
-      NEXT Out
-      REQUIRE PayFound = 1 AND PayOk
-
-      ' The bet token is burned: exactly one token under the policy
-      ' and its mint quantity is -1 (BettingValidator.scala:194-199).
-      DIM Toks AS MAP OF ByteString TO Integer = InToks
-      REQUIRE TokenIsBurnt(Toks, ScriptH, Ctx.Mint)
-      ACCEPT
-
-    CASE Timeout
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Expiration)
-      REQUIRE (Cur.Player1 IN Ctx.Signers) OR (Cur.Player2 IN Ctx.Signers)
-
-      ' Exactly one input at the bet credential (BettingValidator.scala:216).
-      DIM OwnInputs AS Integer = 0
-      FOR EACH Spent IN Ctx.Inputs
-        DIM Other AS ChainIn = Spent
-        IF AtScript(Other.Resolved.Address, ScriptH) THEN
-          OwnInputs = OwnInputs + 1
-        END IF
-      NEXT Spent
-      REQUIRE OwnInputs = 1
-
-      DIM Toks AS MAP OF ByteString TO Integer = InToks
-      REQUIRE TokenIsBurnt(Toks, ScriptH, Ctx.Mint)
-
-      ' Refund (BettingValidator.scala:226-242): the whole pot to player1
-      ' without an opponent, else half to each player.
-      IF LENGTH(Cur.Player2) = 0 THEN
-        REQUIRE PaidTo(Ctx.Outputs, Cur.Player1) >= InLovelace
-      ELSE
-        REQUIRE PaidTo(Ctx.Outputs, Cur.Player1) >= InLovelace \ 2
-        REQUIRE PaidTo(Ctx.Outputs, Cur.Player2) >= InLovelace \ 2
+    ' findOwnInputOrFail (BettingValidator.scala:78): the spent input.
+    DIM Found AS Integer = 0
+    DIM Cur AS Config = Config(ByteString(""), ByteString(""), ByteString(""), 0)
+    DIM ScriptH AS ByteString = ByteString("")
+    DIM InAddr AS Data = Ctx.OwnRef
+    DIM InLovelace AS Integer = 0
+    DIM InToks AS Data = Ctx.OwnRef
+    FOR EACH Spent IN Ctx.Inputs
+      DIM Inp AS ChainIn = Spent
+      IF Inp.Ref = Ctx.OwnRef THEN
+        Found = Found + 1
+        ScriptH = ScriptHashOf(Inp.Resolved.Address)
+        InAddr = Inp.Resolved.Address
+        InLovelace = LovelaceOf(Inp.Resolved.Value)
+        InToks = TokensOf(Inp.Resolved.Value, ScriptH)
+        Cur = InlineConfig(Inp.Resolved)
       END IF
+    NEXT Spent
+    REQUIRE Found >= 1
+
+    SELECT CASE Act
+      CASE PlayerJoins
+        REQUIRE LENGTH(Cur.Player2) = 0
+
+        ' A single continuing script output with an inline Config
+        ' (BettingValidator.scala:97-108) that keeps the token and the
+        ' address, doubles the lovelace and renews the same terms.
+        DIM ContCount AS Integer = 0
+        DIM ContOk AS Boolean = FALSE
+        FOR EACH Out IN Ctx.Outputs
+          IF AtScript(Out.Address, ScriptH) THEN
+            DIM Rec AS ChainOut = Out
+            DIM New AS Config = OUTPUT_INLINE_DATUM(Out, Config)
+            ContCount = ContCount + 1
+            ContOk = OwnsPolicy(Rec.Value, ScriptH) _
+                 AND (Out.Address = InAddr) _
+                 AND (New.Player2 IN Ctx.Signers) _
+                 AND (New.Oracle = Cur.Oracle) _
+                 AND (New.Player1 = Cur.Player1) _
+                 AND (New.Player2 <> Cur.Player1) _
+                 AND (New.Player2 <> Cur.Oracle) _
+                 AND (Out.Lovelace = 2 * InLovelace) _
+                 AND (New.Expiration = Cur.Expiration) _
+                 AND VALIDITY_ENDS_BEFORE(Ctx.Validity, New.Expiration)
+          END IF
+        NEXT Out
+        REQUIRE ContCount = 1 AND ContOk
+        ACCEPT
+
+      CASE AnnounceWinner(Winner, PayoutIdx)
+        REQUIRE PayoutIdx >= 0
+        REQUIRE (Winner = Cur.Player1) OR (Winner = Cur.Player2)
+        REQUIRE LENGTH(Cur.Player2) <> 0
+        REQUIRE Cur.Oracle IN Ctx.Signers
+        REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Expiration)
+
+        ' outputs.at(payoutOutputIdx): pays the winner's key address at
+        ' least the bet (BettingValidator.scala:166-184).
+        DIM PayFound AS Integer = 0
+        DIM PayOk AS Boolean = FALSE
+        FOR EACH Out AT Ix IN Ctx.Outputs
+          IF Ix = PayoutIdx THEN
+            PayFound = PayFound + 1
+            PayOk = IsKeyAddress(Out.Address, Winner) AND (Out.Lovelace >= InLovelace)
+          END IF
+        NEXT Out
+        REQUIRE PayFound = 1 AND PayOk
+
+        ' The bet token is burned: exactly one token under the policy
+        ' and its mint quantity is -1 (BettingValidator.scala:194-199).
+        DIM Toks AS MAP OF ByteString TO Integer = InToks
+        REQUIRE TokenIsBurnt(Toks, ScriptH, Ctx.Mint)
+        ACCEPT
+
+      CASE Timeout
+        REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Expiration)
+        REQUIRE (Cur.Player1 IN Ctx.Signers) OR (Cur.Player2 IN Ctx.Signers)
+
+        ' Exactly one input at the bet credential (BettingValidator.scala:216).
+        DIM OwnInputs AS Integer = 0
+        FOR EACH Spent IN Ctx.Inputs
+          DIM Other AS ChainIn = Spent
+          IF AtScript(Other.Resolved.Address, ScriptH) THEN
+            OwnInputs = OwnInputs + 1
+          END IF
+        NEXT Spent
+        REQUIRE OwnInputs = 1
+
+        DIM Toks AS MAP OF ByteString TO Integer = InToks
+        REQUIRE TokenIsBurnt(Toks, ScriptH, Ctx.Mint)
+
+        ' Refund (BettingValidator.scala:226-242): the whole pot to player1
+        ' without an opponent, else half to each player.
+        IF LENGTH(Cur.Player2) = 0 THEN
+          REQUIRE PaidTo(Ctx.Outputs, Cur.Player1) >= InLovelace
+        ELSE
+          REQUIRE PaidTo(Ctx.Outputs, Cur.Player1) >= InLovelace \ 2
+          REQUIRE PaidTo(Ctx.Outputs, Cur.Player2) >= InLovelace \ 2
+        END IF
+        ACCEPT
+    END SELECT
+    CASE MINTING
+      ' Minting policy (BettingValidator.scala:261-305): exactly one token
+      ' type under the own policy, either minted (+1, a new bet) with a
+      ' valid initial config or burned (-1, a bet ending).
+      DIM Policy AS ByteString = Ctx.Subject
+      DIM Names AS Integer = 0
+      DIM Qty AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM Entry AS MintEntry = M
+        IF Entry.Policy = Policy THEN
+          Names = Names + 1
+          Qty = Qty + Entry.Quantity
+        END IF
+      NEXT M
+      REQUIRE Names = 1
+      IF Qty = 0 - 1 THEN
+        ACCEPT
+      END IF
+      REQUIRE Qty = 1
+      DIM ScriptCount AS Integer = 0
+      DIM ScriptOk AS Boolean = FALSE
+      FOR EACH O IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(O, Policy) THEN
+          ScriptCount = ScriptCount + 1
+          DIM C AS Config = OUTPUT_INLINE_DATUM(O, Config)
+          ScriptOk = (C.Player1 IN Ctx.Signers) _
+               AND (LENGTH(C.Player2) = 0) _
+               AND (C.Oracle <> C.Player1) _
+               AND VALIDITY_ENDS_BEFORE(Ctx.Validity, C.Expiration)
+        END IF
+      NEXT O
+      REQUIRE ScriptCount = 1 AND ScriptOk
       ACCEPT
   END SELECT
 END VALIDATOR

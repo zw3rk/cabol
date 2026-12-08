@@ -36,8 +36,12 @@
 #   row 24: AmmValidator.scala:100
 #   row 25: AmmValidator.scala:66-86
 #   row 26: AmmValidator.scala:85
+#   row 27: AmmValidator.scala:74-76
+#   row 28: AmmValidator.scala:78
+#   row 29: AmmValidator.scala:60-63
+#   row 30: AmmValidator.scala:81-84
 #!/usr/bin/env python3
-"""Battery CU-010 constant-product AMM (Wave 3a open-world re-expression, PARTIAL).
+"""Battery CU-010 constant-product AMM (Wave 3c-2 open-world re-expression, FAITHFUL).
 
 Oracle: pinned original AmmValidator.scala @ cbc86fc5, a
 DataParameterizedValidator with an LP mint leg (:66-86) and a spend leg
@@ -53,9 +57,10 @@ datums below are computed with the original's integer formulas
 root, :136-141, :167-168, :197-201).
 
 The minting-purpose rows run the same contexts through the LP mint leg
-(:66-86): the original accepts an LP delta that matches the minted
-amount while this spending script rejects every minting purpose; that
-row is DISCLOSED. The first-deposit LP amount `Math.sqrt` is taken as the
+(:66-86) hosted as a CASE MINTING arm: the pool input is located by its
+script credential, both pool datums are read, and the LP delta must
+equal the amount minted under the pool policy. Every mint row matches
+(orig == art). The first-deposit LP amount `Math.sqrt` is taken as the
 floor square root.
 """
 import json
@@ -122,8 +127,19 @@ def pool_in(dat, r0, r1):
     return C.Constr(0, (C.tx_out_ref(TXID, 0), out(dat, r0, r1)))
 
 
-def ctx(redeemer, dat, r0, r1, outputs, purpose=None, mint=None):
-    info = C.tx_info(inputs=[pool_in(dat, r0, r1)], outputs=list(outputs),
+def key_input():
+    return C.Constr(0, (C.tx_out_ref(bytes([9]) * 32, 0), C.Constr(0, (
+        C.ledger_address(bytes([7]) * 28),
+        C.Map(((C.b(b""), C.Map(((C.b(b""), C.i(1_000_000)),))),)),
+        C.Constr(0, ()), C.nothing()))))
+
+
+def mint_entries(pairs):
+    return C.Map(((C.b(POOL), C.Map(tuple(pairs))),))
+
+
+def ctx(redeemer, dat, r0, r1, outputs, purpose=None, mint=None, inputs=None):
+    info = C.tx_info(inputs=list(inputs) if inputs is not None else [pool_in(dat, r0, r1)], outputs=list(outputs),
                      mint=mint if mint is not None else C.empty_map())
     si = purpose if purpose is not None else C.spending_script_info(TXID, 0, dat)
     return C.script_context(info, redeemer, si)
@@ -172,8 +188,12 @@ cases = [
     ("no pool output", ctx(SWAP(True, 100, 0), D0, R0, R1, [out(datum(R0 + 100, R1 - SW_OUT, LP), R0 + 100, R1 - SW_OUT, address=C.ledger_address(bytes([7]) * 28))]), D0, SWAP(True, 100, 0), "reject", "reject"),  # AmmValidator.scala:61 no pool output found
     ("pool output with a datum hash", ctx(SWAP(True, 100, 0), D0, R0, R1, [out(datum(R0 + 100, R1 - SW_OUT, LP), R0 + 100, R1 - SW_OUT, kind="hash")]), D0, SWAP(True, 100, 0), "reject", "reject"),  # AmmValidator.scala:54 pool output must have inline datum
     ("spend without a datum", ctx(SWAP(True, 100, 0), None, R0, R1, [out(datum(R0 + 100, R1 - SW_OUT, LP), R0 + 100, R1 - SW_OUT)]), None, SWAP(True, 100, 0), "reject", "reject"),  # AmmValidator.scala:100 getOrFail(Pool datum missing)
-    ("minting purpose: LP delta matches the datum", ctx(UNIT_R, D0, R0, R1, [out(datum(R0 + 100, R1 + 200, LP + DEP_LP), R0 + 100, R1 + 200)], purpose=MINTING, mint=C.Map(((C.b(POOL), C.Map(((C.b(b"lp"), C.i(DEP_LP)),))),))), None, UNIT_R, "accept", "reject"),  # AmmValidator.scala:66-86 LP delta equals the minted amount
-    ("minting purpose: LP delta mismatch", ctx(UNIT_R, D0, R0, R1, [out(datum(R0 + 100, R1 + 200, LP + DEP_LP), R0 + 100, R1 + 200)], purpose=MINTING, mint=C.Map(((C.b(POOL), C.Map(((C.b(b"lp"), C.i(DEP_LP + 1)),))),))), None, UNIT_R, "reject", "reject"),  # AmmValidator.scala:85 LP delta mismatch
+    ("minting purpose: LP delta matches the datum", ctx(UNIT_R, D0, R0, R1, [out(datum(R0 + 100, R1 + 200, LP + DEP_LP), R0 + 100, R1 + 200)], purpose=MINTING, mint=C.Map(((C.b(POOL), C.Map(((C.b(b"lp"), C.i(DEP_LP)),))),))), None, UNIT_R, "accept", "accept"),  # AmmValidator.scala:66-86 LP delta equals the minted amount
+    ("minting purpose: LP delta mismatch", ctx(UNIT_R, D0, R0, R1, [out(datum(R0 + 100, R1 + 200, LP + DEP_LP), R0 + 100, R1 + 200)], purpose=MINTING, mint=C.Map(((C.b(POOL), C.Map(((C.b(b"lp"), C.i(DEP_LP + 1)),))),))), None, UNIT_R, "reject", "reject"),  # AmmValidator.scala:85 LP delta mismatch,
+    ("minting purpose: no pool input at the script", ctx(UNIT_R, D0, R0, R1, [out(datum(R0 + 100, R1 + 200, LP + DEP_LP), R0 + 100, R1 + 200)], purpose=MINTING, mint=mint_entries(((C.b(b"lp"), C.i(DEP_LP)),)), inputs=[key_input()]), None, UNIT_R, "reject", "reject"),  # AmmValidator.scala:74-76 no pool input found
+    ("minting purpose: pool input without inline datum", ctx(UNIT_R, None, R0, R1, [out(datum(R0 + 100, R1 + 200, LP + DEP_LP), R0 + 100, R1 + 200)], purpose=MINTING, mint=mint_entries(((C.b(b"lp"), C.i(DEP_LP)),))), None, UNIT_R, "reject", "reject"),  # AmmValidator.scala:78 pool datum must be inline
+    ("minting purpose: two pool outputs", ctx(UNIT_R, D0, R0, R1, [out(datum(R0 + 100, R1 + 200, LP + DEP_LP), R0 + 100, R1 + 200), out(datum(R0 + 100, R1 + 200, LP + DEP_LP), R0 + 100, R1 + 200)], purpose=MINTING, mint=mint_entries(((C.b(b"lp"), C.i(DEP_LP)),))), None, UNIT_R, "reject", "reject"),  # AmmValidator.scala:60-63 exactly one pool output
+    ("minting purpose: two token names summed", ctx(UNIT_R, D0, R0, R1, [out(datum(R0, R1, LP + 8), R0, R1)], purpose=MINTING, mint=mint_entries(((C.b(b"lp"), C.i(5)), (C.b(b"lp2"), C.i(3))))), None, UNIT_R, "accept", "accept"),  # AmmValidator.scala:81-84 actual delta folds all policy tokens
 ]
 
 if __name__ == "__main__":

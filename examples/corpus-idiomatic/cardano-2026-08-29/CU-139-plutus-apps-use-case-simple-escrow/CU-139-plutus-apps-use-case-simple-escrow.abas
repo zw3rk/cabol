@@ -10,26 +10,94 @@
 ' date: 2026-09-24
 ' lane: w2-cu-139-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusAppsSimpleEscrow
-TARGET PlutusV3
-USES EscrowParamsV1
 
-VALIDATOR Escrow
-    SPENDING CONTEXT Ctx
-    DIM EscrowDatum AS EscrowParams = Ctx.Datum
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' plutus-apps SimpleEscrow: a currency-exchange escrow. The datum is
+' EscrowParams (SimpleEscrow.hs:48-58, unstableMakeIsData at :184): Constr 0
+' [payee, paying, expecting, deadline] with payee a PaymentPubKeyHash
+' (raw bytes on the wire), paying and expecting multi-asset Values (a map
+' from currency symbol to a map from token name to quantity) and deadline
+' a POSIXTime (an integer). The redeemer is Action (SimpleEscrow.hs:67-68,
+' :186): Redeem is Constr 0, Refund is Constr 1; any other constructor is
+' rejected by the typed decode.
+'
+' Redeem (SimpleEscrow.hs:112-118): the deadline `after` the validity
+' range (:114, plutus Interval.after = upperBound deadline > range upper
+' bound, so the range must end strictly before the deadline, an open or
+' closed end read as its last valid time, an unbounded end fails) AND
+' valuePaidTo payee `geq` expecting (:116). valuePaidTo is the sum of the
+' values of every output paid to the payee's public-key credential, so
+' Value.geq against a non-negative total holds exactly when, for every
+' (currency, token, quantity) entry of expecting, the payee's outputs
+' hold at least that quantity of that asset: a nested FOR EACH over the
+' expecting map sums OUTPUT_ASSET (OUTPUT_LOVELACE for the empty-name
+' Ada entry) over the payee's outputs. Refund (SimpleEscrow.hs:119-126):
+' the payee signed (:121, txSignedBy) AND (deadline - 1) `before` the
+' range (:123, plutus Interval.before = lowerBound (deadline - 1) < the
+' range lower bound), i.e. the range starts at or after the deadline.
+' The non-spending ScriptInfo purposes fail the SPENDING cast.
+' The off-chain endpoints lock/redeem/refund (SimpleEscrow.hs:130-182)
+' are wallet host code, not on-chain policy, and are not translated.
+CONTRACT PlutusAppsUseCaseSimpleEscrow
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
-        CASE Redeem
-            REJECT "escrow redeem cannot be verified"
-        CASE Refund
-            REQUIRE EscrowDatum.Payee IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart >= EscrowDatum.Deadline
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
+TYPE Escrow CONSTR 0
+  Payee AS ByteString
+  Paying AS MAP OF Data TO MAP OF Data TO Integer
+  Expecting AS MAP OF Data TO MAP OF Data TO Integer
+  Deadline AS PosixTime
+END TYPE
+
+CHOICE Action
+  CASE Redeem CONSTR 0
+  CASE Refund CONSTR 1
+END CHOICE
+
+' valuePaidTo payee `geq` expecting (SimpleEscrow.hs:116): for every
+' (currency, token, quantity) entry of expecting, the payee's outputs hold
+' at least that quantity. Keys are Data so the fold can read them and
+' look the currency up again.
+FUNCTION PaidAtLeast(Outs AS TxOutList, Payee AS ByteString, Want AS MAP OF Data TO MAP OF Data TO Integer) AS Boolean
+  DIM Ok AS Boolean = TRUE
+  FOR EACH P IN Want
+    DIM Cur AS ByteString = P.Credential
+    SELECT CASE LOOKUP(Want, P.Credential)
+      CASE Some(Toks)
+        FOR EACH Q IN Toks
+          DIM Tok AS ByteString = Q.Credential
+          DIM Paid AS Integer = 0
+          FOR EACH Out IN Outs
+            IF OUTPUT_PAYS_PKH(Out, Payee) THEN
+              IF LENGTH(Cur) = 0 AND LENGTH(Tok) = 0 THEN
+                Paid = Paid + OUTPUT_LOVELACE(Out)
+              ELSE
+                Paid = Paid + OUTPUT_ASSET(Out, Cur, Tok)
+              END IF
+            END IF
+          NEXT Out
+          IF Paid < Q.Amount THEN
+            Ok = FALSE
+          END IF
+        NEXT Q
+      CASE None
+        Ok = FALSE
     END SELECT
+  NEXT P
+  RETURN Ok
+END FUNCTION
+
+VALIDATOR Escrow SPENDING CONTEXT Ctx
+  DIM D AS Escrow = Ctx.Datum
+  DIM Act AS Action = Ctx.Redeemer
+  SELECT CASE Act
+    CASE Redeem
+      REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, D.Deadline)
+      REQUIRE PaidAtLeast(Ctx.Outputs, D.Payee, D.Expecting)
+      ACCEPT
+    CASE Refund
+      REQUIRE D.Payee IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, D.Deadline)
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

@@ -26,10 +26,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-231-pluto-assembler-examples.abas:19:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-231, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 15-row original-shaped wire battery PASS with the approved pluc (5 accept/accept, 10 reject/reject, 0 disclosed); every row is cited to validator.pluto lines and carries the original's verdict.
 
 ## karda
 

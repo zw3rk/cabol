@@ -10,16 +10,172 @@
 ' date: 2026-09-22
 ' lane: w1-cu-111-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyOpshinSimpleScript
-TARGET PlutusV3
 
-VALIDATOR SimpleScript
-    SPENDING CONTEXT Ctx
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' OpShin simple script (simple_script.py:54-116): the Cardano native
+' "simple script" tree (signature, all-of, any-of, m-of, before, after)
+' interpreted over the transaction's signatories and validity range.
+CONTRACT OpshinSimpleScript
+TARGET Cardano.PlutusV3
 
-    REQUIRE Ctx.ValidateTreeResult >= 1
-    REJECT "simple script policy cannot be verified"
+' Script tree (simple_script.py:5-51), Constr tags from CONSTR_ID. The
+' composite constructors carry List[Datum] (:14,:20,:27): a list of raw
+' Data, each element decoded as a Script when visited (the source casts
+' script_raw to Script the same way, :57-59).
+CHOICE Script
+  CASE RequireSignature(Vkeyhash AS ByteString) CONSTR 0
+  CASE RequireAllOf(Scripts AS LIST OF Data) CONSTR 1
+  CASE RequireAnyOf(Scripts AS LIST OF Data) CONSTR 2
+  CASE RequireMOf(Num AS Integer, Scripts AS LIST OF Data) CONSTR 3
+  CASE RequireBefore(Punixtimestamp AS PosixTime) CONSTR 4
+  CASE RequireAfter(Punixtimestamp AS PosixTime) CONSTR 5
+END CHOICE
+
+' Node kind: 0 composite (AllOf, AnyOf, MOf), 1 RequireSignature held
+' (vkeyhash in signatories, :60-61), 2 RequireSignature not held,
+' 3 RequireAfter, 4 RequireBefore. An unknown constructor tag fails the
+' decode, as the source's else branch asserts False (:106-107).
+FUNCTION Kind(Raw AS Data, Sigs AS SignerList) AS Integer
+  DIM S AS Script = Raw
+  SELECT CASE S
+    CASE RequireSignature(K)
+      IF K IN Sigs THEN
+        RETURN 1
+      END IF
+      RETURN 2
+    CASE RequireAfter(A)
+      RETURN 3
+    CASE RequireBefore(B)
+      RETURN 4
+    CASE ELSE
+      RETURN 0
+  END SELECT
+END FUNCTION
+
+' The millisecond timestamp of a RequireAfter / RequireBefore node
+' (:34, :41).
+FUNCTION TimeOf(Raw AS Data) AS Integer
+  DIM S AS Script = Raw
+  SELECT CASE S
+    CASE RequireAfter(A)
+      RETURN A
+    CASE RequireBefore(B)
+      RETURN B
+    CASE ELSE
+      REJECT "no timestamp"
+  END SELECT
+END FUNCTION
+
+' The child scripts of a composite node (:14, :20, :27).
+FUNCTION Kids(Raw AS Data) AS LIST OF Data
+  DIM S AS Script = Raw
+  SELECT CASE S
+    CASE RequireAllOf(LA)
+      RETURN LA
+    CASE RequireAnyOf(LO)
+      RETURN LO
+    CASE RequireMOf(M, LM)
+      RETURN LM
+    CASE ELSE
+      REJECT "no children"
+  END SELECT
+END FUNCTION
+
+' Children that must hold: all of them (AllOf, :62-65), one (AnyOf,
+' :66-69), or num (MOf, :70-79).
+FUNCTION Need(Raw AS Data) AS Integer
+  DIM S AS Script = Raw
+  SELECT CASE S
+    CASE RequireAllOf(LA)
+      RETURN LIST_LEN(LA)
+    CASE RequireAnyOf(LO)
+      RETURN 1
+    CASE RequireMOf(M, LM)
+      RETURN M
+    CASE ELSE
+      REJECT "no threshold"
+  END SELECT
+END FUNCTION
+
+' validate_script is recursive (:54-108); the shared lowering rejects a
+' cyclic helper call graph (CIR-E-CYCLE), so the tree walk is unrolled to a
+' static depth of three levels: the root, its children and its
+' grandchildren. A composite at the third level fails the validator (the
+' source accepts such deeper trees; fail-closed). The VALIDITY_* fences take
+' only Ctx.Validity, which cannot be passed to a helper, so each level
+' tests its time leaves in the validator body. Every child of a composite
+' is visited (the source builds each list eagerly, :63-77), so a malformed
+' child anywhere under a composite fails the validator.
+'
+' Time leaves, through the normalised closed-bound fences (an open bound
+' L counts as L+1, U-1):
+'   RequireAfter(t)  (:93-105): StartsAfter(t+1), lower >= t+2; an open
+'                    finite lower bound L > t is exact, a closed bound
+'                    L = t or t+1 is rejected (the fences cannot see the
+'                    closure flag), +inf lower (:102-103) is rejected.
+'   RequireBefore(t) (:80-92): EndsBefore(t-1), upper < t; exact for an
+'                    open finite upper bound, a closed U = t-1 or t is
+'                    rejected, -inf upper (:90-91) is rejected.
+' The script itself is a contract parameter in the source (:111-113); a
+' Script tree is not a bytes/integer PARAMETER, so it is carried as the
+' spending datum (relocation: the spender writes the tree). A datum-less
+' spend fails, as does a non-spending purpose.
+VALIDATOR SimpleScript SPENDING CONTEXT Ctx
+  DIM Raw AS Data = Ctx.Datum
+  DIM Ok AS Boolean = FALSE
+  DIM K0 AS Integer = Kind(Raw, Ctx.Signers)
+  IF K0 = 1 THEN
+    Ok = TRUE
+  ELSEIF K0 = 3 THEN
+    IF VALIDITY_STARTS_AFTER(Ctx.Validity, TimeOf(Raw) + 1) THEN
+      Ok = TRUE
+    END IF
+  ELSEIF K0 = 4 THEN
+    IF VALIDITY_ENDS_BEFORE(Ctx.Validity, TimeOf(Raw) - 1) THEN
+      Ok = TRUE
+    END IF
+  ELSEIF K0 = 0 THEN
+    DIM C0 AS Integer = 0
+    FOR EACH E1 IN Kids(Raw)
+      DIM K1 AS Integer = Kind(E1, Ctx.Signers)
+      IF K1 = 1 THEN
+        C0 = C0 + 1
+      ELSEIF K1 = 3 THEN
+        IF VALIDITY_STARTS_AFTER(Ctx.Validity, TimeOf(E1) + 1) THEN
+          C0 = C0 + 1
+        END IF
+      ELSEIF K1 = 4 THEN
+        IF VALIDITY_ENDS_BEFORE(Ctx.Validity, TimeOf(E1) - 1) THEN
+          C0 = C0 + 1
+        END IF
+      ELSEIF K1 = 0 THEN
+        DIM C1 AS Integer = 0
+        FOR EACH E2 IN Kids(E1)
+          DIM K2 AS Integer = Kind(E2, Ctx.Signers)
+          IF K2 = 1 THEN
+            C1 = C1 + 1
+          ELSEIF K2 = 3 THEN
+            IF VALIDITY_STARTS_AFTER(Ctx.Validity, TimeOf(E2) + 1) THEN
+              C1 = C1 + 1
+            END IF
+          ELSEIF K2 = 4 THEN
+            IF VALIDITY_ENDS_BEFORE(Ctx.Validity, TimeOf(E2) - 1) THEN
+              C1 = C1 + 1
+            END IF
+          ELSEIF K2 = 0 THEN
+            REJECT "script tree deeper than the unrolled bound"
+          END IF
+        NEXT E2
+        IF C1 >= Need(E1) THEN
+          C0 = C0 + 1
+        END IF
+      END IF
+    NEXT E1
+    IF C0 >= Need(Raw) THEN
+      Ok = TRUE
+    END IF
+  END IF
+  REQUIRE Ok
+  ACCEPT
 END VALIDATOR
 END CONTRACT

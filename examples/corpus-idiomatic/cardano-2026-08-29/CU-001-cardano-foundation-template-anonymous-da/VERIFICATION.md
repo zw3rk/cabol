@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-001, default and -O1)
 - exit: 0
-- mechanical state: compiled at default and -O1; 21-row wire battery PASS with the approved pluc (6 accept/accept, 14 reject/reject, 1 disclosed)
+- mechanical state: compiled at default and -O1; 25-row wire battery PASS with the approved pluc (7 accept/accept, 18 reject/reject, 0 disclosed: the commit mint arm, anonymous-data.ak:17-37, is a CASE MINTING arm)
 
 ## cabol
 

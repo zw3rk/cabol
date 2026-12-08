@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): one-shot mint equality C0 needs mint-value projection Ctx.Mint (Currency.hs:92-99); the surface refuses the projection below.
 ' unit-id: CU-137-plutus-apps-use-case-currency
 ' corpus-row: CC-0137
 ' source-repo: IntersectMBO/plutus-apps
@@ -11,16 +10,49 @@
 ' date: 2026-09-27
 ' lane: w3-cu-0137-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusAppsCurrency
-TARGET PlutusV3
 
-VALIDATOR MintCurrency
-    SPENDING CONTEXT Ctx
-    DIM ExpectedMint AS Integer = Ctx.Mint
+' Open-world Structured BASIC (Wave 3c-2 re-expression, ADDENDUM 13(3)).
+' The Plutus one-shot currency policy (Currency.hs:87-104): the pending
+' transaction must mint exactly the expected value under the own currency
+' symbol (mintOK, Currency.hs:92-99) and must spend the designated output
+' (txOutputSpent, Currency.hs:101-108). The redeemer (the unit ()) and any
+' spending datum are ignored by the source. The tested instance fixes one
+' token name and amount (TokenName/Amount) plus the designated output
+' (RefTxId/RefIdx) through the --params sidecar; longer curAmounts maps
+' are separate instances of the same parameterized policy.
+CONTRACT PlutusCurrency
+TARGET Cardano.PlutusV3
 
-    REJECT "currency mint policy cannot be verified on this surface"
+VALIDATOR Currency MINTING CONTEXT Ctx
+  PARAMETER RefTxId AS ByteString
+  PARAMETER RefIdx AS Integer
+  PARAMETER TokenName AS ByteString
+  PARAMETER Amount AS Integer
+  DIM Symbol AS PolicyId = Ctx.Subject
+  ' The designated output is spent (Currency.hs:101-108).
+  DIM Spent AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    IF IN_TXID(I) = RefTxId AND IN_INDEX(I) = RefIdx THEN
+      Spent = TRUE
+    END IF
+  NEXT I
+  REQUIRE Spent
+  ' The minted value is exactly the expected singleton (Currency.hs:92-99):
+  ' nothing under any other policy, and a single entry under the own
+  ' symbol naming the instance token in the instance amount.
+  DIM Names AS Integer = 0
+  DIM Foreign AS Boolean = FALSE
+  FOR EACH M IN Ctx.Mint
+    DIM Entry AS MintEntry = M
+    IF Entry.Policy = Symbol THEN
+      Names = Names + 1
+    ELSE
+      Foreign = TRUE
+    END IF
+  NEXT M
+  REQUIRE NOT Foreign
+  REQUIRE Names = 1
+  REQUIRE MINT_QTY(Symbol, TokenName) = Amount
+  ACCEPT
 END VALIDATOR
 END CONTRACT

@@ -97,6 +97,18 @@
 #   row 85: Auction.scala:399-402
 #   row 86: Auction.scala:410-413
 #   row 87: Auction.scala:463-466
+#   row 88: Auction.scala:394
+#   row 89: Auction.scala:424
+#   row 90: Auction.scala:418
+#   row 91: Auction.scala:410-413
+#   row 92: Auction.scala:429-433
+#   row 93: Auction.scala:429-431
+#   row 94: Auction.scala:449-452
+#   row 95: Auction.scala:455
+#   row 96: Auction.scala:437
+#   row 97: Auction.scala:457-466
+#   row 98: Auction.scala:457-466
+#   row 99: Auction.scala:377-381
 #!/usr/bin/env python3
 """Battery CU-006 auction-scalus (Wave 3a open-world rewrite, PARTIAL).
 
@@ -110,18 +122,18 @@ Option[PubKeyHash] bidder is Some = Constr 0 / None = Constr 1 (:34-41).
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived from
 the cited source lines) and the ARTIFACT's documented verdict; the
 harness asserts the artifact behaves as documented at default and -O1.
-The artifact is the SPENDING handler only; the original's mint handler
-(START and burn, :367-466) is another purpose, so the two mint rows the
-original accepts are disclosed differences (original accepts, artifact
-rejects) and the mint rows both reject agree on reject. The instance's
-one-shot parameter is the TxOutRef (bb..bb, 5) used by the START row;
-the spend handler does not read it. The interval helpers isEntirelyBefore
+The artifact is the MULTI validator: CASE SPENDING hosts the spend
+handler and CASE MINTING hosts the original's mint handler (START mints
+the auction NFT, any other action may only burn, :367-466). The instance's
+one-shot parameter is the TxOutRef (bb..bb, 5) applied at runtime through
+the --params sidecar. The interval helpers isEntirelyBefore
 and isEntirelyAfter are library code, not part of the pinned source, so
 rows keep every validity bound well clear of the end time and none uses
 an open-ended interval. Purposes the original does not handle reject
 through the Validator trait defaults.
 """
 import hashlib, os, sys
+import json as _json
 import os as _os
 REPO = _os.path.dirname(_os.path.dirname(_os.path.dirname(
     _os.path.dirname(_os.path.abspath(__file__)))))
@@ -134,6 +146,10 @@ UNIT = "CU-006-cardano-foundation-template-auction-scal"
 TAG = "cu006"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".abas")
 ART = os.path.join(REPO, "_build", "adabasic-corpus", UNIT)
+os.makedirs(ART, exist_ok=True)
+_sidecar = os.path.join(ART, "cu006.params.json")
+with open(_sidecar, "w") as _f:
+    _json.dump({"OneShotTxId": bytes.fromhex("bb" * 32).hex(), "OneShotIdx": 5}, _f)
 
 SELLER = bytes([0x11]) * 28
 BIDA = bytes([0x22]) * 28
@@ -141,6 +157,7 @@ BIDB = bytes([0x33]) * 28
 SCRIPT = bytes([0x55]) * 28      # the auction script hash is also the NFT policy
 SCRIPT2 = bytes([0x56]) * 28
 STAKE = bytes([0x66]) * 28
+FPOL = bytes([0x77]) * 28        # a foreign mint policy
 ITEM = b"nft-1"
 ITEM2 = b"nft-2"
 TXID = bytes.fromhex("aa" * 32)
@@ -196,6 +213,10 @@ def END(ii=0, si=0, wi=-1):
     return C.Constr(2, (C.i(ii), C.i(si), C.i(wi)))
 
 NFT = ((SCRIPT, ITEM, 1),)
+MIXED_BURN = C.Map((
+    (C.b(SCRIPT), C.Map(((C.b(ITEM), C.i(-1)),))),
+    (C.b(FPOL), C.Map(((C.b(b"foreign"), C.i(3)),))),
+))
 
 def own(dt, assets=NFT, addr=None, lovelace=None, datum=None, txid=TXID, idx=0):
     ll = lovelace if lovelace is not None else dt.fields[2].value
@@ -309,13 +330,26 @@ cases = [
     ("end: spent input carries no inline datum", spend(END(0, 0, -1), [own(D0, datum=NO_DATUM)], [pay(SELLER, 2_000_000, NFT)], [SELLER], validity=ENDV, sdatum=D0), D0, END(0, 0, -1), "reject", "reject"),  # Auction.scala:151,155 inline datum required
     ("bid in a rewarding context", spend(BID(6_000_000, BIDB, 0, 0, -1), [own(D0)], [cont(NB, 6_000_000)], [BIDB], purpose=C.rewarding_script_info()), None, BID(6_000_000, BIDB, 0, 0, -1), "reject", "reject"),  # Auction.scala:105 only spend and mint are handled
     ("bid in a certifying context", spend(BID(6_000_000, BIDB, 0, 0, -1), [own(D0)], [cont(NB, 6_000_000)], [BIDB], purpose=C.certifying_script_info()), None, BID(6_000_000, BIDB, 0, 0, -1), "reject", "reject"),  # Auction.scala:105 only spend and mint are handled
-    ("start mint: one-shot spent, seller signed, one NFT, one script output", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000)], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "accept", "reject"),  # Auction.scala:376-455 START mint handler accepts
-    ("burn mint: every amount of the policy negative", spend(END(0, 0, -1), [own(D0)], [pay(SELLER, 2_000_000)], [], validity=ENDV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, -1)), None, END(0, 0, -1), "accept", "reject"),  # Auction.scala:457-466 handleBurn accepts negatives
+    ("start mint: one-shot spent, seller signed, one NFT, one script output", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000)], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "accept", "accept"),  # Auction.scala:376-455 START mint handler accepts
+    ("burn mint: every amount of the policy negative", spend(END(0, 0, -1), [own(D0)], [pay(SELLER, 2_000_000)], [], validity=ENDV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, -1)), None, END(0, 0, -1), "accept", "accept"),  # Auction.scala:457-466 handleBurn accepts negatives
     ("start mint: seller did not sign", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000)], [BIDA], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "reject", "reject"),  # Auction.scala:399-402 isSignedBy(seller)
     ("start mint: two NFTs minted", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000)], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 2)), None, START(), "reject", "reject"),  # Auction.scala:410-413 exactly one NFT
     ("burn mint: a positive amount among the policy tokens", spend(END(0, 0, -1), [own(D0)], [pay(SELLER, 2_000_000)], [], validity=ENDV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, END(0, 0, -1), "reject", "reject"),  # Auction.scala:463-466 burn needs negative amounts
+    ("start mint: one-shot ref not spent", spend(START(), [txin(TXID, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000)], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "reject", "reject"),  # Auction.scala:394 one-shot UTxO must be spent
+    ("start mint: starting bid zero", spend(START(ITEM, SELLER, 0, E), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(DT(bid=0), 3_000_000)], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(ITEM, SELLER, 0, E), "reject", "reject"),  # Auction.scala:424 starting bid must be positive
+    ("start mint: validity after the end time", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000)], [SELLER], validity=ENDV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "reject", "reject"),  # Auction.scala:418 end time must be in the future
+    ("start mint: wrong token name minted", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000)], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM2, 1)), None, START(), "reject", "reject"),  # Auction.scala:410-413 minted name must be the item id
+    ("start mint: two script outputs", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000), cont(D0, 3_000_000)], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "reject", "reject"),  # Auction.scala:429-433 exactly one output to the auction script
+    ("start mint: script output carries a stake credential", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000, addr=script_addr(stake=STAKE))], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "reject", "reject"),  # Auction.scala:429-431 Address.fromScriptHash has no stake part
+    ("start mint: script output datum names a bidder", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(NB, 6_000_000)], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "reject", "reject"),  # Auction.scala:449-452 initial datum must be correct
+    ("start mint: script output has no inline datum", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000, datum=NO_DATUM)], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "reject", "reject"),  # Auction.scala:455 auction output must have inline datum
+    ("start mint: script output lacks the NFT", spend(START(), [txin(TXID2, 5, txout(key_addr(SELLER), 10_000_000))], [cont(D0, 3_000_000, ())], [SELLER], validity=EARLYV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, START(), "reject", "reject"),  # Auction.scala:437 auction output must contain the minted NFT
+    ("burn mint: foreign positive alongside own burn", spend(END(0, 0, -1), [own(D0)], [pay(SELLER, 2_000_000)], [], validity=ENDV, sdatum=None, purpose=MINTPOL, mint=MIXED_BURN), None, END(0, 0, -1), "accept", "accept"),  # Auction.scala:457-466 burn checks only this policy's tokens
+    ("burn mint: empty mint", spend(END(0, 0, -1), [own(D0)], [pay(SELLER, 2_000_000)], [], validity=ENDV, sdatum=None, purpose=MINTPOL, mint=None), None, END(0, 0, -1), "accept", "accept"),  # Auction.scala:457-466 forall over no tokens holds
+    ("burn mint: Bid redeemer with a positive mint", spend(BID(6_000_000, BIDB, 0, 0, -1), [own(D0)], [cont(NB, 6_000_000)], [BIDB], validity=ENDV, sdatum=None, purpose=MINTPOL, mint=C.mint_value(SCRIPT, ITEM, 1)), None, BID(6_000_000, BIDB, 0, 0, -1), "reject", "reject"),  # Auction.scala:377-381 non-Start redeemers burn
 ]
 
 if __name__ == "__main__":
-    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W,
+                            extra=["--params", _sidecar])
     raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))

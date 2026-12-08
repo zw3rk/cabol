@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): spending rule is m-of-n owner signatures over a native Timelock script (SimpleWalletTransactions.scala:55-59 Timelock.MOf(required, owners)); threshold counting over raw signatories is refused below; the surface refuses the projection below.
 ' unit-id: CU-032-cardano-foundation-template-simple-walle
 ' corpus-row: CC-0032
 ' source-repo: cardano-foundation/cardano-templates
@@ -11,16 +10,49 @@
 ' date: 2026-09-22
 ' lane: pilot-cu-032-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilySimpleWallet
-TARGET PlutusV3
 
-VALIDATOR MultisigWallet
-    SPENDING CONTEXT Ctx
-    DIM RawSigners AS Integer = Ctx.Signers
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' The source (SimpleWalletTransactions.scala) ships no Plutus validator
+' ("No Plutus contract is required", :7-14). Its one on-chain policy is the
+' MultiSigWallet native script Timelock.MOf(required,
+' owners.map(Timelock.Signature)) (:55-59): "spending is just signature
+' checking" (:49-54), the transaction must be signed by any `required` of
+' the `owners` (:51-52, :68-70, :79-86).
+'
+' The owners and `required` are the MultiSigWallet constructor values
+' (:55). They are typed PARAMETERs delivered through the --params sidecar
+' (deployment configuration, never source text or datum): three owner key
+' hashes O1..O3 and the integer Required. The surface applies only bytes
+' and integer parameters, so the owner table is the fixed three-owner
+' instance; the source allows arbitrary n (:55).
+'
+' Each enrolled owner that signed counts once, as the MOf sub-script
+' Timelock.Signature(owner) (:59): an owner listed twice would count
+' twice here as it does in the source. The wallet reads neither datum nor
+' redeemer (the native-script witness carries none, :82), so neither is
+' decoded. The signatory list is the required-signers field of the
+' transaction (the source adds every owner through requireSignature, :84).
+CONTRACT SimpleWalletMultisig
+TARGET Cardano.PlutusV3
 
-    REJECT "m-of-n owner-signature policy is not expressible on this surface"
+VALIDATOR Wallet SPENDING CONTEXT Ctx
+  PARAMETER Required AS Integer
+  PARAMETER O1 AS PaymentKeyHash
+  PARAMETER O2 AS PaymentKeyHash
+  PARAMETER O3 AS PaymentKeyHash
+
+  ' Timelock.MOf(required, owners.map(Signature)) (:59).
+  DIM Signed AS Integer = 0
+  IF O1 IN Ctx.Signers THEN
+    Signed = Signed + 1
+  END IF
+  IF O2 IN Ctx.Signers THEN
+    Signed = Signed + 1
+  END IF
+  IF O3 IN Ctx.Signers THEN
+    Signed = Signed + 1
+  END IF
+  REQUIRE Signed >= Required
+  ACCEPT
 END VALIDATOR
 END CONTRACT

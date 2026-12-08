@@ -24,9 +24,10 @@ Lane uncertainties for the reviewer: 1) CU-167 is the campaign's first voting-pu
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-167-plinth-plutarch-comparison-voting-hot-co.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-167-plinth-plutarch-comparison-voting-hot-co.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-20-keyhash-eq.abas (ABA-20), ABA-20-voting.abas (ABA-20).
+- Wave 3c-3 re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Voting VOTING CONTEXT Ctx` with `PARAMETER Cs AS PolicyId` and `PARAMETER Tn AS AssetName`) compiled through the shared `Cardano_ir` lowering; the retired v0.1.0 recorded gap is gone. Result: FAITHFUL, 22 battery rows (8 accept/accept, 14 reject/reject, 0 disclosed; approved pluc, default and -O1).
+- The validator runs only for a voting ScriptInfo (Voting.hs:93-94) and every other purpose is rejected (Voting.hs:95); it accepts iff some transaction input carries exactly one unit of the (Cs, Tn) credential NFT (panyInputHasNFT, Voting.hs:64-74, with the quantity == 1 test at Voting.hs:52), read per input through `FOR EACH I IN Ctx.Inputs` and `IN_ASSET(I, Cs, Tn) = 1`.
+- csData and tnData (Voting.hs:89-90) are the script parameters Cs and Tn, valued per instance from the `--params` sidecar; the voter payload and the redeemer are not read, like the source.
+- Rows cover duplicate currency and duplicate token-name entries (first match decides, Voting.hs:34-56), reference inputs, outputs and mints (not counted, Voting.hs:82-83), and spending, minting and rewarding purpose twins (Voting.hs:95); every row is cited to Voting.hs lines and carries the original's verdict.
 
 ## karda
 

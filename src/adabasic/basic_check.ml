@@ -92,6 +92,7 @@ type fn_info = {
 type validator = {
   vname : string;
   vpurpose : SC.purpose option;
+  vmulti : bool;
   vctx : string;
   vparams : param list;
   vbody : stmt list;
@@ -293,11 +294,15 @@ let build ~filename (c : contract) : (genv, D.t list) result =
                 { fi_name = name; fi_params = params; fi_ret = ret;
                   fi_body = body; fi_loc = loc }
                 :: !funs
-          | Validator { name; purpose; ctx; script_params; body; loc } ->
+          | Validator { name; purpose; multi; ctx; script_params; body; loc } ->
+              if multi && purpose <> None then
+                fail ~code:"ABAS-E2204" loc
+                  "a MULTI validator carries no single purpose";
               vals :=
                 {
                   vname = name;
                   vpurpose = Option.map purpose_of purpose;
+                  vmulti = multi;
                   vctx = Option.value ctx ~default:"Ctx";
                   vparams = script_params;
                   vbody = body;

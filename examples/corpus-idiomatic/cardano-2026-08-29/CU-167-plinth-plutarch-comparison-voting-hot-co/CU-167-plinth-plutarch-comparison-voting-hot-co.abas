@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): VotingScript gate + per-input exactly-one value walk unspellable (Voting.hs:34-62,92-95); the surface refuses the projection below.
 ' unit-id: CU-167-plinth-plutarch-comparison-voting-hot-co
 ' corpus-row: CC-0167
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -6,21 +5,33 @@
 ' source-path: src/Voting/Contracts/Voting.hs
 ' source-sha256: ad18f0890d540b76e53aeb514800df944311fcb6ce2ed285b092fdf170e6d0ed
 ' license: BSD-3-Clause
-' purpose: voting (the source validator is without spending purpose; the hot-credential authorization leg is an unshipped REJECT record on a spending shell; nothing ships)
+' purpose: voting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
 ' lane: w5-cu-0167-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyHotCommitteeVoting
-TARGET PlutusV3
 
-VALIDATOR Voting
-    SPENDING CONTEXT Ctx
-    DIM VoteInputs AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Plinth/Plutarch committee voting (Voting.hs:89-95): mkVotingValidator runs
+' only for a voting ScriptInfo (:93-94, every other purpose is perror, :95)
+' and authorizes the vote iff some transaction input carries exactly one unit
+' of the (cs, tn) committee credential NFT (panyInputHasNFT, :64-74, over
+' pfindCSEntry/pfindTNEntry, :34-56: the quantity == 1 test, :52). csData and
+' tnData (:89-90) are the applied-validator parameters Cs and Tn, valued from
+' the --params sidecar. The voter payload and the redeemer are not read.
+CONTRACT HotCommitteeVoting
+TARGET Cardano.PlutusV3
 
-    REJECT "hot committee credential cannot be verified on this surface"
+VALIDATOR Voting VOTING CONTEXT Ctx
+  PARAMETER Cs AS PolicyId
+  PARAMETER Tn AS AssetName
+  DIM Holds AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    IF IN_ASSET(I, Cs, Tn) = 1 THEN
+      Holds = TRUE
+    END IF
+  NEXT I
+  REQUIRE Holds
+  ACCEPT
 END VALIDATOR
 END CONTRACT

@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-111-opshin-example-simple-script.abas:20:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-111, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 57-row original-shaped wire battery PASS with the approved pluc (22 accept/accept, 22 reject/reject, 13 disclosed); every row is cited to simple_script.py lines and carries the original's verdict.
 
 ## cabol
 

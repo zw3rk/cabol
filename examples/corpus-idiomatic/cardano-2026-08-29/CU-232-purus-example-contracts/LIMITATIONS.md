@@ -28,9 +28,12 @@ Lane uncertainties for the reviewer: Purpose `spending` is inferred from the thr
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-232-purus-example-contracts.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-232-purus-example-contracts.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-function-ok.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20).
+- Wave 3c-3 re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Validate MULTI CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the v0.1.0 recorded gap (4-byte woop key versus the 28-byte key types) is retired. Result: FAITHFUL, 25 battery rows (10 accept/accept, 15 reject/reject, 0 disclosed; approved pluc, default and -O1).
+- The pinned key `encodeUtf8 "woop"` (Validator.purs:53) is the 4-byte `ByteString("776f6f70")` constant, and `REQUIRE Woop IN Ctx.Signers` compares each signatory as raw bytes, the same equalsByteString walk (Validator.purs:39-40, :42-43); a 28-byte ledger key, a woop-prefixed key, a shorter or longer key and the empty key all reject.
+- Datum and redeemer are never read (the `_ _` binders, Validator.purs:43) and the purpose is not inspected, so every ScriptInfo purpose (spending, minting, rewarding, certifying, voting, proposing) runs the same signatory test through the MULTI form.
+- The original is a compiler-test stand-in: a ledger signatory is 28 bytes, so a 4-byte woop signatory is ledger-unreachable and every ledger-reachable spend is rejected by the original and by the artifact alike. The 10 accept rows feed hand-built contexts that carry the 4-byte woop signatory; they are source-shaped, not ledger-reachable.
+- The original deserializes the whole ScriptContext before reading signatories (Validator.purs:45-48); no row feeds a malformed context outside the signatory list, so the strictness of that deserializer on unread fields is unverified here.
+- The commented-out helper sketches (Validator.purs:6-38) are inactive source and are not translated.
 
 ## karda
 

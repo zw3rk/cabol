@@ -17,7 +17,7 @@ Lane uncertainties for the reviewer: License recorded exactly `unknown` per the 
 
 ## pascard
 
-- Lane l88 r32 (FAITHFUL, ADDENDUM 16, review r31 B1): the equality leg is expressible — `constr 0 (provided: Bytes)` binds the redeemer payload and `require(provided = D.owner)` checks it against the datum owner (byte-string '=' ships, CU-022 precedent). Battery r32-batteries/CU-058.json value-proves 11/11 original-shaped rows (2 accepts + 9 rejects) at default and -O1 with the pinned pluc; no dropped or narrowed leg.
+- Lane l88 r32 (FAITHFUL, ADDENDUM 16, review r31 B1): the equality leg is expressible — `constr 0 (provided: Bytes)` binds the redeemer payload and `require(provided = D.owner)` checks it against the datum owner (byte-string '=' ships, CU-022 precedent). Battery r32-batteries/CU-058.json value-proves 11/11 original-shaped rows (2 accepts + 9 rejects) at default and -O1 with the pinned pluc; both policy legs are evaluated (bridge.ak:20, :28-30).
 - Lane l88 r27 (batch C4, verified centrally):
 - (retired verdict, superseded r32) RECORDED GAP: this unit ships no artifact. The arm pairs a satisfiable owner signature with an unsatisfiable zero-key signature: the unit rejects every source-shaped input (CU-058.prefail.json logs the accept-mismatch). The provided_owner_hash == owner equality over the redeemer payload is inexpressible (PAS-13).
 - Honest guard: require(BridgeRedeemerOwnerBinding(ctx.TxInfo)), naming the redeemer-carried owner-hash equality (bridge.ak spend). Expressible prefix kept: SignedBy(D.owner).
@@ -37,9 +37,9 @@ Lane uncertainties for the reviewer: License recorded exactly as pinned ('unknow
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-058-adasouls-cardano-evm-bridge.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2109] at CU-058-adasouls-cardano-evm-bridge.abas:19:1 (expected CONST, TYPE, ENUM, CHOICE, FUNCTION, SUB or VALIDATOR, found 'USES').
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-08-redeemer-field.abas (ABA-08), ABA-08-redeemer-key-view.abas (ABA-08), ABA-20-infile-type.abas (ABA-20), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-sha2-ok.abas (ABA-20).
+- Wave 3c-3 re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Bridge SPENDING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the earlier recorded gap (redeemer-field equality) is retired. Result: FAITHFUL, 17 battery rows (5 accept/accept, 12 reject/reject, 0 disclosed; approved pluc, default and -O1).
+- Both policy legs are exact: the redeemer's `provided_owner_hash` must equal the datum owner (bridge.ak:20, `REQUIRE R.ProvidedOwnerHash = D.Owner`) and the owner must appear among the signers (bridge.ak:28-30, `REQUIRE D.Owner IN Ctx.Signers`). The Option<BridgeDatum> datum (bridge.ak:13) and the single-constructor SpendRedeemer (bridge.ak:14) decode strictly; every non-spend purpose is rejected (bridge.ak:23-25).
+- Every row is cited to bridge.ak lines and carries the original's verdict; both policy legs are evaluated (bridge.ak:20, :28-30).
 
 ## karda
 

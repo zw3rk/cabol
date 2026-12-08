@@ -28,7 +28,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-020, default and -O1)
 - exit: 0
-- mechanical state: compiled at default and -O1; 18-row wire battery PASS with the approved pluc (7 accept/accept, 10 reject/reject, 1 disclosed)
+- mechanical state: compiled at default and -O1; 29-row wire battery PASS with the approved pluc (10 accept/accept, 19 reject/reject, 0 disclosed: validateCreate, Factory.scala:88-127, and validateDestroy, Factory.scala:145-155, are CASE MINTING arms)
 
 ## karda
 

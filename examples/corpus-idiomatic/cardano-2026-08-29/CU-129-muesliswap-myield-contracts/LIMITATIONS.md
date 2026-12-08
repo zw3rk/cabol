@@ -38,9 +38,9 @@ Lane uncertainties for the reviewer: Decisive reading: Plutus `after t range` is
 - Lane l88 FAM-1 port (2026-11-13): artifact rewritten from the retired route-register shape to the ep_* locked surface (uses PlutusV3, params ctx, checked as-casts). Preserved checks: SignedBy(owner const) under minting purpose. Verdict battery pairs-2.json CU-129-muesliswap-myield-contracts agrees BASE-vs-HEAD at default and -O1 (pinned pluc) on 11 contexts.
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-129-muesliswap-myield-contracts.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-129-muesliswap-myield-contracts.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-16-const-bytes.abas (ABA-16), ABA-20-keyhash-eq.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-21-validity-end-fence.abas (ABA-21).
+- Wave 3c-3 re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Mint MINTING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the v0.1.0 recorded gap (mint-value projection) is retired. Result: FAITHFUL, 16 battery rows (5 accept/accept, 11 reject/reject, 0 disclosed; approved pluc, default and -O1).
+- The mint shape (Minting.hs:97-102) is a `FOR EACH` over `Ctx.Mint` counting the own-policy entries and the own MYIELD entries and reading the quantity n; a burn (n < 0) needs the owner signature only (Minting.hs:86), a mint needs the owner signature and `VALIDITY_ENDS_BEFORE(Ctx.Validity, Deadline)` (Minting.hs:88). Token name, owner key hash and deadline are the source constants as `CONST` literals (Minting.hs:57-59, :79, :80); the own policy id is `Ctx.Subject`.
+- Outside the battery: a zero-quantity MYIELD entry and duplicate own-policy keys are ledger-unreachable; the fence reads the effective upper bound, so an open upper D equals the source's closed D-1 and an unbounded upper end rejects, as in the source.
 
 ## karda
 

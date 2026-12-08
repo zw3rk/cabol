@@ -25,8 +25,9 @@
 '   otherwise keeps tokenId (:158-160).
 '   Burn(userNftInputIndex): ref NFT and user NFT are both burned
 '   (:162-170); the input index is decoded and unused.
-' The seed parameter and the minting leg (:58-112) are not part of this
-' spending script; the battery discloses them as rows.
+' The seed parameter is a PARAMETER pair applied through the --params
+' sidecar; the minting leg (:58-112) is a CASE MINTING arm (Mint mints
+' the paired NFTs against the seed, anything else may only burn).
 CONTRACT FamilyEditableNft
 TARGET Cardano.PlutusV3
 
@@ -41,12 +42,21 @@ CHOICE SpendAction
   CASE BurnPair(UserInput AS Integer) CONSTR 1
 END CHOICE
 
+CHOICE MintAction
+  CASE Mint(SeedInput AS Integer, RefOutput AS Integer) CONSTR 0
+  CASE Burn CONSTR 1
+END CHOICE
+
 TYPE NftIn CONSTR 0
   Ref AS Data
   Output AS TxOut
 END TYPE
 
-VALIDATOR EditableNft SPENDING CONTEXT Ctx
+VALIDATOR EditableNft MULTI CONTEXT Ctx
+  PARAMETER SeedTxId AS ByteString
+  PARAMETER SeedIdx AS Integer
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
   DIM Datum AS ReferenceNftDatum = Ctx.Datum
   DIM Action AS SpendAction = Ctx.Redeemer
   DIM Policy AS PolicyId = Ctx.OwnScriptHash
@@ -106,6 +116,61 @@ VALIDATOR EditableNft SPENDING CONTEXT Ctx
       NEXT M
       REQUIRE RefBurn = -1 AND UserBurn = -1
       ACCEPT
+  END SELECT
+
+    CASE MINTING
+      ' Minting leg (EditableNftValidator.scala:58-112): Mint mints the
+      ' paired reference and user NFTs against the seed; any other action
+      ' may only burn.
+      DIM MAct AS MintAction = Ctx.Redeemer
+      DIM MPol AS PolicyId = Ctx.Subject
+      SELECT CASE MAct
+        CASE Mint(SeedIdxAt, RefOutIdx)
+          ' The input at the seed index is the exact seed UTxO (:62-68).
+          DIM SeedOk AS Boolean = FALSE
+          FOR EACH I AT N IN Ctx.Inputs
+            IF N = SeedIdxAt THEN
+              IF IN_TXID(I) = SeedTxId AND IN_INDEX(I) = SeedIdx THEN
+                SeedOk = TRUE
+              END IF
+            END IF
+          NEXT I
+          REQUIRE SeedOk
+          ' The output at the ref index carries the ref NFT at this script
+          ' with an inline datum (:71-87).
+          DIM RefOk AS Boolean = FALSE
+          DIM TokId AS ByteString = ByteString("")
+          FOR EACH O AT K IN Ctx.Outputs
+            IF K = RefOutIdx THEN
+              IF OUTPUT_AT_SCRIPT(O, MPol) AND OUTPUT_HAS_INLINE_DATUM(O) THEN
+                DIM RD AS ReferenceNftDatum = OUTPUT_INLINE_DATUM(O, ReferenceNftDatum)
+                DIM RN AS ByteString = ByteString("000643b0") & RD.TokenId
+                IF OUTPUT_ASSET(O, MPol, RN) = 1 THEN
+                  RefOk = TRUE
+                  TokId = RD.TokenId
+                END IF
+              END IF
+            END IF
+          NEXT O
+          REQUIRE RefOk
+          ' Exactly one ref NFT and exactly one user NFT are minted (:92-101).
+          REQUIRE MINT_QTY(MPol, ByteString("000643b0") & TokId) = 1
+          REQUIRE MINT_QTY(MPol, ByteString("000de140") & TokId) = 1
+          ACCEPT
+        CASE ELSE
+          ' Burning: no positive mint under the own policy (:107-110).
+          DIM Burned AS Boolean = TRUE
+          FOR EACH M IN Ctx.Mint
+            DIM Entry AS MintEntry = M
+            IF Entry.Policy = MPol THEN
+              IF Entry.Quantity > 0 THEN
+                Burned = FALSE
+              END IF
+            END IF
+          NEXT M
+          REQUIRE Burned
+          ACCEPT
+      END SELECT
   END SELECT
 END VALIDATOR
 END CONTRACT

@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): pinned 4-byte woop key unnameable beyond the attested 28-byte PaymentKeyHash CONSTs that spell per probe ABA-20-keyhash-eq.abas (FAM-2) and rejected by the 28-byte pkh DIM; byte-equality scan needs raw signatories (Validator.purs:39-48); the surface refuses the projection below.
 ' unit-id: CU-232-purus-example-contracts
 ' corpus-row: CC-0232
 ' source-repo: mlabs-haskell/purus
@@ -11,20 +10,47 @@
 ' date: 2026-09-30
 ' lane: w6-cu-0232-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPurusSignatureValidator
-TARGET PlutusV3
-USES SignerDatumV1
 
-VALIDATOR SignedSpend
-    SPENDING CONTEXT Ctx
-    DIM RawSigners AS Integer = Ctx.Signers
-    DIM SpendDatum AS SignerDatum = Ctx.Datum
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Purus Validator.purs:42-43 validateIfSignedBy pkh _ _ cxtData accepts
+' exactly when some transaction signatory equals pkh (anyList
+' (equalsPKH pkh) signatories), compared as raw bytes by
+' equalsByteString (Validator.purs:39-40). validate (Validator.purs:50-53)
+' pins pkh = PubKeyHash (encodeUtf8 "woop"), the four bytes 776f6f70.
+' Datum and redeemer are ignored (the `_ _` binders, :43) and the
+' purpose is never inspected, so the artifact is the purpose-agnostic
+' MULTI form: every ScriptInfo purpose runs the same signatory test and
+' none reads the datum or redeemer. The key is a 4-byte ByteString, not
+' a 28-byte PaymentKeyHash, and Ctx.Signers is compared as raw bytes, so
+' the byte-for-byte equalsByteString semantics (including the length
+' difference that makes a 28-byte ledger key never equal woop) carry
+' over unchanged. The commented-out helper sketches (:6-38) are inactive
+' source and are not translated.
+CONTRACT PurusSignatureValidator
+TARGET Cardano.PlutusV3
 
-    REQUIRE SpendDatum.RequiredSigner IN Ctx.Signers
+CONST Woop AS ByteString = ByteString("776f6f70")
 
-    ACCEPT
+VALIDATOR Validate MULTI CONTEXT Ctx
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+      REQUIRE Woop IN Ctx.Signers
+      ACCEPT
+    CASE MINTING
+      REQUIRE Woop IN Ctx.Signers
+      ACCEPT
+    CASE REWARDING
+      REQUIRE Woop IN Ctx.Signers
+      ACCEPT
+    CASE CERTIFYING
+      REQUIRE Woop IN Ctx.Signers
+      ACCEPT
+    CASE VOTING
+      REQUIRE Woop IN Ctx.Signers
+      ACCEPT
+    CASE PROPOSING
+      REQUIRE Woop IN Ctx.Signers
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

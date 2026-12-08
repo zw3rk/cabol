@@ -87,8 +87,10 @@
 #   row 75: auction.ak:80
 #   row 76: auction.ak:67-71
 #   row 77: auction.ak:76
+#   row 78: auction.ak:57
+#   row 79: auction.ak:58-65
 #!/usr/bin/env python3
-"""Battery CU-005 auction-aiken (Wave 3a open-world rewrite, PARTIAL).
+"""Battery CU-005 auction-aiken (Wave 3c-2 open-world rewrite, FAITHFUL).
 
 Oracle: pinned original auction.ak @ cbc86fc5. The validator auction
 has a mint handler START (:43-83), a spend handler over
@@ -100,9 +102,9 @@ and Action is the nullary Constr 0/1/2. Dual-verdict rows: each row
 carries the ORIGINAL's verdict (derived from the cited source lines)
 and the ARTIFACT's documented verdict; the harness asserts the artifact
 behaves as documented at default and -O1. The artifact is the SPENDING
-handler only: the START mint handler is a different purpose, so the
-valid START row is a disclosed difference (original accepts, artifact
-rejects) and the remaining START rows agree on reject. The validity
+handler and the START mint handler (:43-83): the valid START row
+matches (accept/accept) and the START rejection rows agree on reject.
+The validity
 helpers valid_before / valid_after are imported from cocktail and not
 pinned in the original, so rows keep every validity bound well clear of
 the expiration endpoint and none uses an open-ended interval.
@@ -276,13 +278,15 @@ cases = [
     ("bid in a certifying context", spend(D0, BID, [cont(N1, 6_000_000)], [BID2], purpose=C.certifying_script_info()), None, BID, "reject", "reject"),  # auction.ak:245-247 else fail
     ("bid in a voting context", spend(D0, BID, [cont(N1, 6_000_000)], [BID2], purpose=C.voting_script_info()), None, BID, "reject", "reject"),  # auction.ak:245-247 else fail
     ("bid in a proposing context", spend(D0, BID, [cont(N1, 6_000_000)], [BID2], purpose=C.proposing_script_info()), None, BID, "reject", "reject"),  # auction.ak:245-247 else fail
-    ("start: one script output, seller signed, no bidder", spend(D0, BID, [cont(D0, 3_000_000)], [SELLER], validity=EARLYV, in_lovelace=3_000_000, purpose=MINT), None, BID, "accept", "reject"),  # auction.ak:43-82 START mint handler accepts
+    ("start: one script output, seller signed, no bidder", spend(D0, BID, [cont(D0, 3_000_000)], [SELLER], validity=EARLYV, in_lovelace=3_000_000, purpose=MINT), None, BID, "accept", "accept"),  # auction.ak:43-82 START mint handler accepts
     ("start: second asset-free script output rejected", spend(D0, BID, [cont(D0, 3_000_000), cont(D0, 1_000_000, ())], [SELLER], validity=EARLYV, in_lovelace=3_000_000, purpose=MINT), None, BID, "reject", "reject"),  # auction.ak:53 exactly one script output
     ("start: seller did not sign", spend(D0, BID, [cont(D0, 3_000_000)], [BID1], validity=EARLYV, in_lovelace=3_000_000, purpose=MINT), None, BID, "reject", "reject"),  # auction.ak:74 key_signed(seller)
     ("start: datum already names a bidder", spend(D1, BID, [cont(D1, 6_000_000)], [SELLER], validity=EARLYV, in_lovelace=3_000_000, purpose=MINT), None, BID, "reject", "reject"),  # auction.ak:75 highest_bidder == empty
     ("start: validity after expiration", spend(D0, BID, [cont(D0, 3_000_000)], [SELLER], validity=iv(E + 1_000_000, E + 1_000_300), in_lovelace=3_000_000, purpose=MINT), None, BID, "reject", "reject"),  # auction.ak:80 valid_before expiration
     ("start: output lacks the auction asset", spend(D0, BID, [cont(D0, 3_000_000, ())], [SELLER], validity=EARLYV, in_lovelace=3_000_000, purpose=MINT), None, BID, "reject", "reject"),  # auction.ak:67-71 has_auction_asset
     ("start: negative starting bid", spend(AD(bid=-1), BID, [cont(AD(bid=-1), 3_000_000)], [SELLER], validity=EARLYV, in_lovelace=3_000_000, purpose=MINT), None, BID, "reject", "reject"),  # auction.ak:76 highest_bid >= 0
+    ("start: script output without inline datum", spend(D0, BID, [txout(script_addr(), 3_000_000, ASSET, NO_DATUM)], [SELLER], validity=EARLYV, in_lovelace=3_000_000, purpose=MINT), None, BID, "reject", "reject"),  # auction.ak:57 InlineDatum expected
+    ("start: script output datum is not an AuctionDatum", spend(D0, BID, [cont(C.Constr(0, D0.fields[:5]), 3_000_000)], [SELLER], validity=EARLYV, in_lovelace=3_000_000, purpose=MINT), None, BID, "reject", "reject"),  # auction.ak:58-65 strict AuctionDatum decode
 ]
 
 if __name__ == "__main__":

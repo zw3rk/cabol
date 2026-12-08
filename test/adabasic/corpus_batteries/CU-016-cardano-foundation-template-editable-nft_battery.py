@@ -32,6 +32,17 @@
 #   row 20: EditableNftValidator.scala:107-110
 #   row 21: EditableNftValidator.scala:107-110
 #   row 22: EditableNftValidator.scala:128-130
+#   row 23: EditableNftValidator.scala:67
+#   row 24: EditableNftValidator.scala:70
+#   row 25: EditableNftValidator.scala:80-85
+#   row 26: EditableNftValidator.scala:74-76
+#   row 27: EditableNftValidator.scala:83-84
+#   row 28: EditableNftValidator.scala:92
+#   row 29: EditableNftValidator.scala:98
+#   row 30: EditableNftValidator.scala:92-98
+#   row 31: EditableNftValidator.scala:58-112
+#   row 32: EditableNftValidator.scala:107-110
+#   row 33: EditableNftValidator.scala:107-110
 #!/usr/bin/env python3
 """Battery CU-016 editable NFT (Wave 3a open-world re-expression, PARTIAL).
 
@@ -48,11 +59,13 @@ redeemer Burn needs both tokens burned (:162-170). The seed parameter
 
 Minting-purpose rows run the same ScriptContexts through the mint leg
 (redeemer MintRedeemer.Mint = Constr 0 [seedIndex, refOutIndex], Burn =
-Constr 1 []): the original accepts a valid mint and a non-positive Burn
-(:62-100, :107-110) while this spending script rejects every minting
-purpose; those rows are DISCLOSED differences. Instance under test:
-seed = (0x16*32, 0); policy (own script hash) = 0xab*28.
+Constr 1 []): the CASE MINTING arm spends the seed (:67), keeps the ref
+output at this script with an inline datum (:70-85), and mints exactly
+one ref NFT and one user NFT (:92-98); any other action may only burn
+(:107-110). Instance under test: seed = (0x16*32, 0) applied through
+the --params sidecar; policy (own script hash) = 0xab*28.
 """
+import json as _json
 import os
 import sys
 import os as _os
@@ -67,6 +80,10 @@ UNIT = "CU-016-cardano-foundation-template-editable-nft"
 TAG = "cu016"
 SRC = os.path.join(W, "examples/corpus-idiomatic/cardano-2026-08-29", UNIT, UNIT + ".abas")
 ART = os.path.join(REPO, "_build", "adabasic-corpus", UNIT)
+os.makedirs(ART, exist_ok=True)
+_sidecar = os.path.join(ART, "cu016.params.json")
+with open(_sidecar, "w") as _f:
+    _json.dump({"SeedTxId": bytes.fromhex("16" * 32).hex(), "SeedIdx": 0}, _f)
 
 POLICY = bytes.fromhex("ab" * 28)
 OTHER_POLICY = bytes.fromhex("ac" * 28)
@@ -169,12 +186,24 @@ cases = [
     ("burn quantity -2 of the ref NFT", sctx([OWN_IN, USER_IN], [], BURN_S(1), D0, mint=mint_of((POLICY, REF_NAME, -2), (POLICY, USER_NAME, -1))), D0, BURN_S(1), "reject", "reject"),  # EditableNftValidator.scala:166-167 quantityOf = -2
     ("spend without datum", sctx([OWN_IN, USER_IN], [CONT_OK], SPEND(1, 0), None), None, SPEND(1, 0), "reject", "reject"),  # EditableNftValidator.scala:125 getOrFail(DatumRequired)
     ("signers irrelevant: stranger signs a valid edit", sctx([OWN_IN, USER_IN], [CONT_OK], SPEND(1, 0), D0, signers=(STRANGER,)), D0, SPEND(1, 0), "accept", "accept"),  # EditableNftValidator.scala:136-148 ownership is the user NFT, not a signature
-    ("minting purpose: valid Mint (seed, ref output, +1/+1)", sctx([SEED_IN], [out(script_address(), REF_VAL, datum())], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 1), (POLICY, USER_NAME, 1)), purpose=MINTING), None, MINT_R(0, 0), "accept", "reject"),  # EditableNftValidator.scala:62-100 seed spent, ref output at the script with inline datum, +1 ref and +1 user minted
-    ("minting purpose: Burn redeemer with a burn only", sctx([OWN_IN], [], BURN_M, None, mint=BURN_MINT, purpose=MINTING), None, BURN_M, "accept", "reject"),  # EditableNftValidator.scala:107-110 no positive mint under the policy
+    ("minting purpose: valid Mint (seed, ref output, +1/+1)", sctx([SEED_IN], [out(script_address(), REF_VAL, datum())], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 1), (POLICY, USER_NAME, 1)), purpose=MINTING), None, MINT_R(0, 0), "accept", "accept"),  # EditableNftValidator.scala:62-100 seed spent, ref output at the script with inline datum, +1 ref and +1 user minted
+    ("minting purpose: Burn redeemer with a burn only", sctx([OWN_IN], [], BURN_M, None, mint=BURN_MINT, purpose=MINTING), None, BURN_M, "accept", "accept"),  # EditableNftValidator.scala:107-110 no positive mint under the policy
     ("minting purpose: Burn redeemer that mints", sctx([OWN_IN], [], BURN_M, None, mint=mint_of((POLICY, REF_NAME, 1)), purpose=MINTING), None, BURN_M, "reject", "reject"),  # EditableNftValidator.scala:107-110 BurnMustNotMint
     ("own input at a pubkey address", sctx([txin(OWN_TXID, 0, out(C.ledger_address(OWNER), REF_VAL, datum())), USER_IN], [CONT_OK], SPEND(1, 0), D0), D0, SPEND(1, 0), "reject", "reject"),  # EditableNftValidator.scala:128-130 ExpectedScriptCredential
+    ("minting purpose: Mint with the seed at the wrong index", sctx([PLAIN_IN, SEED_IN], [out(script_address(), REF_VAL, datum())], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 1), (POLICY, USER_NAME, 1)), purpose=MINTING), None, MINT_R(0, 0), "reject", "reject"),  # EditableNftValidator.scala:67 the input at the seed index must be the seed
+    ("minting purpose: Mint with refOutIndex out of range", sctx([SEED_IN], [out(script_address(), REF_VAL, datum())], MINT_R(0, 3), None, mint=mint_of((POLICY, REF_NAME, 1), (POLICY, USER_NAME, 1)), purpose=MINTING), None, MINT_R(0, 3), "reject", "reject"),  # EditableNftValidator.scala:70 outputs.at fails
+    ("minting purpose: Mint with the ref output at a pubkey address", sctx([SEED_IN], [out(C.ledger_address(OWNER), REF_VAL, datum())], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 1), (POLICY, USER_NAME, 1)), purpose=MINTING), None, MINT_R(0, 0), "reject", "reject"),  # EditableNftValidator.scala:80-85 ref output must be at the script credential
+    ("minting purpose: Mint with a hashed ref datum", sctx([SEED_IN], [out(script_address(), REF_VAL, datum(), kind="hash")], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 1), (POLICY, USER_NAME, 1)), purpose=MINTING), None, MINT_R(0, 0), "reject", "reject"),  # EditableNftValidator.scala:74-76 ref output must have inline datum
+    ("minting purpose: Mint with no ref NFT in the ref output", sctx([SEED_IN], [out(script_address(), value({}), datum())], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 1), (POLICY, USER_NAME, 1)), purpose=MINTING), None, MINT_R(0, 0), "reject", "reject"),  # EditableNftValidator.scala:83-84 ref output must hold the ref NFT
+    ("minting purpose: Mint with two ref NFTs minted", sctx([SEED_IN], [out(script_address(), REF_VAL, datum())], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 2), (POLICY, USER_NAME, 1)), purpose=MINTING), None, MINT_R(0, 0), "reject", "reject"),  # EditableNftValidator.scala:92 exactly one ref NFT
+    ("minting purpose: Mint with no user NFT minted", sctx([SEED_IN], [out(script_address(), REF_VAL, datum())], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 1)), purpose=MINTING), None, MINT_R(0, 0), "reject", "reject"),  # EditableNftValidator.scala:98 exactly one user NFT
+    ("minting purpose: Mint with an extra own-policy token", sctx([SEED_IN], [out(script_address(), REF_VAL, datum())], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 1), (POLICY, USER_NAME, 1), (POLICY, b"extra", 5)), purpose=MINTING), None, MINT_R(0, 0), "accept", "accept"),  # EditableNftValidator.scala:92-98 the Mint branch has no nothing-else check
+    ("minting purpose: Mint with a foreign policy mint", sctx([SEED_IN], [out(script_address(), REF_VAL, datum())], MINT_R(0, 0), None, mint=mint_of((POLICY, REF_NAME, 1), (POLICY, USER_NAME, 1), (OTHER_POLICY, b"x", 4)), purpose=MINTING), None, MINT_R(0, 0), "accept", "accept"),  # EditableNftValidator.scala:58-112 other policies unchecked
+    ("minting purpose: Burn with a zero quantity", sctx([OWN_IN], [], BURN_M, None, mint=mint_of((POLICY, REF_NAME, 0)), purpose=MINTING), None, BURN_M, "accept", "accept"),  # EditableNftValidator.scala:107-110 non-positive quantities burn
+    ("minting purpose: Burn with a foreign positive only", sctx([OWN_IN], [], BURN_M, None, mint=mint_of((OTHER_POLICY, b"x", 4)), purpose=MINTING), None, BURN_M, "accept", "accept"),  # EditableNftValidator.scala:107-110 other policies unchecked
 ]
 
 if __name__ == "__main__":
-    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W)
+    arts = B.compile_levels(EXE, SRC, ART, UNIT, TAG, W,
+                            extra=["--params", _sidecar])
     raise SystemExit(B.run_cases(TAG, UNIT, cases, arts))

@@ -10,22 +10,78 @@
 ' date: 2026-09-23
 ' lane: w1-cu-154-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusAppsVesting
-TARGET PlutusV3
-USES VestingParamsV1
 
-VALIDATOR Retrieve
-    SPENDING CONTEXT Ctx
-    DIM VestDatum AS VestingParams = Ctx.Datum
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' plutus-apps vesting validator (Vesting.hs:130-146):
+'   validate VestingParams{t1, t2, owner} () () ctx =
+'     valueLockedBy txInfo (ownHash ctx) `geq` (remainingFrom t1 range + remainingFrom t2 range)
+'     && txSignedBy txInfo owner
+' remainingFrom t range = amount - availableFrom t range (Vesting.hs:126-128);
+' availableFrom releases the whole tranche amount exactly when
+' Interval.from date contains the validity range, else nothing (Vesting.hs:110-116),
+' that is when the range has a finite lower bound at or after the tranche date.
+' Here the released test is VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Date): an
+' infinite lower bound is not released, so the full amount stays owed.
+' valueLockedBy sums the value of every output at the own script credential
+' (Vesting.hs:134); Value.geq (Vesting.hs:140) compares every asset, here
+' lovelace and one native asset class. The instance (the source's
+' VestingParams, Vesting.hs:84-97 and the mkTypedValidatorParam parameters at
+' :152-154) is delivered as typed PARAMETERs through the --params sidecar:
+' both tranche dates and amounts (lovelace plus one shared native asset Cur/Tok)
+' and the owner key. The tranche amounts are Values in the source; carrying them
+' as lovelace plus one native asset class is a disclosed narrowing (see
+' LIMITATIONS.md). Datum and redeemer are () for the vesting script
+' (Vesting.hs:77-81), read as the zero-field CONSTR 0 record. The off-chain
+' endpoints (Vesting.hs:162-234) are wallet code and are not translated.
+CONTRACT PlutusAppsUseCaseVesting
+TARGET Cardano.PlutusV3
 
-    REQUIRE VestDatum.Owner IN Ctx.Signers
+TYPE Unit CONSTR 0
+END TYPE
 
-    REQUIRE Ctx.ValidityStart >= VestDatum.Tranche1Date
-    REQUIRE Ctx.ValidityStart >= VestDatum.Tranche2Date
+VALIDATOR Vesting SPENDING CONTEXT Ctx
+  PARAMETER Owner AS PaymentKeyHash
+  PARAMETER T1Date AS Integer
+  PARAMETER T1Ada AS Integer
+  PARAMETER T2Date AS Integer
+  PARAMETER T2Ada AS Integer
+  PARAMETER Cur AS ByteString
+  PARAMETER Tok AS ByteString
+  PARAMETER T1Qty AS Integer
+  PARAMETER T2Qty AS Integer
+  DIM D AS Unit = Ctx.Datum
+  DIM R AS Unit = Ctx.Redeemer
+  DIM OwnHash AS ScriptHash = Ctx.OwnScriptHash
 
-    ACCEPT
+  ' remainingExpected (Vesting.hs:136-138): a tranche whose date the validity
+  ' range has not reached keeps its whole amount locked.
+  DIM WantAda AS Integer = 0
+  DIM WantQty AS Integer = 0
+  IF NOT VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, T1Date) THEN
+    WantAda = WantAda + T1Ada
+    WantQty = WantQty + T1Qty
+  END IF
+  IF NOT VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, T2Date) THEN
+    WantAda = WantAda + T2Ada
+    WantQty = WantQty + T2Qty
+  END IF
+
+  ' remainingActual (Vesting.hs:134): valueLockedBy sums every output at the
+  ' own script credential.
+  DIM HaveAda AS Integer = 0
+  DIM HaveQty AS Integer = 0
+  FOR EACH O IN Ctx.Outputs
+    IF OUTPUT_AT_SCRIPT(O, OwnHash) THEN
+      HaveAda = HaveAda + OUTPUT_LOVELACE(O)
+      HaveQty = HaveQty + OUTPUT_ASSET(O, Cur, Tok)
+    END IF
+  NEXT O
+
+  ' remainingActual `Value.geq` remainingExpected (Vesting.hs:140)
+  REQUIRE HaveAda >= WantAda
+  REQUIRE HaveQty >= WantQty
+  ' txSignedBy txInfo vestingOwner (Vesting.hs:145)
+  REQUIRE Owner IN Ctx.Signers
+  ACCEPT
 END VALIDATOR
 END CONTRACT

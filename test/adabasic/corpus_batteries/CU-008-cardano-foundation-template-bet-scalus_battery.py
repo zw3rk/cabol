@@ -88,11 +88,14 @@
 #   row 76: BettingValidator.scala:294-297
 #   row 77: BettingValidator.scala:298-301
 #   row 78: BettingValidator.scala:302-305
-#   row 79: BettingValidator.scala:65
-#   row 80: BettingValidator.scala:65
-#   row 81: BettingValidator.scala:65
+#   row 79: BettingValidator.scala:287
+#   row 80: BettingValidator.scala:287-289
+#   row 81: BettingValidator.scala:287-289
+#   row 82: BettingValidator.scala:65
+#   row 83: BettingValidator.scala:65
+#   row 84: BettingValidator.scala:65
 #!/usr/bin/env python3
-"""Battery CU-008 bet-scalus (Wave 3a open-world Structured BASIC).
+"""Battery CU-008 bet-scalus (Wave 3c-2 open-world Structured BASIC, FAITHFUL).
 
 Oracle: pinned original BettingValidator.scala @ cbc86fc5. The source
 validator has a spend handler (:71-242: Join, AnnounceWinner, Timeout)
@@ -102,10 +105,10 @@ unused (:72), so datum-less and any-shape ScriptInfo datums keep the
 verdict. The handlers the source leaves to the Scalus Validator base
 (rewarding, certifying, voting, proposing) are rejected there.
 
-The artifact is the SPENDING arm only (one AdaBasic validator carries
-one purpose): a minting context is rejected here while the source
-accepts a valid CREATE and any burn of the bet token; those two rows
-are disclosed (orig != art). Every spend row, the non-spending purpose
+The MULTI artifact hosts CASE SPENDING and CASE MINTING
+(BettingValidator.scala:261-305: exactly one token type under the own
+policy, burn -1 accepted, mint +1 with a valid initial config): every
+row matches (orig == art). Every spend row, the non-spending purpose
 rows and the malformed-input rows keep the source's verdict.
 
 Dual-verdict rows: each row carries the ORIGINAL's verdict (derived
@@ -268,13 +271,16 @@ cases = [
     ("timeout: both joined, P2 refund missing", to_ctx(pot=8_000_000, datum=D_FULL, outs=[out(key_addr(P1), value(4_000_000, ()))]), D_FULL, TIMEOUT, "reject", "reject"),  # BettingValidator.scala:239-242 player2 refunded half
     ("redeemer Constr 3 []", join_ctx(N_JOIN, redeemer=C.Constr(3, ())), D_OPEN, C.Constr(3, ()), "reject", "reject"),  # BettingValidator.scala:40-56 no such Action constructor
     ("redeemer integer", join_ctx(N_JOIN, redeemer=C.i(0)), D_OPEN, C.i(0), "reject", "reject"),  # BettingValidator.scala:91 redeemer.to[Action]
-    ("create (mint): +1 token, valid config", mint_ctx(D_OPEN), None, JOIN, "accept", "reject"),  # BettingValidator.scala:279-304 mint arm; artifact is spending-only
-    ("create (mint): burn of the bet token", mint_ctx(D_OPEN, qty=-1), None, JOIN, "accept", "reject"),  # BettingValidator.scala:272-278 a burn is allowed; artifact is spending-only
+    ("create (mint): +1 token, valid config", mint_ctx(D_OPEN), None, JOIN, "accept", "accept"),  # BettingValidator.scala:279-304 CREATE mint arm accepts
+    ("create (mint): burn of the bet token", mint_ctx(D_OPEN, qty=-1), None, JOIN, "accept", "accept"),  # BettingValidator.scala:272-278 a burn is allowed
     ("create (mint): quantity 2", mint_ctx(D_OPEN, qty=2), None, JOIN, "reject", "reject"),  # BettingValidator.scala:280 exactly one token
     ("create (mint): player1 did not sign", mint_ctx(D_OPEN, signers=(P4,)), None, JOIN, "reject", "reject"),  # BettingValidator.scala:290-293 player1 signs
     ("create (mint): opponent already set", mint_ctx(D_FULL), None, JOIN, "reject", "reject"),  # BettingValidator.scala:294-297 player2 empty
     ("create (mint): oracle == player1", mint_ctx(cfg(ora=P1)), None, JOIN, "reject", "reject"),  # BettingValidator.scala:298-301 oracle != player1
     ("create (mint): upper bound after expiry", mint_ctx(D_OPEN, validity=iv(1753162820, True, EXP, True)), None, JOIN, "reject", "reject"),  # BettingValidator.scala:302-305 isEntirelyBefore(expiration)
+    ("create (mint): two script outputs", mint_ctx(D_OPEN, outs=[out(script_addr(SH), value(3_000_000), inline(D_OPEN)), out(script_addr(SH), value(1_000_000), inline(D_OPEN))]), None, JOIN, "reject", "reject"),  # BettingValidator.scala:287 exactly one script output
+    ("create (mint): script output without inline datum", mint_ctx(D_OPEN, outs=[out(script_addr(SH), value(3_000_000), NO_DATUM)]), None, JOIN, "reject", "reject"),  # BettingValidator.scala:287-289 InlineDatum expected
+    ("create (mint): script output datum is not a Config", mint_ctx(D_OPEN, outs=[out(script_addr(SH), value(3_000_000), inline(C.Constr(0, (C.b(P1), C.b(P4), C.b(ORA)))))]), None, JOIN, "reject", "reject"),  # BettingValidator.scala:287-289 strict Config decode
     ("rewarding purpose", ctx([SPENT()], [], [P2], EARLY, JOIN, None, purpose=C.rewarding_script_info()), None, JOIN, "reject", "reject"),  # BettingValidator.scala:65 only spend and mint are overridden
     ("certifying purpose", ctx([SPENT()], [], [P2], EARLY, JOIN, None, purpose=C.certifying_script_info()), None, JOIN, "reject", "reject"),  # BettingValidator.scala:65 only spend and mint are overridden
     ("proposing purpose", ctx([SPENT()], [], [P2], EARLY, JOIN, None, purpose=C.proposing_script_info()), None, JOIN, "reject", "reject"),  # BettingValidator.scala:65 only spend and mint are overridden

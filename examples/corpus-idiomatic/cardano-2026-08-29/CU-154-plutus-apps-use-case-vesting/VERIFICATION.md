@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-154-plutus-apps-use-case-vesting.abas:18:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-154, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 34-row original-shaped wire battery PASS with the approved pluc (11 accept/accept, 20 reject/reject, 3 disclosed rows); every row is cited to Vesting.hs lines and carries the original's source-derived verdict.
 
 ## cabol
 

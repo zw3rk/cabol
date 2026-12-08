@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-007, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 59-row wire battery PASS with the approved pluc (10 accept/accept, 47 reject/reject, 2 disclosed: the source's mint-arm CREATE rows, bet.ak:38-61)
+- mechanical state: compiled clean at default and -O1; 62-row wire battery PASS with the approved pluc (12 accept/accept, 50 reject/reject, 0 disclosed: the CREATE mint arm, bet.ak:38-61, is a CASE MINTING arm)
 
 ## cabol
 

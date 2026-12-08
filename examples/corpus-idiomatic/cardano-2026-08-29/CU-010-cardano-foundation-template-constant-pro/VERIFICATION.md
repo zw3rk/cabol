@@ -28,7 +28,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-010, default and -O1)
 - exit: 0
-- mechanical state: compiled at default and -O1; 26-row wire battery PASS with the approved pluc (7 accept/accept, 18 reject/reject, 1 disclosed)
+- mechanical state: compiled at default and -O1; 30-row wire battery PASS with the approved pluc (9 accept/accept, 21 reject/reject, 0 disclosed: the LP mint leg, AmmValidator.scala:66-86, is a CASE MINTING arm)
 
 ## karda
 

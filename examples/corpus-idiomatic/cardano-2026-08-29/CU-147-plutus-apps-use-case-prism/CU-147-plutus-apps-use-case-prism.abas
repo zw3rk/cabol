@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24) RevokeCredential leg needs mint-field access for the token burn (StateMachine.hs:71-76); the surface refuses the projection below.
 ' unit-id: CU-147-plutus-apps-use-case-prism
 ' corpus-row: CC-0147
 ' source-repo: IntersectMBO/plutus-apps
@@ -11,28 +10,65 @@
 ' date: 2026-09-27
 ' lane: w3-cu-0147-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutusAppsPrism
-TARGET PlutusV3
-TYPE PresentCredential AS CONSTR 0 ()
-TYPE RevokeCredential AS CONSTR 1 ()
-USES IDStateV1
 
-VALIDATOR Credential
-    SPENDING CONTEXT Ctx
-    DIM BurnedToken AS Integer = Ctx.Mint
-    DIM CredentialDatum AS IDState = Ctx.Datum
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Prism credential state machine (StateMachine.hs). The validator is the
+' library mkValidator applied to credentialStateMachine (StateMachine.hs:79-94);
+' the policy is the transition function (StateMachine.hs:62-77) over the
+' state datum IDState (Active = Constr 0, Revoked = Constr 1,
+' StateMachine.hs:36-40, :118) and the redeemer IDAction (PresentCredential =
+' Constr 0, RevokeCredential = Constr 1, StateMachine.hs:42-46, :119).
+'
+' (Active, RevokeCredential) (StateMachine.hs:71-76): the credential
+' authority signs (mustBeSignedBy, :73) and the credential token is burned
+' (mustMintValue (inv ucToken), :74): the minted quantity of the token
+' (CredSym, CredName) is exactly -1 (Credential.hs:66-73: one unit of the
+' authority's policy under the credential name). The final state Revoked
+' holds no value (:75, :84-85) so no continuing output is required.
+' (Revoked, _) and every pair not listed fall to Nothing (:77) and reject.
+'
+' (Active, PresentCredential) (StateMachine.hs:66-69): the holder signs and
+' the machine re-locks Active with the same value; the continuing-output
+' rule belongs to the library mkValidator, outside the pinned file, and an
+' exact whole-Value equality is not a surface construct, so this leg is not
+' rendered: it rejects where the source accepts (disclosed in LIMITATIONS).
+' The holder key (ucAddress, :51) feeds only that leg and is not declared.
+'
+' The UserCredential pieces ride as typed PARAMETERs from the --params
+' deployment sidecar: Authority (credAuthority, Credential.hs:35-49),
+' CredSym (the currency symbol of the authority policy) and CredName.
+CONTRACT PlutusAppsUseCasePrism
+TARGET Cardano.PlutusV3
 
-    SELECT CASE REDEEMER
+' IDState (StateMachine.hs:36-40) and IDAction (StateMachine.hs:42-46).
+CHOICE IdState
+  CASE Active CONSTR 0
+  CASE Revoked CONSTR 1
+END CHOICE
+
+CHOICE IdAction
+  CASE PresentCredential CONSTR 0
+  CASE RevokeCredential CONSTR 1
+END CHOICE
+
+VALIDATOR Credential SPENDING CONTEXT Ctx
+  PARAMETER Authority AS PaymentKeyHash
+  PARAMETER CredSym AS PolicyId
+  PARAMETER CredName AS AssetName
+  DIM State AS IdState = Ctx.Datum
+  DIM Act AS IdAction = Ctx.Redeemer
+  SELECT CASE State
+    CASE Active
+      SELECT CASE Act
         CASE PresentCredential
-            REJECT "credential continuation cannot be verified"
+          REJECT "present leg needs the continuing-output rule of the state machine library"
         CASE RevokeCredential
-            REQUIRE CredentialDatum.AuthorityAddress IN Ctx.Signers
-            REJECT "credential token burn cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+          REQUIRE Authority IN Ctx.Signers
+          REQUIRE MINT_QTY(CredSym, CredName) = -1
+          ACCEPT
+      END SELECT
+    CASE Revoked
+      REJECT "Revoked is final"
+  END SELECT
 END VALIDATOR
 END CONTRACT

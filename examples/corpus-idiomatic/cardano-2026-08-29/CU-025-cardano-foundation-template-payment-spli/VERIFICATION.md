@@ -8,10 +8,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-025-cardano-foundation-template-payment-spli.abas:19:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-025, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 32-row original-shaped wire battery PASS with the approved pluc (14 accept/accept, 18 reject/reject, 0 disclosed); every row is cited to payment-splitter.ak lines and carries the original's source-derived verdict.
 
 ## cabol
 

@@ -253,16 +253,31 @@ and elab_field cx ?expect e x f =
       | DataAs t, _ -> project t (IR.EUnop (IR.DecodeData t, xe, loc))
       | Plain, IR.TTuple [ _; _ ] -> (
           match fk with
-          | "credential" -> Val (IR.EProject (xe, 0, loc), opaque)
-          | "amount" -> Val (IR.EProject (xe, 1, loc), plain IR.TInt)
-          | _ -> fail ~code:"ABAS-E2311" loc "withdrawals have .Credential and .Amount")
+          | "credential" | "key" -> Val (IR.EProject (xe, 0, loc), opaque)
+          | "amount" | "value" ->
+              Val (IR.EProject (xe, 1, loc), plain IR.TInt)
+          | _ ->
+              fail ~code:"ABAS-E2311" loc
+                "pairs have .Key and .Value (withdrawals: .Credential and \
+                 .Amount)")
       | Plain, t -> project t xe)
 
 and elab_ctx_field cx ?expect loc fk f =
   let spending what =
     if cx.purpose <> Some SC.Spending then
       fail ~code:"ABAS-E2313" loc
-        (Printf.sprintf "%s is only available in a SPENDING validator" what)
+        (Printf.sprintf
+           "%s is only available in a SPENDING validator (or a CASE SPENDING \
+            arm of a MULTI validator)" what)
+  in
+  let gated purpose what =
+    if cx.purpose <> Some purpose then
+      fail ~code:"ABAS-E2313" loc
+        (Printf.sprintf "%s is only available %s" what
+           (match purpose with
+           | SC.Certifying -> "in a CERTIFYING validator (or a CASE CERTIFYING arm)"
+           | SC.Proposing -> "in a PROPOSING validator (or a CASE PROPOSING arm)"
+           | _ -> "under its own purpose"))
   in
   let view name = (List.assoc name view_kinds) in
   let mk_view name =
@@ -274,13 +289,15 @@ and elab_ctx_field cx ?expect loc fk f =
       spending "Ctx.Datum";
       match expect with
       | Some t when t.ir <> IR.TOpaqueData -> Val (IR.EDatum (t.ir, loc), t)
-      | _ ->
+      | Some _ -> Val (IR.EDatum (IR.TOpaqueData, loc), opaque)
+      | None ->
           fail ~code:"ABAS-E2312" loc
             "Ctx.Datum needs a declared type: DIM d AS <Type> = Ctx.Datum")
   | "redeemer" -> (
       match expect with
       | Some t when t.ir <> IR.TOpaqueData -> Val (IR.ERedeemer (t.ir, loc), t)
-      | _ ->
+      | Some _ -> Val (IR.ERedeemer (IR.TOpaqueData, loc), opaque)
+      | None ->
           fail ~code:"ABAS-E2312" loc
             "Ctx.Redeemer needs a declared type: DIM r AS <Type> = Ctx.Redeemer")
   | "subject" -> (
@@ -295,6 +312,18 @@ and elab_ctx_field cx ?expect loc fk f =
       spending "Ctx.OwnRef";
       Val (IR.EOwnTxOutRef loc, opaque)
   | "validity" -> ValidityV
+  | "purpose" ->
+      fail ~code:"ABAS-E2315" loc
+        "Ctx.Purpose is only the selector of SELECT CASE in a MULTI \
+         validator; it is not a value"
+  | "fee" -> Val (IR.ETxFee loc, plain IR.TInt)
+  | "txid" -> Val (IR.ETxId loc, plain IR.THash32)
+  | "cert" ->
+      gated SC.Certifying "Ctx.Cert";
+      Val (IR.EScriptInfoArg (IR.SICert, loc), opaque)
+  | "proposal" ->
+      gated SC.Proposing "Ctx.Proposal";
+      Val (IR.EScriptInfoArg (IR.SIProposal, loc), opaque)
   | "signers" -> mk_view "signerlist"
   | "outputs" -> mk_view "txoutlist"
   | "inputs" -> mk_view "txinlist"
@@ -307,8 +336,9 @@ and elab_ctx_field cx ?expect loc fk f =
       fail ~code:"ABAS-E2311" loc
         (Printf.sprintf
            "the context has no field '%s' (Datum, Redeemer, Subject, \
-            OwnScriptHash, OwnRef, Validity, Signers, Outputs, Inputs, \
-            RefInputs, Mint, Certs, Proposals, Withdrawals)" f)
+            OwnScriptHash, OwnRef, Fee, TxId, Cert, Proposal, Validity, \
+            Signers, Outputs, Inputs, RefInputs, Mint, Certs, Proposals, \
+            Withdrawals)" f)
 
 and elab_binop cx loc op a b =
   let bin irop ta tb tres what =
@@ -422,6 +452,23 @@ and elab_call cx ?expect e name args =
       |> ignore;
     x
   in
+  let txin_arg i =
+    let x, t = as_val cx (nth i) in
+    if t.tag = TxOutT then
+      fail ~code:"ABAS-E2319" (nth i).loc
+        (Printf.sprintf
+           "%s takes a TxInInfo (an element of Ctx.Inputs or Ctx.RefInputs), \
+            not a TxOut (use OUTPUT_* for outputs)" name);
+    if t.ir <> IR.TOpaqueData then
+      mismatch (nth i).loc (name ^ " argument") ~want:IR.TOpaqueData ~have:t.ir;
+    x
+  in
+  let data_arg i =
+    let x, t = as_val cx (nth i) in
+    if t.ir <> IR.TOpaqueData then
+      mismatch (nth i).loc (name ^ " argument") ~want:IR.TOpaqueData ~have:t.ir;
+    x
+  in
   let tern op what =
     arity 3;
     let a, ta = as_val cx (nth 0) and b, tb = as_val cx (nth 1) in
@@ -480,6 +527,122 @@ and elab_call cx ?expect e name args =
   | "output_has_inline_datum" ->
       arity 1;
       Val (IR.ETxOutProj (IR.OutHasInlineDatum, txout_arg 0, loc), plain IR.TBool)
+  | "output_payment_pkh" ->
+      arity 1;
+      Val (IR.ETxOutProj (IR.OutPaymentPkh, txout_arg 0, loc), plain IR.TBytes)
+  | "output_script_hash" ->
+      arity 1;
+      Val
+        (IR.ETxOutProj (IR.OutScriptHash, txout_arg 0, loc), plain IR.THash28)
+  | "in_ref" | "outref" ->
+      arity 1;
+      Val (IR.ETxInProj (IR.InOutRef, txin_arg 0, loc), opaque)
+  | "in_txid" | "outref_txid" ->
+      arity 1;
+      Val (IR.ETxInProj (IR.InOutRefTxId, txin_arg 0, loc), plain IR.THash32)
+  | "in_index" | "outref_idx" ->
+      arity 1;
+      Val (IR.ETxInProj (IR.InOutRefIdx, txin_arg 0, loc), plain IR.TInt)
+  | "in_output" ->
+      arity 1;
+      Val
+        ( IR.ETxInProj (IR.InOutput, txin_arg 0, loc),
+          { ir = IR.TOpaqueData; tag = TxOutT } )
+  | "in_lovelace" ->
+      arity 1;
+      Val
+        ( IR.ETxInProj (IR.InTxOut IR.OutLovelace, txin_arg 0, loc),
+          plain IR.TInt )
+  | "in_asset" ->
+      arity 3;
+      let i = txin_arg 0 in
+      let policy = as_bytes cx name (nth 1) in
+      let token = as_bytes cx name (nth 2) in
+      Val
+        ( IR.ETxInProj (IR.InTxOut (IR.OutAsset { policy; token }), i, loc),
+          plain IR.TInt )
+  | "in_pays_pkh" ->
+      arity 2;
+      let i = txin_arg 0 in
+      let h = as_bytes cx name (nth 1) in
+      Val
+        ( IR.ETxInProj (IR.InTxOut (IR.OutPaysPkh h), i, loc), plain IR.TBool )
+  | "in_at_script" ->
+      arity 2;
+      let i = txin_arg 0 in
+      let h = as_bytes cx name (nth 1) in
+      Val
+        ( IR.ETxInProj (IR.InTxOut (IR.OutPaysScript h), i, loc),
+          plain IR.TBool )
+  | "in_has_inline_datum" ->
+      arity 1;
+      Val
+        ( IR.ETxInProj (IR.InTxOut IR.OutHasInlineDatum, txin_arg 0, loc),
+          plain IR.TBool )
+  | "in_inline_datum" -> (
+      arity 2;
+      let i = txin_arg 0 in
+      match (nth 1).e with
+      | Var tn -> (
+          match Hashtbl.find_opt cx.st.g.types (norm tn) with
+          | Some t ->
+              Val
+                ( IR.ETxInProj (IR.InTxOut IR.OutInlineDatum, i, loc),
+                  { ir = IR.TOpaqueData; tag = DataAs t.ir } )
+          | None ->
+              fail ~code:"ABAS-E2202" (nth 1).loc
+                (Printf.sprintf "unknown type '%s'" tn))
+      | _ ->
+          fail ~code:"ABAS-E2202" (nth 1).loc
+            "IN_INLINE_DATUM(I, Type) takes a type name second")
+  | "withdrawal_of" ->
+      arity 1;
+      Val (IR.EWithdrawOf (data_arg 0, loc), plain IR.TInt)
+  | "mint_qty" ->
+      arity 2;
+      let policy = as_bytes cx name (nth 0) in
+      let token = as_bytes cx name (nth 1) in
+      Val (IR.EMintQty (policy, token, loc), plain IR.TInt)
+  | "list_len" ->
+      arity 1;
+      let x, t = as_val cx (nth 0) in
+      (match t.ir with
+      | IR.TList _ -> ()
+      | IR.TOpaqueData when t.tag <> TxOutT -> ()
+      | _ ->
+          mismatch (nth 0).loc "LIST_LEN argument"
+            ~want:(IR.TList IR.TInt)
+            ~have:t.ir);
+      Val (IR.EListLen (x, loc), plain IR.TInt)
+  | "list_mem" -> (
+      arity 2;
+      let xe, xt = as_val cx (nth 0) in
+      let le, lt = as_val cx (nth 1) in
+      match lt.ir with
+      | IR.TList t ->
+          if not (eq_compat xt.ir t) then
+            mismatch (nth 0).loc "LIST_MEM element" ~want:t ~have:xt.ir;
+          Val (IR.EListMem (xe, le, loc), plain IR.TBool)
+      | IR.TOpaqueData when lt.tag <> TxOutT ->
+          let xe =
+            if xt.ir = IR.TOpaqueData then xe
+            else IR.EUnop (IR.EncodeData xt.ir, xe, loc)
+          in
+          Val (IR.EListMem (xe, le, loc), plain IR.TBool)
+      | _ ->
+          mismatch (nth 1).loc "LIST_MEM list"
+            ~want:(IR.TList xt.ir)
+            ~have:lt.ir
+          |> ignore;
+          assert false)
+  | "serialise_data" ->
+      arity 1;
+      let x, t = as_val cx (nth 0) in
+      let x =
+        if t.ir = IR.TOpaqueData then x
+        else IR.EUnop (IR.EncodeData t.ir, x, loc)
+      in
+      Val (IR.EUnop (IR.SerialiseData, x, loc), plain IR.TBytes)
   | "output_inline_datum" -> (
       arity 2;
       let o = txout_arg 0 in
@@ -506,7 +669,26 @@ and elab_call cx ?expect e name args =
   | "blake2b_224" -> un IR.Blake2b_224 "BLAKE2B_224" IR.is_bytes_like IR.TBytes
   | "keccak_256" -> un IR.Keccak_256 "KECCAK_256" IR.is_bytes_like IR.TBytes
   | "length" -> un IR.ByteLength "LENGTH" IR.is_bytes_like IR.TInt
+  | "byte_len" -> un IR.ByteLength "BYTE_LEN" IR.is_bytes_like IR.TInt
   | "complement" -> un IR.ComplementBytes "COMPLEMENT" IR.is_bytes_like IR.TBytes
+  | "complement_bytes" ->
+      un IR.ComplementBytes "COMPLEMENT_BYTES" IR.is_bytes_like IR.TBytes
+  | "append_bytes" ->
+      arity 2;
+      let a = as_bytes cx name (nth 0) and b = as_bytes cx name (nth 1) in
+      Val (IR.EBinop (IR.AppendBytes, a, b, loc), plain IR.TBytes)
+  | "bit_and" | "bit_or" | "bit_xor" ->
+      arity 2;
+      let op =
+        match k with "bit_and" -> IR.BitAnd | "bit_or" -> IR.BitOr | _ -> IR.BitXor
+      in
+      let a = as_bytes cx name (nth 0) and b = as_bytes cx name (nth 1) in
+      Val (IR.EBinop (op, a, b, loc), plain IR.TBytes)
+  | "slice_bytes" ->
+      arity 3;
+      let b = as_bytes cx name (nth 0) in
+      let s = as_int cx name (nth 1) and l = as_int cx name (nth 2) in
+      Val (IR.ETernop (IR.SliceBytes, s, l, b, loc), plain IR.TBytes)
   | "slice" ->
       arity 3;
       let b = as_bytes cx name (nth 0) in
@@ -1175,6 +1357,112 @@ let check_unused st =
         st.out_fns <- saved))
     st.g.fun_order
 
+(** Purpose named by a [CASE <PURPOSE>] arm of a MULTI dispatch. *)
+let purpose_named loc n =
+  match norm n with
+  | "spending" -> SC.Spending
+  | "minting" -> SC.Minting
+  | "certifying" -> SC.Certifying
+  | "rewarding" -> SC.Rewarding
+  | "voting" -> SC.Voting
+  | "proposing" -> SC.Proposing
+  | _ ->
+      fail ~code:"ABAS-E2315" loc
+        (Printf.sprintf
+           "'%s' is not a purpose: a MULTI dispatch takes CASE SPENDING / \
+            MINTING / CERTIFYING / REWARDING / VOTING / PROPOSING" n)
+
+(** Lower a [VALIDATOR N MULTI] body: exactly one top-level
+    [SELECT CASE Ctx.Purpose] whose arms lower under their own purpose and
+    combine into one [EDispatch]. Unmatched purposes fail closed at runtime,
+    so there is no [CASE ELSE]. *)
+let lower_multi_dispatch st (v : validator) scope end_k :
+    IR.dispatch_arm list * loc =
+  let sel =
+    match v.vbody with
+    | [ s ] -> (
+        match s.s with
+        | Select _ -> s
+        | _ ->
+            fail ~code:"ABAS-E2415" s.sloc
+              "a MULTI validator body is exactly one SELECT CASE Ctx.Purpose \
+               ... END SELECT")
+    | s :: _ ->
+        fail ~code:"ABAS-E2415" s.sloc
+          "a MULTI validator body is exactly one SELECT CASE Ctx.Purpose ... \
+           END SELECT (no statements before or after it)"
+    | [] ->
+        fail ~code:"ABAS-E2415" v.vloc
+          "a MULTI validator body is exactly one SELECT CASE Ctx.Purpose ... \
+           END SELECT"
+  in
+  let scrut, case_arms =
+    match sel.s with Select (e, arms) -> (e, arms) | _ -> assert false
+  in
+  let is_purpose_sel =
+    match scrut.e with
+    | Field ({ e = Var c; _ }, f) ->
+        norm c = norm v.vctx && norm f = "purpose"
+    | _ -> false
+  in
+  if not is_purpose_sel then
+    fail ~code:"ABAS-E2415" scrut.loc
+      (Printf.sprintf
+         "a MULTI validator dispatches on SELECT CASE %s.Purpose (found a \
+          different selector)" v.vctx);
+  if case_arms = [] then
+    fail ~code:"ABAS-E2415" sel.sloc
+      "a MULTI dispatch needs at least one CASE <PURPOSE> arm";
+  let seen = Hashtbl.create 6 in
+  let pairs =
+    List.concat_map
+      (fun (a : case_arm) ->
+        if a.pats = [] then
+          fail ~code:"ABAS-E2415" a.arm_loc
+            "a MULTI dispatch has no CASE ELSE: unmatched purposes fail \
+             closed (REJECT) without one";
+        List.map
+          (fun pat ->
+            match pat with
+            | PInt (_, ploc) ->
+                fail ~code:"ABAS-E2315" ploc
+                  "a MULTI dispatch takes purpose names (CASE SPENDING, \
+                   ...), not integers"
+            | PCtor (c, binders, ploc) ->
+                if binders <> [] then
+                  fail ~code:"ABAS-E2316" ploc
+                    (Printf.sprintf
+                       "a MULTI dispatch arm binds no values: write CASE %s \
+                        (not %s(...))"
+                       (String.uppercase_ascii c) c);
+                let p = purpose_named ploc c in
+                if Hashtbl.mem seen p then
+                  fail ~code:"ABAS-E2417" ploc
+                    (Printf.sprintf "CASE %s is covered twice"
+                       (String.uppercase_ascii c));
+                Hashtbl.replace seen p ();
+                (p, a.body))
+          a.pats)
+      case_arms
+  in
+  let cx_of p =
+    { st; scope; purpose = Some p; res = IR.TUnit; mode = MValidator;
+      cheap_k = true; ctx_name = Some v.vctx }
+  in
+  let arms =
+    List.map
+      (fun (p, body) ->
+        (match unreachable body with
+        | Some s ->
+            fail ~code:"ABAS-E2411" s.sloc
+              "unreachable statement after a terminator"
+        | None -> ());
+        let b = lower_stmts (cx_of p) body end_k in
+        { IR.dispatch_purpose = p; dispatch_body = b })
+      pairs
+  in
+  (arms, sel.sloc)
+
 let lower_validator (g : genv) (v : validator) :
     (IR.program, D.t list) result =
   let st = { g; counter = 0; out_fns = []; instances = Hashtbl.create 8 } in
@@ -1193,26 +1481,36 @@ let lower_validator (g : genv) (v : validator) :
         params
       @ [ (norm v.vctx, CtxB) ]
     in
-    let cx =
-      { st; scope; purpose = v.vpurpose; res = IR.TUnit; mode = MValidator;
-        cheap_k = true; ctx_name = Some v.vctx }
-    in
-    (match unreachable v.vbody with
-    | Some s ->
-        fail ~code:"ABAS-E2411" s.sloc "unreachable statement after a terminator"
-    | None -> ());
     let end_k _ =
       fail ~code:"ABAS-E2410" v.vloc
         (Printf.sprintf
            "VALIDATOR %s can reach END VALIDATOR without ACCEPT or REJECT on \
             some path (add CASE ELSE / ELSE with REJECT)" v.vname)
     in
-    let body = lower_stmts cx v.vbody end_k in
+    let purpose, body =
+      if v.vmulti then (
+        if v.vpurpose <> None then
+          fail ~code:"ABAS-E2204" v.vloc
+            "a MULTI validator carries no single purpose";
+        let arms, dloc = lower_multi_dispatch st v scope end_k in
+        (None, IR.EDispatch (arms, dloc)))
+      else
+        let cx =
+          { st; scope; purpose = v.vpurpose; res = IR.TUnit; mode = MValidator;
+            cheap_k = true; ctx_name = Some v.vctx }
+        in
+        (match unreachable v.vbody with
+        | Some s ->
+            fail ~code:"ABAS-E2411" s.sloc
+              "unreachable statement after a terminator"
+        | None -> ());
+        (v.vpurpose, lower_stmts cx v.vbody end_k)
+    in
     check_unused st;
     Ok
       {
         IR.prog_name = v.vname;
-        purpose = v.vpurpose;
+        purpose;
         script_params =
           List.map (fun ((p : param), vty) -> (norm p.pname, vty.ir)) params;
         check_policy = (if g.lenient then IR.Lenient_lengths else IR.Strict_lengths);

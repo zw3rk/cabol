@@ -85,6 +85,7 @@ type decl =
   | Validator of {
       name : string;
       purpose : string option;  (** spelled purpose keyword, upper-cased *)
+      multi : bool;  (** [VALIDATOR N MULTI]: purpose dispatch via [EDispatch] *)
       ctx : string option;
       script_params : param list;  (** [PARAMETER x AS T] (SUB-PARAM-1) *)
       body : stmt list;

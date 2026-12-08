@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): certifying envelope + index dispatch unobservable (Certifying.hs); the surface refuses the projection below.
 ' unit-id: CU-166-plinth-plutarch-comparison-certifying-vo
 ' corpus-row: CC-0166
 ' source-repo: seungheonoh/plinth-plutarch-comparison
@@ -6,21 +5,84 @@
 ' source-path: src/Certifying/Contracts/Certifying.hs
 ' source-sha256: c050651676a53d821358101c2b3dff1eb7caed2e514112b471d59d9d9741c026
 ' license: BSD-3-Clause
-' purpose: certifying (the source validator's purpose lies outside spending; the certificate policy is an unshipped REJECT record on a spending shell; nothing ships)
+' purpose: certifying
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-29
 ' lane: w5-cu-0166-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyCertifyingDelegation
-TARGET PlutusV3
 
-VALIDATOR Certifying
-    SPENDING CONTEXT Ctx
-    DIM CertInputs AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Plinth/Plutarch certifying delegation (Certifying.hs:83-90):
+' mkCertifyingValidator runs only for a certifying ScriptInfo (:88-89, every
+' other purpose is perror, :90) and dispatches the carried certificate by
+' constructor index (pcertifyingValidator, :59-77). Index 0 (registration)
+' passes outright (:66). Index 1 (deregistration) needs the validity range
+' entirely after the expiration (pisEntirelyAfter, :30-40). Indexes 2 and 3
+' (delegation, registration with delegation) need a vote delegation to the
+' abstain DRep in the delegatee at field 1 (pisDelegateToAbstain, :42-53,
+' :70, :74). Every other index fails (:77). The expiration (expirationData,
+' :84-85) is the applied-validator PARAMETER Expiration, valued from the
+' --params sidecar. The certificate is Ctx.Cert, the certificate carried by
+' the ScriptInfo (PCertifyingScript idx certData, :88-89).
+CONTRACT CertifyingDelegation
+TARGET Cardano.PlutusV3
 
-    REJECT "certificate policy cannot be verified on this surface"
+' PlutusLedgerApi.V3 DRep: DRepCredential 0, DRepAlwaysAbstain 1,
+' DRepAlwaysNoConfidence 2.
+CHOICE DRep
+  CASE DRepCred(Cred AS Data) CONSTR 0
+  CASE DRepAbstain CONSTR 1
+  CASE DRepNoConfidence CONSTR 2
+END CHOICE
+
+' PlutusLedgerApi.V3 Delegatee: DelegStake 0, DelegVote 1, DelegStakeVote 2.
+CHOICE Delegatee
+  CASE DelegStake(Pool AS Data) CONSTR 0
+  CASE DelegVote(Drep AS DRep) CONSTR 1
+  CASE DelegStakeVote(Pool AS Data, Drep AS DRep) CONSTR 2
+END CHOICE
+
+' PlutusLedgerApi.V3 TxCert, constructors 0-3 (Certifying.hs:66-76); any
+' other constructor index fails the decode and so rejects, like the source
+' default arm (:77).
+CHOICE TxCert
+  CASE CertRegStaking(Cred AS Data, Deposit AS Data) CONSTR 0
+  CASE CertUnRegStaking(Cred AS Data, Refund AS Data) CONSTR 1
+  CASE CertDelegStaking(Cred AS Data, Deleg AS Delegatee) CONSTR 2
+  CASE CertRegDeleg(Cred AS Data, Deleg AS Delegatee, Deposit AS Data) CONSTR 3
+END CHOICE
+
+' pisDelegateToAbstain (Certifying.hs:42-53): the delegatee is a vote
+' delegation (index 1) to the abstain DRep (index 1).
+FUNCTION DelegatesToAbstain(D AS Delegatee) AS Boolean
+  SELECT CASE D
+    CASE DelegVote(R)
+      SELECT CASE R
+        CASE DRepAbstain
+          RETURN TRUE
+        CASE ELSE
+          RETURN FALSE
+      END SELECT
+    CASE ELSE
+      RETURN FALSE
+  END SELECT
+END FUNCTION
+
+VALIDATOR Certifying CERTIFYING CONTEXT Ctx
+  PARAMETER Expiration AS Integer
+  DIM Cert AS TxCert = Ctx.Cert
+  SELECT CASE Cert
+    CASE CertRegStaking(C, Dep)
+      ACCEPT
+    CASE CertUnRegStaking(C, Rf)
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Expiration)
+      ACCEPT
+    CASE CertDelegStaking(C, Dg)
+      REQUIRE DelegatesToAbstain(Dg)
+      ACCEPT
+    CASE CertRegDeleg(C, Dg, Dep)
+      REQUIRE DelegatesToAbstain(Dg)
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

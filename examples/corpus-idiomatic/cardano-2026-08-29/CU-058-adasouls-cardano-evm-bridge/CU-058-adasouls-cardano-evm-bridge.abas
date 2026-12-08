@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): redeemer leg needs provided_owner_hash == owner binding (bridge.ak:20; lib/bridge/types.ak:8-10); the surface refuses the projection below.
 ' unit-id: CU-058-adasouls-cardano-evm-bridge
 ' corpus-row: CC-0058
 ' source-repo: https://github.com/AdaSouls/cardano-evm-bridge
@@ -10,21 +9,34 @@
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
 ' lane: w7-cu-0058-adabasic
-' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyAdaSoulsBridge
-TARGET PlutusV3
-USES BridgeDatumV1
+' reviewer: queued
 
-VALIDATOR Bridge
-    SPENDING CONTEXT Ctx
-    DIM SpendDatum AS BridgeDatum = Ctx.Datum
-    DIM ProvidedHash AS Integer = REDEEMER.provided_owner_hash
+' Open-world Structured BASIC (Wave 3c re-expression, ADDENDUM 13(3)).
+' AdaSouls Cardano-EVM bridge spend validator (validators/bridge.ak:7-21).
+' The datum is Option<BridgeDatum> and `expect Some(BridgeDatum { owner })`
+' aborts on None or a malformed record (bridge.ak:13; types.ak:3-4); the
+' redeemer is the single-constructor SpendRedeemer { provided_owner_hash }
+' (bridge.ak:14; types.ak:8-10). The policy is the conjunction
+' provided_owner_hash == owner (bridge.ak:20) and the owner appearing in
+' extra_signatories (must_be_signed_by, bridge.ak:28-30). The else(_)
+' { fail } arm (bridge.ak:23-25) rejects every non-spend purpose, which
+' the SPENDING validator pins.
+CONTRACT AdaSoulsBridge
+TARGET Cardano.PlutusV3
 
-    REQUIRE SpendDatum.Owner IN Ctx.Signers
+TYPE BridgeDatum CONSTR 0
+  Owner AS ByteString
+END TYPE
 
-    ACCEPT
+TYPE SpendRedeemer CONSTR 0
+  ProvidedOwnerHash AS ByteString
+END TYPE
+
+VALIDATOR Bridge SPENDING CONTEXT Ctx
+  DIM D AS BridgeDatum = Ctx.Datum
+  DIM R AS SpendRedeemer = Ctx.Redeemer
+  REQUIRE R.ProvidedOwnerHash = D.Owner
+  REQUIRE D.Owner IN Ctx.Signers
+  ACCEPT
 END VALIDATOR
 END CONTRACT

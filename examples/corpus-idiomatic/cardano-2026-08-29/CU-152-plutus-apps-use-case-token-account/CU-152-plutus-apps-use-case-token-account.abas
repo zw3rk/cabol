@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24) validate needs the transaction spent value for the custody check (TokenAccount.hs:127-129); the surface refuses the projection below.
 ' unit-id: CU-152-plutus-apps-use-case-token-account
 ' corpus-row: CC-0152
 ' source-repo: IntersectMBO/plutus-apps
@@ -11,16 +10,35 @@
 ' date: 2026-09-24
 ' lane: w2-cu-152-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyTokenAccount
-TARGET PlutusV3
 
-VALIDATOR Account
-    SPENDING CONTEXT Ctx
-    DIM SpentValue AS Integer = Ctx.Inputs
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Plutus token account (TokenAccount.hs:128-129):
+'   validate account _ _ ptx = valueSpent (scriptContextTxInfo ptx) `geq` accountToken account
+' accountToken = assetClassValue currency 1 (TokenAccount.hs:124-125), so the
+' check is: the value of every transaction input (valueSpent, the resolved
+' outputs of the spent inputs, no reference inputs, mint, or outputs) holds
+' at least one unit of the account asset class. A sum of non-negative input
+' quantities is at least 1 exactly when Value.geq holds. The account asset
+' class (TokenAccount.hs:69, newtype Account) is the typed PARAMETER pair
+' Cur/Tok from the --params sidecar. Datum and redeemer are () for the
+' TokenAccount validator (TokenAccount.hs:77-78), read here as the zero-field
+' CONSTR 0 record so a field-bearing or non-constructor value rejects.
+CONTRACT PlutusAppsUseCaseTokenAccount
+TARGET Cardano.PlutusV3
 
-    REJECT "token custody cannot be verified"
+TYPE Unit CONSTR 0
+END TYPE
+
+VALIDATOR Account SPENDING CONTEXT Ctx
+  PARAMETER Cur AS ByteString
+  PARAMETER Tok AS ByteString
+  DIM D AS Unit = Ctx.Datum
+  DIM R AS Unit = Ctx.Redeemer
+  DIM Total AS Integer = 0
+  FOR EACH I IN Ctx.Inputs
+    Total = Total + IN_ASSET(I, Cur, Tok)
+  NEXT I
+  REQUIRE Total >= 1
+  ACCEPT
 END VALIDATOR
 END CONTRACT

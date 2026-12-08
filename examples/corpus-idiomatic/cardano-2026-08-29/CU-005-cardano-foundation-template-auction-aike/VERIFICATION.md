@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact>` (battery CU-005, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 77-row original-shaped wire battery PASS with the approved pluc (14 accept/accept, 62 reject/reject, 1 disclosed: the START mint handler, auction.ak:43-83); every row is cited to auction.ak lines and carries the original's verdict.
+- mechanical state: compiled clean at default and -O1; 79-row original-shaped wire battery PASS with the approved pluc (15 accept/accept, 64 reject/reject, 0 disclosed: the START mint handler, auction.ak:43-83, is a CASE MINTING arm); every row is cited to auction.ak lines and carries the original's verdict.
 
 ## cabol
 

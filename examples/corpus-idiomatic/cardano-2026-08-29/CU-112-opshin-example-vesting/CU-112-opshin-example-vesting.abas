@@ -1,5 +1,3 @@
-' RECORDED GAP (lane 99 r32 B5): the source datum's encoder tag (probe ABA-03-bare-datum.abas) has no
-' declaration route on the locked surface (probe ABA-03-bare-datum.abas).
 ' unit-id: CU-112-opshin-example-vesting
 ' corpus-row: CC-0112
 ' source-repo: OpShin/opshin
@@ -12,21 +10,32 @@
 ' date: 2026-09-22
 ' lane: pilot-cu-112-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyOpshinVesting
-TARGET PlutusV3
 
-TYPE VestingParams AS CONSTR 1441327542 (Beneficiary AS PaymentKeyHash, Deadline AS Integer)
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' OpShin vesting (vesting.py:31-38): the spend is accepted exactly when the
+' spent output carries a VestingParams datum (beneficiary, deadline;
+' vesting.py:5-8), the beneficiary is among the signatories
+' (vesting.py:11-12,36) and the whole validity range lies at or after the
+' deadline (vesting.py:15-20,28,37). The redeemer is never read
+' (vesting.py:31). The datum wire tag is the OpShin record hash tag
+' 1441327542, so the artifact declares CONSTR 1441327542.
+' Whole-range containment contains(make_from(deadline), range)
+' (vesting.py:19-20) has an always-true upper side (PosInf closed upper
+' bound), so it reduces to a lower-bound test: the VALIDITY_STARTS_AT_OR_AFTER
+' fence over the effective lower bound (closed t reads t, open t reads t+1).
+' Disclosed strictness differences are listed in LIMITATIONS.md ## adabasic.
+CONTRACT OpshinVesting
+TARGET Cardano.PlutusV3
 
-VALIDATOR Claim
-    SPENDING CONTEXT Ctx
-    DIM ClaimDatum AS VestingParams = Ctx.Datum
+TYPE VestingParams CONSTR 1441327542
+  Beneficiary AS ByteString
+  Deadline AS PosixTime
+END TYPE
 
-    REQUIRE ClaimDatum.Beneficiary IN Ctx.Signers
-    REQUIRE Ctx.ValidityStart >= ClaimDatum.Deadline
-
-    ACCEPT
+VALIDATOR Claim SPENDING CONTEXT Ctx
+  DIM Params AS VestingParams = Ctx.Datum
+  REQUIRE Params.Beneficiary IN Ctx.Signers
+  REQUIRE VALIDITY_STARTS_AT_OR_AFTER(Ctx.Validity, Params.Deadline)
+  ACCEPT
 END VALIDATOR
 END CONTRACT

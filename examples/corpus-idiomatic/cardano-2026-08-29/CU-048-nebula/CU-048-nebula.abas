@@ -10,36 +10,124 @@
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-27
 ' lane: w3-cu-0048-adabasic
-' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyNebulaTrade
-TARGET PlutusV3
-USES NebulaTradeDatumV1
 
-TYPE Sell AS CONSTR 0 ()
-TYPE Buy AS CONSTR 1 ()
-TYPE Cancel AS CONSTR 2 ()
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Nebula marketplace spend validator (nebula.ak:10-57), original Aiken
+' (aiken/transaction, Plutus V2 layout) fed V3 contexts. The datum is the
+' ORIGINAL TradeDatum = Listing(ListingDetails) | Bid(BiddingDetails)
+' (types.ak:16-25,71-74) with the full Address = Constr 0 [Credential,
+' Option<StakeCredential>]; the redeemer is TradeAction = Sell | Buy | Cancel
+' (types.ak:76-80, nullary Constr 0..2).
+'
+' Stated: get_own_input (nebula.ak:16; utils.ak:14-22: the spent input must
+' be among the inputs) and the Cancel arm (nebula.ak:48-54): the owner of
+' the Listing or the Bid must pass tx_signed_by_address (utils.ak:43-66):
+' a key-credential owner must be among the signatories (utils.ak:45-46); a
+' script-credential owner needs some input at that script address
+' (signed_with_input, utils.ak:51-66, IN_AT_SCRIPT with the owner's hash).
+'
+' NOT stated, fail closed: Sell (nebula.ak:21-31) and Buy (nebula.ak:32-47)
+' need the royalty fee trail (validation.ak:18-55,76-102: reference-input
+' royalty-token lookup, RoyaltyInfo decode through a datum-hash dictionary,
+' recipient recursion, accepted*10/fee with min/max clamps), the validator
+' parameters protocol_key / royalty_token, the payment legs
+' (value_paid_to_with_datum, utils.ak:91-107: exactly one output at the
+' address carrying the inline PaymentDatum of the spent input) and the buyer
+' CIP-68 checks (validation.ak:168-258). Both arms reject: every
+' source-accepted Sell or Buy is a disclosed fail-closed difference.
+CONTRACT NebulaTrade
+TARGET Cardano.PlutusV3
 
-TYPE ListingDatum AS RECORD
-  owner AS Address
-  requested_lovelace AS Integer
+CHOICE Cred
+  CASE PubKey(H AS ByteString) CONSTR 0
+  CASE Script(H AS ByteString) CONSTR 1
+END CHOICE
+
+CHOICE StakeCred
+  CASE StakeHash(C AS Cred) CONSTR 0
+  CASE StakePointer(Slot AS Integer, TxIx AS Integer, CertIx AS Integer) CONSTR 1
+END CHOICE
+
+TYPE Addr CONSTR 0
+  Pay AS Cred
+  Stake AS OPTION OF StakeCred
 END TYPE
 
-VALIDATOR Trade
-    SPENDING CONTEXT Ctx
+CHOICE TraitOption
+  CASE Included(Trait AS ByteString) CONSTR 0
+  CASE Excluded(Trait AS ByteString) CONSTR 1
+END CHOICE
 
-    SELECT CASE REDEEMER
-        CASE Sell
-            REJECT "sell cannot be verified"
-        CASE Buy
-            REJECT "buy cannot be verified"
-        CASE Cancel
-            REQUIRE TradeDatum.Owner IN Ctx.Signers
-            ACCEPT
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+CHOICE BidOption
+  CASE SpecificValue(V AS MAP OF Data TO MAP OF Data TO Integer) CONSTR 0
+  CASE SpecificPolicyIdWithConstraints(Policy AS ByteString, Types AS LIST OF ByteString, Traits AS OPTION OF LIST OF TraitOption) CONSTR 1
+END CHOICE
+
+TYPE ListingDetails CONSTR 0
+  Owner AS Addr
+  RequestedLovelace AS Integer
+  PrivateListing AS OPTION OF Addr
+END TYPE
+
+TYPE BiddingDetails CONSTR 0
+  Owner AS Addr
+  RequestedOption AS BidOption
+END TYPE
+
+CHOICE TradeDatum
+  CASE Listing(Details AS ListingDetails) CONSTR 0
+  CASE Bid(Bidding AS BiddingDetails) CONSTR 1
+END CHOICE
+
+CHOICE TradeAction
+  CASE Sell CONSTR 0
+  CASE Buy CONSTR 1
+  CASE Cancel CONSTR 2
+END CHOICE
+
+' tx_signed_by_address (utils.ak:43-66).
+FUNCTION SignedByAddress(Who AS Addr, Ins AS TxInList, Sigs AS SignerList) AS Boolean
+  DIM R AS Boolean = FALSE
+  SELECT CASE Who.Pay
+    CASE PubKey(K)
+      R = K IN Sigs
+    CASE Script(S)
+      FOR EACH I IN Ins
+        IF IN_AT_SCRIPT(I, S) THEN
+          R = TRUE
+        END IF
+      NEXT I
+  END SELECT
+  RETURN R
+END FUNCTION
+
+VALIDATOR Trade SPENDING CONTEXT Ctx
+  DIM D AS TradeDatum = Ctx.Datum
+  DIM Act AS TradeAction = Ctx.Redeemer
+
+  ' get_own_input (nebula.ak:16; utils.ak:14-22).
+  DIM Found AS Boolean = FALSE
+  FOR EACH I IN Ctx.Inputs
+    IF IN_REF(I) = Ctx.OwnRef THEN
+      Found = TRUE
+    END IF
+  NEXT I
+  REQUIRE Found
+
+  SELECT CASE Act
+    CASE Sell
+      REJECT "sell cannot be verified"
+    CASE Buy
+      REJECT "buy cannot be verified"
+    CASE Cancel
+      SELECT CASE D
+        CASE Listing(L)
+          REQUIRE SignedByAddress(L.Owner, Ctx.Inputs, Ctx.Signers)
+          ACCEPT
+        CASE Bid(B)
+          REQUIRE SignedByAddress(B.Owner, Ctx.Inputs, Ctx.Signers)
+          ACCEPT
+      END SELECT
+  END SELECT
 END VALIDATOR
 END CONTRACT

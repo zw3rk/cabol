@@ -5,13 +5,13 @@
 ' source-path: constant-product-amm/fullstack/scalus/AmmValidator.scala
 ' source-sha256: 9ba46ada5205af7ad6c2ccbd32b5e6974009a2b45ffce174514113d099b7320d
 ' license: MIT
-' purpose: spending/minting (dual-purpose; built as spending)
+' purpose: spending/minting (dual-purpose MULTI validator)
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-28
 ' lane: w4-cu-0010-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Open-world Structured BASIC (Wave 3c-2 re-expression, ADDENDUM 13(3)).
 ' Constant-product AMM pool, SPENDING leg (AmmValidator.spend,
 ' AmmValidator.scala:87-124 with handleDeposit/handleRedeem/handleSwap,
 ' :126-208). The pool is one UTxO whose inline AmmDatum(r0, r1, lpSupply)
@@ -25,7 +25,8 @@
 ' The first-deposit LP amount is Math.sqrt(x0 * x1) (:136); the artifact
 ' checks it as the floor square root of the product by the two bounds
 ' lp*lp <= x0*x1 < (lp+1)*(lp+1) on the output datum's lpSupply.
-' The LP minting leg (:66-86) is not part of this spending script.
+' The LP minting leg (:66-86) is a CASE MINTING arm of the same
+' MULTI validator.
 CONTRACT FamilyAmm
 TARGET Cardano.PlutusV3
 
@@ -46,109 +47,149 @@ TYPE PoolIn CONSTR 0
   Output AS TxOut
 END TYPE
 
-VALIDATOR Amm SPENDING CONTEXT Ctx
+VALIDATOR Amm MULTI CONTEXT Ctx
   PARAMETER T0Policy AS ByteString
   PARAMETER T0Name AS ByteString
   PARAMETER T1Policy AS ByteString
   PARAMETER T1Name AS ByteString
   PARAMETER FeeNumerator AS Integer
   PARAMETER FeeDenominator AS Integer
-  DIM Action AS PoolAction = Ctx.Redeemer
-  DIM Pool AS PoolDatum = Ctx.Datum
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+    DIM Action AS PoolAction = Ctx.Redeemer
+    DIM Pool AS PoolDatum = Ctx.Datum
 
-  ' Own input address (AmmValidator.scala:97-98).
-  DIM Located AS Boolean = FALSE
-  DIM PoolAddr AS Data = Ctx.OwnRef
-  FOR EACH I IN Ctx.Inputs
-    DIM E AS PoolIn = I
-    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
-      DIM Resolved AS TxOut = E.Output
-      Located = TRUE
-      PoolAddr = Resolved.Address
-    END IF
-  NEXT I
-  REQUIRE Located
-
-  ' The unique pool output, its new datum and the reserves it holds
-  ' (AmmValidator.scala:57-63, :101-102, :116-123).
-  DIM Count AS Integer = 0
-  DIM Inline AS Boolean = FALSE
-  DIM NewR0 AS Integer = 0
-  DIM NewR1 AS Integer = 0
-  DIM NewLp AS Integer = 0
-  DIM Held0 AS Integer = 0
-  DIM Held1 AS Integer = 0
-  FOR EACH O IN Ctx.Outputs
-    IF O.Address = PoolAddr THEN
-      Count = Count + 1
-      Inline = OUTPUT_HAS_INLINE_DATUM(O)
-      Held0 = OUTPUT_ASSET(O, T0Policy, T0Name)
-      Held1 = OUTPUT_ASSET(O, T1Policy, T1Name)
-      IF Inline THEN
-        DIM N AS PoolDatum = OUTPUT_INLINE_DATUM(O, PoolDatum)
-        NewR0 = N.R0
-        NewR1 = N.R1
-        NewLp = N.LpSupply
+    ' Own input address (AmmValidator.scala:97-98).
+    DIM Located AS Boolean = FALSE
+    DIM PoolAddr AS Data = Ctx.OwnRef
+    FOR EACH I IN Ctx.Inputs
+      DIM E AS PoolIn = I
+      IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+        DIM Resolved AS TxOut = E.Output
+        Located = TRUE
+        PoolAddr = Resolved.Address
       END IF
-    END IF
-  NEXT O
-  REQUIRE Count = 1 AND Inline
-  REQUIRE Held0 = NewR0
-  REQUIRE Held1 = NewR1
+    NEXT I
+    REQUIRE Located
 
-  SELECT CASE Action
-    CASE Deposit(X0, X1)
-      REQUIRE X0 > 0 AND X1 > 0
-      DIM Minted AS Integer = 0
-      IF Pool.LpSupply = 0 THEN
-        Minted = NewLp
-        REQUIRE (Minted * Minted <= X0 * X1) AND ((Minted + 1) * (Minted + 1) > X0 * X1)
-      ELSE
-        REQUIRE X0 * Pool.R1 = X1 * Pool.R0
-        DIM Lp0 AS Integer = (X0 * Pool.LpSupply) \ Pool.R0
-        DIM Lp1 AS Integer = (X1 * Pool.LpSupply) \ Pool.R1
-        IF Lp0 < Lp1 THEN
-          Minted = Lp0
-        ELSE
-          Minted = Lp1
+    ' The unique pool output, its new datum and the reserves it holds
+    ' (AmmValidator.scala:57-63, :101-102, :116-123).
+    DIM Count AS Integer = 0
+    DIM Inline AS Boolean = FALSE
+    DIM NewR0 AS Integer = 0
+    DIM NewR1 AS Integer = 0
+    DIM NewLp AS Integer = 0
+    DIM Held0 AS Integer = 0
+    DIM Held1 AS Integer = 0
+    FOR EACH O IN Ctx.Outputs
+      IF O.Address = PoolAddr THEN
+        Count = Count + 1
+        Inline = OUTPUT_HAS_INLINE_DATUM(O)
+        Held0 = OUTPUT_ASSET(O, T0Policy, T0Name)
+        Held1 = OUTPUT_ASSET(O, T1Policy, T1Name)
+        IF Inline THEN
+          DIM N AS PoolDatum = OUTPUT_INLINE_DATUM(O, PoolDatum)
+          NewR0 = N.R0
+          NewR1 = N.R1
+          NewLp = N.LpSupply
         END IF
       END IF
-      REQUIRE Minted > 0
-      REQUIRE NewR0 = Pool.R0 + X0
-      REQUIRE NewR1 = Pool.R1 + X1
-      REQUIRE NewLp = Pool.LpSupply + Minted
-      ACCEPT
+    NEXT O
+    REQUIRE Count = 1 AND Inline
+    REQUIRE Held0 = NewR0
+    REQUIRE Held1 = NewR1
 
-    CASE Redeem(Lp)
-      REQUIRE Lp > 0
-      REQUIRE Lp <= Pool.LpSupply
-      DIM Out0 AS Integer = (Lp * Pool.R0) \ Pool.LpSupply
-      DIM Out1 AS Integer = (Lp * Pool.R1) \ Pool.LpSupply
-      REQUIRE NewR0 = Pool.R0 - Out0
-      REQUIRE NewR1 = Pool.R1 - Out1
-      REQUIRE NewLp = Pool.LpSupply - Lp
-      ACCEPT
+    SELECT CASE Action
+      CASE Deposit(X0, X1)
+        REQUIRE X0 > 0 AND X1 > 0
+        DIM Minted AS Integer = 0
+        IF Pool.LpSupply = 0 THEN
+          Minted = NewLp
+          REQUIRE (Minted * Minted <= X0 * X1) AND ((Minted + 1) * (Minted + 1) > X0 * X1)
+        ELSE
+          REQUIRE X0 * Pool.R1 = X1 * Pool.R0
+          DIM Lp0 AS Integer = (X0 * Pool.LpSupply) \ Pool.R0
+          DIM Lp1 AS Integer = (X1 * Pool.LpSupply) \ Pool.R1
+          IF Lp0 < Lp1 THEN
+            Minted = Lp0
+          ELSE
+            Minted = Lp1
+          END IF
+        END IF
+        REQUIRE Minted > 0
+        REQUIRE NewR0 = Pool.R0 + X0
+        REQUIRE NewR1 = Pool.R1 + X1
+        REQUIRE NewLp = Pool.LpSupply + Minted
+        ACCEPT
 
-    CASE Swap(ZeroIn, AmountIn, MinOut)
-      REQUIRE AmountIn > 0
-      DIM Dx AS Integer = AmountIn * FeeNumerator
-      DIM AmountOut AS Integer = 0
-      DIM SwapR0 AS Integer = 0
-      DIM SwapR1 AS Integer = 0
-      IF ZeroIn THEN
-        AmountOut = (Pool.R1 * Dx) \ (Pool.R0 * FeeDenominator + Dx)
-        SwapR0 = Pool.R0 + AmountIn
-        SwapR1 = Pool.R1 - AmountOut
-      ELSE
-        AmountOut = (Pool.R0 * Dx) \ (Pool.R1 * FeeDenominator + Dx)
-        SwapR0 = Pool.R0 - AmountOut
-        SwapR1 = Pool.R1 + AmountIn
-      END IF
-      REQUIRE AmountOut >= MinOut
-      REQUIRE SwapR0 * SwapR1 >= Pool.R0 * Pool.R1
-      REQUIRE NewR0 = SwapR0
-      REQUIRE NewR1 = SwapR1
-      REQUIRE NewLp = Pool.LpSupply
+      CASE Redeem(Lp)
+        REQUIRE Lp > 0
+        REQUIRE Lp <= Pool.LpSupply
+        DIM Out0 AS Integer = (Lp * Pool.R0) \ Pool.LpSupply
+        DIM Out1 AS Integer = (Lp * Pool.R1) \ Pool.LpSupply
+        REQUIRE NewR0 = Pool.R0 - Out0
+        REQUIRE NewR1 = Pool.R1 - Out1
+        REQUIRE NewLp = Pool.LpSupply - Lp
+        ACCEPT
+
+      CASE Swap(ZeroIn, AmountIn, MinOut)
+        REQUIRE AmountIn > 0
+        DIM Dx AS Integer = AmountIn * FeeNumerator
+        DIM AmountOut AS Integer = 0
+        DIM SwapR0 AS Integer = 0
+        DIM SwapR1 AS Integer = 0
+        IF ZeroIn THEN
+          AmountOut = (Pool.R1 * Dx) \ (Pool.R0 * FeeDenominator + Dx)
+          SwapR0 = Pool.R0 + AmountIn
+          SwapR1 = Pool.R1 - AmountOut
+        ELSE
+          AmountOut = (Pool.R0 * Dx) \ (Pool.R1 * FeeDenominator + Dx)
+          SwapR0 = Pool.R0 - AmountOut
+          SwapR1 = Pool.R1 + AmountIn
+        END IF
+        REQUIRE AmountOut >= MinOut
+        REQUIRE SwapR0 * SwapR1 >= Pool.R0 * Pool.R1
+        REQUIRE NewR0 = SwapR0
+        REQUIRE NewR1 = SwapR1
+        REQUIRE NewLp = Pool.LpSupply
+        ACCEPT
+    END SELECT
+    CASE MINTING
+      ' LP minting leg (AmmValidator.scala:66-86): locate the pool input by
+      ' its script credential, read both pool datums, and require the LP
+      ' delta to equal the amount minted under the pool policy.
+      DIM Policy AS ByteString = Ctx.Subject
+      DIM PoolFound AS Boolean = FALSE
+      DIM PoolAddr AS Data = Ctx.Subject
+      DIM OldLp AS Integer = 0
+      FOR EACH I IN Ctx.Inputs
+        DIM O AS TxOut = IN_OUTPUT(I)
+        IF (NOT PoolFound) AND OUTPUT_AT_SCRIPT(O, Policy) THEN
+          PoolFound = TRUE
+          PoolAddr = O.Address
+          DIM Pd AS PoolDatum = OUTPUT_INLINE_DATUM(O, PoolDatum)
+          OldLp = Pd.LpSupply
+        END IF
+      NEXT I
+      REQUIRE PoolFound
+      DIM Count AS Integer = 0
+      DIM NewLp AS Integer = 0
+      FOR EACH O IN Ctx.Outputs
+        IF O.Address = PoolAddr THEN
+          Count = Count + 1
+          DIM N AS PoolDatum = OUTPUT_INLINE_DATUM(O, PoolDatum)
+          NewLp = N.LpSupply
+        END IF
+      NEXT O
+      REQUIRE Count = 1
+      DIM Minted AS Integer = 0
+      FOR EACH M IN Ctx.Mint
+        DIM Entry AS MintEntry = M
+        IF Entry.Policy = Policy THEN
+          Minted = Minted + Entry.Quantity
+        END IF
+      NEXT M
+      REQUIRE NewLp - OldLp = Minted
       ACCEPT
   END SELECT
 END VALIDATOR

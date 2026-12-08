@@ -5,20 +5,19 @@
 ' source-path: bet/onchain/aiken/validators/bet.ak
 ' source-sha256: fd1bacc7435ee5063eb8ab3930349ce2d4b9d85093561c0bea8261754da24998
 ' license: MIT
-' purpose: spending
+' purpose: spending+minting
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-26
 ' lane: w2-cu-007-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
-' Two-player oracle-resolved bet, spending arm of the Aiken validator
-' bet (bet.ak:34-152): JOIN (bet.ak:79-119) and ANNOUNCE_WINNER
-' (bet.ak:125-145). The datum and redeemer are user schemas decoded by
-' type; the spent input and the outputs are read through the shared
-' ledger views. The mint arm (CREATE, bet.ak:38-61) belongs to a second
-' purpose of the source validator; one AdaBasic validator carries one
-' purpose, so the mint arm is a disclosed difference.
+' Open-world Structured BASIC (Wave 3c-2 re-expression, ADDENDUM 13(3)).
+' Two-player oracle-resolved bet: the Aiken validator bet (bet.ak:34-152)
+' with the CREATE mint arm (bet.ak:38-61), JOIN (bet.ak:79-119) and
+' ANNOUNCE_WINNER (bet.ak:125-145). The datum and redeemer are user
+' schemas decoded by type; the spent input and the outputs are read
+' through the shared ledger views. The MULTI validator hosts both
+' purposes of the source validator.
 CONTRACT FamilyBet
 TARGET Cardano.PlutusV3
 
@@ -128,70 +127,93 @@ FUNCTION IsKeyPayout(Out AS TxOut, Who AS ByteString) AS Boolean
   END SELECT
 END FUNCTION
 
-VALIDATOR Bet SPENDING CONTEXT Ctx
-  DIM Cur AS BetDatum = Ctx.Datum
-  DIM Act AS Action = Ctx.Redeemer
+VALIDATOR Bet MULTI CONTEXT Ctx
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+    DIM Cur AS BetDatum = Ctx.Datum
+    DIM Act AS Action = Ctx.Redeemer
 
-  ' find_input (bet.ak:72): the spent input, by its out-ref.
-  DIM Found AS Integer = 0
-  DIM InAddr AS Data = Ctx.OwnRef
-  DIM InLovelace AS Integer = 0
-  DIM InToken AS Boolean = FALSE
-  FOR EACH Spent IN Ctx.Inputs
-    DIM Inp AS ChainIn = Spent
-    IF Inp.Ref = Ctx.OwnRef THEN
-      DIM InA AS Addr = Inp.Resolved.Address
-      Found = Found + 1
-      InAddr = Inp.Resolved.Address
-      InLovelace = LovelaceOf(Inp.Resolved.Value)
-      InToken = HoldsBetToken(InA, Inp.Resolved.Value)
-    END IF
-  NEXT Spent
-  REQUIRE Found >= 1
+    ' find_input (bet.ak:72): the spent input, by its out-ref.
+    DIM Found AS Integer = 0
+    DIM InAddr AS Data = Ctx.OwnRef
+    DIM InLovelace AS Integer = 0
+    DIM InToken AS Boolean = FALSE
+    FOR EACH Spent IN Ctx.Inputs
+      DIM Inp AS ChainIn = Spent
+      IF Inp.Ref = Ctx.OwnRef THEN
+        DIM InA AS Addr = Inp.Resolved.Address
+        Found = Found + 1
+        InAddr = Inp.Resolved.Address
+        InLovelace = LovelaceOf(Inp.Resolved.Value)
+        InToken = HoldsBetToken(InA, Inp.Resolved.Value)
+      END IF
+    NEXT Spent
+    REQUIRE Found >= 1
 
-  SELECT CASE Act
-    CASE PlayerJoins
-      REQUIRE Cur.Player2 = ByteString("")
-      REQUIRE InToken
+    SELECT CASE Act
+      CASE PlayerJoins
+        REQUIRE Cur.Player2 = ByteString("")
+        REQUIRE InToken
 
-      ' Exactly one output at the spent address (bet.ak:88-95), which
-      ' carries the updated inline datum and doubles the lovelace.
-      DIM ContCount AS Integer = 0
-      DIM ContOk AS Boolean = FALSE
-      FOR EACH Out IN Ctx.Outputs
-        IF Out.Address = InAddr THEN
-          DIM New AS BetDatum = OUTPUT_INLINE_DATUM(Out, BetDatum)
-          ContCount = ContCount + 1
-          ContOk = (New.Player2 IN Ctx.Signers) _
-               AND (New.Oracle = Cur.Oracle) _
-               AND (New.Player1 = Cur.Player1) _
-               AND (New.Player2 <> Cur.Player1) _
-               AND (New.Player2 <> Cur.Oracle) _
-               AND (Out.Lovelace = 2 * InLovelace) _
-               AND (New.Expiration = Cur.Expiration) _
-               AND VALIDITY_ENDS_BEFORE(Ctx.Validity, New.Expiration)
+        ' Exactly one output at the spent address (bet.ak:88-95), which
+        ' carries the updated inline datum and doubles the lovelace.
+        DIM ContCount AS Integer = 0
+        DIM ContOk AS Boolean = FALSE
+        FOR EACH Out IN Ctx.Outputs
+          IF Out.Address = InAddr THEN
+            DIM New AS BetDatum = OUTPUT_INLINE_DATUM(Out, BetDatum)
+            ContCount = ContCount + 1
+            ContOk = (New.Player2 IN Ctx.Signers) _
+                 AND (New.Oracle = Cur.Oracle) _
+                 AND (New.Player1 = Cur.Player1) _
+                 AND (New.Player2 <> Cur.Player1) _
+                 AND (New.Player2 <> Cur.Oracle) _
+                 AND (Out.Lovelace = 2 * InLovelace) _
+                 AND (New.Expiration = Cur.Expiration) _
+                 AND VALIDITY_ENDS_BEFORE(Ctx.Validity, New.Expiration)
+          END IF
+        NEXT Out
+        REQUIRE ContCount = 1 AND ContOk
+        ACCEPT
+
+      CASE AnnounceWinner(Winner)
+        ' Winner is a player, the bet was joined, the oracle signs and
+        ' settlement is strictly after expiration (bet.ak:132-143).
+        REQUIRE (Winner = Cur.Player1) OR (Winner = Cur.Player2)
+        REQUIRE Cur.Player2 <> ByteString("")
+        REQUIRE Cur.Oracle IN Ctx.Signers
+        REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Expiration)
+
+        ' list.length(outputs) == 1 and its head is the payout
+        ' (bet.ak:130-139).
+        DIM OutCount AS Integer = 0
+        DIM PayOk AS Boolean = FALSE
+        FOR EACH Out IN Ctx.Outputs
+          OutCount = OutCount + 1
+          PayOk = IsKeyPayout(Out, Winner)
+        NEXT Out
+        REQUIRE OutCount = 1 AND PayOk
+        ACCEPT
+    END SELECT
+    CASE MINTING
+      ' CREATE (bet.ak:38-61): the minting invocation creates the initial
+      ' bet UTxO. Exactly one output at from_script(policy_id) carrying an
+      ' inline BetDatum with player1 signed, no opponent, a distinct oracle
+      ' and an open validity window.
+      DIM Policy AS ByteString = Ctx.Subject
+      DIM ScriptCount AS Integer = 0
+      DIM ScriptOk AS Boolean = FALSE
+      FOR EACH O IN Ctx.Outputs
+        IF OUTPUT_AT_SCRIPT(O, Policy) THEN
+          ScriptCount = ScriptCount + 1
+          DIM C AS BetDatum = OUTPUT_INLINE_DATUM(O, BetDatum)
+          ScriptOk = (C.Player1 IN Ctx.Signers) _
+               AND (C.Player2 = ByteString("")) _
+               AND (C.Oracle <> C.Player1) _
+               AND VALIDITY_ENDS_BEFORE(Ctx.Validity, C.Expiration)
         END IF
-      NEXT Out
-      REQUIRE ContCount = 1 AND ContOk
-      ACCEPT
-
-    CASE AnnounceWinner(Winner)
-      ' Winner is a player, the bet was joined, the oracle signs and
-      ' settlement is strictly after expiration (bet.ak:132-143).
-      REQUIRE (Winner = Cur.Player1) OR (Winner = Cur.Player2)
-      REQUIRE Cur.Player2 <> ByteString("")
-      REQUIRE Cur.Oracle IN Ctx.Signers
-      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, Cur.Expiration)
-
-      ' list.length(outputs) == 1 and its head is the payout
-      ' (bet.ak:130-139).
-      DIM OutCount AS Integer = 0
-      DIM PayOk AS Boolean = FALSE
-      FOR EACH Out IN Ctx.Outputs
-        OutCount = OutCount + 1
-        PayOk = IsKeyPayout(Out, Winner)
-      NEXT Out
-      REQUIRE OutCount = 1 AND PayOk
+      NEXT O
+      REQUIRE ScriptCount = 1 AND ScriptOk
       ACCEPT
   END SELECT
 END VALIDATOR

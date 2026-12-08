@@ -10,7 +10,7 @@
 
 - command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O 1] <artifact>` (battery CU-006, default and -O1)
 - exit: 0
-- mechanical state: compiled clean at default and -O1; 87-row original-shaped wire battery PASS with the approved pluc (16 accept/accept, 69 reject/reject, 2 disclosed: the START and burn mint handlers, Auction.scala:367-466); every row is cited to Auction.scala lines and carries the original's verdict.
+- mechanical state: compiled clean at default and -O1 (PARAMETER OneShotTxId/OneShotIdx via the --params sidecar); 99-row original-shaped wire battery PASS with the approved pluc (20 accept/accept, 79 reject/reject, 0 disclosed: the CASE MINTING arm hosts the START and burn handlers, Auction.scala:367-466); every row is cited to Auction.scala lines and carries the original's verdict.
 
 ## cabol
 

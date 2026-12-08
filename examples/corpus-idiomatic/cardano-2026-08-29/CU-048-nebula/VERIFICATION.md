@@ -26,10 +26,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-048-nebula.abas:19:1: error: [ABAS-E2109]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact>` (battery CU-048, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1; 26-row original-shaped wire battery PASS with the approved pluc (8 accept/accept, 16 reject/reject, 2 disclosed rows); every row is cited to nebula.ak lines and carries the original's source-derived verdict. PARTIAL: Sell and Buy fail closed.
 
 ## karda
 

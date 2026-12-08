@@ -11,18 +11,17 @@
 ' lane: w3-cu-0020-adabasic
 ' reviewer: queued
 
-' Open-world Structured BASIC (Wave 3a re-expression, ADDENDUM 13(3)).
+' Open-world Structured BASIC (Wave 3c-2 re-expression, ADDENDUM 13(3)).
 ' Factory product spend leg (Factory.validateSpend, Factory.scala:172-191).
 ' The source file exports three pure checks and no entry point; this
-' artifact is the SPENDING leg: the product UTxO may be spent only when
+' artifact hosts the SPENDING leg and the minting legs: the product UTxO may be spent only when
 ' the datum creator signs (Factory.scala:179), the spent input holds
 ' exactly one token name under the factory policy (Factory.scala:182-186,
 ' quantity unchecked) and the transaction burns exactly that token
 ' (Factory.scala:189-190: quantityOf = -1). The factory policy id is a
 ' typed PARAMETER (the source passes it as factoryPolicyId, :174) in the
-' --params sidecar. The Create and Destroy minting legs
-' (Factory.scala:88-127, :145-155) are not part of this spending script;
-' they are disclosed as battery rows, never accepted here.
+' --params sidecar (plus the spending script hash for the Create arm). The Create and Destroy minting legs
+' (Factory.scala:88-127, :145-155) are a CASE MINTING arm of the same MULTI validator.
 CONTRACT FamilyFactory
 TARGET Cardano.PlutusV3
 
@@ -31,6 +30,13 @@ TYPE ProductDatum CONSTR 0
   Tag AS ByteString
   Creator AS PaymentKeyHash
 END TYPE
+
+' FactoryAction (Factory.scala:33-35): Create carries the product tag
+' and the one-shot seed UTxO reference; Destroy burns the product NFT.
+CHOICE FactoryAction
+  CASE Create(Tag AS ByteString, Seed AS Data) CONSTR 0
+  CASE Destroy CONSTR 1
+END CHOICE
 
 ' TxInInfo / TxOut wire records; the value is policy -> name -> quantity.
 TYPE ProductOut CONSTR 0
@@ -45,43 +51,107 @@ TYPE ProductIn CONSTR 0
   Output AS ProductOut
 END TYPE
 
-VALIDATOR FactoryProduct SPENDING CONTEXT Ctx
+VALIDATOR FactoryProduct MULTI CONTEXT Ctx
   PARAMETER FactoryPolicy AS PolicyId
-  DIM Product AS ProductDatum = Ctx.Datum
-  REQUIRE Product.Creator IN Ctx.Signers
+  PARAMETER SpendingHash AS ScriptHash
+  SELECT CASE Ctx.Purpose
+    CASE SPENDING
+    DIM Product AS ProductDatum = Ctx.Datum
+    REQUIRE Product.Creator IN Ctx.Signers
 
-  ' Own input: its factory-policy entry must hold exactly one name.
-  DIM Located AS Boolean = FALSE
-  DIM Names AS Integer = 0
-  DIM Held AS ByteString = ByteString("")
-  FOR EACH I IN Ctx.Inputs
-    DIM E AS ProductIn = I
-    IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
-      Located = TRUE
-      SELECT CASE LOOKUP(E.Output.Assets, FactoryPolicy)
-        CASE Some(Tokens)
-          FOR EACH T IN Tokens
-            DIM Name AS ByteString = T.Credential
-            Names = Names + 1
-            Held = Name
-          NEXT T
-        CASE None
-          Names = 0
+    ' Own input: its factory-policy entry must hold exactly one name.
+    DIM Located AS Boolean = FALSE
+    DIM Names AS Integer = 0
+    DIM Held AS ByteString = ByteString("")
+    FOR EACH I IN Ctx.Inputs
+      DIM E AS ProductIn = I
+      IF (NOT Located) AND (E.Ref = Ctx.OwnRef) THEN
+        Located = TRUE
+        SELECT CASE LOOKUP(E.Output.Assets, FactoryPolicy)
+          CASE Some(Tokens)
+            FOR EACH T IN Tokens
+              DIM Name AS ByteString = T.Credential
+              Names = Names + 1
+              Held = Name
+            NEXT T
+          CASE None
+            Names = 0
+        END SELECT
+      END IF
+    NEXT I
+    REQUIRE Located
+    REQUIRE Names = 1
+
+    ' The held token must be burned: quantityOf(policy, name) = -1.
+    DIM Burned AS Integer = 0
+    FOR EACH M IN Ctx.Mint
+      DIM Entry AS MintEntry = M
+      IF (Entry.Policy = FactoryPolicy) AND (Entry.Token = Held) THEN
+        Burned = Burned + Entry.Quantity
+      END IF
+    NEXT M
+    REQUIRE Burned = -1
+    ACCEPT
+    CASE MINTING
+      DIM A AS FactoryAction = Ctx.Redeemer
+      SELECT CASE A
+        CASE Create(Tag, Seed)
+          ' validateCreate (Factory.scala:88-127): the seed UTxO must be
+          ' spent (one-shot guarantee); exactly the derived token name is
+          ' minted once; a product output at the spending script holds the
+          ' NFT and the inline datum with the matching tag and a signing
+          ' creator.
+          DIM SeedFound AS Boolean = FALSE
+          FOR EACH I IN Ctx.Inputs
+            IF IN_REF(I) = Seed THEN
+              SeedFound = TRUE
+            END IF
+          NEXT I
+          REQUIRE SeedFound
+          DIM TokenName AS ByteString = BLAKE2B_256(SERIALISE_DATA(Seed))
+          DIM Names AS Integer = 0
+          DIM Total AS Integer = 0
+          FOR EACH M IN Ctx.Mint
+            DIM Entry AS MintEntry = M
+            IF Entry.Policy = FactoryPolicy THEN
+              Names = Names + 1
+              Total = Total + Entry.Quantity
+            END IF
+          NEXT M
+          REQUIRE Names = 1 AND Total = 1
+          REQUIRE MINT_QTY(FactoryPolicy, TokenName) = 1
+          DIM Found AS Boolean = FALSE
+          FOR EACH O IN Ctx.Outputs
+            IF OUTPUT_AT_SCRIPT(O, SpendingHash) THEN
+              IF OUTPUT_ASSET(O, FactoryPolicy, TokenName) = 1 THEN
+                IF NOT Found THEN
+                  Found = TRUE
+                  DIM P AS ProductDatum = OUTPUT_INLINE_DATUM(O, ProductDatum)
+                  REQUIRE P.Tag = Tag
+                  REQUIRE P.Creator IN Ctx.Signers
+                END IF
+              END IF
+            END IF
+          NEXT O
+          REQUIRE Found
+          ACCEPT
+        CASE Destroy
+          ' validateDestroy (Factory.scala:145-155): exactly one token
+          ' burned (quantity -1) under the factory policy. The token name
+          ' and the creator authorization are enforced by the spending
+          ' validator, so this arm counts entries and quantities only.
+          DIM Names AS Integer = 0
+          DIM Qty AS Integer = 0
+          FOR EACH M IN Ctx.Mint
+            DIM Entry AS MintEntry = M
+            IF Entry.Policy = FactoryPolicy THEN
+              Names = Names + 1
+              Qty = Qty + Entry.Quantity
+            END IF
+          NEXT M
+          REQUIRE Names = 1 AND Qty = -1
+          ACCEPT
       END SELECT
-    END IF
-  NEXT I
-  REQUIRE Located
-  REQUIRE Names = 1
-
-  ' The held token must be burned: quantityOf(policy, name) = -1.
-  DIM Burned AS Integer = 0
-  FOR EACH M IN Ctx.Mint
-    DIM Entry AS MintEntry = M
-    IF (Entry.Policy = FactoryPolicy) AND (Entry.Token = Held) THEN
-      Burned = Burned + Entry.Quantity
-    END IF
-  NEXT M
-  REQUIRE Burned = -1
-  ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

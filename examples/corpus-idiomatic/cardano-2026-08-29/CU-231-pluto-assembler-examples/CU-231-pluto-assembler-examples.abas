@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r30 B3): the source datum is a bare key hash (bytes, not a Constr record).
 ' unit-id: CU-231-pluto-assembler-examples
 ' corpus-row: CC-0231
 ' source-repo: Plutonomicon/pluto
@@ -9,21 +8,25 @@
 ' purpose: spending
 ' base-commit: 2c2700dcc4b9612dab5bc1dbac81fb2b9c91c36f
 ' date: 2026-09-30
-' lane: w6-cu-0231-adabasic
+' lane: w3c-cu-231-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyPlutoSignerCheck
-TARGET PlutusV3
-USES BeneficiaryDatumV1
 
-VALIDATOR Spend
-    SPENDING CONTEXT Ctx
-    DIM Beneficiary AS ByteString = Ctx.Datum
+' Open-world Structured BASIC (Wave 3c re-expression, ADDENDUM 13(3)).
+' Pluto assembler sample gift validator (validator.pluto:50-61). The datum
+' is the bare beneficiary key hash Data, B #pkh (validator.pluto:50, newtype
+' ToData), the redeemer is the ignored second argument (validator.pluto:50),
+' and the decision is the hasElem walk over the signatories
+' (validator.pluto:28-36, applied at :56): accept iff the datum bytes are
+' an element of the signatory list, otherwise Error (:58-61). The datum is
+' read as a raw ByteString, so the comparison is the source's own EqualsData
+' at any width (:33). The trace labels (:14,:15,:31,:33,:58) are
+' observational and omitted.
+CONTRACT PlutoSampleGift
+TARGET Cardano.PlutusV3
 
-    REQUIRE Beneficiary IN Ctx.Signers
-
-    ACCEPT
+VALIDATOR Gift SPENDING CONTEXT Ctx
+  DIM Beneficiary AS ByteString = Ctx.Datum
+  REQUIRE Beneficiary IN Ctx.Signers
+  ACCEPT
 END VALIDATOR
 END CONTRACT

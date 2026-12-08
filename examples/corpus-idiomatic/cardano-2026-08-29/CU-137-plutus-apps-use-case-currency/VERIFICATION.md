@@ -25,10 +25,9 @@
 
 ## adabasic
 
-- command: `_build/install/default/bin/adabasic compile <artifact>` (default and -O1)
-- exit: 1
-- mechanical state: refused (RECORDED-GAP, no artifact)
-- diagnostic: CU-137-plutus-apps-use-case-currency.abas:21:5: error: [ABAS-E2107]
+- command: `_build/install/default/bin/adabasic check <artifact>` and `adabasic compile [-O1] <artifact> --params <sidecar>` (battery CU-137, default and -O1)
+- exit: 0
+- mechanical state: compiled clean at default and -O1 (PARAMETER RefTxId/RefIdx/TokenName/Amount via the --params sidecar); 17-row original-shaped wire battery PASS with the approved pluc (5 accept/accept, 12 reject/reject, 0 disclosed); every row is cited to Currency.hs lines and carries the original's verdict.
 
 ## karda
 

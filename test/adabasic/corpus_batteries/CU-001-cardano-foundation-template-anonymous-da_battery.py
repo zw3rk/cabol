@@ -31,8 +31,12 @@
 #   row 19: anonymous-data.ak:17-36
 #   row 20: anonymous-data.ak:30
 #   row 21: anonymous-data.ak:20
+#   row 22: anonymous-data.ak:20
+#   row 23: anonymous-data.ak:20
+#   row 24: anonymous-data.ak:24-35
+#   row 25: anonymous-data.ak:30
 #!/usr/bin/env python3
-"""Battery CU-001 anonymous-data (Wave 3a open-world re-expression, PARTIAL).
+"""Battery CU-001 anonymous-data (Wave 3c-2 open-world re-expression, FAITHFUL).
 
 Oracle: pinned original anonymous-data.ak @ cbc86fc5 (vodka helpers read
 from sidan-lab/vodka 0.1.23, Value helpers from aiken-lang/stdlib
@@ -44,10 +48,11 @@ locates the spent input (:51), requires its non-Ada value to be exactly
 one entry of quantity one (:53, value_tokens) and some signer with
 blake2b_256(pkh ++ nonce) == the entry's asset name (:56-59).
 
-The artifact is the SPENDING reveal handler only (one validator per
-unit): the mint handler's verdicts are disclosed rows (orig != art for a
-valid commit, which the artifact rejects as a non-spending purpose).
-Spending rows carry the original's verdict.
+The MULTI artifact hosts CASE SPENDING (reveal) and CASE MINTING
+(commit, anonymous-data.ak:17-37): the id token is minted exactly once
+under the own policy and some output carries it with an inline datum.
+Every mint row matches (orig == art). Spending rows carry the
+original's verdict.
 """
 import hashlib
 import os
@@ -153,9 +158,13 @@ cases = [
     ("reveal: redeemer is an integer", ctx(redeemer=RI), None, RI, "reject", "reject"),  # anonymous-data.ak:45 nonce: ByteArray cast
     ("rewarding purpose", ctx(purpose=C.rewarding_script_info()), None, RN, "reject", "reject"),  # anonymous-data.ak:62-64 else(_) fail
     ("certifying purpose", ctx(purpose=C.certifying_script_info()), None, RN, "reject", "reject"),  # anonymous-data.ak:62-64 else(_) fail
-    ("commit (minting): id token minted with an inline datum", mctx(RID, COMMIT_MINT, [out(script_address(), CARRIER, INLINE)]), None, RID, "accept", "reject"),  # anonymous-data.ak:17-36 mint handler is not part of the artifact
+    ("commit (minting): id token minted with an inline datum", mctx(RID, COMMIT_MINT, [out(script_address(), CARRIER, INLINE)]), None, RID, "accept", "accept"),  # anonymous-data.ak:17-37 commit mint arm accepts
     ("commit (minting): carrying output without datum", mctx(RID, COMMIT_MINT, [out(script_address(), CARRIER)]), None, RID, "reject", "reject"),  # anonymous-data.ak:30 expect InlineDatum fails
     ("commit (minting): token not minted", mctx(RID, C.empty_map(), [out(script_address(), CARRIER, INLINE)]), None, RID, "reject", "reject"),  # anonymous-data.ak:20 token_minted fails
+    ("commit (minting): token quantity two", mctx(RID, C.mint_value(POL, ID, 2), [out(script_address(), CARRIER, INLINE)]), None, RID, "reject", "reject"),  # anonymous-data.ak:20 token_minted quantity one
+    ("commit (minting): redeemer id differs from minted name", mctx(C.b(bytes([9]) * 28), COMMIT_MINT, [out(script_address(), CARRIER, INLINE)]), None, C.b(bytes([9]) * 28), "reject", "reject"),  # anonymous-data.ak:20 token name must be the redeemer id
+    ("commit (minting): first carrier lacks inline datum", mctx(RID, COMMIT_MINT, [out(script_address(), CARRIER), out(script_address(), CARRIER, INLINE)]), None, RID, "reject", "reject"),  # anonymous-data.ak:24-35 list.find takes the first carrier
+    ("commit (minting): carrier output has datum hash", mctx(RID, COMMIT_MINT, [C.Constr(0, (script_address(), CARRIER, C.Constr(1, (C.b(bytes(28)),)), C.nothing()))]), None, RID, "reject", "reject"),  # anonymous-data.ak:30 InlineDatum expected
 ]
 
 if __name__ == "__main__":

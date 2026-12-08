@@ -10,32 +10,134 @@
 ' date: 2026-09-22
 ' lane: w1-cu-039-adabasic
 ' reviewer: queued
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' Time-locked vault with a two-step withdrawal (Cardano Foundation Aiken
+' template, validator vault/spend, vault.ak:30-99). The source validator
+' vault(owner, waitTime) (vault.ak:30) bakes owner and waitTime into the
+' script: PARAMETER Owner and WaitTime are those typed deployment values
+' (SUB-PARAM-1) and travel in the --params sidecar, never in the datum.
+' The datum is Option<WithdrawDatum> with WithdrawDatum { lock_time: Int }
+' (vault.ak:26-28, :32); only the FINALIZE leg reads it (vault.ak:75), and
+' only that arm declares Ctx.Datum. The spending preamble nevertheless
+' unwraps the datum for the whole validator, so a datum-less spend is
+' rejected on every leg (disclosed; the source accepts it on WITHDRAW and
+' CANCEL). Strict decoding likewise rejects datum/redeemer shapes the
+' source reads leniently (disclosed, see LIMITATIONS). The redeemer is Action
+' = WITHDRAW | FINALIZE | CANCEL (Constr 0 | 1 | 2, vault.ak:20-24). The
+' source's catch-all else(_) fail (vault.ak:101-103) is the SPENDING
+' purpose of this VALIDATOR.
+'   WITHDRAW (vault.ak:45-69): the own input is located (find_input,
+'     :46); the lovelace of every output at the spent input's address must
+'     sum to the spent lovelace (:47-51, :66); every such output carrying a
+'     datum (datum != NoDatum, :55) must carry an INLINE WithdrawDatum
+'     (:60-61) whose lock_time is strictly in the past of the validity
+'     range (valid_after, :62); the owner signs (:67).
+'   FINALIZE (vault.ak:74-80): a present datum, the owner signs, and the
+'     validity lower bound is strictly after waitTime + lock_time.
+'   CANCEL (vault.ak:85-97): the same conservation rule and owner
+'     signature as WITHDRAW, with no datum check on the outputs.
 CONTRACT FamilyVault
-TARGET PlutusV3
-USES WithdrawDatumV1
+TARGET Cardano.PlutusV3
 
-TYPE Withdraw AS CONSTR 0 ()
-TYPE Finalize AS CONSTR 1 ()
-TYPE Cancel AS CONSTR 2 ()
+CHOICE VaultAction
+  CASE Withdraw CONSTR 0
+  CASE Finalize CONSTR 1
+  CASE Cancel CONSTR 2
+END CHOICE
 
-VALIDATOR Vault
-    SPENDING CONTEXT Ctx
-    DIM VaultState AS WithdrawDatum = Ctx.Datum
+TYPE WithdrawDatum CONSTR 0
+  LockTime AS Integer
+END TYPE
 
-    SELECT CASE REDEEMER
-        CASE Withdraw
-            REJECT "withdraw cannot be verified"
-        CASE Finalize
-            REQUIRE VaultState.Owner IN Ctx.Signers
-            REQUIRE Ctx.ValidityStart > VaultState.WaitTime + VaultState.LockTime
-            REJECT "finalize cannot be verified"
-        CASE Cancel
-            REJECT "cancel cannot be verified"
-        CASE ELSE
-            REJECT "unsupported redeemer"
-    END SELECT
+' Output datum (Cardano ledger OutputDatum): NoDatum | DatumHash | InlineDatum.
+CHOICE OutDatum
+  CASE NoDatum CONSTR 0
+  CASE DatumHash(Hash AS ByteString) CONSTR 1
+  CASE InlineDatum(Payload AS Data) CONSTR 2
+END CHOICE
+
+TYPE VaultOut CONSTR 0
+  Address AS Data
+  Assets AS Data
+  Datum AS OutDatum
+  RefScript AS Data
+END TYPE
+
+VALIDATOR Vault SPENDING CONTEXT Ctx
+  PARAMETER Owner AS PaymentKeyHash
+  PARAMETER WaitTime AS Integer
+  DIM Action AS VaultAction = Ctx.Redeemer
+
+  SELECT CASE Action
+    CASE Withdraw
+      ' find_input(inputs, utxo) (vault.ak:46): the first input whose
+      ' reference is the spent one.
+      DIM Located AS Boolean = FALSE
+      DIM SpentAddr AS Data = Ctx.OwnRef
+      DIM SpentLovelace AS Integer = 0
+      FOR EACH I IN Ctx.Inputs
+        IF (NOT Located) AND (IN_REF(I) = Ctx.OwnRef) THEN
+          DIM Resolved AS TxOut = IN_OUTPUT(I)
+          Located = TRUE
+          SpentAddr = Resolved.Address
+          SpentLovelace = Resolved.Lovelace
+        END IF
+      NEXT I
+      REQUIRE Located
+      ' vault.ak:47-51: lovelace returning to the spent address.
+      DIM Back AS Integer = 0
+      FOR EACH O IN Ctx.Outputs
+        IF O.Address = SpentAddr THEN
+          Back = Back + O.Lovelace
+        END IF
+      NEXT O
+      ' vault.ak:52-64: every continuing output with a datum is an inline
+      ' WithdrawDatum whose lock_time is already in the past.
+      FOR EACH O IN Ctx.Outputs
+        IF O.Address = SpentAddr THEN
+          DIM X AS VaultOut = O
+          SELECT CASE X.Datum
+            CASE DatumHash(H)
+              REJECT "continuing output datum is not inline"
+            CASE InlineDatum(Payload)
+              DIM W AS WithdrawDatum = Payload
+              REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, W.LockTime)
+          END SELECT
+        END IF
+      NEXT O
+      REQUIRE Back = SpentLovelace
+      REQUIRE Owner IN Ctx.Signers
+      ACCEPT
+
+    CASE Finalize
+      ' vault.ak:75: expect Some(withdraw_datum) = datum.
+      DIM D AS WithdrawDatum = Ctx.Datum
+      REQUIRE Owner IN Ctx.Signers
+      REQUIRE VALIDITY_STARTS_AFTER(Ctx.Validity, WaitTime + D.LockTime)
+      ACCEPT
+
+    CASE Cancel
+      DIM CLocated AS Boolean = FALSE
+      DIM CSpentAddr AS Data = Ctx.OwnRef
+      DIM CSpentLovelace AS Integer = 0
+      FOR EACH I IN Ctx.Inputs
+        IF (NOT CLocated) AND (IN_REF(I) = Ctx.OwnRef) THEN
+          DIM CResolved AS TxOut = IN_OUTPUT(I)
+          CLocated = TRUE
+          CSpentAddr = CResolved.Address
+          CSpentLovelace = CResolved.Lovelace
+        END IF
+      NEXT I
+      REQUIRE CLocated
+      DIM CBack AS Integer = 0
+      FOR EACH O IN Ctx.Outputs
+        IF O.Address = CSpentAddr THEN
+          CBack = CBack + O.Lovelace
+        END IF
+      NEXT O
+      REQUIRE CBack = CSpentLovelace
+      REQUIRE Owner IN Ctx.Signers
+      ACCEPT
+  END SELECT
 END VALIDATOR
 END CONTRACT

@@ -29,9 +29,9 @@ Lane uncertainties for the reviewer: Posture judgment: CU-108 (same wave, review
 
 ## adabasic
 
-- RECORDED-GAP (Wave 3a, ADDENDUM 13(3) re-verification against the open-world frontend): this unit ships no artifact. The checked-in CU-137-plutus-apps-use-case-currency.abas is the retired v0.1.0 closed-world spelling; check and compile (default and -O1) refuse it with [ABAS-E2107] at CU-137-plutus-apps-use-case-currency.abas:21:5 ('SPENDING' is not a statement: assign with 'SPENDING = expr' or invoke a SUB with CALL SPENDING(...)).
-- The unit has not been re-expressed in open-world Structured BASIC, so nothing is accepted, rejected, or fail-closed by it. The v0.1.0 capability-gap claims that used to be recorded here described the retired surface and are withdrawn; they are not evidence about the open-world surface.
-- Open-world surface pins relevant to a re-expression (each compiles at default and -O1): ABA-13-foreach-ok.abas (ABA-13), ABA-20-infile-type.abas (ABA-20), ABA-20-minting-own.abas (ABA-20), ABA-20-or-and.abas (ABA-20).
+- Wave 3c-2 re-expression (ADDENDUM 13(3)): the unit is open-world Structured BASIC (`VALIDATOR Currency MINTING CONTEXT Ctx`) compiled through the shared `Cardano_ir` lowering; the v0.1.0 recorded gap (mint-value projection Ctx.Mint) is retired. Result: FAITHFUL, 17 battery rows (5 accept/accept, 12 reject/reject, 0 disclosed; approved pluc, default and -O1).
+- The policy mints exactly the expected value under the own currency symbol (`Ctx.Subject`, Currency.hs:92-99): no entry under any other policy and a single entry under the own symbol naming the instance token in the instance amount (`MINT_QTY` plus a `MintEntry` fold); the designated output is spent (an `IN_TXID`/`IN_INDEX` scan over `Ctx.Inputs`, Currency.hs:101-108). The redeemer (unit ()) is ignored, as in the source (Currency.hs:87), and no signature is required.
+- Tested instance: the single-token `curAmounts` map plus the designated output are `PARAMETER RefTxId/RefIdx/TokenName/Amount` values applied through the --params sidecar (token TKN, amount 100, designated output 0x13..:7); multi-token `curAmounts` maps are separate instances of the same parameterized policy. The source is Plutus V2 but the exercised behavior (own symbol, mint equality, output spent) is version-agnostic on the exercised rows.
 
 ## karda
 

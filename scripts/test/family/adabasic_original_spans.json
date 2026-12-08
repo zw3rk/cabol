@@ -347,6 +347,10 @@
   "file": "OnChain.hs",
   "lines": 698
  },
+ "CU-129-muesliswap-myield-contracts": {
+  "file": "Minting.hs",
+  "lines": 105
+ },
  "CU-130-spectrum-finance-cardano-dex": {
   "file": "PPool.hs",
   "lines": 281

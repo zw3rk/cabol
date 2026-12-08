@@ -1,4 +1,3 @@
-' RECORDED GAP (lane 99 r24): mint-shape gate needs mint-value projection Ctx.Mint (Minting.hs:83-105); the surface refuses the projection below.
 ' unit-id: CU-129-muesliswap-myield-contracts
 ' corpus-row: CC-0129
 ' source-repo: https://github.com/MuesliSwapTeam/muesliswap-myield-contracts
@@ -11,16 +10,51 @@
 ' date: 2026-09-30
 ' lane: w7-cu-0129-adabasic
 ' reviewer: queued (a senior review is pending; you never self-accept)
-' RECORDED-GAP (Wave 3a, ADDENDUM 13(3)): the body below is the retired v0.1.0
-' closed-world spelling, kept as the recorded artifact. The open-world frontend
-' refuses it (see LIMITATIONS.md ## adabasic). No artifact ships.
-CONTRACT FamilyMuesliSwapMYield
-TARGET PlutusV3
 
-VALIDATOR Mint
-    SPENDING CONTEXT Ctx
-    DIM MintedUnderSymbol AS Integer = Ctx.Mint
+' Open-world Structured BASIC (Wave 3c-3 re-expression, ADDENDUM 13(3)).
+' The MuesliSwap MYIELD minting policy (Minting.hs validateMint :83-105).
+' The three values the source lifts at compile time are literals here:
+' mpTokenName "MYIELD" (mkTokenName :57-59, hex 4d5949454c44), mpOwnerPkh
+' a3f48e41...2274 (:79) and mpDeadline POSIXTime 1661612400000 (:80). The
+' own policy id is the ScriptInfo subject, never a constant. The redeemer
+' is ignored (:85). A minting purpose is required (:94).
+' Mint shape (nOfMYield :97-102): the mint entries under the own policy
+' must be exactly one entry naming MYIELD, whose quantity is n; entries
+' under other policies are invisible, as in Map.lookup ownSymbol (:99).
+' A burn (n < 0) needs the owner signature only (:86, :104-105); a mint
+' (n >= 0) needs the owner signature and `after mpDeadline` the validity
+' range (:88), the range upper bound before the deadline, read through
+' VALIDITY_ENDS_BEFORE (an open upper D is the effective D-1, so it
+' passes; a closed upper D fails; +inf fails).
+CONTRACT MuesliSwapMYield
+TARGET Cardano.PlutusV3
 
-    REJECT "myield mint policy cannot be verified on this surface"
+CONST Owner AS ByteString = ByteString("a3f48e41257bd2dcd704ae173e1d25066d23d291d0b8a69c13522274")
+CONST TokenName AS ByteString = ByteString("4d5949454c44")
+CONST Deadline AS Integer = 1661612400000
+
+VALIDATOR Mint MINTING CONTEXT Ctx
+  DIM Symbol AS PolicyId = Ctx.Subject
+  DIM OwnEntries AS Integer = 0
+  DIM Named AS Integer = 0
+  DIM N AS Integer = 0
+  FOR EACH M IN Ctx.Mint
+    DIM Entry AS MintEntry = M
+    IF Entry.Policy = Symbol THEN
+      OwnEntries = OwnEntries + 1
+      IF Entry.Token = TokenName THEN
+        Named = Named + 1
+        N = Entry.Quantity
+      END IF
+    END IF
+  NEXT M
+  REQUIRE OwnEntries = 1
+  REQUIRE Named = 1
+  REQUIRE Owner IN Ctx.Signers
+  IF N < 0 THEN
+    ACCEPT
+  END IF
+  REQUIRE VALIDITY_ENDS_BEFORE(Ctx.Validity, Deadline)
+  ACCEPT
 END VALIDATOR
 END CONTRACT
