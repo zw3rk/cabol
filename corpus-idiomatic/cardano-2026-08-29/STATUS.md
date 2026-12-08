@@ -54,12 +54,13 @@ fetch provenance:
 `corpus-idiomatic/cardano-2026-08-29/adabasic-r28-fetch.jsonl`;
 batteries: `test/adabasic/corpus_batteries/`.
 
-- **Tallies (AdaBasic): 25 FAITHFUL / 36 PARTIAL / 94 RECORDED-GAP.**
-- FAITHFUL (25): 001, 005, 006, 007, 008, 010, 016, 018, 019, 020, 021, 028, 029, 030, 033, 035, 041, 058, 129, 137, 152, 167, 208, 232, 233.
-- PARTIAL (36): 011, 012, 013, 014, 017, 022, 023, 024, 025, 026, 027, 031, 032, 039, 040, 048, 057, 089, 106, 111, 112, 117, 118, 127, 136, 139, 144, 146, 147, 148, 154, 166, 212, 231, 235, 236.
-- RECORDED-GAP (94): refusing with a located check/compile
+- **Tallies (AdaBasic): 110 FAITHFUL / 2 PARTIAL / 43 RECORDED-GAP.**
+- FAITHFUL (110): 001, 005, 006, 007, 008, 010, 011, 013, 014, 016, 017, 018, 019, 020, 021, 022, 023, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 035, 037, 038, 039, 040, 041, 042, 047, 048, 051, 052, 053, 057, 058, 060, 061, 062, 063, 064, 081, 082, 089, 092, 094, 095, 097, 104, 105, 106, 107, 108, 110, 112, 113, 115, 116, 117, 118, 123, 124, 125, 127, 129, 130, 131, 133, 134, 135, 136, 137, 138, 139, 141, 142, 143, 144, 146, 147, 148, 152, 154, 157, 162, 164, 166, 167, 201, 203, 204, 205, 207, 208, 210, 211, 212, 214, 227, 231, 232, 233, 234, 235, 236.
+- PARTIAL (2): 012, 111.
+- RECORDED-GAP (43): refusing with a located check/compile
   diagnostic, no artifact ships, no accept language in the record.
 <!-- LANE99-TALLY-END -->
+
 
 
 
@@ -736,12 +737,13 @@ fetch provenance:
 `corpus-idiomatic/cardano-2026-08-29/karda-r34-fetch.jsonl`;
 batteries: `corpus-idiomatic/cardano-2026-08-29/r36-batteries/`.
 
-- **Tallies (Karda): 11 FAITHFUL / 31 PARTIAL / 113 RECORDED-GAP.**
-- FAITHFUL (11): 010, 016, 018, 033, 058, 129, 231, 232, 233, 235, 236.
-- PARTIAL (31): 001, 005, 006, 007, 008, 011, 012, 013, 014, 017, 021, 022, 023, 024, 025, 026, 027, 028, 029, 031, 032, 039, 040, 041, 048, 106, 111, 112, 127, 148, 212.
-- RECORDED-GAP (113): refusing with a located check/compile
+- **Tallies (Karda): 95 FAITHFUL / 6 PARTIAL / 54 RECORDED-GAP.**
+- FAITHFUL (95): 001, 005, 006, 007, 008, 010, 011, 013, 014, 016, 017, 018, 019, 020, 021, 022, 023, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 035, 037, 038, 039, 040, 041, 042, 047, 048, 053, 057, 058, 063, 064, 081, 089, 092, 094, 095, 097, 104, 105, 106, 107, 108, 110, 112, 113, 117, 123, 124, 129, 130, 131, 133, 134, 136, 137, 139, 141, 142, 144, 146, 147, 148, 152, 154, 157, 164, 166, 167, 201, 203, 204, 205, 207, 208, 210, 211, 212, 214, 227, 231, 232, 233, 234, 235, 236.
+- PARTIAL (6): 012, 061, 083, 111, 125, 127.
+- RECORDED-GAP (54): refusing with a located check/compile
   diagnostic, no artifact ships, no accept language in the record.
 <!-- LANE90-TALLY-END -->
+
 
 
 
