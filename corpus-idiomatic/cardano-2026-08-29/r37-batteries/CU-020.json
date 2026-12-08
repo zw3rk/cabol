@@ -7,10 +7,10 @@
   "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72",
   "path": "factory/fullstack/scalus/Factory.scala",
   "fetched_blob_sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846",
-  "note": "w3c-2 PARTIAL rewrite in the ORIGINAL wire shape: redeemer Create/Destroy constr 0/1 (Factory.scala:33-35), dual-purpose Minting+Spending dispatch; Create renders seed consumption, blake2b name, single qty-1 mint, product output with inline datum and creator signature (Factory.scala:88-127), Destroy renders the single qty-1 burn (Factory.scala:145-155), validateSpend unrendered fail-closed (Factory.scala:172-191); verdicts read from the pinned Factory.scala (SOURCE.md sha256 verified)"
+  "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: redeemer Create/Destroy constr 0/1 (Factory.scala:33-35), dual-purpose Minting+Spending dispatch; Create renders seed consumption, blake2b name, single qty-1 mint, product output with inline datum and creator signature (Factory.scala:88-127), Destroy renders the single qty-1 burn (Factory.scala:145-155), validateSpend (Factory.scala:172-191) renders the creator signature, the single factory token read out of the own input value and its qty -1 burn; verdicts read from the pinned Factory.scala (SOURCE.md sha256 verified)"
  },
  "params": "corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-020.params.json",
- "claim": "PARTIAL",
+ "claim": "FAITHFUL",
  "rows": [
   {
    "name": "acc-create-valid",
@@ -173,20 +173,108 @@
    "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #58585858585858585858585858585858585858585858585858585858)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #4242424242424242424242424242424242424242424242424242424242424242), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 0 [(B #50505050505050505050505050505050505050505050505050505050)])]))"
   },
   {
-   "name": "FAILCLOSED-spend-valid-burn",
+   "name": "acc-spend-burn-creator-signed",
    "original_verdict": "accept",
-   "artifact_verdict": "reject",
-   "expect": "reject",
-   "why": "source accepts: creator-signed spend burning the factory NFT (Factory.scala:179-190); the artifact leaves validateSpend unrendered (the factory token name is not extractable from the own input value) and rejects every Spending invocation (fail-closed, disclosed)",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: the creator signed (Factory.scala:179), ownInputValue has a Cons pair Nil for factoryPolicyId (Factory.scala:182-186), and burnQty is -1 (Factory.scala:190)",
    "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "acc-spend-extra-input-and-tokens",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: ownInputValue toSortedMap get factoryPolicyId only (Factory.scala:182-186), so foreign tokens and an unrelated input change nothing",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #58585858585858585858585858585858585858585858585858585858)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1000000))]))]) (Constr 0 []) (Constr 1 [])])]) (Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #5757575757575757575757575757575757575757575757575757575757575757), (I 9))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #58585858585858585858585858585858585858585858585858585858) (B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "acc-spend-burn-with-foreign-mint",
+   "original_verdict": "accept",
+   "artifact_verdict": "accept",
+   "expect": "accept",
+   "why": "source accepts: tx.mint.quantityOf factoryPolicyId tokenName only (Factory.scala:189-190), a co-burned foreign token is ignored",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -1))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #4242424242424242424242424242424242424242424242424242424242424242), (I -4))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
   },
   {
    "name": "rej-spend-unsigned",
    "original_verdict": "reject",
    "artifact_verdict": "reject",
    "expect": "reject",
-   "why": "source rejects: creator did not sign, CreatorMustSign (Factory.scala:179); artifact rejects every Spending invocation",
+   "why": "source rejects: creator did not sign, CreatorMustSign (Factory.scala:179)",
    "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "rej-spend-wrong-signer",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: only a stranger signed, the datum creator must (Factory.scala:179)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #58585858585858585858585858585858585858585858585858585858)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "rej-spend-not-burned",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the factory NFT is not burned, burnQty is 0 (Factory.scala:189-190)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "rej-spend-burn-qty-two",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: burnQty is -2, not -1 (Factory.scala:190)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -2))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "rej-spend-mint-plus-one",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the token is minted not burned, burnQty is 1 (Factory.scala:190)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "rej-spend-burn-other-name",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the burned name is not the input token name, so quantityOf of the input token is 0 (Factory.scala:189-190)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #5757575757575757575757575757575757575757575757575757575757575757), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "rej-spend-burn-foreign-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the burn is under a foreign policy, so quantityOf of the factory policy is 0 (Factory.scala:189-190)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "rej-spend-no-factory-token",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the own input value holds no factory policy entry, NoFactoryToken (Factory.scala:182-183)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "rej-spend-two-factory-tokens",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the own input holds two factory tokens, MustHaveExactlyOneFactoryToken (Factory.scala:184-186)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1)) ((B #5757575757575757575757575757575757575757575757575757575757575757), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
+  },
+  {
+   "name": "rej-spend-factory-token-other-policy",
+   "original_verdict": "reject",
+   "artifact_verdict": "reject",
+   "expect": "reject",
+   "why": "source rejects: the own input holds a token only under a foreign policy, NoFactoryToken (Factory.scala:182-183)",
+   "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(Constr 1 [(B #48484848484848484848484848484848484848484848484848484848)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 2000000))])) ((B #51515151515151515151515151515151515151515151515151515151), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I 1))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map [((B #50505050505050505050505050505050505050505050505050505050), (Map [((B #CA6EA1398CD0D7CF435E1AB2D3D7D753A3994E028B147331B27E3576AF71EEC8), (I -1))]))]) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List [(B #43434343434343434343434343434343434343434343434343434343)]) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 0 []) (Constr 1 [(Constr 0 [(B #5353535353535353535353535353535353535353535353535353535353535353) (I 3)]) (Constr 0 [(Constr 0 [(B #5441472d3031) (B #43434343434343434343434343434343434343434343434343434343)])])])]))"
   },
   {
    "name": "rej-rewarding-purpose",
@@ -197,6 +285,6 @@
    "arg": "(con data (Constr 0 [(Constr 0 [(List [(Constr 0 [(Constr 0 [(B #4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f) (I 0)]) (Constr 0 [(Constr 0 [(Constr 0 [(B #58585858585858585858585858585858585858585858585858585858)]) (Constr 1 [])]) (Map [((B #), (Map [((B #), (I 1000000))]))]) (Constr 0 []) (Constr 1 [])])])]) (List []) (List []) (I 1) (Map []) (List []) (Map []) (Constr 0 [(Constr 0 [(Constr 0 []) (Constr 1 [])]) (Constr 0 [(Constr 1 [(I 999)]) (Constr 1 [])])]) (List []) (Map []) (Map []) (B #5454545454545454545454545454545454545454545454545454545454545454) (Map []) (List []) (Constr 1 []) (Constr 1 [])]) (Constr 1 []) (Constr 2 [(Constr 0 [(B #43434343434343434343434343434343434343434343434343434343)])])]))"
   }
  ],
- "disclosure": "PARTIAL: Create exact on every source leg (seed consumption, blake2b_256(serialiseData(seed)) token name, single qty-1 mint, product output with inline datum tag and creator signature, Factory.scala:88-127) and Destroy exact (single qty--1 burn, Factory.scala:145-155); disclosed fail-closed difference: the Spending endpoint validateSpend is unrendered and rejects (Factory.scala:172-191); see unit header + LIMITATIONS.md ## pascard (lane w3c); live battery r37-batteries/CU-020.json",
- "reason": "Wave 3c-2 re-expression over the compositional surface with out-ref seed scan, Serialise/Blake2b_256 name check, MintQty, product-output datum check and SignedBy plus the SpendingHash deployment sidecar: every row where the source rejects is rejected by the artifact (no fail-open row); 4 accepts and 18 rejects match, 1 disclosed fail-closed row where the source accepts and the artifact rejects (validateSpend)"
+ "disclosure": "FAITHFUL: every battery row matches the source verdict; the dual-purpose validator renders Create (seed consumption, blake2b_256(serialiseData(seed)) token name, single qty-1 mint, product output with inline datum tag and creator signature, Factory.scala:88-127), Destroy (single qty--1 burn, Factory.scala:145-155) and the Spending endpoint validateSpend (creator signature, one factory token read from the own input value, burned at qty -1, Factory.scala:172-191); any other purpose fails closed; see unit header + LIMITATIONS.md ## pascard (lane w3c); live battery r37-batteries/CU-020.json",
+ "reason": "Wave 3c FAITHFUL re-expression over the compositional surface: every row where the source accepts is accepted by the artifact and every row where the source rejects is rejected (no fail-open row, no fail-closed row)"
 }

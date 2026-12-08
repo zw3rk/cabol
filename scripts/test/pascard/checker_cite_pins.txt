@@ -208,7 +208,11 @@ Factory.scala:152-154
 Factory.scala:154
 Factory.scala:172-191
 Factory.scala:179
-Factory.scala:179-190
+Factory.scala:182-183
+Factory.scala:182-186
+Factory.scala:184-186
+Factory.scala:189-190
+Factory.scala:190
 Factory.scala:33-35
 Factory.scala:62-63
 Factory.scala:88-127

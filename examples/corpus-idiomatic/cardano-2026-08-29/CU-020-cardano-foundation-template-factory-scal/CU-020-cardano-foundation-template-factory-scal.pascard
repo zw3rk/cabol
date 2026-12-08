@@ -18,7 +18,7 @@
    lane: w3-cu-0020-pascard
    reviewer: queued (a senior review is pending; you never self-accept)
 
-   Wave 3c-2 PARTIAL re-expression (lane w3c, 2026-12-08): the retired
+   Wave 3c-2 FAITHFUL re-expression (lane w3c, 2026-12-08): the retired
    form refused with [PASC-EP-E008] (RECORDED-GAP, r27) on the
    MintedNameIsBlake2bOfConsumedSeed guard. The Wave 3c-2 surface supplies
    the missing spellings -- MintQty, TxInputs scan via InOutRef
@@ -56,18 +56,28 @@
      (rows acc-destroy-burn-one, acc-destroy-ignores-other-policy,
      rej-destroy-burn-two, rej-destroy-mint-one, rej-destroy-no-mint,
      rej-destroy-two-names, rej-destroy-wrong-policy-only).
-   - validateSpend (Factory.scala:172-191, the Spending endpoint) is
-     unrendered: the creator-signed burn legs need the factory token
-     name, which cannot be extracted from the own input value (no
-     value-map enumeration on the surface), so the arm rejects every
-     invocation (row
-     FAILCLOSED-spend-valid-burn, original accept; unsigned spends reject
-     in both, row rej-spend-unsigned).
-   - Disclosed PARTIAL difference (value-proven, r37-batteries/CU-020.json,
-     fail-closed, no fail-open row): the Spending endpoint validateSpend
-     is unrendered and rejects where the source accepts (row
-     FAILCLOSED-spend-valid-burn); every other battery row matches the
-     source verdict at both levels.
+   - validateSpend (the Spending endpoint, Factory.scala:172-191): the spent
+     datum creator must sign (Factory.scala:179; rows
+     acc-spend-burn-creator-signed, rej-spend-unsigned,
+     rej-spend-wrong-signer).
+   - ownInputValue toSortedMap get factoryPolicyId, then a Cons pair Nil
+     match (Factory.scala:182-186): the artifact selects the own input by
+     the ScriptInfo out-ref and decodes its Value as the raw nested map,
+     requiring one token under the factory policy and reading its name
+     (rows rej-spend-no-factory-token, rej-spend-two-factory-tokens,
+     rej-spend-factory-token-other-policy,
+     acc-spend-extra-input-and-tokens).
+   - burnQty tx.mint.quantityOf factoryPolicyId tokenName must be -1
+     (Factory.scala:189-190): rows rej-spend-not-burned,
+     rej-spend-burn-qty-two, rej-spend-mint-plus-one,
+     rej-spend-burn-other-name and rej-spend-burn-foreign-policy reject;
+     acc-spend-burn-with-foreign-mint accepts a co-burned foreign token.
+     The factoryPolicyId argument of validateSpend is the typed script
+     parameter FactoryPolicy valued by the deployment sidecar.
+   - No disclosed difference remains: every battery row matches the source
+     verdict at both levels with zero fail-open rows, so the claim is
+     FAITHFUL (r37-batteries/CU-020.json with sidecar
+     CU-020.params.json, pinned pluc, both -O3/default and -O1).
 *)
 program CardanoFoundationTemplateFactoryScal;
 uses PlutusV3;
@@ -87,6 +97,15 @@ type
     Payment : Data;
     Stake   : Data;
   end;
+  { A resolved TxOut with its Value kept as the raw nested map (policy to
+    token to quantity): TTxOut hides the value map behind AssetOf, but the
+    factory token name must be read out of it (Factory.scala:182-186). }
+  TRawOut = record [constr 0]
+    Address   : Data;
+    Value     : map of Bytes to map of Bytes to Integer;
+    Datum     : Data;
+    RefScript : Data;
+  end;
   TMintEntry = record [constr 0]
     Policy   : PolicyId;
     Token    : AssetName;
@@ -99,7 +118,7 @@ begin
   ScriptAddress := TAddress(TScriptCred(Hash), TNoStake())
 end;
 
-params Ctx: TScriptContext; SpendingHash: ScriptHash;
+params Ctx: TScriptContext; SpendingHash: ScriptHash; FactoryPolicy: PolicyId;
 
 var
   Mnt           : TMintingScript;
@@ -113,17 +132,67 @@ var
   ProdOutData   : Data;
   ProdDatum     : TProductDatum;
   ScriptAddr    : Data;
+  Spend         : TSpendingScript;
+  SpDatum       : TProductDatum;
+  OwnData       : Data;
+  OwnRaw        : TRawOut;
+  Tok           : Data;
+  PairItem      : Data;
+  TokNameData   : Data;
+  TokName       : Bytes;
+  PairIx        : Integer;
+  OwnFound, TokCount : Integer;
   SeedCount, ProdFound, MintCount, BurnQty : Integer;
 
 begin
   case Ctx.ScriptInfo of
     Spending:
       begin
-        { validateSpend (Factory.scala:172-191) is unrendered: the factory
-          token name cannot be extracted from the own input value (no
-          value-map enumeration), so the burn legs are inexpressible;
-          fail closed (row FAILCLOSED-spend-valid-burn). }
-        reject
+        Spend := Ctx.ScriptInfo as TSpendingScript;
+        SpDatum := Spend.Datum as TProductDatum;
+        { validateSpend (Factory.scala:172-191): the creator from the product
+          datum must sign (Factory.scala:179). }
+        require(SignedBy(Ctx.TxInfo, SpDatum.Creator));
+        { The own input selected by the ScriptInfo out-ref. }
+        OwnFound := 0;
+        OwnData := TNoStake();
+        for In in Ctx.TxInfo.Inputs do
+          if In.OutRef = Spend.TxOutRef then
+          begin
+            OwnFound := OwnFound + 1;
+            OwnData := In.Output
+          end;
+        require(OwnFound = 1);
+        OwnRaw := OwnData as TRawOut;
+        { The factory policy must hold exactly one token in the own input
+          value (Factory.scala:182-186); its name is the burn target. }
+        case Lookup(OwnRaw.Value, FactoryPolicy) of
+          Some(Toks):
+            begin
+              TokCount := 0;
+              TokName := '';
+              TokNameData := TNoStake();
+              for Tok in Toks do
+              begin
+                TokCount := TokCount + 1;
+                { The map entry arrives as the Data pair [name, quantity]:
+                  its first item is the token name. }
+                PairIx := 0;
+                for PairItem in (Tok as list of Data) do
+                begin
+                  if PairIx = 0 then
+                    TokNameData := PairItem;
+                  PairIx := PairIx + 1
+                end
+              end;
+              require(TokCount = 1);
+              TokName := TokNameData as Bytes;
+              { The NFT must be burned (Factory.scala:189-190). }
+              require(MintQty(Ctx.TxInfo, FactoryPolicy, TokName) = -1);
+              accept
+            end;
+          None: reject
+        end
       end;
     Minting:
       begin

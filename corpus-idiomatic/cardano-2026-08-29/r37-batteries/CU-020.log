@@ -1,7 +1,7 @@
 battery: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-020.json
 unit: CU-020-cardano-foundation-template-factory-scal  corpus-row: CC-0020
-oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "factory/fullstack/scalus/Factory.scala", "fetched_blob_sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846", "note": "w3c-2 PARTIAL rewrite in the ORIGINAL wire shape: redeemer Create/Destroy constr 0/1 (Factory.scala:33-35), dual-purpose Minting+Spending dispatch; Create renders seed consumption, blake2b name, single qty-1 mint, product output with inline datum and creator signature (Factory.scala:88-127), Destroy renders the single qty-1 burn (Factory.scala:145-155), validateSpend unrendered fail-closed (Factory.scala:172-191); verdicts read from the pinned Factory.scala (SOURCE.md sha256 verified)"}
-claim: PARTIAL
+oracle: {"repo": "cardano-foundation/cardano-templates", "commit": "cbc86fc5d5a25daece94666a9e6f1c48368c1c72", "path": "factory/fullstack/scalus/Factory.scala", "fetched_blob_sha256": "610261602ee2859b0abaf770b2515c2dc3f4e41be63733ffed845a4bed1fe846", "note": "w3c FAITHFUL rewrite in the ORIGINAL wire shape: redeemer Create/Destroy constr 0/1 (Factory.scala:33-35), dual-purpose Minting+Spending dispatch; Create renders seed consumption, blake2b name, single qty-1 mint, product output with inline datum and creator signature (Factory.scala:88-127), Destroy renders the single qty-1 burn (Factory.scala:145-155), validateSpend (Factory.scala:172-191) renders the creator signature, the single factory token read out of the own input value and its qty -1 burn; verdicts read from the pinned Factory.scala (SOURCE.md sha256 verified)"}
+claim: FAITHFUL
 cli: ./_build/default/src/pascard/pascard_main.exe
 pluc: /nix/store/yybh1d81dw57bafqgiwdqsv3by2bfkka-pluc-0.1.0/bin/pluc
 parse exit=0
@@ -9,16 +9,27 @@ name: CardanoFoundationTemplateFactoryScal
 check exit=0
   ok: ./examples/corpus-idiomatic/cardano-2026-08-29/CU-020-cardano-foundation-template-factory-scal/CU-020-cardano-foundation-template-factory-scal.pascard
 params: corpus-idiomatic/cardano-2026-08-29/r37-batteries/CU-020.params.json
-params sha256: 3be9d239bc686c126d2d0e9be9e3e83b1367b248779d6df8f0f8ee7532cd082d
-params body: {"params": [{"data": "581c48484848484848484848484848484848484848484848484848484848", "name": "SpendingHash"}]}
+params sha256: dca5492f471b31cff97a472adae8adef1cee99c13f00eb70fd0bb1eed00a1e1c
+params body: {
+ "params": [
+  {
+   "data": "581c48484848484848484848484848484848484848484848484848484848",
+   "name": "SpendingHash"
+  },
+  {
+   "data": "581c50505050505050505050505050505050505050505050505050505050",
+   "name": "FactoryPolicy"
+  }
+ ]
+}
 compile default exit=0
   stamp=[HOST-FOLD] ok
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
-  warning: [BE-UPLC-STRUCT-W] summary: UnreachableCode x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
+  warning: [BE-UPLC-STRUCT-W] summary: UnusedBinding x356 (post-opt x20, pre-opt x336); rerun with --verbose for the full list
 compile -O1 exit=0
   stamp=[HOST-FOLD] ok
-  CPS optimizations: 66 substitutions
+  CPS optimizations: 109 substitutions
   warning: [BE-UPLC-STRUCT-W] summary: DeepNesting x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
   warning: [BE-UPLC-STRUCT-W] summary: ExcessiveBuiltinApplications x2 (post-opt x1, pre-opt x1); rerun with --verbose for the full list
 row acc-create-valid                           expect=accept default=accept o1=accept OK
@@ -61,12 +72,34 @@ row rej-destroy-two-names                      expect=reject default=reject o1=r
   why: source rejects: two pairs under the policy, MustBurnExactlyOneToken (Factory.scala:152-154); artifact rejects at require(MintCount = 1)
 row rej-destroy-wrong-policy-only              expect=reject default=reject o1=reject OK
   why: source rejects: no tokens minted for the own policy (Factory.scala:150); artifact rejects at require(MintCount = 1)
-row FAILCLOSED-spend-valid-burn                expect=reject default=reject o1=reject OK
-  why: source accepts: creator-signed spend burning the factory NFT (Factory.scala:179-190); the artifact leaves validateSpend unrendered (the factory token name is not extractable from the own input value) and rejects every Spending invocation (fail-closed, disclosed)
+row acc-spend-burn-creator-signed              expect=accept default=accept o1=accept OK
+  why: source accepts: the creator signed (Factory.scala:179), ownInputValue has a Cons pair Nil for factoryPolicyId (Factory.scala:182-186), and burnQty is -1 (Factory.scala:190)
+row acc-spend-extra-input-and-tokens           expect=accept default=accept o1=accept OK
+  why: source accepts: ownInputValue toSortedMap get factoryPolicyId only (Factory.scala:182-186), so foreign tokens and an unrelated input change nothing
+row acc-spend-burn-with-foreign-mint           expect=accept default=accept o1=accept OK
+  why: source accepts: tx.mint.quantityOf factoryPolicyId tokenName only (Factory.scala:189-190), a co-burned foreign token is ignored
 row rej-spend-unsigned                         expect=reject default=reject o1=reject OK
-  why: source rejects: creator did not sign, CreatorMustSign (Factory.scala:179); artifact rejects every Spending invocation
+  why: source rejects: creator did not sign, CreatorMustSign (Factory.scala:179)
+row rej-spend-wrong-signer                     expect=reject default=reject o1=reject OK
+  why: source rejects: only a stranger signed, the datum creator must (Factory.scala:179)
+row rej-spend-not-burned                       expect=reject default=reject o1=reject OK
+  why: source rejects: the factory NFT is not burned, burnQty is 0 (Factory.scala:189-190)
+row rej-spend-burn-qty-two                     expect=reject default=reject o1=reject OK
+  why: source rejects: burnQty is -2, not -1 (Factory.scala:190)
+row rej-spend-mint-plus-one                    expect=reject default=reject o1=reject OK
+  why: source rejects: the token is minted not burned, burnQty is 1 (Factory.scala:190)
+row rej-spend-burn-other-name                  expect=reject default=reject o1=reject OK
+  why: source rejects: the burned name is not the input token name, so quantityOf of the input token is 0 (Factory.scala:189-190)
+row rej-spend-burn-foreign-policy              expect=reject default=reject o1=reject OK
+  why: source rejects: the burn is under a foreign policy, so quantityOf of the factory policy is 0 (Factory.scala:189-190)
+row rej-spend-no-factory-token                 expect=reject default=reject o1=reject OK
+  why: source rejects: the own input value holds no factory policy entry, NoFactoryToken (Factory.scala:182-183)
+row rej-spend-two-factory-tokens               expect=reject default=reject o1=reject OK
+  why: source rejects: the own input holds two factory tokens, MustHaveExactlyOneFactoryToken (Factory.scala:184-186)
+row rej-spend-factory-token-other-policy       expect=reject default=reject o1=reject OK
+  why: source rejects: the own input holds a token only under a foreign policy, NoFactoryToken (Factory.scala:182-183)
 row rej-rewarding-purpose                      expect=reject default=reject o1=reject OK
   why: source rejects: the factory carries no rewarding endpoint; artifact dispatch has no Rewarding arm and fails closed
-rows_tested=23 accepts_matched=4 rejects_matched=18
+rows_tested=34 accepts_matched=7 rejects_matched=27
 
-RESULT: CLAIM-VERIFIED PARTIAL
+RESULT: CLAIM-VERIFIED FAITHFUL
